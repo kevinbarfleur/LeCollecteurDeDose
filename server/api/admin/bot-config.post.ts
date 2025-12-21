@@ -44,17 +44,27 @@ export default defineEventHandler(async (event) => {
   }
 
   try {
-    // Update config using the function
-    const { data, error } = await supabase.rpc('set_bot_config', {
-      p_key: key,
-      p_value: String(value),
-      p_description: description || null
-    })
+    // Update or insert config value
+    const updateData: { key: string; value: string; description?: string | null; updated_at: string } = {
+      key,
+      value: String(value),
+      updated_at: new Date().toISOString()
+    }
+
+    if (description !== undefined) {
+      updateData.description = description
+    }
+
+    const { data, error } = await supabase
+      .from('bot_config')
+      .upsert(updateData, { onConflict: 'key' })
+      .select()
+      .single()
 
     if (error) {
-      throw createError({ 
-        statusCode: 500, 
-        message: `Failed to update config: ${error.message}` 
+      throw createError({
+        statusCode: 500,
+        message: `Failed to update config: ${error.message}`
       })
     }
 
