@@ -900,6 +900,7 @@ defineExpose({
             <div v-if="isOwned" ref="previewViewRef" class="card-view card-view--preview">
               <div class="game-card__frame">
                 <div class="game-card__bg"></div>
+                <span class="game-card__ornament" aria-hidden="true"></span>
               </div>
 
               <div class="game-card__image-wrapper">
@@ -1157,6 +1158,7 @@ defineExpose({
       >
         <div class="game-card__frame">
           <div class="game-card__bg"></div>
+          <span class="game-card__ornament" aria-hidden="true"></span>
         </div>
 
         <!-- Runic corners -->
