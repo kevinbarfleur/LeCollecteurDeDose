@@ -868,7 +868,7 @@ defineExpose({
         >
           <!-- Foil overlay for floating card -->
           <div v-if="isFoil" class="game-card__foil-overlay"></div>
-        <div v-if="isFoil" class="game-card__holo" aria-hidden="true"><span class="game-card__glitter"></span></div>
+        <div v-if="isFoil || isSynthesised" class="game-card__holo" aria-hidden="true"><span class="game-card__glitter"></span></div>
 
           <!-- Synthesised glitch overlay for floating card -->
           <div v-if="isSynthesised" class="game-card__synthesised-overlay"></div>
@@ -1165,7 +1165,7 @@ defineExpose({
 
         <!-- Foil overlay effect -->
         <div v-if="isFoil" class="game-card__foil-overlay"></div>
-        <div v-if="isFoil" class="game-card__holo" aria-hidden="true"><span class="game-card__glitter"></span></div>
+        <div v-if="isFoil || isSynthesised" class="game-card__holo" aria-hidden="true"><span class="game-card__glitter"></span></div>
 
         <!-- Synthesised glitch overlay effect -->
         <div v-if="isSynthesised" class="game-card__synthesised-overlay"></div>

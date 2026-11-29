@@ -13,18 +13,23 @@
 :is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card):is(.game-card--t0, .game-card--back-t0) {
   --m-hi: #fbe7a8; --m-mid: #c99c3f; --m-lo: #5c4214; --m-rgb: 236, 186, 92; --m-name: #efd08a;
   --h1: 38; --h2: 48; --h3: 26; --hs: 92%;
+  --art-sat: 1.7; --art-bright: 0.64; --rule: 0.5;
 }
 :is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card):is(.game-card--t1, .game-card--back-t1) {
   --m-hi: #ebdfff; --m-mid: #a08ac6; --m-lo: #3b2f52; --m-rgb: 178, 146, 232; --m-name: #dccbf6;
   --h1: 272; --h2: 305; --h3: 248; --hs: 85%;
+  --art-sat: 1.6; --art-bright: 0.6; --rule: 0.45;
 }
 :is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card):is(.game-card--t2, .game-card--back-t2) {
   --m-hi: #dfeefa; --m-mid: #86a6bf; --m-lo: #293b4b; --m-rgb: 132, 178, 218; --m-name: #c8ddec;
   --h1: 198; --h2: 218; --h3: 176; --hs: 85%;
+  --art-sat: 1.45; --art-bright: 0.56; --rule: 0.42;
 }
 :is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card):is(.game-card--t3, .game-card--back-t3) {
-  --m-hi: #efeff2; --m-mid: #939399; --m-lo: #343438; --m-rgb: 214, 214, 224; --m-name: #e0e0e4;
-  --h1: 200; --h2: 320; --h3: 50; --hs: 35%;
+  --m-hi: #d6d6da; --m-mid: #7d7d84; --m-lo: #2e2e32; --m-rgb: 168, 168, 176; --m-name: #cfccc6;
+  --h1: 200; --h2: 320; --h3: 50; --hs: 22%;
+  /* la relique courante reste belle, mais plus terne que les autres */
+  --art-sat: 0.55; --art-bright: 0.44; --rule: 0.3;
 }
 
 /* Les anciennes gravures s'effacent */
@@ -211,7 +216,7 @@
 :is([data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-plein .game-card) .game-card__bg::before {
   inset: -14%;
   background: var(--card-art) center 40% / 150% auto no-repeat;
-  filter: blur(16px) saturate(1.6) brightness(0.6);
+  filter: blur(16px) saturate(var(--art-sat, 1.6)) brightness(var(--art-bright, 0.6));
   opacity: 1;
   transition: filter 0.4s ease;
 }
@@ -225,7 +230,7 @@
 }
 
 :is([data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-plein .game-card).game-card--preview:hover .game-card__bg::before {
-  filter: blur(16px) saturate(1.75) brightness(0.74);
+  filter: blur(16px) saturate(calc(var(--art-sat, 1.6) * 1.1)) brightness(calc(var(--art-bright, 0.6) * 1.2));
 }
 
 /* filet fin du rang, en retrait du bord */
@@ -234,7 +239,7 @@
   position: absolute;
   inset: 5px;
   z-index: 1;
-  border: 1px solid rgba(var(--m-rgb), 0.42);
+  border: 1px solid rgba(var(--m-rgb), var(--rule, 0.42));
   border-radius: calc(var(--card-border-radius) - 4px);
   box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.5);
   pointer-events: none;
@@ -285,6 +290,24 @@
   color: rgba(var(--m-rgb), 0.85);
 }
 
+/* la courante : nom plus doux, relique à peine voilée, trait du rang éteint */
+:is([data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-plein .game-card).game-card--t3 .game-card__name {
+  color: #ddd8cf;
+}
+
+:is([data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-plein .game-card).game-card--t3 .game-card__class {
+  color: rgba(168, 168, 176, 0.7);
+}
+
+:is([data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-plein .game-card).game-card--t3 .game-card__image {
+  filter: drop-shadow(0 14px 16px rgba(0, 0, 0, 0.8)) saturate(0.85) brightness(0.94);
+}
+
+:is([data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-plein .game-card).game-card--t3 .game-card__info::after {
+  box-shadow: none;
+  opacity: 0.6;
+}
+
 /* le trait du rang, sous le nom */
 :is([data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-plein .game-card) .game-card__info::after {
   content: "";
@@ -300,49 +323,53 @@
 }
 
 /* ==========================================================================
-   DOS (communs) : la relique scellée
+   DOS (communs) : gravé comme un billet de banque
+   Guilloché, rosace, cadran, écoinçons et gemme du rang (public/images/card-backs)
    ========================================================================== */
-:is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card).game-card--back .game-card__frame {
+:is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card).game-card--back .game-card__frame,
+:is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card) .game-card__frame--back {
   border: 0;
-  background: linear-gradient(152deg, var(--m-hi) 0%, var(--m-mid) 16%, var(--m-lo) 40%, var(--m-mid) 60%, var(--m-hi) 76%, var(--m-lo) 100%);
+  background: #070606;
   box-shadow: 0 0 0 1px #000;
 }
 
-:is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card).game-card--back .game-card__bg--back {
-  inset: 2px;
-  border-radius: calc(var(--card-border-radius) - 2px);
+:is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card) .game-card__bg--back {
+  inset: 0;
+  border-radius: inherit;
   background:
-    radial-gradient(circle at 50% 50%, rgba(var(--m-rgb), 0.12), transparent 42%),
-    radial-gradient(ellipse 120% 60% at 50% 0%, rgba(255, 240, 215, 0.04), transparent 70%),
-    linear-gradient(180deg, #171411, #0b0a09);
-  box-shadow: inset 0 1px 0 rgba(255, 240, 215, 0.08), inset 0 0 0 1px rgba(0, 0, 0, 0.85);
+    var(--back-art) center / 100% 100% no-repeat,
+    radial-gradient(ellipse 70% 52% at 50% 50%, rgba(var(--m-rgb), 0.1), transparent 70%),
+    radial-gradient(ellipse 120% 90% at 50% 50%, #17130f 0%, #0b0a09 60%, #060505 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 240, 215, 0.06);
 }
 
-:is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card).game-card--back .game-card__bg--back::before,
-:is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card).game-card--back .game-card__bg--back::after {
+:is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card):is(.game-card--back-t0, .game-card--t0) { --back-art: url("/images/card-backs/back-t0.svg"); }
+:is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card):is(.game-card--back-t1, .game-card--t1) { --back-art: url("/images/card-backs/back-t1.svg"); }
+:is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card):is(.game-card--back-t2, .game-card--t2) { --back-art: url("/images/card-backs/back-t2.svg"); }
+:is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card):is(.game-card--back-t3, .game-card--t3) { --back-art: url("/images/card-backs/back-t3.svg"); }
+
+:is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card) .game-card__frame--back::before,
+:is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card) .game-card__bg--back::before,
+:is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card) .game-card__bg--back::after,
+:is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card) .card-back__logo-wrapper::before {
   display: none;
 }
 
-:is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card).game-card--back .card-back__logo-wrapper {
-  padding: 30%;
+/* le masque, au cœur du cadran */
+:is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card) .card-back__logo-wrapper {
+  padding: 0 37%;
 }
 
-:is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card).game-card--back .card-back__logo-wrapper::before {
-  content: "";
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 62%;
-  aspect-ratio: 1;
-  transform: translate(-50%, -50%);
-  border-radius: 50%;
-  border: 1px solid rgba(var(--m-rgb), 0.4);
-  box-shadow: inset 0 0 0 4px rgba(0, 0, 0, 0.35), inset 0 0 0 5px rgba(var(--m-rgb), 0.15), 0 0 18px rgba(var(--m-rgb), 0.08);
+:is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card) .card-back__logo {
+  opacity: 0.88;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.9)) brightness(0.92);
 }
 
-:is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card).game-card--back .card-back__logo {
-  opacity: 0.6;
-  filter: brightness(0.75) drop-shadow(0 6px 10px rgba(0, 0, 0, 0.9));
+:is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card).game-card--back:hover .game-card__bg--back {
+  background:
+    var(--back-art) center / 100% 100% no-repeat,
+    radial-gradient(ellipse 70% 52% at 50% 50%, rgba(var(--m-rgb), 0.18), transparent 70%),
+    radial-gradient(ellipse 120% 90% at 50% 50%, #1a1511 0%, #0c0a09 60%, #060505 100%);
 }
 
 /* ==========================================================================
@@ -505,96 +532,150 @@
 }
 
 /* ==========================================================================
-   SYNTHÉTISÉE (communs) : une relique holographique
-   L'effet d'origine est gardé (texte, bords et image qui se dérèglent),
-   mais la lumière vient de la carte : réseau de mémoire dans le carton,
-   balayage sur la relique seule, halo contenu.
+   SYNTHÉTISÉE (communs) : une relique d'une autre dimension
+   La carte n'est pas tout à fait là : son corps se désagrège en particules
+   sur les bords, la relique est faite de grains, des particules s'en
+   échappent, et le tout se dérègle par à-coups.
    ========================================================================== */
 :is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card).game-card--synthesised {
-  border: 1px solid rgba(var(--synth-accent), 0.45) !important;
-  box-shadow:
-    0 0 0 1px rgba(0, 0, 0, 0.9),
-    0 0 16px rgba(var(--synth-glow), 0.28),
-    0 12px 26px -10px rgba(0, 0, 0, 0.85);
+  border: 0 !important;
+  box-shadow: 0 0 26px rgba(var(--synth-glow), 0.18) !important;
 }
 
 :is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card).game-card--synthesised:hover {
-  border-color: rgba(var(--synth-accent), 0.7) !important;
-  box-shadow:
-    0 0 0 1px rgba(0, 0, 0, 0.9),
-    0 0 24px rgba(var(--synth-accent), 0.4),
-    0 12px 26px -10px rgba(0, 0, 0, 0.85);
+  box-shadow: 0 0 34px rgba(var(--synth-accent), 0.3) !important;
 }
 
-/* les balayages et la dérive de couleur passent sous la relique */
+/* pas de contour net : la carte n'a pas de bord, elle se défait */
+:is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card).game-card--synthesised::before,
+:is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card).game-card--synthesised::after {
+  display: none;
+}
+
+/* le corps de la carte : translucide, il se défait en particules sur les bords */
+:is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card).game-card--synthesised .game-card__frame {
+  background: rgba(4, 6, 8, 0.55);
+  -webkit-mask: url("/textures/dissolve.webp") center / 100% 100% no-repeat;
+  mask: url("/textures/dissolve.webp") center / 100% 100% no-repeat;
+  animation: synth-phase var(--glitch-duration, 2.5s) steps(1) infinite;
+  animation-delay: var(--glitch-delay, 0s);
+}
+
+:is([data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-plein .game-card).game-card--synthesised .game-card__bg {
+  background: rgba(6, 9, 12, 0.5);
+}
+
+:is([data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-plein .game-card).game-card--synthesised .game-card__bg::before {
+  filter: blur(18px) saturate(1.2) brightness(0.5) hue-rotate(-12deg);
+  opacity: 0.85;
+}
+
+:is([data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-plein .game-card).game-card--synthesised .game-card__bg::after {
+  background:
+    radial-gradient(ellipse 70% 55% at 50% 40%, rgba(var(--synth-glow), 0.14), transparent 70%),
+    linear-gradient(180deg, transparent 40%, rgba(4, 6, 8, 0.7) 75%, rgba(4, 6, 8, 0.9) 100%);
+}
+
+:is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card).game-card--synthesised .game-card__bg {
+  background:
+    radial-gradient(ellipse 60% 50% at 50% 45%, rgba(var(--synth-glow), 0.12), transparent 70%),
+    rgba(5, 7, 9, 0.6);
+}
+
+/* le filet du rang n'est plus qu'une traînée de grains */
+:is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card).game-card--synthesised .game-card__frame::before {
+  border-color: rgba(var(--synth-accent), 0.55);
+  -webkit-mask: url("/textures/speckle.webp") 0 0 / 64px;
+  mask: url("/textures/speckle.webp") 0 0 / 64px;
+}
+
+/* plus de bouclier : ni trame, ni balayage continu par-dessus */
+:is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card).game-card--synthesised .game-card__holo::before,
+:is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card) .game-card__synthesised-overlay::before {
+  display: none;
+}
+
 :is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card) .game-card__synthesised-overlay {
   z-index: 1;
 }
 
 :is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card) .game-card__synthesised-overlay::after {
-  background: linear-gradient(135deg, rgba(var(--synth-secondary), 0.08) 0%, transparent 35%, transparent 65%, rgba(var(--synth-glow), 0.08) 100%);
+  background: linear-gradient(135deg, rgba(var(--synth-secondary), 0.06) 0%, transparent 35%, transparent 65%, rgba(var(--synth-glow), 0.06) 100%);
 }
 
-/* le carton porte un réseau de mémoire au lieu de la trame foil */
-:is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card).game-card--synthesised .game-card__holo::before {
-  opacity: 0.32;
-  background: linear-gradient(
-    118deg,
-    rgba(var(--synth-secondary), 1) 0%,
-    rgba(var(--synth-accent), 1) 30%,
-    rgba(var(--synth-chromatic-b), 1) 50%,
-    rgba(var(--synth-accent), 1) 70%,
-    rgba(var(--synth-secondary), 1) 100%
-  );
-  background-size: 300% 300%;
-  -webkit-mask-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='38' viewBox='0 0 22 38' fill='none' stroke='white' stroke-width='0.9'%3E%3Cpath d='M11 0 L22 6.35 V19.05 L11 25.4 L0 19.05 V6.35 Z M11 25.4 V38 M0 38 V31.7 M22 38 V31.7'/%3E%3C/svg%3E"),
-    radial-gradient(circle at calc(var(--pointer-x, 50) * 1%) calc(var(--pointer-y, 50) * 1%), #000 0%, rgba(0, 0, 0, 0.45) 50%, rgba(0, 0, 0, 0.25) 100%);
-  -webkit-mask-size: 15px 26px, 100% 100%;
-  mask-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='38' viewBox='0 0 22 38' fill='none' stroke='white' stroke-width='0.9'%3E%3Cpath d='M11 0 L22 6.35 V19.05 L11 25.4 L0 19.05 V6.35 Z M11 25.4 V38 M0 38 V31.7 M22 38 V31.7'/%3E%3C/svg%3E"),
-    radial-gradient(circle at calc(var(--pointer-x, 50) * 1%) calc(var(--pointer-y, 50) * 1%), #000 0%, rgba(0, 0, 0, 0.45) 50%, rgba(0, 0, 0, 0.25) 100%);
-  mask-size: 15px 26px, 100% 100%;
+/* la relique, faite de grains qui scintillent */
+:is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card).game-card--synthesised .game-card__image {
+  -webkit-mask: url("/textures/speckle.webp") 0 0 / 96px;
+  mask: url("/textures/speckle.webp") 0 0 / 96px;
+  animation-name: synth-image-glitch, synth-grain;
+  animation-duration: var(--glitch-duration, 2.5s), 0.42s;
+  animation-timing-function: ease-in-out, steps(1);
+  animation-iteration-count: infinite, infinite;
+  animation-delay: var(--glitch-delay, 0s), 0s;
 }
 
-:is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card).game-card--synthesised .game-card__glitter {
-  opacity: 0.2;
-}
-
-/* la relique devient une projection : un balayage court sur elle seule */
+/* son double en points de lumière, légèrement décalé, qui tremble */
 :is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card).game-card--synthesised .game-card__art-sheen {
-  filter: brightness(0) invert(1) drop-shadow(0 0 2px rgba(var(--synth-accent), 0.9));
-  mix-blend-mode: overlay;
+  filter: brightness(0) invert(1) drop-shadow(0 0 1.5px rgba(var(--synth-accent), 1));
+  mix-blend-mode: screen;
   opacity: 0.5;
-  -webkit-mask-image: repeating-linear-gradient(0deg, #000 0px, #000 1px, transparent 1px, transparent 3px);
-  -webkit-mask-size: 100% 3px;
-  mask-image: repeating-linear-gradient(0deg, #000 0px, #000 1px, transparent 1px, transparent 3px);
-  mask-size: 100% 3px;
-  animation: synth-holo-scan 1.6s linear infinite, synth-holo-flicker var(--glitch-duration, 2.5s) steps(1) infinite;
-  animation-delay: 0s, var(--glitch-delay, 0s);
+  -webkit-mask: radial-gradient(circle, #000 0.55px, transparent 0.95px) 0 0 / 3px 3px;
+  mask: radial-gradient(circle, #000 0.55px, transparent 0.95px) 0 0 / 3px 3px;
+  animation: synth-echo var(--glitch-duration, 2.5s) steps(1) infinite;
+  animation-delay: var(--glitch-delay, 0s);
 }
 
-/* la vitrine de l'écrin ne se teinte plus : la lueur vient de la relique */
-:is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card).game-card--synthesised .game-card__bg {
-  background:
-    radial-gradient(ellipse 80% 62% at 50% 14%, rgba(var(--m-rgb), 0.14), transparent 72%),
-    radial-gradient(ellipse 50% 40% at 50% 50%, rgba(var(--synth-glow), 0.08), transparent 70%),
-    linear-gradient(180deg, #110f0d 0%, #080707 100%);
+/* des particules s'en échappent, surtout par les bords */
+:is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card).game-card--synthesised .game-card__glitter {
+  inset: -20% -4% 0;
+  background: rgb(var(--synth-accent));
+  mix-blend-mode: screen;
+  opacity: 0.85;
+  -webkit-mask-image: url("/textures/particles.webp"), radial-gradient(ellipse 60% 55% at 50% 52%, transparent 35%, #000 85%);
+  -webkit-mask-size: 160px, 100% 100%;
+  -webkit-mask-composite: source-in;
+  mask-image: url("/textures/particles.webp"), radial-gradient(ellipse 60% 55% at 50% 52%, transparent 35%, #000 85%);
+  mask-size: 160px, 100% 100%;
+  mask-composite: intersect;
+  animation: synth-motes 11s linear infinite;
 }
 
-@keyframes synth-holo-scan {
-  to {
-    -webkit-mask-position: 0 3px;
-    mask-position: 0 3px;
-  }
+:is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card).game-card--synthesised:hover .game-card__glitter {
+  opacity: 1;
 }
 
-@keyframes synth-holo-flicker {
-  0%, 100% { opacity: 0.45; }
-  37% { opacity: 0.85; }
-  39% { opacity: 0.2; }
-  41% { opacity: 0.6; }
-  67% { opacity: 0.3; }
+/* le nom, projeté : il garde son glitch, sans halo épais */
+:is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card).game-card--synthesised .game-card__name {
+  opacity: 0.92;
+}
+
+@keyframes synth-phase {
+  0%, 100% { -webkit-mask-position: center; mask-position: center; opacity: 1; }
+  36% { -webkit-mask-position: 3px 0; mask-position: 3px 0; opacity: 0.82; }
+  38% { -webkit-mask-position: -4px 1px; mask-position: -4px 1px; opacity: 1; }
+  40% { -webkit-mask-position: center; mask-position: center; }
+  66% { -webkit-mask-position: 0 -3px; mask-position: 0 -3px; opacity: 0.9; }
+  68% { -webkit-mask-position: center; mask-position: center; opacity: 1; }
+}
+
+@keyframes synth-grain {
+  0% { -webkit-mask-position: 0 0; mask-position: 0 0; }
+  33% { -webkit-mask-position: 41px 17px; mask-position: 41px 17px; }
+  66% { -webkit-mask-position: 13px 58px; mask-position: 13px 58px; }
+}
+
+@keyframes synth-echo {
+  0%, 100% { transform: translate(1px, -1px); opacity: 0.4; }
+  35% { transform: translate(-3px, 0); opacity: 0.7; }
+  37% { transform: translate(4px, 1px); opacity: 0.25; }
+  39% { transform: translate(1px, -1px); opacity: 0.4; }
+  65% { transform: translate(0, 3px); opacity: 0.6; }
+  67% { transform: translate(1px, -1px); opacity: 0.4; }
+}
+
+@keyframes synth-motes {
+  from { -webkit-mask-position: 0 0, center; mask-position: 0 0, center; }
+  to { -webkit-mask-position: 20px -320px, center; mask-position: 20px -320px, center; }
 }
 
 /* ==========================================================================
@@ -644,7 +725,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   :is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card) .game-card__holo::before,
-  :is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card) .game-card__art-sheen {
+  :is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card) .game-card__art-sheen,
+  :is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card).game-card--synthesised .game-card__frame,
+  :is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card).game-card--synthesised .game-card__glitter {
     animation: none;
   }
 }
