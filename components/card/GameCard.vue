@@ -804,7 +804,7 @@ const glitchVariant = computed(() => ((cardHash.value % 5) % 2 === 0 ? "a" : "b"
 const tierStyles = computed(() => ({
   "--tier-color": tierConfig.value?.color ?? "#2a2a2d",
   "--tier-glow": tierConfig.value?.glowColor ?? "#3a3a3d",
-  // L'illustration elle-même, pour les propositions qui en tirent leur fond
+  // L'illustration elle-même : la nébuleuse et les reflets en tirent leur forme
   "--card-art": props.card.gameData?.img ? `url("${props.card.gameData.img}")` : "none",
   // décalage propre à chaque carte, pour que les nébuleuses ne bougent pas en chœur
   "--card-phase": `${-(cardHash.value % 160) / 10}s`,
