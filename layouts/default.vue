@@ -73,6 +73,13 @@ const showGameOfflineMessage = computed(() => {
           <feDisplacementMap in="mono" in2="noise" scale="46" xChannelSelector="R" yChannelSelector="G" result="warped" />
           <feGaussianBlur in="warped" stdDeviation="9" />
         </filter>
+        <!-- reflets du foil : la même nébuleuse, étirée en traînées par un autre bruit -->
+        <filter id="lc-nebula-shine" x="-30%" y="-30%" width="160%" height="160%" color-interpolation-filters="sRGB">
+          <feColorMatrix type="saturate" values="0" result="mono" />
+          <feTurbulence type="fractalNoise" baseFrequency="0.006 0.034" numOctaves="2" seed="4" result="noise" />
+          <feDisplacementMap in="mono" in2="noise" scale="56" xChannelSelector="R" yChannelSelector="G" result="warped" />
+          <feGaussianBlur in="warped" stdDeviation="8" />
+        </filter>
       </defs>
     </svg>
     <!-- Atmosphère de la page (assets/css/atmosphere.css) -->
