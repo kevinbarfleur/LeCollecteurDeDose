@@ -908,6 +908,13 @@ defineExpose({
                   class="game-card__image"
                   :class="{ 'game-card__image--gif': isGif }"
                 />
+                <img
+            v-if="(isFoil || isSynthesised) && showImage"
+            :src="card.gameData.img"
+            alt=""
+            aria-hidden="true"
+            class="game-card__art-sheen"
+          />
                 <div
                   v-if="showPlaceholder"
                   class="game-card__image-placeholder"
@@ -1177,6 +1184,7 @@ defineExpose({
             class="game-card__image"
             :class="{ 'game-card__image--gif': isGif }"
           />
+          <span v-if="isFoil || isSynthesised" class="game-card__art-sheen" aria-hidden="true"></span>
           <div v-if="showPlaceholder" class="game-card__image-placeholder">
             <svg
               xmlns="http://www.w3.org/2000/svg"
