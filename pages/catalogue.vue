@@ -191,6 +191,44 @@ const selectedCategories = usePersistedFilter<string[]>(
 );
 const selectedSort = usePersistedFilter("catalogue_sort", "rarity-asc");
 
+// Possédées / manquantes : savoir d'un coup d'œil ce qu'il reste à arracher
+const selectedOwnership = usePersistedFilter<"all" | "owned" | "missing">("catalogue_ownership", "all");
+const ownershipOptions = computed(() => {
+  const owned = ownedCardIds.value.length;
+  const total = currentAllCards.value.length;
+  return [
+    { value: "all", label: t("catalogue.ownership.all"), color: "default" },
+    { value: "owned", label: `${t("catalogue.ownership.owned")} · ${owned}`, color: "default" },
+    { value: "missing", label: `${t("catalogue.ownership.missing")} · ${Math.max(0, total - owned)}`, color: "default" },
+  ];
+});
+
+// Filtres actifs affichés en puces
+const activeChips = computed(() => {
+  const chips: { key: string; label: string }[] = [];
+  if (searchQuery.value) chips.push({ key: "search", label: `« ${searchQuery.value} »` });
+  for (const category of selectedCategories.value) {
+    const opt = categoryOptions.value.find((o) => o.value === category);
+    chips.push({ key: `category:${category}`, label: opt?.label || category });
+  }
+  return chips;
+});
+
+function removeChip(key: string) {
+  if (key === "search") searchQuery.value = "";
+  else if (key.startsWith("category:")) {
+    const category = key.slice("category:".length);
+    selectedCategories.value = selectedCategories.value.filter((c) => c !== category);
+  }
+}
+
+function clearFilters() {
+  searchQuery.value = "";
+  selectedCategories.value = [];
+  selectedTier.value = "all";
+  selectedOwnership.value = "all";
+}
+
 // Use shared sorting composable
 const { sortCards, SORT_OPTIONS: sortOptions } = useCardSorting();
 
@@ -263,6 +301,12 @@ const filteredCards = computed(() => {
     cards = cards.filter((card) => card.tier === selectedTier.value);
   }
 
+  // Filter by ownership
+  if (selectedOwnership.value !== "all") {
+    const owned = new Set(ownedCardIds.value);
+    cards = cards.filter((card) => (selectedOwnership.value === "owned") === owned.has(card.id));
+  }
+
   // Apply sorting
   return sortCards(cards, selectedSort.value as SortOption);
 });
@@ -302,7 +346,7 @@ const stats = computed(() => ({
       </div>
 
       <!-- Filters : une ligne de recherche, une ligne de tri par rareté -->
-      <RunicBox padding="md" class="mb-8">
+      <RunicBox padding="md" class="mb-8 filters-sticky">
         <div class="filters-bar">
           <div class="filters-bar__row">
             <div class="filters-bar__search">
@@ -337,15 +381,30 @@ const stats = computed(() => ({
           </div>
 
           <div class="filters-bar__row filters-bar__row--secondary">
-            <RunicRadio
-              v-model="selectedTier"
-              :options="tierOptions"
-              size="md"
-            />
+            <div class="filters-bar__extras">
+              <RunicRadio
+                v-model="selectedTier"
+                :options="tierOptions"
+                size="md"
+              />
+              <RunicRadio
+                v-model="selectedOwnership"
+                :options="ownershipOptions"
+                size="md"
+              />
+            </div>
             <span class="filters-bar__count">
               {{ t('collection.filters.resultCount', { count: filteredCards.length }) }}
             </span>
           </div>
+
+          <FilterChips
+            v-if="activeChips.length"
+            class="filters-bar__chips"
+            :chips="activeChips"
+            @remove="removeChip"
+            @clear="clearFilters"
+          />
         </div>
       </RunicBox>
 

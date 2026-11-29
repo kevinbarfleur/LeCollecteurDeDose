@@ -155,6 +155,37 @@ const selectedVariation = usePersistedFilter<CardVariation | "all">(
 );
 const selectedSort = usePersistedFilter("collection_sort", "rarity-asc");
 
+// Filtres actifs affichés en puces (la rareté a déjà ses onglets)
+const activeChips = computed(() => {
+  const chips: { key: string; label: string }[] = [];
+  if (searchQuery.value) chips.push({ key: "search", label: `« ${searchQuery.value} »` });
+  if (selectedVariation.value !== "all") {
+    const opt = variationOptions.value.find((o) => o.value === selectedVariation.value);
+    chips.push({ key: "variation", label: opt?.label || String(selectedVariation.value) });
+  }
+  for (const category of selectedCategories.value) {
+    const opt = categoryOptions.value.find((o) => o.value === category);
+    chips.push({ key: `category:${category}`, label: opt?.label || category });
+  }
+  return chips;
+});
+
+function removeChip(key: string) {
+  if (key === "search") searchQuery.value = "";
+  else if (key === "variation") selectedVariation.value = "all";
+  else if (key.startsWith("category:")) {
+    const category = key.slice("category:".length);
+    selectedCategories.value = selectedCategories.value.filter((c) => c !== category);
+  }
+}
+
+function clearFilters() {
+  searchQuery.value = "";
+  selectedVariation.value = "all";
+  selectedCategories.value = [];
+  selectedTier.value = "all";
+}
+
 // Use shared sorting composable
 const {
   sortCards,
@@ -194,9 +225,9 @@ const tierOptions = computed(() => [
 
 const variationOptions = computed(() => [
   { value: "all", label: t("collection.filters.variations.all") },
-  { value: "synthesised", label: `⚡ ${t("collection.filters.variations.synthesised")}` },
-  { value: "foil", label: `✨ ${t("collection.filters.variations.foil")}` },
-  { value: "standard", label: `📦 ${t("collection.filters.variations.standard")}` },
+  { value: "synthesised", label: `◈ ${t("collection.filters.variations.synthesised")}` },
+  { value: "foil", label: `✦ ${t("collection.filters.variations.foil")}` },
+  { value: "standard", label: t("collection.filters.variations.standard") },
 ]);
 
 const filteredGroupedCards = computed(() => {
@@ -372,7 +403,7 @@ const filteredIndividualCards = computed(() => {
         </div>
 
         <!-- Filters : une ligne de recherche, une ligne de tri par rareté -->
-        <RunicBox padding="md" class="mb-8">
+        <RunicBox padding="md" class="mb-8 filters-sticky">
           <div class="filters-bar">
             <div class="filters-bar__row">
               <div class="filters-bar__search">
@@ -447,6 +478,14 @@ const filteredIndividualCards = computed(() => {
                 </span>
               </div>
             </div>
+
+            <FilterChips
+              v-if="activeChips.length"
+              class="filters-bar__chips"
+              :chips="activeChips"
+              @remove="removeChip"
+              @clear="clearFilters"
+            />
           </div>
         </RunicBox>
 

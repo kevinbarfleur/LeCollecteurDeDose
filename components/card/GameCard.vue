@@ -1094,7 +1094,7 @@ defineExpose({
         tabindex="0"
         :aria-label="isLimited ? t('common.clickToReveal') : t('common.unknownCard')"
         class="game-card game-card--back game-card--preview"
-        :class="{ 'game-card--limited': isLimited }"
+        :class="[`game-card--back-${card.tier.toLowerCase()}`, { 'game-card--limited': isLimited }]"
         @mouseenter="onMouseEnter"
         @mouseleave="onMouseLeave"
         @mousemove="onMouseMove"
@@ -2023,6 +2023,31 @@ defineExpose({
   font-size: 12px;
   color: rgba(80, 65, 55, 0.4);
   z-index: 2;
+}
+
+/* Dos teinté par la rareté : dans le Registre, on repère les Légendaires
+   manquantes sans retourner les cartes */
+.game-card--back-t0 { --back-tier: 216, 169, 58; }
+.game-card--back-t1 { --back-tier: 160, 127, 208; }
+.game-card--back-t2 { --back-tier: 111, 159, 196; }
+.game-card--back-t3 { --back-tier: 140, 140, 146; }
+
+.game-card--back[class*="game-card--back-t"] .card-back__border {
+  border-color: rgba(var(--back-tier), 0.42);
+  box-shadow: inset 0 0 18px rgba(var(--back-tier), 0.08);
+}
+
+.game-card--back[class*="game-card--back-t"] .card-back__border::before {
+  border-color: rgba(var(--back-tier), 0.18);
+}
+
+.game-card--back[class*="game-card--back-t"] .card-back__rune {
+  color: rgba(var(--back-tier), 0.6);
+}
+
+.game-card--back-t0 .card-back__rune,
+.game-card--back-t1 .card-back__rune {
+  text-shadow: 0 0 6px rgba(var(--back-tier), 0.6);
 }
 
 .card-back__rune--tl {

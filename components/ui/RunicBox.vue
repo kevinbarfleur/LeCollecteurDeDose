@@ -41,6 +41,7 @@ withDefaults(defineProps<Props>(), {
 .runic-box {
   position: relative;
   isolation: isolate;
+  width: 100%;
   background: var(--mat-panel-face);
   border: 1px solid var(--mat-panel-border);
   border-radius: calc(var(--mat-radius) + 2px);

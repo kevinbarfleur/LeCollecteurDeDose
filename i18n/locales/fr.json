@@ -67,6 +67,11 @@
       "title": "Prouve ton existence",
       "description": "Les ténèbres n'accordent audience qu'aux identités vérifiées.",
       "button": "Invoquer Twitch"
+    },
+    "ownership": {
+      "all": "Toutes",
+      "owned": "Possédées",
+      "missing": "Manquantes"
     }
   },
   "altar": {
@@ -539,5 +544,9 @@
       "poe_site": "Site officiel de Path of Exile",
       "ggg_site": "Site officiel de Grinding Gear Games"
     }
+  },
+  "filters": {
+    "active": "Filtres actifs",
+    "remove": "Retirer le filtre {label}"
   }
 }

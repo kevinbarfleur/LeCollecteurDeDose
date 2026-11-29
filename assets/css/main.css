@@ -120,6 +120,21 @@
     color: #a89e90;
   }
 
+  /* Sur grand écran, la barre de filtres reste visible pendant le défilement
+     (classe doublée pour passer devant le style du panneau) */
+  @media (min-width: 1024px) {
+    .filters-sticky.filters-sticky.filters-sticky {
+      position: sticky;
+      top: 92px;
+      z-index: 40;
+    }
+  }
+
+  .filters-bar__chips {
+    padding-top: 0.75rem;
+    border-top: 1px dashed rgba(90, 74, 56, 0.35);
+  }
+
   .filters-bar__count {
     @apply font-body italic text-sm;
     color: #8c8274;
