@@ -2,6 +2,51 @@
 
 Proposition pour la chaîne Les_Doseurs, habituellement fréquentée par 5 à 30 personnes. Le bot de saison gère aujourd’hui les boosters. Ce document définit la sélection à implémenter pour les cadeaux, les punitions et les scénarios de groupe.
 
+## Scénarios disponibles dans le moteur historique
+
+Vérification du 29 novembre 2026. Le bot local PoE 2 n’exécute aucun des événements ci-dessous. L’ancienne configuration Supabase indique aussi que le tirage automatique est désactivé. Les pourcentages ci-dessous sont les poids effectivement enregistrés pour un tirage historique, avant vérification des ressources du joueur. Le tirage peut échouer, par exemple si une taxe tombe sur un joueur sans orbe.
+
+| Événement individuel, automatique ou manuel | Poids | Effet sur le joueur sélectionné | Essai local |
+| --- | ---: | --- | --- |
+| Blessing of RNGesus | 23 % | Gagne un orbe de Vaal. | Validé, y compris à zéro orbe. |
+| Cartographer’s Gift | 22 % | Reçoit une carte normale du catalogue, tirée selon son poids. | Validé, y compris avec une collection vide. |
+| Einhar Approved | 10 % | Une de ses cartes normales devient brillante. | Validé. |
+| Heist Tax | 10 % | Perd un orbe de Vaal s’il en possède un. | Validé. |
+| Alch & Go Misclick | 10 % | Une carte est remplacée par une autre. La nouvelle conserve la finition normale ou brillante. | Effet vérifié. Marqueur brillant absent du message et risque sur les copies synthétisées. |
+| Atlas Influence | 7 % | Reçoit un bonus de brillance à usage unique pour l’autel. | Le chat annonce le bonus. Le parcours serveur de l’autel le lit à zéro et le laisse en place. |
+| Mirror-tier Moment | 5 % | Obtient une copie normale d’une carte qu’il possède. | Validé. |
+| Trade Scam | 5 % | Une de ses cartes passe à un autre joueur. | Transfert vérifié avec deux comptes. Même défaut de finition dans l’annonce et même risque sur les copies synthétisées. |
+| Chris Wilson’s Vision | 5 % | Une de ses cartes brillantes redevient normale. | Validé. |
+| Sirus Voice Line | 3 % | Détruit un exemplaire d’une carte de sa collection. | Destruction vérifiée sur cartes normales et brillantes. Annonce ou quantité incorrecte sur certaines piles synthétisées. |
+
+Les scénarios de groupe sont déclenchés par un administrateur. Le moteur choisit ensuite des participants et applique les actions prévues à chacun. Les statuts ci-dessous concernent le comportement du code historique sur des comptes fictifs.
+
+| Scénario de groupe | Effet par participant | Essai local |
+| --- | --- | --- |
+| Bow Meta | Rend brillant un arc ou un carquois. | Validé. |
+| Caster Supremacy | Une baguette, un sceptre ou une dague runique reçoit la finition brillante. | Validé. |
+| Divine Blessing | Rend brillante une carte normale. | Validé. |
+| Melee Funeral | Détruit une carte de mêlée T3 ou, à défaut, T2. | Risque sur les copies synthétisées. |
+| Harvest Nerf | Retire la brillance d’un bijou ou d’une armure. | Validé. |
+| Aura Stacker RIP | Retire la brillance d’un bijou, puis détruit un bijou T3 si possible. | Risque sur les copies synthétisées lors de la destruction. |
+| Vaal Roulette | Une carte normale devient brillante ou est détruite, avec une chance sur deux de chaque. | Deux issues vérifiées. Risque sur les copies synthétisées lors de la destruction. |
+| Mirror of Kalandra | Ajoute une copie normale d’une carte possédée. | Validé. |
+| Heist Gone Wrong | Transfère une carte vers un autre participant. | Risque sur les copies synthétisées. |
+| Steelmage RIP | Détruit une carte en visant d’abord T0, puis T1, puis T2. | Risque sur les copies synthétisées. |
+| League Start | Distribue deux cartes normales. | Les deux dons échouent. |
+| Fire Sale | Rend une carte brillante (33 %), en détruit une (33 %) ou épargne le joueur (34 %), si les cartes requises sont présentes. | Trois issues vérifiées. Risque sur les copies synthétisées lors de la destruction. |
+| Flashback Event | Rend brillante une carte normale, puis donne une carte. | La conversion fonctionne. Le don échoue. |
+| Path of Math Drama | Transfère une carte à un autre participant, puis retire la brillance d’un bijou du joueur initial. | Risque sur les copies synthétisées lors du transfert. |
+| Patch Notes | Rend brillant un arc ou un carquois, puis détruit une carte de mêlée T3 ou T2. | Risque sur les copies synthétisées lors de la destruction. |
+
+Trois défauts ont été reproduits sur le code du dépôt avant portage.
+
+- **Variantes de carte.** Plusieurs effets suppriment toute la ligne d’inventaire en retirant la dernière copie normale ou brillante, même s’il reste une copie synthétisée de la même carte. Avec Sirus, une pile exclusivement synthétisée peut au contraire rester intacte alors que le chat annonce une destruction. Pour Alch et Trade Scam, l’exemplaire brillant reste brillant après transformation ou transfert, mais le message perd son marqueur.
+- **Atlas Influence.** Le bot enregistre le bonus sous `data.foil_boost`. Le parcours serveur de l’autel cherche `foilBoost` directement sur le bonus. Après une utilisation d’orbe sur une carte normale, le bonus était toujours présent et le serveur indiquait qu’il n’avait pas été consommé.
+- **Cadeaux de groupe.** Deux fonctions SQL historiques s’appellent `give_random_card_to_user`. L’appel de groupe ne fournit pas le paramètre qui les distingue. L’erreur empêche les deux dons de League Start et le don de Flashback. Le cadeau individuel du Cartographe précise son paramètre et fonctionne.
+
+Les essais ont exécuté les gestionnaires du bot, les textes fournis dans le dépôt et les procédures SQL dans une base PostgreSQL locale en mémoire. Les annonces ont été capturées localement. Les cas couverts incluent deux joueurs, l’inventaire vide, les variantes brillantes et synthétisées, les issues de Vaal Roulette et de Fire Sale et le parcours serveur de l’autel. Les règles de sélection et de protection décrites ci-dessous concernent le futur portage.
+
 ## La règle du joueur
 
 Après un cadeau **ou** une punition, un joueur est protégé pendant **quatre heures glissantes** contre les deux. S’il reçoit une carte à 22 h 10, il redevient sélectionnable à 02 h 10, même si minuit, un changement de pseudo ou un redémarrage du bot sont passés entre-temps. Être seul dans le chat ne raccourcit jamais la protection. Réclamer ses boosters quotidiens relève d’une autre mécanique.
