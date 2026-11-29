@@ -5,6 +5,7 @@
  */
 import { applyMateriau, type Materiau } from "~/composables/useMateriau";
 import { applyFond, type Fond } from "~/composables/useFond";
+import { SEAL_STYLES, type SealStyle } from "~/composables/useSealStyle";
 
 useHead({ title: "Charte des composants · Le Collecteur de Dose" });
 
@@ -28,6 +29,24 @@ const fondOptions = [
   { value: "grain", label: "Grain (ancien)" },
 ];
 watch(fond, (value) => applyFond(value));
+
+// Cercle de progression : trois propositions côte à côte
+const sealStyle = useSealStyle();
+const sampleSegments = [
+  { key: "t0", total: 35, owned: 2 },
+  { key: "t1", total: 60, owned: 9 },
+  { key: "t2", total: 150, owned: 38 },
+  { key: "t3", total: 260, owned: 93 },
+];
+const sealProposals: { value: SealStyle; title: string; text: string }[] = [
+  { value: "globe", title: "Globe", text: "Un globe de verre dans un berceau de bronze, rempli d'un liquide en strates : une par rang." },
+  { value: "rosace", title: "Rosace", text: "Un vitrail en quatre lobes, un par rang, qui s'illuminent à mesure qu'on les complète." },
+  { value: "labyrinthe", title: "Labyrinthe", text: "L'exilé avance dans le dédale d'Izaro ; sa trace prend la couleur des rangs, le cœur s'embrase à 100 %." },
+];
+const chooseSeal = (value: SealStyle) => {
+  sealStyle.value = value;
+};
+void SEAL_STYLES;
 
 const search = ref("Mageblood");
 const emptySearch = ref("");
@@ -117,6 +136,31 @@ const tierOptions = [
         </div>
       </RunicBox>
 
+      <RunicBox padding="lg" class="charte__seals">
+        <h2 class="charte__title">Cercle de progression du Registre</h2>
+        <p class="charte__seals-lead">Trois propositions avec la même collection (142 reliques sur 505). Celle choisie s'applique au Seuil, au Coffre, au Registre et au Classement.</p>
+        <div class="charte__seals-grid">
+          <article
+            v-for="proposal in sealProposals"
+            :key="proposal.value"
+            class="charte__seal"
+            :class="{ 'is-on': sealStyle === proposal.value }"
+          >
+            <RegistrySeal :segments="sampleSegments" :variant="proposal.value" :size="200" caption="reliques arrachées" />
+            <RegistrySeal :segments="sampleSegments" :variant="proposal.value" :size="110" :show-owned="false" caption="au Registre" class="charte__seal-mini" />
+            <h3 class="charte__seal-title">{{ proposal.title }}</h3>
+            <p class="charte__seal-text">{{ proposal.text }}</p>
+            <RunicButton
+              size="sm"
+              :variant="sealStyle === proposal.value ? 'primary' : 'secondary'"
+              @click="chooseSeal(proposal.value)"
+            >
+              {{ sealStyle === proposal.value ? "Utilisée sur le site" : "Utiliser celle-ci" }}
+            </RunicButton>
+          </article>
+        </div>
+      </RunicBox>
+
       <div class="charte__grid">
         <RunicBox padding="lg" class="charte__section charte__section--wide">
           <h2 class="charte__title">Boutons</h2>
@@ -197,6 +241,62 @@ const tierOptions = [
 </template>
 
 <style scoped>
+.charte__seals {
+  margin-top: 2rem;
+}
+
+.charte__seals-lead {
+  margin: 0 0 1.5rem;
+  font-family: "Crimson Text", "Crimson Pro", serif;
+  font-size: 1.0625rem;
+  font-style: italic;
+  color: var(--text-dim);
+}
+
+.charte__seals-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 1.5rem;
+}
+
+.charte__seal {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1.5rem 1rem;
+  border: 1px solid rgba(90, 74, 56, 0.35);
+  border-radius: var(--mat-radius);
+  background: rgba(0, 0, 0, 0.25);
+  text-align: center;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.charte__seal.is-on {
+  border-color: rgba(201, 122, 58, 0.7);
+  box-shadow: 0 0 24px rgba(255, 122, 40, 0.12);
+}
+
+.charte__seal-mini {
+  margin-top: 0.5rem;
+}
+
+.charte__seal-title {
+  margin: 0.5rem 0 0;
+  font-family: "Cinzel", serif;
+  font-size: 1.125rem;
+  font-weight: 700;
+  color: var(--text-strong);
+}
+
+.charte__seal-text {
+  max-width: 18rem;
+  margin: 0;
+  font-family: "Crimson Text", "Crimson Pro", serif;
+  font-size: 1rem;
+  color: var(--text-dim);
+}
+
 .charte__fond {
   display: flex;
   flex-wrap: wrap;

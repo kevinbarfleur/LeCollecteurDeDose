@@ -5,10 +5,24 @@
  */
 import poeUniques from "~/data/poe_uniques.json";
 
-const props = withDefaults(defineProps<{ limit?: number }>(), { limit: 6 });
+import type { ActivityLog } from "~/types/database";
+
+const props = withDefaults(
+  defineProps<{
+    limit?: number;
+    compact?: boolean;
+    /** Liste déjà filtrée (panneau d'activité) ; sinon, le flux en direct */
+    logs?: readonly ActivityLog[] | null;
+    /** Ouvre les replays dans un nouvel onglet */
+    external?: boolean;
+    emptyText?: string;
+  }>(),
+  { limit: 6, compact: false, logs: null, external: false, emptyText: "" }
+);
 
 const { t, te } = useI18n();
-const { logs } = useActivityLogs();
+const { logs: liveLogs } = useActivityLogs();
+const source = computed(() => props.logs ?? liveLogs.value);
 
 const cardNames = new Map(
   (poeUniques as Array<{ id: string; name: string }>).map((card) => [card.id, card.name])
@@ -34,7 +48,7 @@ function ago(timestamp: string | null) {
 }
 
 const entries = computed(() =>
-  logs.value.slice(0, props.limit).map((log) => {
+  source.value.slice(0, props.limit).map((log) => {
     const outcome = log.outcome || "nothing";
     return {
       id: log.id,
@@ -57,22 +71,21 @@ const entries = computed(() =>
 </script>
 
 <template>
-  <ol v-if="entries.length" class="chronicle">
+  <ol v-if="entries.length" class="chronicle" :class="{ 'chronicle--compact': compact }">
     <li
-      v-for="entry in entries"
+      v-for="(entry, index) in entries"
       :key="entry.id"
       class="chronicle__entry"
-      :class="`chronicle__entry--${entry.outcome}`"
+      :class="[`chronicle__entry--${entry.outcome}`, { 'chronicle__entry--latest': index === 0 }]"
     >
-      <span class="chronicle__avatar" aria-hidden="true">
-        <img v-if="entry.avatar" :src="entry.avatar" alt="" />
-        <template v-else>{{ entry.initial }}</template>
-      </span>
+      <!-- le fil de la chronique, ponctué du sceau de chaque verdict -->
+      <span class="chronicle__thread" aria-hidden="true"></span>
+      <OutcomeSigil :outcome="entry.outcome" :size="compact ? 28 : 32" class="chronicle__sigil" />
 
       <div class="chronicle__body">
         <p class="chronicle__line">
           <strong class="chronicle__who">{{ entry.who }}</strong>
-          {{ entry.verb }}
+          <span class="chronicle__verb">{{ entry.verb }}</span>
           <span class="chronicle__card" :class="`chronicle__card--${entry.tier}`">{{ entry.card }}</span>
           <template v-if="entry.result">
             <span class="chronicle__arrow" aria-hidden="true">→</span>
@@ -81,14 +94,16 @@ const entries = computed(() =>
         </p>
         <p class="chronicle__meta">
           <span class="chronicle__outcome">{{ entry.label }}</span>
-          <span aria-hidden="true">·</span>
+          <span class="chronicle__dot" aria-hidden="true">◆</span>
           <span>{{ entry.ago }}</span>
+          <span class="chronicle__tier" :class="`chronicle__tier--${entry.tier}`">{{ entry.tier.toUpperCase() }}</span>
         </p>
       </div>
 
       <NuxtLink
         v-if="entry.replay"
         :to="`/replay/${entry.replay}`"
+        :target="external ? '_blank' : undefined"
         class="chronicle__replay"
         :title="t('home.chronicle.replay')"
       >
@@ -99,13 +114,15 @@ const entries = computed(() =>
   </ol>
 
   <div v-else class="chronicle__empty">
-    <p>{{ t("home.chronicle.empty") }}</p>
-    <NuxtLink to="/altar" class="chronicle__empty-link">{{ t("home.chronicle.emptyLink") }}</NuxtLink>
+    <OutcomeSigil outcome="nothing" :size="44" />
+    <p>{{ emptyText || t("home.chronicle.empty") }}</p>
+    <NuxtLink v-if="!emptyText" to="/altar" class="chronicle__empty-link">{{ t("home.chronicle.emptyLink") }}</NuxtLink>
   </div>
 </template>
 
 <style scoped>
 .chronicle {
+  position: relative;
   display: grid;
   margin: 0;
   padding: 0;
@@ -113,60 +130,77 @@ const entries = computed(() =>
 }
 
 .chronicle__entry {
-  --accent: 154, 154, 160;
+  --accent: 140, 136, 130;
   position: relative;
   display: grid;
-  grid-template-columns: 34px minmax(0, 1fr) auto;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 0.85rem;
-  padding: 0.7rem 0.25rem 0.7rem 0.85rem;
+  gap: 0.9rem;
+  padding: 0.75rem 0.4rem 0.75rem 0;
   animation: chronicle-in 0.5s ease both;
 }
 
-.chronicle__entry + .chronicle__entry {
-  border-top: 1px solid rgba(90, 74, 56, 0.22);
-  box-shadow: inset 0 1px 0 rgba(0, 0, 0, 0.45);
+.chronicle--compact .chronicle__entry {
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  gap: 0.75rem;
+  padding: 0.6rem 0.25rem 0.6rem 0;
 }
 
-/* liseré de couleur selon le verdict de l'Autel */
-.chronicle__entry::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 0.8rem;
-  bottom: 0.8rem;
-  width: 2px;
-  border-radius: 2px;
-  background: rgb(var(--accent));
-  box-shadow: 0 0 8px rgba(var(--accent), 0.6);
-}
-
-.chronicle__entry--destroyed { --accent: 210, 74, 54; }
+.chronicle__entry--destroyed { --accent: 214, 74, 54; }
 .chronicle__entry--foil { --accent: 233, 198, 106; }
 .chronicle__entry--synthesised { --accent: 79, 216, 208; }
-.chronicle__entry--transform { --accent: 160, 127, 208; }
+.chronicle__entry--transform { --accent: 168, 132, 222; }
 .chronicle__entry--duplicate { --accent: 111, 159, 196; }
-.chronicle__entry--lose_foil { --accent: 150, 120, 90; }
+.chronicle__entry--lose_foil { --accent: 160, 128, 96; }
 
-.chronicle__avatar {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  overflow: hidden;
-  border-radius: 50%;
-  background: radial-gradient(circle at 50% 35%, #2a2018, #0e0c0a);
-  box-shadow: 0 0 0 1px rgba(175, 96, 37, 0.55), 0 0 0 3px rgba(0, 0, 0, 0.6);
-  font-family: "Cinzel", serif;
-  font-size: 0.875rem;
-  font-weight: 700;
-  color: var(--text-strong);
+/* fil gravé qui relie les sceaux */
+.chronicle__thread {
+  position: absolute;
+  left: 15.5px;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: linear-gradient(180deg, rgba(175, 110, 55, 0.5), rgba(175, 110, 55, 0.18));
+  box-shadow: 1px 0 0 rgba(0, 0, 0, 0.8);
 }
 
-.chronicle__avatar img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+.chronicle--compact .chronicle__thread {
+  left: 13.5px;
+}
+
+.chronicle__entry:first-child .chronicle__thread {
+  top: 50%;
+}
+
+.chronicle__entry:last-child .chronicle__thread {
+  bottom: 50%;
+}
+
+.chronicle__entry:only-child .chronicle__thread {
+  display: none;
+}
+
+.chronicle__sigil {
+  position: relative;
+  z-index: 1;
+}
+
+/* le dernier verdict tombé brille encore */
+.chronicle__entry--latest .chronicle__sigil {
+  box-shadow:
+    0 0 0 1px #050404,
+    0 0 0 3px rgba(var(--accent), 0.25),
+    0 0 18px rgba(var(--accent), 0.45);
+}
+
+.chronicle__entry + .chronicle__entry::before {
+  content: "";
+  position: absolute;
+  left: 46px;
+  right: 0;
+  top: 0;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(90, 74, 56, 0.35), rgba(90, 74, 56, 0.08));
 }
 
 .chronicle__body {
@@ -181,9 +215,21 @@ const entries = computed(() =>
   color: var(--text-dim);
 }
 
+.chronicle--compact .chronicle__line {
+  font-size: 1rem;
+}
+
 .chronicle__who {
-  font-weight: 600;
+  font-family: "Cinzel", serif;
+  font-size: 0.875em;
+  font-weight: 700;
+  letter-spacing: 0.03em;
   color: var(--text-strong);
+}
+
+.chronicle__verb {
+  margin: 0 0.25rem;
+  font-style: italic;
 }
 
 .chronicle__card {
@@ -203,8 +249,9 @@ const entries = computed(() =>
 .chronicle__meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem;
-  margin: 0.15rem 0 0;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0.2rem 0 0;
   font-family: "Crimson Text", "Crimson Pro", serif;
   font-size: 0.875rem;
   font-style: italic;
@@ -216,28 +263,52 @@ const entries = computed(() =>
   font-size: 0.625rem;
   font-style: normal;
   font-weight: 700;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
   color: rgb(var(--accent));
-  align-self: center;
 }
+
+.chronicle__dot {
+  font-size: 0.4rem;
+  font-style: normal;
+  color: rgba(175, 110, 55, 0.6);
+}
+
+.chronicle__tier {
+  --tier: 154, 154, 160;
+  margin-left: auto;
+  padding: 0 0.4rem;
+  border: 1px solid rgba(var(--tier), 0.35);
+  border-radius: 2px;
+  font-family: "Cinzel", serif;
+  font-size: 0.5625rem;
+  font-style: normal;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  line-height: 1.5;
+  color: rgb(var(--tier));
+}
+
+.chronicle__tier--t0 { --tier: 216, 169, 58; }
+.chronicle__tier--t1 { --tier: 160, 127, 208; }
+.chronicle__tier--t2 { --tier: 111, 159, 196; }
 
 .chronicle__replay {
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 30px;
+  height: 30px;
   border: 1px solid var(--mat-groove-border);
   border-radius: 50%;
   background: var(--mat-groove);
   box-shadow: var(--mat-groove-shadow);
   color: var(--bronze-light);
-  transition: color 0.2s ease, border-color 0.2s ease;
+  transition: color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .chronicle__replay svg {
-  width: 14px;
-  height: 14px;
+  width: 13px;
+  height: 13px;
   margin-left: 2px;
 }
 
@@ -245,11 +316,16 @@ const entries = computed(() =>
 .chronicle__replay:focus-visible {
   color: var(--bronze-glow);
   border-color: rgba(201, 122, 58, 0.7);
+  box-shadow: var(--mat-groove-shadow), 0 0 12px rgba(255, 122, 40, 0.3);
   outline: none;
 }
 
 .chronicle__empty {
-  padding: 1.5rem 0.5rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 1.75rem 0.5rem;
   text-align: center;
   font-family: "Crimson Text", "Crimson Pro", serif;
   font-style: italic;
@@ -257,12 +333,18 @@ const entries = computed(() =>
 }
 
 .chronicle__empty p {
-  margin: 0 0 0.5rem;
+  margin: 0;
 }
 
 .chronicle__empty-link {
+  font-family: "Cinzel", serif;
+  font-size: 0.6875rem;
   font-style: normal;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
   color: var(--bronze-light);
+  text-decoration: none;
 }
 
 @keyframes chronicle-in {

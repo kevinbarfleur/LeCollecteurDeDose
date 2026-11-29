@@ -274,7 +274,7 @@
   },
   "ladder": {
     "title": "Classement des Exilés",
-    "subtitle": "Les collectionneurs les plus acharnés de Wraeclast.",
+    "subtitle": "Les noms gravés dans la pierre : les collectionneurs les plus acharnés de Wraeclast.",
     "loading": "Invocation des âmes errantes...",
     "retry": "Réessayer",
     "empty": "Aucun exilé n'a encore foulé ces terres.",
@@ -283,12 +283,12 @@
       "placeholder": "Traquer un exilé..."
     },
     "sort": {
-      "label": "Trier par...",
+      "label": "Trier le classement",
       "completion": "Complétion",
       "unique": "Cartes uniques",
       "total": "Total cartes",
       "foils": "Foils",
-      "t0": "Cartes T0"
+      "t0": "Mythiques"
     },
     "filters": {
       "label": "Filtres",
@@ -314,8 +314,20 @@
       "completion": "Complétion",
       "unique": "Uniques",
       "total": "Total",
-      "foils": "Foils"
-    }
+      "foils": "Foils",
+      "rank": "Rang",
+      "relics": "Reliques par rang"
+    },
+    "you": "Toi",
+    "myPlace": "Ta place au Panthéon",
+    "outOf": "sur {count} exilés",
+    "podium": "Les trois premiers",
+    "roll": "Registre des noms",
+    "errorTitle": "Les noms se sont effacés",
+    "errorText": "Le Panthéon n'a pas répondu. La pierre est capricieuse ; réessaie dans un instant.",
+    "waitingTitle": "Le Panthéon attend ses premiers noms",
+    "waitingText": "Aucun exilé n'a encore gravé son nom ici. Les boosters tombent pendant les lives : ta première relique fera de toi une légende… ou une statistique.",
+    "waitingCta": "Rejoindre le stream"
   },
   "about": {
     "title": "Le Collecteur",
@@ -335,6 +347,49 @@
       "twitch": "Les Doseurs",
       "youtube": "Les Doseurs",
       "youtubePoe": "Les Doseurs POE"
+    },
+    "codex": {
+      "kicker": "Le Codex du Collecteur",
+      "lead": "Bienvenue, exile. Ta mission : rassembler les objets uniques disséminés aux quatre coins de Wraeclast, une relique après l'autre, booster après booster.",
+      "glory": "La gloire n'attend que ceux qui complètent l'ensemble.",
+      "tiersTitle": "Les quatre rangs",
+      "tiers": {
+        "t0": "Reliques mythiques",
+        "t1": "Reliques légendaires",
+        "t2": "Reliques rares",
+        "t3": "Reliques courantes"
+      },
+      "relicCount": "{count} reliques au Registre",
+      "ritualTitle": "Le rituel",
+      "articles": {
+        "boosters": {
+          "title": "Les boosters de reliques",
+          "text": "Offre tes Vaal Orbs au temple de la Dose pour obtenir un booster. Chacun contient cinq reliques : une issue des rangs supérieurs (T2, T1 ou T0), garantie, et quatre autres tirées parmi tous les rangs. Laisse la chance te guider… ou te trahir."
+        },
+        "duplicates": {
+          "title": "Doublons : le fardeau des exilés",
+          "text": "Tu peux tirer plusieurs fois la même relique. La première fois, elle est marquée nouvelle et rejoint ta collection ; ensuite, c'est un doublon, preuve de ta persévérance… ou de la cruauté du hasard."
+        },
+        "completion": {
+          "title": "L'ascension du collectionneur",
+          "text": "La complétion s'atteint en trouvant au moins une fois chaque relique unique. Les doublons n'y comptent pas. Les trois premiers exilés à compléter la collection recevront une récompense à la hauteur de leur effort."
+        },
+        "foils": {
+          "title": "Les échos scintillants",
+          "text": "Certaines reliques apparaissent en version foil, éclatante et extrêmement rare. Elles ne comptent pas pour la complétion, mais tout exilé le sait : la brillance attire le regard… et l'envie."
+        },
+        "march": {
+          "title": "La marche vers la complétion",
+          "text": "Tu progresses au rythme de tes boosters, et tu peux utiliser tes Vaal Orbs toutes les 30 minutes sur le stream. Nul ne peut deviner quand une relique mythique se révélera à toi."
+        }
+      },
+      "quote": "An aspirant can be promising, but an Emperor must keep those promises.",
+      "farewell": "Bonne chance, exile. Que tes boosters regorgent de T0, que tes doublons soient peu nombreux,\net que tes reliques foil illuminent ton inventaire. Wraeclast n'attend que ta légende.",
+      "cave": {
+        "twitch": "Les lives où tombent les boosters",
+        "youtube": "Les meilleurs moments de la chaîne",
+        "youtubePoe": "Les vidéos Path of Exile"
+      }
     }
   },
   "cards": {
@@ -588,7 +643,11 @@
   },
   "footer": {
     "disclaimer": "Fansite non officiel — Non affilié à Grinding Gear Games",
-    "legal_link": "Mentions légales"
+    "legal_link": "Mentions légales",
+    "tagline": "Fansite Path of Exile · cartes à collectionner sur Twitch",
+    "linksLabel": "Liens du pied de page",
+    "twitch": "Les Doseurs sur Twitch",
+    "youtube": "Les Doseurs sur YouTube"
   },
   "gameOffline": {
     "title": "Les Ténèbres se Moquent de Toi",
@@ -615,7 +674,8 @@
     "loadingHistory": "Chargement de ton historique…",
     "noTriggerHistory": "Tu n'as pas encore été touché par le destin des Vaal.",
     "cardsChange": "Cartes : {before} → {after}",
-    "vaalsChange": "Vaal Orbs : {before} → {after}"
+    "vaalsChange": "Vaal Orbs : {before} → {after}",
+    "offline": "Hors ligne"
   },
   "legal": {
     "title": "Mentions Légales",

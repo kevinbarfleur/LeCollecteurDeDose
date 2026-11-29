@@ -2695,7 +2695,7 @@ const endDragOrb = async () => {
               <span class="altar-chronicle__live">{{ t("home.chronicle.live") }}</span>
             </div>
             <ClientOnly>
-              <HomeSacrificeChronicle :limit="4" />
+              <HomeSacrificeChronicle :limit="4" compact />
             </ClientOnly>
           </RunicBox>
         </div>

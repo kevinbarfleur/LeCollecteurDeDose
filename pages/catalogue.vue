@@ -399,7 +399,7 @@ const vaultHeadStuck = useStuck(vaultHead);
 
               <RegistrySeal
                 :segments="sealSegments"
-                :size="188"
+                :size="200"
                 :show-owned="loggedIn"
                 :caption="loggedIn ? t('catalogue.vault.sealOwned') : t('catalogue.vault.sealGuest')"
               />

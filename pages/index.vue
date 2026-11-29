@@ -134,7 +134,7 @@ const steps = computed(() => [
           :segments="registry.byTier"
           :show-owned="false"
           :caption="t('home.registry.caption')"
-          :size="176"
+          :size="184"
         />
         <div class="threshold-registry__text">
           <h2 class="threshold-registry__title">

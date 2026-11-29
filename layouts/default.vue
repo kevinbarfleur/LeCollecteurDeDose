@@ -205,13 +205,36 @@ const showGameOfflineMessage = computed(() => {
       <RunicWear seed="app-footer" :frame="false" :intensity="0.45" class="app-footer__wear" />
 
       <div class="app-footer__inner">
-        <div class="app-footer__stone">
-          <RunicOrnament variant="fleuron" seed="app-footer-fleuron" class="app-footer__fleuron" />
-          <p class="app-footer__motto">
-            <img src="/images/vaal-risitas.png" alt="" class="app-footer__orb" />
-            <span>{{ t("app.footer") }}</span>
-            <img src="/images/vaal-risitas.png" alt="" class="app-footer__orb app-footer__orb--flip" />
-          </p>
+        <div class="app-footer__grid">
+          <NuxtLink to="/" class="app-footer__brand">
+            <img src="/images/logo.png" alt="" class="app-footer__brand-logo" />
+            <span class="app-footer__brand-text">
+              <span class="app-footer__brand-name">Le Collecteur <em>{{ t("app.tagline") }}</em></span>
+              <span class="app-footer__brand-tag">{{ t("footer.tagline") }}</span>
+            </span>
+          </NuxtLink>
+
+          <!-- La devise, gravée à même la pierre du socle -->
+          <div class="app-footer__inscription">
+            <p class="app-footer__motto">
+              <span class="app-footer__motto-line" aria-hidden="true"></span>
+              <img src="/images/vaal-risitas.png" alt="" class="app-footer__orb" />
+              <span class="app-footer__motto-text">{{ t("app.footer") }}</span>
+              <img src="/images/vaal-risitas.png" alt="" class="app-footer__orb app-footer__orb--flip" />
+              <span class="app-footer__motto-line app-footer__motto-line--end" aria-hidden="true"></span>
+            </p>
+            <RunicOrnament variant="fleuron" seed="app-footer-fleuron" class="app-footer__fleuron" />
+          </div>
+
+          <nav class="app-footer__links" :aria-label="t('footer.linksLabel')">
+            <a href="https://www.twitch.tv/les_doseurs" target="_blank" rel="noopener noreferrer" class="app-footer__link">
+              {{ t("footer.twitch") }} <span aria-hidden="true">↗</span>
+            </a>
+            <a href="https://www.youtube.com/@LesDoseurs" target="_blank" rel="noopener noreferrer" class="app-footer__link">
+              {{ t("footer.youtube") }} <span aria-hidden="true">↗</span>
+            </a>
+            <NuxtLink to="/about" class="app-footer__link">{{ t("nav.about") }}</NuxtLink>
+          </nav>
         </div>
 
         <div class="footer-disclaimer">
@@ -693,28 +716,84 @@ const showGameOfflineMessage = computed(() => {
   padding: 1.75rem 1rem 1.5rem;
 }
 
-/* Pierre de fondation : la devise gravée et dorée à la feuille */
-.app-footer__stone {
-  position: relative;
+.app-footer__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  justify-items: center;
+  gap: 1.5rem;
+  width: 100%;
+  max-width: 1480px;
+}
+
+@media (min-width: 1024px) {
+  .app-footer__grid {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: 2rem;
+  }
+
+  .app-footer__brand {
+    justify-self: start;
+  }
+
+  .app-footer__links {
+    justify-self: end;
+  }
+}
+
+.app-footer__brand {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  text-decoration: none;
+}
+
+.app-footer__brand-logo {
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+  opacity: 0.85;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.8)) grayscale(0.25);
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+
+.app-footer__brand:hover .app-footer__brand-logo {
+  opacity: 1;
+  transform: rotate(-6deg);
+}
+
+.app-footer__brand-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.app-footer__brand-name {
+  font-family: "Cinzel", serif;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--text-body);
+}
+
+.app-footer__brand-name em {
+  font-family: "Crimson Text", "Crimson Pro", serif;
+  font-weight: 400;
+  color: var(--bronze-light);
+}
+
+.app-footer__brand-tag {
+  font-family: "Crimson Text", "Crimson Pro", serif;
+  font-size: 0.875rem;
+  font-style: italic;
+  color: var(--text-mute);
+}
+
+/* Inscription : lettres creusées et dorées, sans cadre ni relief de bouton */
+.app-footer__inscription {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.35rem;
-  padding: 0.6rem 2.25rem 0.9rem;
-  border: 1px solid #050404;
-  border-radius: 2px;
-  background: linear-gradient(180deg, #1c1915, #12100e);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 236, 212, 0.08),
-    inset 0 -2px 4px rgba(0, 0, 0, 0.6),
-    inset 0 0 0 3px rgba(0, 0, 0, 0.35),
-    inset 0 0 0 4px rgba(184, 124, 70, 0.18),
-    0 6px 14px rgba(0, 0, 0, 0.6);
-}
-
-.app-footer__fleuron {
-  --orn-width: 180px;
-  opacity: var(--orn-opacity);
+  gap: 0.4rem;
 }
 
 .app-footer__motto {
@@ -722,46 +801,89 @@ const showGameOfflineMessage = computed(() => {
   align-items: center;
   gap: 0.75rem;
   margin: 0;
+}
+
+.app-footer__motto-line {
+  width: clamp(24px, 6vw, 90px);
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(184, 124, 70, 0.6));
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.9);
+}
+
+.app-footer__motto-line--end {
+  background: linear-gradient(270deg, transparent, rgba(184, 124, 70, 0.6));
+}
+
+.app-footer__motto-text {
   font-family: "Cinzel", serif;
-  font-size: 0.8125rem;
+  font-size: 1rem;
   font-weight: 700;
-  letter-spacing: 0.22em;
+  letter-spacing: 0.24em;
   text-transform: uppercase;
-  color: #b9854e;
-  text-shadow: 0 -1px 0 rgba(0, 0, 0, 0.95), 0 1px 0 rgba(255, 236, 212, 0.1);
+  white-space: nowrap;
+  color: #a8763f;
+  /* gravure : ombre dans le creux en haut, lumière sur la lèvre basse */
+  text-shadow: 0 -1px 0 rgba(0, 0, 0, 0.95), 0 1px 0 rgba(255, 236, 212, 0.12);
 }
 
 .app-footer__orb {
   width: 22px;
   height: 22px;
   object-fit: contain;
-  opacity: 0.75;
+  opacity: 0.7;
   filter: drop-shadow(0 0 4px rgba(210, 74, 54, 0.4));
-  transition: transform 0.4s ease, opacity 0.3s ease;
 }
 
 .app-footer__orb--flip {
   transform: scaleX(-1);
 }
 
-.app-footer__stone:hover .app-footer__orb {
-  opacity: 1;
-  transform: rotate(-14deg);
+.app-footer__fleuron {
+  --orn-width: 200px;
+  opacity: var(--orn-opacity);
 }
 
-.app-footer__stone:hover .app-footer__orb--flip {
-  transform: scaleX(-1) rotate(-14deg);
+.app-footer__links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem 1.25rem;
+}
+
+.app-footer__link {
+  font-family: "Cinzel", serif;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-mute);
+  text-decoration: none;
+  transition: color 0.2s ease;
+}
+
+.app-footer__link span {
+  color: var(--bronze-light);
+}
+
+.app-footer__link:hover,
+.app-footer__link:focus-visible {
+  color: var(--bronze-glow);
+  outline: none;
 }
 
 @media (max-width: 639px) {
-  .app-footer__stone {
-    padding: 0.5rem 1rem 0.75rem;
-  }
-
   .app-footer__motto {
     gap: 0.5rem;
-    font-size: 0.6875rem;
+  }
+
+  .app-footer__motto-text {
+    font-size: 0.75rem;
     letter-spacing: 0.14em;
+  }
+
+  .app-footer__orb {
+    width: 18px;
+    height: 18px;
   }
 }
 

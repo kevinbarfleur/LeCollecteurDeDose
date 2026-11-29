@@ -341,6 +341,10 @@ const tierProgress = computed(() =>
   })
 );
 
+const sealSegments = computed(() =>
+  tierProgress.value.map((row) => ({ key: row.key, total: row.total, owned: row.owned }))
+);
+
 const completion = computed(() => {
   const total = catalogueCards.value.length;
   const owned = groupedCards.value.length;
@@ -509,11 +513,13 @@ function openMissing() {
               </dl>
 
               <section v-if="completion.total" class="vault-sheet__section">
-                <div class="vault-sheet__row">
-                  <h2 class="vault-kicker">{{ t("collection.vault.completion") }}</h2>
-                  <span class="vault-sheet__meta">{{ completion.owned }} / {{ completion.total }}</span>
-                </div>
-                <RunicProgressBar :value="completion.percent" size="sm" />
+                <h2 class="vault-kicker">{{ t("collection.vault.completion") }}</h2>
+                <RegistrySeal
+                  :segments="sealSegments"
+                  :caption="t('catalogue.vault.sealOwned')"
+                  :size="190"
+                  class="vault-sheet__seal"
+                />
               </section>
 
               <section class="vault-sheet__section">
