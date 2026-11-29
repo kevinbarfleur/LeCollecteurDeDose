@@ -60,6 +60,8 @@ Le bot lit la file Twitch via HTTPS sortant toutes les quinze secondes et dès s
 
 ## Événements du chat
 
+La [spécification de sélection pour PoE 2](EVENEMENTS_CHAT.md) définit la protection de quatre heures, l’ordre de passage des joueurs et la priorité donnée à la parole.
+
 Le bot local de la saison PoE 2 traite les boosters. Le planificateur, les effets et les commandes administrateur des événements se trouvent dans l’ancien bot Supabase. Son planificateur choisit une cible à intervalles aléatoires parmi les participants suivis. Pour les événements de groupe, la requête historique sélectionne les joueurs qui possèdent des cartes, même si leur dernier message est ancien.
 
 Lors d’un essai local du moteur historique avec deux joueurs fictifs, les dix effets individuels ont produit l’effet attendu sur les cartes, les orbes ou le bonus d’autel. Sur quinze scénarios de groupe, treize ont exécuté toutes leurs actions. Le don de carte de `league_start` et de `flashback_event` échoue avec les migrations du dépôt. Deux fonctions SQL portent le nom `give_random_card_to_user` et l’appel de groupe omet le paramètre qui les distingue.
