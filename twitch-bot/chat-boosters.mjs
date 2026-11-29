@@ -1,0 +1,15 @@
+export async function claimDailyChatBoosters(db, names, tags, message) {
+  if (message.trim().toLowerCase() !== '!booster' || !tags.id || !tags['user-id'] || !tags.username) return
+
+  const { rows } = await db.query('SELECT * FROM collector.open_packs($1,$2,$3,10)',
+    [tags.id, tags['user-id'], tags.username])
+  const prefix = '@' + tags.username + ' 📦 '
+  if (!rows.length) return prefix + 'Tu as déjà récupéré tes 10 boosters. Prochain lot à minuit (heure de Paris).'
+  if (rows.length === 5) {
+    const cards = rows.map(row => (names.get(row.uid) ?? row.uid) + (row.foil ? ' ✨' : ''))
+    return prefix + '1 booster ouvert : ' + cards.join(', ')
+  }
+  const shiny = rows.filter(row => row.foil).length
+  const bonus = shiny ? `, dont ${shiny} brillante${shiny > 1 ? 's' : ''}` : ''
+  return prefix + `${rows.length / 5} boosters ouverts, ${rows.length} cartes ajoutées${bonus} !`
+}

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import pg from 'pg'
 import { processDailyPurchases } from '../../twitch-bot/daily-reward.mjs'
+import { claimDailyChatBoosters } from '../../twitch-bot/chat-boosters.mjs'
 
 if (!process.env.DATABASE_URL_UNPOOLED) throw Error('Set the development database URL')
 const connection = { connectionString: process.env.DATABASE_URL_UNPOOLED }
@@ -14,6 +15,21 @@ try {
   await db.query('BEGIN')
   await rival.query('BEGIN')
   await db.query("UPDATE collector.season SET active_set='poe2'")
+  for (const used of [0,1,9]) {
+    const player = probe + '-chat-' + used
+    const tags = { id: player + '-claim', 'user-id': player, username: 'test' }
+    if (used) await db.query('SELECT * FROM collector.open_packs($1,$2,$3,$4)', [player+'-prior',player,'test',used])
+    const names = new Map()
+    for (const ignored of ['!booster 1','!booster all','!boosters','bonjour']) {
+      assert.equal(await claimDailyChatBoosters(db,names,tags,ignored),undefined)
+    }
+    const first = await claimDailyChatBoosters(db,names,tags,'!booster')
+    assert.ok(first.includes((10-used) + (used === 9 ? ' booster ouvert' : ' boosters ouverts')))
+    assert.equal(await claimDailyChatBoosters(db,names,tags,'!booster'),first)
+    assert.match(await claimDailyChatBoosters(db,names,{...tags,id:player+'-again'},'!booster'),/minuit/)
+    const stored = await db.query('SELECT sum(quantity)::int AS n FROM collector.inventory WHERE player_id=$1',[player])
+    assert.equal(stored.rows[0].n,50)
+  }
   const initial = await open('-first', 2)
   assert.equal(initial.rowCount, 10)
   assert.deepEqual((await open('-first', 2)).rows, initial.rows)
