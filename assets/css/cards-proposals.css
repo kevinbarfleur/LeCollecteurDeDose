@@ -996,8 +996,7 @@
     url("/textures/drift-a.webp"),
     url("/textures/drift-b.webp"),
     url("/textures/survivors.webp");
-  animation: synth-drift 64s linear infinite, synth-cycle 11s linear infinite;
-  animation-delay: var(--card-phase, 0s), var(--card-phase, 0s);
+
 }
 
 /* une nébuleuse plus dense, où passent les deux couleurs de la synthèse */
@@ -1116,37 +1115,226 @@
   }
 }
 
-/* le cycle : la carte se désagrège 8,6 s, se désynchronise 0,7 s (les trous
-   clignotent par à-coups), se referme d'un coup puis recommence */
-@keyframes synth-cycle {
-  0% { --decay: 0.2; --flare: 0; }
-  78% { --decay: 1; --flare: 0; }
-  80% { --decay: 1; --flare: 1; animation-timing-function: steps(1, end); }
-  81% { --decay: 0.45; animation-timing-function: steps(1, end); }
-  82% { --decay: 1; animation-timing-function: steps(1, end); }
-  83.5% { --decay: 0.3; animation-timing-function: steps(1, end); }
-  84.5% { --decay: 1; animation-timing-function: steps(1, end); }
-  86% { --decay: 0; --flare: 0.7; }
-  90% { --flare: 0; }
-  100% { --decay: 0.2; --flare: 0; }
+/* Le cycle (10 à 14 s selon la carte) : la carte se désagrège, et plus
+   elle se défait, plus elle glitche, et plus fort : d'abord un simple éclat de
+   couleurs, puis des accrocs de plus en plus francs (tranches, blocs qui
+   sautent, bandes qui glissent), les trous clignotant avec eux ; au point de
+   rupture, une longue désynchronisation, puis la carte se referme d'un coup.
+   Deux partitions (a, b) et des durées différentes : deux cartes ne glitchent
+   jamais de la même façon au même moment. */
+:root:not([data-synth="avant"]) :is([data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-plein .game-card).game-card--synthesised {
+  /* en propriétés détaillées : un raccourci contenant var() se sérialise mal */
+  animation-name: synth-drift, synth-decay-a, synth-flare-a;
+  animation-duration: 64s, var(--glitch-cycle, 12s), var(--glitch-cycle, 12s);
+  animation-timing-function: linear, linear, steps(1, end);
+  animation-iteration-count: infinite;
+  animation-delay: var(--card-phase, 0s), var(--card-phase, 0s), var(--card-phase, 0s);
+}
+
+:root:not([data-synth="avant"]) :is([data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-plein .game-card).game-card--synthesised[data-glitch="b"] {
+  animation-name: synth-drift, synth-decay-b, synth-flare-b;
 }
 
 /* la déchirure se pose sur le conteneur : elle emporte la carte telle qu'elle
    est à cet instant, avec ses trous et son bord qui se défait */
 :root:not([data-synth="avant"]) :is([data-cartes="plein"] .card-tilt-container:not(.atelier__section .card-tilt-container), .cartes-plein .card-tilt-container):has(> .game-card--synthesised) {
-  animation: synth-tear 11s steps(1, end) infinite;
+  animation-name: synth-tear-a;
+  animation-duration: var(--glitch-cycle, 12s);
+  animation-timing-function: steps(1, end);
+  animation-iteration-count: infinite;
   animation-delay: var(--card-phase, 0s);
 }
 
-@keyframes synth-tear {
+:root:not([data-synth="avant"]) :is([data-cartes="plein"] .card-tilt-container:not(.atelier__section .card-tilt-container), .cartes-plein .card-tilt-container):has(> .game-card--synthesised)[data-glitch="b"] {
+  animation-name: synth-tear-b;
+}
+
+@keyframes synth-decay-a {
+  0% { --decay: 0.15; }
+  30.95% { --decay: 0.492; animation-timing-function: steps(1, end); }
+  31% { --decay: 0.295; animation-timing-function: steps(1, end); }
+  31.6% { --decay: 0.499; }
+  45.95% { --decay: 0.658; animation-timing-function: steps(1, end); }
+  46% { --decay: 0.329; animation-timing-function: steps(1, end); }
+  46.7% { --decay: 0.666; }
+  60.95% { --decay: 0.823; animation-timing-function: steps(1, end); }
+  61% { --decay: 0.371; animation-timing-function: steps(1, end); }
+  61.6% { --decay: 0.83; }
+  62.45% { --decay: 0.84; animation-timing-function: steps(1, end); }
+  62.5% { --decay: 0.42; animation-timing-function: steps(1, end); }
+  63.1% { --decay: 0.847; }
+  77% { --decay: 1.0; }
+  78.95% { --decay: 1.0; animation-timing-function: steps(1, end); }
+  79% { --decay: 0.4; animation-timing-function: steps(1, end); }
+  79.7% { --decay: 1.0; }
+  81.25% { --decay: 1.0; animation-timing-function: steps(1, end); }
+  81.3% { --decay: 0.3; animation-timing-function: steps(1, end); }
+  82% { --decay: 1.0; }
+  83.15% { --decay: 1.0; animation-timing-function: steps(1, end); }
+  83.2% { --decay: 0.35; animation-timing-function: steps(1, end); }
+  83.8% { --decay: 1.0; }
+  84.95% { --decay: 1.0; animation-timing-function: steps(1, end); }
+  85% { --decay: 0.5; animation-timing-function: steps(1, end); }
+  85.5% { --decay: 1.0; animation-timing-function: steps(1, end); }
+  86% { --decay: 0.0; }
+  100% { --decay: 0.15; }
+}
+
+@keyframes synth-flare-a {
+  0% { --flare: 0; }
+  17% { --flare: 0.3; }
+  17.6% { --flare: 0; }
+  31% { --flare: 0.35; }
+  31.6% { --flare: 0; }
+  32% { --flare: 0.35; }
+  32.5% { --flare: 0; }
+  46% { --flare: 0.5; }
+  46.7% { --flare: 0.5; }
+  47.3% { --flare: 0; }
+  61% { --flare: 0.6; }
+  61.6% { --flare: 0; }
+  62% { --flare: 0.6; }
+  62.5% { --flare: 0.6; }
+  63.1% { --flare: 0; }
+  79% { --flare: 1; }
+  79.7% { --flare: 0; }
+  80.2% { --flare: 1; }
+  81.3% { --flare: 1; }
+  82% { --flare: 0.9; }
+  82.6% { --flare: 0; }
+  83.2% { --flare: 1; }
+  83.8% { --flare: 1; }
+  84.4% { --flare: 0; }
+  85% { --flare: 0.8; }
+  85.5% { --flare: 0; }
+  86% { --flare: 0.5; }
+  89% { --flare: 0; }
+  100% { --flare: 0; }
+}
+
+@keyframes synth-tear-a {
   0% { filter: none; }
-  80% { filter: url("#lc-tear-1"); }
-  81% { filter: none; }
-  82% { filter: url("#lc-tear-2"); }
-  83.5% { filter: url("#lc-tear-3"); }
-  84.5% { filter: url("#lc-tear-2"); }
-  85.2% { filter: url("#lc-tear-1"); }
-  86% { filter: none; }
+  17% { filter: url("#lc-tear-5"); }
+  17.6% { filter: none; }
+  31% { filter: url("#lc-tear-3"); }
+  31.6% { filter: none; }
+  32% { filter: url("#lc-tear-5"); }
+  32.5% { filter: none; }
+  46% { filter: url("#lc-tear-4"); }
+  46.7% { filter: url("#lc-tear-1"); }
+  47.3% { filter: none; }
+  61% { filter: url("#lc-tear-1"); }
+  61.6% { filter: none; }
+  62% { filter: url("#lc-tear-5"); }
+  62.5% { filter: url("#lc-tear-4"); }
+  63.1% { filter: none; }
+  79% { filter: url("#lc-tear-6"); }
+  79.7% { filter: none; }
+  80.2% { filter: url("#lc-tear-2"); }
+  81.3% { filter: url("#lc-tear-4"); }
+  82% { filter: url("#lc-tear-3"); }
+  82.6% { filter: none; }
+  83.2% { filter: url("#lc-tear-2"); }
+  83.8% { filter: url("#lc-tear-1"); }
+  84.4% { filter: none; }
+  85% { filter: url("#lc-tear-5"); }
+  85.5% { filter: none; }
+  100% { filter: none; }
+}
+
+@keyframes synth-decay-b {
+  0% { --decay: 0.15; }
+  23.95% { --decay: 0.441; animation-timing-function: steps(1, end); }
+  24% { --decay: 0.265; animation-timing-function: steps(1, end); }
+  24.7% { --decay: 0.45; }
+  37.95% { --decay: 0.611; animation-timing-function: steps(1, end); }
+  38% { --decay: 0.306; animation-timing-function: steps(1, end); }
+  38.6% { --decay: 0.619; }
+  48.95% { --decay: 0.745; animation-timing-function: steps(1, end); }
+  49% { --decay: 0.372; animation-timing-function: steps(1, end); }
+  49.5% { --decay: 0.751; }
+  59.85% { --decay: 0.877; animation-timing-function: steps(1, end); }
+  59.9% { --decay: 0.351; animation-timing-function: steps(1, end); }
+  60.6% { --decay: 0.886; }
+  70% { --decay: 1.0; }
+  71.95% { --decay: 1.0; animation-timing-function: steps(1, end); }
+  72% { --decay: 0.4; animation-timing-function: steps(1, end); }
+  72.8% { --decay: 1.0; }
+  73.95% { --decay: 1.0; animation-timing-function: steps(1, end); }
+  74% { --decay: 0.3; animation-timing-function: steps(1, end); }
+  74.6% { --decay: 1.0; }
+  75.95% { --decay: 1.0; animation-timing-function: steps(1, end); }
+  76% { --decay: 0.35; animation-timing-function: steps(1, end); }
+  76.6% { --decay: 1.0; }
+  77.35% { --decay: 1.0; animation-timing-function: steps(1, end); }
+  77.4% { --decay: 0.5; animation-timing-function: steps(1, end); }
+  78.2% { --decay: 1.0; }
+  78.6% { --decay: 1.0; animation-timing-function: steps(1, end); }
+  79% { --decay: 0.0; }
+  100% { --decay: 0.15; }
+}
+
+@keyframes synth-flare-b {
+  0% { --flare: 0; }
+  11% { --flare: 0.3; }
+  11.5% { --flare: 0; }
+  24% { --flare: 0.35; }
+  24.7% { --flare: 0; }
+  37% { --flare: 0.45; }
+  37.5% { --flare: 0; }
+  38% { --flare: 0.45; }
+  38.6% { --flare: 0; }
+  49% { --flare: 0.55; }
+  49.5% { --flare: 0.6; }
+  50.2% { --flare: 0; }
+  59% { --flare: 0.5; }
+  59.5% { --flare: 0; }
+  59.9% { --flare: 0.6; }
+  60.6% { --flare: 0; }
+  72% { --flare: 1; }
+  72.8% { --flare: 1; }
+  73.4% { --flare: 0; }
+  74% { --flare: 0.9; }
+  74.6% { --flare: 0; }
+  75.2% { --flare: 1; }
+  76% { --flare: 1; }
+  76.6% { --flare: 0; }
+  77.4% { --flare: 1; }
+  78.2% { --flare: 0.8; }
+  78.6% { --flare: 0; }
+  79% { --flare: 0.5; }
+  82% { --flare: 0; }
+  100% { --flare: 0; }
+}
+
+@keyframes synth-tear-b {
+  0% { filter: none; }
+  11% { filter: url("#lc-tear-3"); }
+  11.5% { filter: none; }
+  24% { filter: url("#lc-tear-5"); }
+  24.7% { filter: none; }
+  37% { filter: url("#lc-tear-1"); }
+  37.5% { filter: none; }
+  38% { filter: url("#lc-tear-4"); }
+  38.6% { filter: none; }
+  49% { filter: url("#lc-tear-4"); }
+  49.5% { filter: url("#lc-tear-2"); }
+  50.2% { filter: none; }
+  59% { filter: url("#lc-tear-5"); }
+  59.5% { filter: none; }
+  59.9% { filter: url("#lc-tear-1"); }
+  60.6% { filter: none; }
+  72% { filter: url("#lc-tear-2"); }
+  72.8% { filter: url("#lc-tear-6"); }
+  73.4% { filter: none; }
+  74% { filter: url("#lc-tear-3"); }
+  74.6% { filter: none; }
+  75.2% { filter: url("#lc-tear-4"); }
+  76% { filter: url("#lc-tear-2"); }
+  76.6% { filter: none; }
+  77.4% { filter: url("#lc-tear-1"); }
+  78.2% { filter: url("#lc-tear-5"); }
+  78.6% { filter: none; }
   100% { filter: none; }
 }
 

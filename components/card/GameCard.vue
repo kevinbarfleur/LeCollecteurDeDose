@@ -797,13 +797,19 @@ const showPlaceholder = computed(
 
 const isFloating = computed(() => animationState.value !== "idle");
 
+// empreinte stable de la carte : déphasage, durée et partition de ses glitchs
+const cardHash = computed(() => props.card.id.split("").reduce((acc, ch) => acc + ch.charCodeAt(0), 0));
+const glitchVariant = computed(() => ((cardHash.value % 5) % 2 === 0 ? "a" : "b"));
+
 const tierStyles = computed(() => ({
   "--tier-color": tierConfig.value?.color ?? "#2a2a2d",
   "--tier-glow": tierConfig.value?.glowColor ?? "#3a3a3d",
   // L'illustration elle-même, pour les propositions qui en tirent leur fond
   "--card-art": props.card.gameData?.img ? `url("${props.card.gameData.img}")` : "none",
   // décalage propre à chaque carte, pour que les nébuleuses ne bougent pas en chœur
-  "--card-phase": `${-(props.card.id.split("").reduce((acc, ch) => acc + ch.charCodeAt(0), 0) % 160) / 10}s`,
+  "--card-phase": `${-(cardHash.value % 160) / 10}s`,
+  // synthétisées : chaque carte a son propre rythme de désagrégation (10 à 14 s)
+  "--glitch-cycle": `${10 + (cardHash.value % 5)}s`,
 }));
 
 // Card classes including foil/synthesised state
@@ -863,6 +869,7 @@ defineExpose({
           ]"
           :style="{ ...tierStyles, ...floatingFoilStyles, ...glitchStyles }"
           :data-foil-effect="isFoil ? selectedFoilEffect : undefined"
+          :data-glitch="isSynthesised ? glitchVariant : undefined"
           @mousemove="onFloatingMouseMove"
           @mouseenter="onFloatingMouseEnter"
           @mouseleave="onFloatingMouseLeave"
@@ -1139,7 +1146,12 @@ defineExpose({
 
 
     <!-- Front card (owned) - Custom tilt like detail view -->
-    <div v-if="isOwned && !isFloating" class="card-tilt-container" :style="{ '--card-phase': tierStyles['--card-phase'] }">
+    <div
+      v-if="isOwned && !isFloating"
+      class="card-tilt-container"
+      :style="{ '--card-phase': tierStyles['--card-phase'], '--glitch-cycle': tierStyles['--glitch-cycle'] }"
+      :data-glitch="isSynthesised ? glitchVariant : undefined"
+    >
       <article
         ref="cardRef"
         role="button"
@@ -1149,6 +1161,7 @@ defineExpose({
         :class="cardClasses"
         :style="{ ...tierStyles, ...foilStyles, ...glitchStyles }"
         :data-foil-effect="isFoil ? selectedFoilEffect : undefined"
+        :data-glitch="isSynthesised ? glitchVariant : undefined"
         @mouseenter="onMouseEnter"
         @mouseleave="onMouseLeave"
         @mousemove="onMouseMove"
