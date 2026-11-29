@@ -3,6 +3,11 @@ export default defineNuxtConfig({
     '/catalog/art/**': { headers: { 'cache-control': 'public, max-age=31536000, immutable' } },
   },
   compatibilityDate: '2025-05-15',
+  vite: {
+    server: { hmr: { host: '127.0.0.1' } },
+    // Nuxt disables HMR for SSR; Vite 7 otherwise still opens its own WebSocket listener.
+    $server: { server: { ws: false } },
+  },
   devtools: { enabled: true },
   
   modules: [

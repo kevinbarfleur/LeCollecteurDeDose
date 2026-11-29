@@ -40,6 +40,8 @@ npm run dev:sets
 node --env-file=.env.neon.local tools/catalog/test-boosters.mjs
 ```
 
+Pour servir sur le PC une version déjà compilée, utiliser `npm run preview:sets` et ouvrir `http://127.0.0.1:43189/catalogue`. Les commandes locales de développement et de prévisualisation utilisent la boucle locale IPv4. Pour un démarrage direct de Nitro avec `.env.neon.local`, renseigner aussi `NITRO_HOST=127.0.0.1` dans ce fichier. Le bot ouvre lui-même une connexion chiffrée vers Twitch sur le port distant 443. Il peut fonctionner même quand le catalogue local est arrêté.
+
 Ouvrir `/catalogue`, puis utiliser les liens de set, ou directement `/catalogue?set=poe1` et `/catalogue?set=poe2`. L’environnement de développement présente les illustrations en clair tant que Twitch OAuth n’y est pas configuré. Avec Twitch configuré, l’API retrouve les cartes possédées par l’identifiant Twitch de la session. Les accès aux anciennes mutations Supabase sont désactivés dans cet environnement.
 
 Pour faire tourner le bot de boosters sur le PC, placer les identifiants actuels dans `.env` ou dans les variables du processus (`TWITCH_BOT_USERNAME`, `TWITCH_BOT_OAUTH_TOKEN`, `TWITCH_CHANNEL_NAME`), puis lancer `npm run bot:sets`. Faire tourner un seul bot de récompense pour la chaîne. Le mode saison traite `!booster`, `!booster N` et `!booster all`. Le bot et le poste doivent rester allumés pour traiter le chat.
