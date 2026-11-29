@@ -25,8 +25,8 @@
 
   .vault__sidebar {
     position: sticky;
-    top: var(--vault-sticky-top, 80px);
-    max-height: calc(100vh - var(--vault-sticky-top, 80px) - 16px);
+    top: var(--vault-sticky-top, 110px);
+    max-height: calc(100vh - var(--vault-sticky-top, 110px) - 16px);
     overflow-y: auto;
     scrollbar-width: none;
   }
@@ -39,7 +39,7 @@
   .vault__head {
     isolation: isolate;
     position: sticky;
-    top: var(--vault-sticky-top, 80px);
+    top: var(--vault-sticky-top, 110px);
     z-index: 40;
   }
 }

@@ -3619,7 +3619,7 @@ const endDragOrb = async () => {
 
   .altar-offering {
     position: sticky;
-    top: 84px;
+    top: 114px;
   }
 
   .altar-offering .selector-controls {
@@ -3650,7 +3650,7 @@ const endDragOrb = async () => {
   /* l'autel reste en vue pendant qu'on parcourt la chronique */
   .altar-workbench > .altar-area {
     position: sticky;
-    top: 96px;
+    top: 122px;
     align-self: start;
   }
 }

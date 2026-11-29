@@ -14,9 +14,6 @@ const navItems = computed(() => [
   { path: "/about", label: t("nav.about"), icon: "info" },
 ]);
 
-// Le blason central partage la navigation en deux ailes
-const navStart = computed(() => navItems.value.slice(0, 2));
-const navEnd = computed(() => navItems.value.slice(2));
 const isActive = (path: string) => route.path === path || route.path.startsWith(`${path}/`);
 
 const playerOrbs = usePlayerOrbs();
@@ -24,7 +21,7 @@ watch(loggedIn, (value) => {
   if (!value) playerOrbs.value = null;
 });
 
-// Le blason se rétracte dans la barre dès qu'on descend dans la page
+// La clef pendante remonte dans la corniche dès qu'on descend dans la page
 const scrolled = ref(false);
 function onScroll() {
   scrolled.value = window.scrollY > 24;
@@ -67,99 +64,87 @@ const showGameOfflineMessage = computed(() => {
 
 <template>
   <div id="app-wrapper" class="min-h-screen flex flex-col forged-metal">
-    <!-- Atmosphère : lueur de braise en haut, vignette et grain -->
-    <div class="app-atmosphere" aria-hidden="true"></div>
+    <!-- Atmosphère de la page (assets/css/atmosphere.css) -->
+    <div class="app-atmosphere" aria-hidden="true">
+      <span class="app-atmosphere__walls"></span>
+    </div>
 
+    <!-- Le faîte de la chapelle : une corniche corrompue par le Vaal -->
     <header class="app-header" :class="{ 'app-header--scrolled': scrolled }">
+      <RunicWear seed="app-header" :frame="false" :intensity="0.5" class="app-header__wear" />
+
       <nav class="app-header__bar" :aria-label="t('nav.label')">
-        <div class="app-header__wing app-header__wing--start">
-          <NuxtLink to="/" class="app-header__brand">
+        <NuxtLink to="/" class="app-header__brand" :aria-label="t('nav.home')">
+          <img src="/images/logo.png" alt="" class="app-header__brand-logo" />
+          <span class="app-header__brand-text">
             <span class="app-header__brand-name">Le Collecteur</span>
             <span class="app-header__brand-tag">{{ t("app.tagline") }}</span>
-          </NuxtLink>
-
-          <div class="app-header__nav-groove app-header__nav-groove--start">
-            <NuxtLink
-              v-for="item in navStart"
-              :key="item.path"
-              :to="item.path"
-              class="app-header__nav-item"
-              :class="{ 'app-header__nav-item--active': isActive(item.path) }"
-              :aria-current="isActive(item.path) ? 'page' : undefined"
-            >
-              <span class="app-header__nav-rune" aria-hidden="true">◆</span>
-              <span class="app-header__nav-label">{{ item.label }}</span>
-              <span class="app-header__nav-rune" aria-hidden="true">◆</span>
-            </NuxtLink>
-          </div>
-        </div>
-
-        <!-- Blason : retour au Seuil -->
-        <NuxtLink to="/" class="app-crest" :aria-label="t('nav.home')">
-          <span class="app-crest__medal">
-            <img src="/images/logo.png" alt="" class="app-crest__logo" />
           </span>
         </NuxtLink>
 
-        <div class="app-header__wing app-header__wing--end">
-          <div class="app-header__nav-groove app-header__nav-groove--end">
-            <NuxtLink
-              v-for="item in navEnd"
-              :key="item.path"
-              :to="item.path"
-              class="app-header__nav-item"
-              :class="{ 'app-header__nav-item--active': isActive(item.path) }"
-              :aria-current="isActive(item.path) ? 'page' : undefined"
-            >
-              <span class="app-header__nav-rune" aria-hidden="true">◆</span>
-              <span class="app-header__nav-label">{{ item.label }}</span>
-              <span class="app-header__nav-rune" aria-hidden="true">◆</span>
-            </NuxtLink>
-          </div>
+        <div class="app-header__nav-groove">
+          <NuxtLink
+            v-for="item in navItems"
+            :key="item.path"
+            :to="item.path"
+            class="app-header__nav-item"
+            :class="{ 'app-header__nav-item--active': isActive(item.path) }"
+            :aria-current="isActive(item.path) ? 'page' : undefined"
+          >
+            <span class="app-header__nav-rune" aria-hidden="true">◆</span>
+            <span class="app-header__nav-label">{{ item.label }}</span>
+            <span class="app-header__nav-rune" aria-hidden="true">◆</span>
+          </NuxtLink>
+        </div>
 
-          <div class="app-header__account">
-            <ClientOnly>
-              <NuxtLink
-                v-if="loggedIn && playerOrbs !== null"
-                to="/altar"
-                class="app-orbs"
-                :title="t('nav.orbs', { count: playerOrbs })"
-              >
-                <img src="/images/vaal-risitas.png" alt="" class="app-orbs__icon" />
-                <span class="app-orbs__count">{{ playerOrbs }}</span>
-                <span class="sr-only">{{ t("nav.orbs", { count: playerOrbs }) }}</span>
-              </NuxtLink>
-            </ClientOnly>
-            <TwitchLoginBtn />
-            <!-- Admin link - only visible for admin users -->
+        <div class="app-header__account">
+          <ClientOnly>
             <NuxtLink
-              v-if="canSeeAdminLink"
-              to="/admin"
-              class="admin-link"
-              :title="t('admin.title')"
+              v-if="loggedIn && playerOrbs !== null"
+              to="/altar"
+              class="app-orbs"
+              :title="t('nav.orbs', { count: playerOrbs })"
             >
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                class="w-5 h-5"
-              >
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.325.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 011.37.49l1.296 2.247a1.125 1.125 0 01-.26 1.431l-1.003.827c-.293.241-.438.613-.43.992a7.723 7.723 0 010 .255c-.008.378.137.75.43.991l1.004.827c.424.35.534.955.26 1.43l-1.298 2.247a1.125 1.125 0 01-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.47 6.47 0 01-.22.128c-.331.183-.581.495-.644.869l-.213 1.281c-.09.543-.56.94-1.11.94h-2.594c-.55 0-1.019-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 01-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 01-1.369-.49l-1.297-2.247a1.125 1.125 0 01.26-1.431l1.004-.827c.292-.24.437-.613.43-.991a6.932 6.932 0 010-.255c.007-.38-.138-.751-.43-.992l-1.004-.827a1.125 1.125 0 01-.26-1.43l1.297-2.247a1.125 1.125 0 011.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.086.22-.128.332-.183.582-.495.644-.869l.214-1.28z"
-                />
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
-                />
-              </svg>
+              <img src="/images/vaal-risitas.png" alt="" class="app-orbs__icon" />
+              <span class="app-orbs__count">{{ playerOrbs }}</span>
+              <span class="sr-only">{{ t("nav.orbs", { count: playerOrbs }) }}</span>
             </NuxtLink>
-          </div>
+          </ClientOnly>
+          <TwitchLoginBtn />
+          <!-- Admin link - only visible for admin users -->
+          <NuxtLink
+            v-if="canSeeAdminLink"
+            to="/admin"
+            class="admin-link"
+            :title="t('admin.title')"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              class="w-5 h-5"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.325.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 011.37.49l1.296 2.247a1.125 1.125 0 01-.26 1.431l-1.003.827c-.293.241-.438.613-.43.992a7.723 7.723 0 010 .255c-.008.378.137.75.43.991l1.004.827c.424.35.534.955.26 1.43l-1.298 2.247a1.125 1.125 0 01-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.47 6.47 0 01-.22.128c-.331.183-.581.495-.644.869l-.213 1.281c-.09.543-.56.94-1.11.94h-2.594c-.55 0-1.019-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 01-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 01-1.369-.49l-1.297-2.247a1.125 1.125 0 01.26-1.431l1.004-.827c.292-.24.437-.613.43-.991a6.932 6.932 0 010-.255c.007-.38-.138-.751-.43-.992l-1.004-.827a1.125 1.125 0 01-.26-1.43l1.297-2.247a1.125 1.125 0 011.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.086.22-.128.332-.183.582-.495.644-.869l.214-1.28z"
+              />
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+              />
+            </svg>
+          </NuxtLink>
         </div>
       </nav>
+
+      <!-- Corniche : arcatures gothiques et clef pendante au labyrinthe -->
+      <div class="app-cornice" aria-hidden="true">
+        <RunicCornice variant="eave" seed="app-header" class="app-cornice__eave" />
+        <LabyrinthKeystone class="app-cornice__keystone" />
+      </div>
     </header>
 
     <!-- Mobile : la navigation descend sous le pouce -->
@@ -212,21 +197,23 @@ const showGameOfflineMessage = computed(() => {
       </div>
     </main>
 
+    <!-- Le socle du bâtiment : plinthe à denticules, pierre de fondation -->
     <footer class="app-footer">
-      <div class="flex flex-col items-center gap-3 p-4 sm:p-6">
-        <!-- Original footer content -->
-        <div class="flex items-center gap-2 group">
-          <img
-            src="/images/vaal-risitas.png"
-            alt="Logo"
-            class="w-5 h-5 sm:w-6 sm:h-6 object-contain opacity-50 transition-opacity duration-base group-hover:opacity-80"
-          />
-          <p class="font-body text-xs sm:text-sm text-poe-text-muted m-0">
-            {{ t("app.footer") }}
+      <div class="app-plinth" aria-hidden="true">
+        <RunicCornice variant="plinth" seed="app-footer" class="app-plinth__stone" />
+      </div>
+      <RunicWear seed="app-footer" :frame="false" :intensity="0.45" class="app-footer__wear" />
+
+      <div class="app-footer__inner">
+        <div class="app-footer__stone">
+          <RunicOrnament variant="fleuron" seed="app-footer-fleuron" class="app-footer__fleuron" />
+          <p class="app-footer__motto">
+            <img src="/images/vaal-risitas.png" alt="" class="app-footer__orb" />
+            <span>{{ t("app.footer") }}</span>
+            <img src="/images/vaal-risitas.png" alt="" class="app-footer__orb app-footer__orb--flip" />
           </p>
         </div>
 
-        <!-- Disclaimer line -->
         <div class="footer-disclaimer">
           <span class="footer-disclaimer__rune">◆</span>
           <p class="footer-disclaimer__text">
@@ -274,7 +261,7 @@ const showGameOfflineMessage = computed(() => {
 
 <style scoped>
 /* ==========================================================================
-   Coquille : barre de fer, blason central, atmosphère
+   Le faîte : corniche d'une chapelle corrompue par le Vaal
    ========================================================================== */
 
 .forged-metal {
@@ -282,38 +269,16 @@ const showGameOfflineMessage = computed(() => {
   background: #0a0a0c;
 }
 
-.app-atmosphere {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  background:
-    radial-gradient(ellipse 60% 42% at 50% -6%, rgba(175, 96, 37, 0.13), transparent 70%),
-    radial-gradient(ellipse 130% 95% at 50% 45%, transparent 55%, rgba(0, 0, 0, 0.7) 100%);
-}
-
-.app-atmosphere::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: url("/textures/grain.webp") 0 0 / 220px;
-  mix-blend-mode: overlay;
-  opacity: 0.08;
-}
-
 .app-header {
   position: sticky;
   top: 0;
   z-index: 50;
   isolation: isolate;
-  background: linear-gradient(180deg, #1a1816 0%, #12110f 55%, #0c0b0a 100%);
-  border-bottom: 1px solid #000;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 236, 212, 0.06),
-    inset 0 -2px 0 rgba(175, 110, 55, 0.32),
-    0 12px 30px rgba(0, 0, 0, 0.7);
+  background: linear-gradient(180deg, #1b1916 0%, #13110f 60%, #0e0d0b 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 236, 212, 0.06);
 }
 
+/* la matière : fer ou pierre selon la charte */
 .app-header::before {
   content: "";
   position: absolute;
@@ -321,48 +286,54 @@ const showGameOfflineMessage = computed(() => {
   z-index: -1;
   background: var(--mat-panel-texture) 0 0 / 300px;
   mix-blend-mode: overlay;
-  opacity: 0.4;
+  opacity: 0.45;
   pointer-events: none;
 }
 
-/* filet de braise sous la barre, plus vif au centre (sous le blason) */
-.app-header::after {
-  content: "";
-  position: absolute;
-  left: 15%;
-  right: 15%;
-  bottom: -1px;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(232, 167, 100, 0.55), transparent);
-  pointer-events: none;
+.app-header__wear {
+  inset: 0;
+  z-index: 0;
 }
 
 .app-header__bar {
   position: relative;
+  z-index: 1;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 128px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   gap: 16px;
   max-width: 1480px;
-  height: 68px;
+  height: 64px;
   margin: 0 auto;
   padding: 0 24px;
 }
 
-.app-header__wing {
+/* Marque : le petit ours et le titre */
+.app-header__brand {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
+  gap: 0.65rem;
+  justify-self: start;
   min-width: 0;
+  text-decoration: none;
 }
 
-/* Marque, discrète : le blason porte l'identité */
-.app-header__brand {
+.app-header__brand-logo {
+  width: 38px;
+  height: 38px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.8));
+  transition: transform 0.3s ease;
+}
+
+.app-header__brand:hover .app-header__brand-logo {
+  transform: rotate(-6deg) scale(1.06);
+}
+
+.app-header__brand-text {
   display: flex;
   flex-direction: column;
   line-height: 1.05;
-  text-decoration: none;
   white-space: nowrap;
 }
 
@@ -465,89 +436,47 @@ const showGameOfflineMessage = computed(() => {
   color: #af6025;
 }
 
-/* Blason : médaillon de fer qui déborde de la barre, se rétracte au défilement */
-.app-crest {
-  position: relative;
-  display: block;
-  width: 128px;
-  height: 68px;
-  text-decoration: none;
+/* Corniche : la bordure basse du faîte, en arcatures qui pendent sur la page */
+.app-cornice {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 36px;
+  overflow-x: clip;
+  pointer-events: none;
+  filter: drop-shadow(0 7px 7px rgba(0, 0, 0, 0.6));
 }
 
-.app-crest__medal {
+.app-cornice__eave {
   position: absolute;
-  top: 8px;
   left: 50%;
-  display: grid;
-  place-items: center;
-  width: 96px;
-  height: 96px;
-  border-radius: 50%;
+  top: 0;
   transform: translateX(-50%);
-  isolation: isolate;
-  overflow: hidden;
-  background:
-    radial-gradient(circle at 50% 42%, rgba(150, 50, 20, 0.32), transparent 62%),
-    radial-gradient(circle at 50% 30%, #211d19, #0b0a09 72%);
-  box-shadow:
-    inset 0 0 0 2px #000,
-    inset 0 0 0 4px rgba(175, 110, 55, 0.85),
-    inset 0 0 0 6px #120f0c,
-    inset 0 0 0 7px rgba(175, 110, 55, 0.3),
-    inset 0 8px 16px rgba(0, 0, 0, 0.75),
-    0 10px 22px rgba(0, 0, 0, 0.85),
-    0 0 0 1px rgba(0, 0, 0, 0.9);
-  transition: width 0.35s ease, height 0.35s ease, top 0.35s ease, box-shadow 0.3s ease;
 }
 
-.app-crest__medal::before {
-  content: "";
+/* Clef pendante : le labyrinthe de l'empereur, rongé par le Vaal */
+.app-cornice__keystone {
   position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: var(--mat-panel-texture) 0 0 / 200px;
-  mix-blend-mode: overlay;
-  opacity: 0.45;
+  left: 50%;
+  top: -3px;
+  width: 120px;
+  height: 68px;
+  overflow: visible;
+  transform: translateX(-50%);
+  transform-origin: 50% 0;
+  transition: transform 0.4s ease;
 }
 
-.app-crest__logo {
-  width: 72%;
-  height: 72%;
-  object-fit: contain;
-  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.9));
-  transition: transform 0.35s ease;
-}
-
-.app-crest:hover .app-crest__medal,
-.app-crest:focus-visible .app-crest__medal {
-  box-shadow:
-    inset 0 0 0 2px #000,
-    inset 0 0 0 4px rgba(232, 167, 100, 0.95),
-    inset 0 0 0 6px #120f0c,
-    inset 0 0 0 7px rgba(232, 167, 100, 0.4),
-    inset 0 8px 16px rgba(0, 0, 0, 0.75),
-    0 10px 22px rgba(0, 0, 0, 0.85),
-    0 0 26px rgba(255, 122, 40, 0.35);
-}
-
-.app-crest:hover .app-crest__logo {
-  transform: scale(1.06) rotate(-4deg);
-}
-
-.app-crest:focus-visible {
-  outline: none;
-}
-
-.app-header--scrolled .app-crest__medal {
-  top: 6px;
-  width: 56px;
-  height: 56px;
+.app-header--scrolled .app-cornice__keystone {
+  transform: translateX(-50%) scale(0.45);
 }
 
 /* Compte : réserve d'orbes, identité, admin */
 .app-header__account {
   display: flex;
   align-items: center;
+  justify-self: end;
   gap: 0.75rem;
 }
 
@@ -588,12 +517,8 @@ const showGameOfflineMessage = computed(() => {
 }
 
 @media (max-width: 1279px) {
-  .app-header__brand {
+  .app-header__brand-text {
     display: none;
-  }
-
-  .app-header__wing--start {
-    justify-content: flex-end;
   }
 
   .app-header__account :deep(.twitch-auth__name) {
@@ -601,11 +526,11 @@ const showGameOfflineMessage = computed(() => {
   }
 }
 
-/* Contenu */
+/* Contenu : laisse respirer la corniche et sa clef */
 .main-content {
   position: relative;
   z-index: 1;
-  padding-top: 24px;
+  padding-top: 48px;
 }
 
 .main-content__inner {
@@ -619,45 +544,34 @@ const showGameOfflineMessage = computed(() => {
 
 @media (max-width: 1023px) {
   .app-header__bar {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    grid-template-areas: "crest brand account";
-    gap: 12px;
-    height: 60px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    height: 58px;
     padding: 0 14px;
-  }
-
-  .app-header__wing {
-    display: contents;
   }
 
   .app-header__nav-groove {
     display: none;
   }
 
-  .app-header__brand {
+  .app-header__brand-text {
     display: flex;
-    grid-area: brand;
   }
 
-  .app-header__account {
-    grid-area: account;
+  .app-cornice {
+    height: 27px;
   }
 
-  .app-crest {
-    grid-area: crest;
-    width: 46px;
-    height: 46px;
+  .app-cornice__eave {
+    --cornice-width: 1760px;
   }
 
-  .app-crest__medal,
-  .app-header--scrolled .app-crest__medal {
-    top: 0;
-    width: 46px;
-    height: 46px;
+  .app-cornice__keystone {
+    width: 84px;
+    height: 48px;
   }
 
   .main-content {
-    padding-top: 8px;
+    padding-top: 32px;
   }
 
   .app-tabbar {
@@ -727,6 +641,136 @@ const showGameOfflineMessage = computed(() => {
   }
 }
 
+/* ==========================================================================
+   Le socle : plinthe à denticules et pierre de fondation
+   ========================================================================== */
+
+.app-footer {
+  position: relative;
+  z-index: 10;
+  isolation: isolate;
+  margin-top: 3rem;
+  background: linear-gradient(180deg, #141210 0%, #0d0c0b 100%);
+  box-shadow: 0 -12px 30px rgba(0, 0, 0, 0.55);
+}
+
+.app-footer::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--mat-panel-texture) 0 0 / 300px;
+  mix-blend-mode: overlay;
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+/* Plinthe : filet de bronze, rangée de denticules écornés, larmier */
+.app-plinth {
+  position: relative;
+  height: 22px;
+  overflow: hidden;
+  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.8);
+}
+
+.app-plinth__stone {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  transform: translateX(-50%);
+}
+
+.app-footer__wear {
+  inset: 22px 0 0;
+}
+
+.app-footer__inner {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.75rem 1rem 1.5rem;
+}
+
+/* Pierre de fondation : la devise gravée et dorée à la feuille */
+.app-footer__stone {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.6rem 2.25rem 0.9rem;
+  border: 1px solid #050404;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #1c1915, #12100e);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 236, 212, 0.08),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.6),
+    inset 0 0 0 3px rgba(0, 0, 0, 0.35),
+    inset 0 0 0 4px rgba(184, 124, 70, 0.18),
+    0 6px 14px rgba(0, 0, 0, 0.6);
+}
+
+.app-footer__fleuron {
+  --orn-width: 180px;
+  opacity: var(--orn-opacity);
+}
+
+.app-footer__motto {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0;
+  font-family: "Cinzel", serif;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: #b9854e;
+  text-shadow: 0 -1px 0 rgba(0, 0, 0, 0.95), 0 1px 0 rgba(255, 236, 212, 0.1);
+}
+
+.app-footer__orb {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  opacity: 0.75;
+  filter: drop-shadow(0 0 4px rgba(210, 74, 54, 0.4));
+  transition: transform 0.4s ease, opacity 0.3s ease;
+}
+
+.app-footer__orb--flip {
+  transform: scaleX(-1);
+}
+
+.app-footer__stone:hover .app-footer__orb {
+  opacity: 1;
+  transform: rotate(-14deg);
+}
+
+.app-footer__stone:hover .app-footer__orb--flip {
+  transform: scaleX(-1) rotate(-14deg);
+}
+
+@media (max-width: 639px) {
+  .app-footer__stone {
+    padding: 0.5rem 1rem 0.75rem;
+  }
+
+  .app-footer__motto {
+    gap: 0.5rem;
+    font-size: 0.6875rem;
+    letter-spacing: 0.14em;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-cornice__keystone {
+    transition: none;
+  }
+}
+
 /* Admin Link */
 .admin-link {
   display: flex;
@@ -767,14 +811,6 @@ const showGameOfflineMessage = computed(() => {
   transform: rotate(45deg);
 }
 
-.app-footer {
-  position: relative;
-  z-index: 10;
-  background: rgba(10, 10, 12, 0.98);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.02),
-    0 -4px 16px rgba(0, 0, 0, 0.4);
-  border-top: 1px solid rgba(40, 38, 35, 0.35);
-}
 
 /* Footer Disclaimer */
 .footer-disclaimer {

@@ -4,6 +4,7 @@
  * proposées. Page de travail (non liée dans la navigation).
  */
 import { applyMateriau, type Materiau } from "~/composables/useMateriau";
+import { applyFond, type Fond } from "~/composables/useFond";
 
 useHead({ title: "Charte des composants · Le Collecteur de Dose" });
 
@@ -15,6 +16,18 @@ function choose(value: Materiau) {
   materiau.value = value;
   applyMateriau(value);
 }
+
+// Fond de page : trois ambiances à comparer
+const fond = ref<Fond>("chapelle");
+onMounted(() => {
+  fond.value = (document.documentElement.dataset.fond as Fond) || "chapelle";
+});
+const fondOptions = [
+  { value: "chapelle", label: "Chapelle" },
+  { value: "brume", label: "Brume" },
+  { value: "grain", label: "Grain (ancien)" },
+];
+watch(fond, (value) => applyFond(value));
 
 const search = ref("Mageblood");
 const emptySearch = ref("");
@@ -64,7 +77,7 @@ const tierOptions = [
     <div class="page-container charte">
       <RunicHeader
         title="Charte des composants"
-        subtitle="Mêmes composants, deux matières. Bascule pour comparer, le choix s'applique à tout le site."
+        subtitle="Mêmes composants, deux matières et trois fonds. Bascule pour comparer, le choix s'applique à tout le site."
         attached
       />
       <RunicBox padding="lg" attached>
@@ -97,6 +110,10 @@ const tierOptions = [
               <small>Dalles de pierre taillée, arêtes ciselées, runes de braise.</small>
             </span>
           </button>
+        </div>
+        <div class="charte__fond">
+          <span class="charte__fond-label">Fond de page</span>
+          <RunicRadio v-model="fond" :options="fondOptions" size="sm" />
         </div>
       </RunicBox>
 
@@ -180,6 +197,23 @@ const tierOptions = [
 </template>
 
 <style scoped>
+.charte__fond {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 1.25rem;
+}
+
+.charte__fond-label {
+  font-family: "Cinzel", serif;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--bronze-light);
+}
+
 .charte__materials {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));

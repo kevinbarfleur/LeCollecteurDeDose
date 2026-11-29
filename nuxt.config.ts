@@ -80,6 +80,7 @@ export default defineNuxtConfig({
     '~/assets/css/materials.css',
     '~/assets/css/main.css',
     '~/assets/css/vault.css',
+    '~/assets/css/atmosphere.css',
     '~/assets/css/cards.css',
     '~/assets/css/foil.css',
     '~/assets/css/foil-effects.css',

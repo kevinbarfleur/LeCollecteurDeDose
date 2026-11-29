@@ -6,11 +6,18 @@ interface Props {
   attached?: boolean;
 }
 
-withDefaults(defineProps<Props>(), {
+import { ornamentWear } from "~/utils/wear";
+
+const props = withDefaults(defineProps<Props>(), {
   subtitle: undefined,
   centered: true,
   attached: false,
 });
+
+// Usure : écoinçons abîmés, fissures, veines qui partent des gemmes rougeoyantes
+const seed = `header-${useId()}`;
+const corners = computed(() => (props.attached ? (["tl", "tr"] as const) : (["tl", "tr", "bl", "br"] as const)));
+const corrupted = computed(() => corners.value.filter((c) => ornamentWear(`${seed}-${c}`).gem === "lit"));
 </script>
 
 <template>
@@ -25,8 +32,15 @@ withDefaults(defineProps<Props>(), {
         'runic-header--attached': attached,
       }"
     >
-      <div class="runic-header__accent runic-header__accent--left"></div>
-      <div class="runic-header__accent runic-header__accent--right"></div>
+      <RunicWear :seed="seed" :corrupted="corrupted" class="runic-header__wear" />
+      <RunicOrnament
+        v-for="corner in corners"
+        :key="corner"
+        :position="corner"
+        :seed="`${seed}-${corner}`"
+        class="runic-header__corner"
+        :class="`runic-header__corner--${corner}`"
+      />
 
       <div class="runic-header__content">
         <h1 class="runic-header__title">
@@ -34,6 +48,7 @@ withDefaults(defineProps<Props>(), {
           {{ title }}
           <span class="runic-header__rune">◆</span>
         </h1>
+        <RunicOrnament variant="fleuron" :seed="`${seed}-fleuron`" class="runic-header__fleuron" />
         <p v-if="subtitle" class="runic-header__subtitle">{{ subtitle }}</p>
       </div>
 
@@ -95,32 +110,30 @@ withDefaults(defineProps<Props>(), {
   border-radius: 6px 6px 0 0;
 }
 
-.runic-header__accent {
+.runic-header__wear {
+  border-radius: inherit;
+}
+
+.runic-header__corner {
   position: absolute;
-  top: 10px;
-  width: 35px;
-  height: 1px;
+  --orn-size: 50px;
+  opacity: var(--orn-opacity);
   pointer-events: none;
 }
 
-.runic-header__accent--left {
-  left: 10px;
-  background: linear-gradient(
-    to right,
-    rgba(175, 96, 37, 0.5),
-    rgba(80, 70, 55, 0.2),
-    transparent
-  );
+.runic-header__corner--tl { top: 3.5px; left: 3.5px; }
+.runic-header__corner--tr { top: 3.5px; right: 3.5px; }
+.runic-header__corner--bl { bottom: 3.5px; left: 3.5px; }
+.runic-header__corner--br { bottom: 3.5px; right: 3.5px; }
+
+.runic-header__fleuron {
+  --orn-width: 190px;
+  margin: 0.55rem auto 0.15rem;
+  opacity: var(--orn-opacity);
 }
 
-.runic-header__accent--right {
-  right: 10px;
-  background: linear-gradient(
-    to left,
-    rgba(175, 96, 37, 0.5),
-    rgba(80, 70, 55, 0.2),
-    transparent
-  );
+.runic-header:not(.runic-header--centered) .runic-header__fleuron {
+  margin-left: 0;
 }
 
 .runic-header__content {
@@ -206,6 +219,13 @@ withDefaults(defineProps<Props>(), {
   }
   .runic-header__subtitle {
     font-size: 1.25rem;
+  }
+}
+
+/* Petit écran : écoinçons resserrés pour laisser respirer le contenu */
+@media (max-width: 639px) {
+  .runic-header__corner {
+    --orn-size: 36px;
   }
 }
 </style>
