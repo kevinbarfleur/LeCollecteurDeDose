@@ -1139,7 +1139,7 @@ defineExpose({
 
 
     <!-- Front card (owned) - Custom tilt like detail view -->
-    <div v-if="isOwned && !isFloating" class="card-tilt-container">
+    <div v-if="isOwned && !isFloating" class="card-tilt-container" :style="{ '--card-phase': tierStyles['--card-phase'] }">
       <article
         ref="cardRef"
         role="button"

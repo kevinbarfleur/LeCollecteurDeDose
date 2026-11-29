@@ -959,39 +959,44 @@
    - la carte ne s'efface plus dans le noir : le bord de chaque trou brûle
      d'une lumière irisée ;
    - la nébuleuse est plus dense, teintée des deux couleurs de la synthèse ;
-   - toutes les 11 s, une onde de resynchronisation traverse la carte de bas
-     en haut et la referme un instant, avant qu'elle ne se défasse à nouveau.
+   - un cycle de 11 s : la carte se désagrège peu à peu (ses trous se
+     creusent), et au point critique la projection se désynchronise : la
+     carte, trous et bord effiloché compris, se déchire en tranches, ses
+     couleurs se dédoublent, les trous clignotent ; puis elle se referme
+     d'un coup, et recommence à se défaire.
    `html[data-synth="avant"]` rend la version précédente, pour comparer.
    ========================================================================== */
-@property --resync {
+/* --decay : avancement de la désagrégation (0 : carte entière, 1 : trous
+   pleins) ; --flare : l'éclat de la désynchronisation */
+@property --decay {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
+
+@property --flare {
   syntax: "<number>";
   inherits: true;
   initial-value: 0;
 }
 
-@property --sweep {
-  syntax: "<number>";
-  inherits: true;
-  initial-value: 0;
-}
-
-/* les trous se referment pendant l'onde (--resync) */
+/* les trous se creusent avec --decay */
 :root:not([data-synth="avant"]) :is([data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-plein .game-card).game-card--synthesised {
   -webkit-mask-image:
     url("/textures/dissolve.webp"),
-    radial-gradient(ellipse 75% 70% at 50% 48%, rgba(0, 0, 0, calc(0.55 * (1 - var(--resync)))) 20%, rgba(0, 0, 0, calc(1 - var(--resync))) 100%),
+    radial-gradient(ellipse 75% 70% at 50% 48%, rgba(0, 0, 0, calc(0.55 * var(--decay))) 20%, rgba(0, 0, 0, var(--decay)) 100%),
     linear-gradient(180deg, #000 0%, #000 63%, rgba(0, 0, 0, 0.08) 71%, rgba(0, 0, 0, 0.08) 93%, #000 99%),
     url("/textures/drift-a.webp"),
     url("/textures/drift-b.webp"),
     url("/textures/survivors.webp");
   mask-image:
     url("/textures/dissolve.webp"),
-    radial-gradient(ellipse 75% 70% at 50% 48%, rgba(0, 0, 0, calc(0.55 * (1 - var(--resync)))) 20%, rgba(0, 0, 0, calc(1 - var(--resync))) 100%),
+    radial-gradient(ellipse 75% 70% at 50% 48%, rgba(0, 0, 0, calc(0.55 * var(--decay))) 20%, rgba(0, 0, 0, var(--decay)) 100%),
     linear-gradient(180deg, #000 0%, #000 63%, rgba(0, 0, 0, 0.08) 71%, rgba(0, 0, 0, 0.08) 93%, #000 99%),
     url("/textures/drift-a.webp"),
     url("/textures/drift-b.webp"),
     url("/textures/survivors.webp");
-  animation: synth-drift 64s linear infinite, synth-resync 11s linear infinite;
+  animation: synth-drift 64s linear infinite, synth-cycle 11s linear infinite;
   animation-delay: var(--card-phase, 0s), var(--card-phase, 0s);
 }
 
@@ -1037,7 +1042,7 @@
     #05070a;
   filter: hue-rotate(calc((var(--pointer-x, 50) - 50) * 1.4deg + (var(--pointer-y, 50) - 50) * 0.7deg + var(--foil-idle) * 40deg)) saturate(1.3);
   mix-blend-mode: screen;
-  opacity: calc(0.5 + var(--pointer-from-center, 0.5) * 0.5 + var(--resync) * 0.3);
+  opacity: calc(0.5 + var(--pointer-from-center, 0.5) * 0.5 + var(--flare) * 0.35);
   -webkit-mask-image: url("/textures/foil-grain.webp"), linear-gradient(115deg, rgba(0, 0, 0, 0.32) 25%, #000 44%, #000 56%, rgba(0, 0, 0, 0.32) 75%), radial-gradient(ellipse 95% 85% at 50% 45%, #000 45%, rgba(0, 0, 0, 0.5) 100%);
   -webkit-mask-size: 128px, 260% 260%, 100% 100%;
   -webkit-mask-position: 0 0, clamp(0%, calc(((var(--pointer-x, 50) - 50) * 1.4 + (var(--foil-idle) - 0.5) * 70 + 50) * 1%), 100%) clamp(0%, calc(((var(--pointer-y, 50) - 50) * 1.4 + 50) * 1%), 100%), center;
@@ -1071,11 +1076,11 @@
   background-position: calc(var(--pointer-x, 50) * 1%) calc(var(--pointer-y, 50) * 1%);
   filter: hue-rotate(calc((var(--pointer-x, 50) - 50) * 1deg));
   mix-blend-mode: screen;
-  opacity: calc(0.95 - var(--resync) * 0.4);
+  opacity: calc(0.5 + var(--decay) * 0.4 + var(--flare) * 0.35);
   /* pourtour qui brûle (ajouté) + halo des trous, plus discret au centre */
   -webkit-mask-image:
     url("/textures/dissolve-rim.webp"),
-    radial-gradient(ellipse 75% 70% at 50% 48%, rgba(0, 0, 0, 0.1) 20%, rgba(0, 0, 0, 0.32) 100%),
+    radial-gradient(ellipse 75% 70% at 50% 48%, rgba(0, 0, 0, calc(0.1 * var(--decay))) 20%, rgba(0, 0, 0, calc(0.32 * var(--decay))) 100%),
     linear-gradient(180deg, #000 0%, #000 63%, rgba(0, 0, 0, 0.08) 71%, rgba(0, 0, 0, 0.08) 93%, #000 99%),
     url("/textures/drift-a-halo.webp"),
     url("/textures/drift-b-halo.webp");
@@ -1084,7 +1089,7 @@
   -webkit-mask-composite: source-over, source-in, source-in, source-in;
   mask-image:
     url("/textures/dissolve-rim.webp"),
-    radial-gradient(ellipse 75% 70% at 50% 48%, rgba(0, 0, 0, 0.1) 20%, rgba(0, 0, 0, 0.32) 100%),
+    radial-gradient(ellipse 75% 70% at 50% 48%, rgba(0, 0, 0, calc(0.1 * var(--decay))) 20%, rgba(0, 0, 0, calc(0.32 * var(--decay))) 100%),
     linear-gradient(180deg, #000 0%, #000 63%, rgba(0, 0, 0, 0.08) 71%, rgba(0, 0, 0, 0.08) 93%, #000 99%),
     url("/textures/drift-a-halo.webp"),
     url("/textures/drift-b-halo.webp");
@@ -1093,14 +1098,6 @@
   mask-composite: add, intersect, intersect, intersect;
   animation: synth-rim-drift 64s linear infinite;
   animation-delay: var(--card-phase, 0s);
-}
-
-/* l'onde de resynchronisation : une bande irisée qui monte et rallume la carte */
-:root:not([data-synth="avant"]) :is([data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-plein .game-card).game-card--synthesised .game-card__synthesised-overlay::after {
-  background: linear-gradient(180deg, transparent 0%, rgba(var(--synth-chromatic-b), 0.16) 24%, rgba(var(--synth-accent), 0.42) 50%, rgba(var(--synth-chromatic-a), 0.2) 74%, transparent 100%) 0 calc((1.9 - var(--sweep) * 2.8) * 100%) / 100% 40% no-repeat;
-  mix-blend-mode: screen;
-  -webkit-mask: none;
-  mask: none;
 }
 
 /* l'encadrement, en grains irisés */
@@ -1119,20 +1116,46 @@
   }
 }
 
-/* 9,2 s de calme, puis l'onde : la carte se referme en 0,4 s, tient, se défait */
-@keyframes synth-resync {
-  0%, 84% { --resync: 0; --sweep: 0; }
-  88% { --resync: 1; }
-  93% { --resync: 1; }
-  98% { --resync: 0; --sweep: 1; }
-  100% { --resync: 0; --sweep: 1; }
+/* le cycle : la carte se désagrège 8,6 s, se désynchronise 0,7 s (les trous
+   clignotent par à-coups), se referme d'un coup puis recommence */
+@keyframes synth-cycle {
+  0% { --decay: 0.2; --flare: 0; }
+  78% { --decay: 1; --flare: 0; }
+  80% { --decay: 1; --flare: 1; animation-timing-function: steps(1, end); }
+  81% { --decay: 0.45; animation-timing-function: steps(1, end); }
+  82% { --decay: 1; animation-timing-function: steps(1, end); }
+  83.5% { --decay: 0.3; animation-timing-function: steps(1, end); }
+  84.5% { --decay: 1; animation-timing-function: steps(1, end); }
+  86% { --decay: 0; --flare: 0.7; }
+  90% { --flare: 0; }
+  100% { --decay: 0.2; --flare: 0; }
+}
+
+/* la déchirure se pose sur le conteneur : elle emporte la carte telle qu'elle
+   est à cet instant, avec ses trous et son bord qui se défait */
+:root:not([data-synth="avant"]) :is([data-cartes="plein"] .card-tilt-container:not(.atelier__section .card-tilt-container), .cartes-plein .card-tilt-container):has(> .game-card--synthesised) {
+  animation: synth-tear 11s steps(1, end) infinite;
+  animation-delay: var(--card-phase, 0s);
+}
+
+@keyframes synth-tear {
+  0% { filter: none; }
+  80% { filter: url("#lc-tear-1"); }
+  81% { filter: none; }
+  82% { filter: url("#lc-tear-2"); }
+  83.5% { filter: url("#lc-tear-3"); }
+  84.5% { filter: url("#lc-tear-2"); }
+  85.2% { filter: url("#lc-tear-1"); }
+  86% { filter: none; }
+  100% { filter: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
 :root:not([data-synth="avant"]) :is([data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-plein .game-card).game-card--synthesised,
 :root:not([data-synth="avant"]) :is([data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-plein .game-card).game-card--synthesised .game-card__art-sheen,
 :root:not([data-synth="avant"]) :is([data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-plein .game-card).game-card--synthesised .game-card__synthesised-overlay::before,
-:root:not([data-synth="avant"]) :is([data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-plein .game-card).game-card--synthesised .game-card__holo {
+:root:not([data-synth="avant"]) :is([data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-plein .game-card).game-card--synthesised .game-card__holo,
+:root:not([data-synth="avant"]) :is([data-cartes="plein"] .card-tilt-container:not(.atelier__section .card-tilt-container), .cartes-plein .card-tilt-container):has(> .game-card--synthesised) {
     animation: none;
   }
 }

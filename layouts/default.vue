@@ -97,6 +97,52 @@ const showGameOfflineMessage = computed(() => {
           </feComponentTransfer>
           <feComposite in="film" in2="glint" operator="arithmetic" k1="1" k2="0" k3="0" k4="0" />
         </filter>
+        <!-- synthétisées : la projection se désynchronise ; la carte, trous compris, se déchire
+             en tranches horizontales et ses couleurs se dédoublent (trois états du même accroc) -->
+        <filter id="lc-tear-1" x="-8%" y="-2%" width="116%" height="104%" color-interpolation-filters="sRGB">
+          <feTurbulence type="fractalNoise" baseFrequency="0.00001 0.045" numOctaves="1" seed="7" result="noise" />
+          <feColorMatrix in="noise" type="matrix" values="1 0 0 0 0  0 0 0 0 0.5  0 0 0 0 0  0 0 0 0 1" result="flat" />
+          <feComponentTransfer in="flat" result="bands">
+            <feFuncR type="discrete" tableValues="0.5 0.3 0.5 0.15 0.5 0.5 0.5 0.85 0.5 0.5 0.7 0.5" />
+          </feComponentTransfer>
+          <feDisplacementMap in="SourceGraphic" in2="bands" scale="30" xChannelSelector="R" yChannelSelector="G" result="torn" />
+          <feColorMatrix in="torn" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="red" />
+          <feOffset in="red" dx="-4" result="redShift" />
+          <feColorMatrix in="torn" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1 0" result="cyan" />
+          <feOffset in="cyan" dx="3" result="cyanShift" />
+          <feBlend in="redShift" in2="cyanShift" mode="screen" />
+        </filter>
+        <filter id="lc-tear-2" x="-8%" y="-2%" width="116%" height="104%" color-interpolation-filters="sRGB">
+          <feTurbulence type="fractalNoise" baseFrequency="0.00001 0.11" numOctaves="1" seed="21" result="noise" />
+          <feColorMatrix in="noise" type="matrix" values="1 0 0 0 0  0 0 0 0 0.5  0 0 0 0 0  0 0 0 0 1" result="flat" />
+          <feComponentTransfer in="flat" result="bands">
+            <feFuncR type="discrete" tableValues="0.5 0.5 0.2 0.5 0.9 0.5 0.35 0.5 0.5 0.08 0.5 0.65" />
+          </feComponentTransfer>
+          <feDisplacementMap in="SourceGraphic" in2="bands" scale="32" xChannelSelector="R" yChannelSelector="G" result="torn" />
+          <feColorMatrix in="torn" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="red" />
+          <feOffset in="red" dx="-4" result="redShift" />
+          <feColorMatrix in="torn" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1 0" result="cyan" />
+          <feOffset in="cyan" dx="3" result="cyanShift" />
+          <feBlend in="redShift" in2="cyanShift" mode="screen" />
+          <feComponentTransfer>
+            <feFuncR type="linear" slope="1.1" />
+            <feFuncG type="linear" slope="1.1" />
+            <feFuncB type="linear" slope="1.1" />
+          </feComponentTransfer>
+        </filter>
+        <filter id="lc-tear-3" x="-8%" y="-2%" width="116%" height="104%" color-interpolation-filters="sRGB">
+          <feTurbulence type="fractalNoise" baseFrequency="0.00001 0.022" numOctaves="1" seed="3" result="noise" />
+          <feColorMatrix in="noise" type="matrix" values="1 0 0 0 0  0 0 0 0 0.5  0 0 0 0 0  0 0 0 0 1" result="flat" />
+          <feComponentTransfer in="flat" result="bands">
+            <feFuncR type="discrete" tableValues="0.5 0.5 0.5 0.38 0.5 0.5 0.62 0.5 0.5 0.5 0.5 0.5" />
+          </feComponentTransfer>
+          <feDisplacementMap in="SourceGraphic" in2="bands" scale="18" xChannelSelector="R" yChannelSelector="G" result="torn" />
+          <feColorMatrix in="torn" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="red" />
+          <feOffset in="red" dx="-2" result="redShift" />
+          <feColorMatrix in="torn" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1 0" result="cyan" />
+          <feOffset in="cyan" dx="2" result="cyanShift" />
+          <feBlend in="redShift" in2="cyanShift" mode="screen" />
+        </filter>
       </defs>
     </svg>
     <!-- Atmosphère de la page (assets/css/atmosphere.css) -->
