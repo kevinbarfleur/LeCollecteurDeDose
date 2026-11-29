@@ -59,19 +59,32 @@ withDefaults(defineProps<Props>(), {
 
 .runic-header {
   position: relative;
-  padding: 1.25rem 1.5rem 1rem;
-  background: linear-gradient(
-    180deg,
-    rgba(16, 16, 18, 0.98) 0%,
-    rgba(12, 12, 14, 0.95) 60%,
-    rgba(10, 10, 12, 0.98) 100%
-  );
-  border-radius: 6px 6px 0 0;
-  box-shadow: inset 0 3px 10px rgba(0, 0, 0, 0.6),
-    inset 0 1px 3px rgba(0, 0, 0, 0.7), inset 0 -1px 2px rgba(50, 45, 40, 0.05),
-    0 2px 8px rgba(0, 0, 0, 0.4);
-  border: 1px solid rgba(40, 38, 35, 0.6);
+  isolation: isolate;
+  padding: 1.5rem 1.5rem 1.25rem;
+  background:
+    radial-gradient(ellipse 60% 120% at 50% 0%, rgba(175, 96, 37, 0.1), transparent 70%),
+    var(--mat-panel-face);
+  border: 1px solid var(--mat-panel-border);
   border-bottom: none;
+  border-radius: calc(var(--mat-radius) + 2px) calc(var(--mat-radius) + 2px) 0 0;
+  box-shadow: inset 0 1px 0 var(--mat-panel-edge), 0 10px 26px -18px rgba(0, 0, 0, 0.9);
+}
+
+.runic-header::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--mat-panel-texture) 0 0 / 360px;
+  mix-blend-mode: overlay;
+  opacity: var(--mat-panel-texture-opacity);
+  pointer-events: none;
+}
+
+.runic-header:not(.runic-header--attached) {
+  border-bottom: 1px solid var(--mat-panel-border);
+  border-radius: calc(var(--mat-radius) + 2px);
 }
 
 .runic-header--centered {
@@ -121,9 +134,9 @@ withDefaults(defineProps<Props>(), {
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #d4c4a8;
+  color: #e2d4ba;
   margin: 0;
-  white-space: nowrap;
+  text-wrap: balance;
   text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8), 0 0 20px rgba(175, 96, 37, 0.2),
     0 -1px 0 rgba(255, 255, 255, 0.05);
 }
@@ -150,7 +163,7 @@ withDefaults(defineProps<Props>(), {
   font-family: "Cormorant Garamond", serif;
   font-size: 1.125rem;
   font-style: italic;
-  color: rgba(140, 130, 115, 0.8);
+  color: var(--text-dim);
   margin: 0.5rem 0 0;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
 }

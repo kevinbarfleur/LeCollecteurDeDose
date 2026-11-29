@@ -250,6 +250,8 @@
     "cancel": "Annuler",
     "search": "Rechercher dans le néant…",
     "clear": "Effacer",
+    "clearAll": "Tout effacer",
+    "noResults": "Aucun résultat dans les abysses",
     "select": "Sélectionner…",
     "selected": "{count} sélectionnés",
     "unknownCard": "Reliques non identifiées",
