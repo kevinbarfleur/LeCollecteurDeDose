@@ -1,6 +1,6 @@
 # Sets de cartes et environnement Neon
 
-Au 29 novembre 2026, la branche de développement Neon `dev-card-sets` du projet `le-collecteur-de-dose` contient le schéma `collector`. Le set actif est `poe2`. La saison prépare le catalogue et les boosters Twitch. Le déploiement historique gère encore l’autel, les classements, les récompenses en points de chaîne et l’administration.
+Au 29 novembre 2026, la branche de développement Neon `dev-card-sets` du projet `le-collecteur-de-dose` contient le schéma `collector`. Le set actif est `poe2`. Le bot local gère le nouveau lot quotidien de boosters en points de chaîne. Le déploiement historique porte encore l’autel, les classements, les anciennes récompenses et l’administration.
 
 ## Données et illustrations
 
@@ -44,9 +44,13 @@ Pour servir sur le PC une version déjà compilée, utiliser `npm run preview:se
 
 Ouvrir `/catalogue`, puis utiliser les liens de set, ou directement `/catalogue?set=poe1` et `/catalogue?set=poe2`. L’environnement de développement présente les illustrations en clair tant que Twitch OAuth n’y est pas configuré. Avec Twitch configuré, l’API retrouve les cartes possédées par l’identifiant Twitch de la session. Les accès aux anciennes mutations Supabase sont désactivés dans cet environnement.
 
-Pour faire tourner le bot de boosters sur le PC, placer les identifiants actuels dans `.env` ou dans les variables du processus (`TWITCH_BOT_USERNAME`, `TWITCH_BOT_OAUTH_TOKEN`, `TWITCH_CHANNEL_NAME`), puis lancer `npm run bot:sets`. Faire tourner un seul bot de récompense pour la chaîne. Le mode saison traite `!booster`, `!booster N` et `!booster all`. Le bot et le poste doivent rester allumés pour traiter le chat.
+Pour lancer le bot sur le PC, utiliser `npm run bot:sets`. Les variables de chat sont `TWITCH_BOT_USERNAME`, `TWITCH_BOT_OAUTH_TOKEN` et `TWITCH_CHANNEL_NAME`. Avec une récompense configurée, ajouter `TWITCH_DAILY_REWARD_ID`, `TWITCH_CHANNEL_ID` et `TWITCH_USER_TOKEN` (autorisation du diffuseur pour `channel:manage:redemptions`). Le fichier ignoré `.env.neon.local` peut indiquer un `TWITCH_BOT_ENV_FILE` contenant les identifiants déjà présents sur le PC. La commande gratuite est désactivée quand la récompense est configurée. Pour un futur test, `BOOSTER_CHAT_ENABLED=true` rétablit explicitement `!booster` dans la même enveloppe quotidienne. Un seul processus du bot suffit.
 
-Chaque booster contient cinq tirages, dont une carte T0–T2 garantie. La limite est de dix boosters par joueur et par période, avec remise à zéro à 21 h de Paris. Un événement Twitch rejoué restitue le même résultat. La transaction regroupe la réservation du quota, les cartes et l’inventaire. Pour changer de set dans cet environnement, modifier la ligne unique de `collector.season.active_set` avec `poe1` ou `poe2`. La préparation de production inclut le portage des autres commandes du bot, de l’autel et de ses replays, des récompenses de chaîne et de l’administration. Renouveler le secret Twitch signalé dans l’audit avant la mise en ligne.
+Chaque booster contient cinq tirages, dont une carte T0–T2 garantie. « Récupérer mes boosters du jour » coûte 110 points pour tous les boosters encore disponibles, jusqu’à dix par joueur entre deux minuits en heure de Paris. La consommation antérieure du jour compte. Si le solde est nul, le bot annule la nouvelle demande et Twitch rembourse les points.
+
+La récompense de Les_Doseurs a été créée désactivée. Ses trois icônes de sachet d’origine sont dans `twitch-bot/reward-icons/`. Les importer depuis le tableau de bord de la chaîne et conserver la file de demandes activée pour que le bot puisse valider ou rembourser les achats. L’ancienne récompense « Acheter un Booster » reste distincte.
+
+Le bot lit la file Twitch via HTTPS sortant toutes les quinze secondes et dès son démarrage. Garder les demandes dans la file pour qu’il les traite aussi après un arrêt du PC. Le jour et le set sont déterminés par l’heure d’achat envoyée par Twitch. Un nouvel essai après une interruption restitue les mêmes cartes via l’identifiant de la demande. Pour changer de set, modifier la ligne unique de `collector.season.active_set` avec `poe1` ou `poe2`. La base conserve les changements dans `collector.season_history`. L’autel, ses replays, les autres commandes et l’administration restent à porter. Renouveler le secret Twitch historique signalé dans l’audit avant de remettre l’ancienne intégration OAuth en service.
 
 ## Outils d’agent
 

@@ -9,6 +9,24 @@ CREATE TABLE IF NOT EXISTS collector.season (
   singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
   active_set text NOT NULL REFERENCES collector.sets(id)
 );
+CREATE TABLE IF NOT EXISTS collector.season_history (
+  effective_at timestamptz PRIMARY KEY,
+  set_id text NOT NULL REFERENCES collector.sets(id)
+);
+INSERT INTO collector.season_history SELECT '-infinity',active_set FROM collector.season
+  ON CONFLICT DO NOTHING;
+CREATE OR REPLACE FUNCTION collector.record_season() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF TG_OP='INSERT' THEN
+    INSERT INTO collector.season_history VALUES ('-infinity',NEW.active_set) ON CONFLICT DO NOTHING;
+  ELSIF NEW.active_set IS DISTINCT FROM OLD.active_set THEN
+    INSERT INTO collector.season_history VALUES (clock_timestamp(),NEW.active_set);
+  END IF;
+  RETURN NEW;
+END;
+$$;
+CREATE OR REPLACE TRIGGER record_season AFTER INSERT OR UPDATE OF active_set ON collector.season
+  FOR EACH ROW EXECUTE FUNCTION collector.record_season();
 CREATE TABLE IF NOT EXISTS collector.cards (
   uid integer PRIMARY KEY,
   slug text NOT NULL UNIQUE,
@@ -46,18 +64,33 @@ CREATE TABLE IF NOT EXISTS collector.inventory (
   PRIMARY KEY (player_id,uid,foil)
 );
 
--- The write, the daily limit and the idempotency record commit together.
-CREATE OR REPLACE FUNCTION collector.open_packs(p_event text, p_player text, p_login text, p_requested integer)
+CREATE OR REPLACE FUNCTION collector.game_day(at_time timestamptz)
+RETURNS date LANGUAGE sql STABLE STRICT AS $$
+  SELECT (at_time AT TIME ZONE 'Europe/Paris')::date
+$$;
+
+-- Reclassify openings made under the old 21:00 reset without granting or removing cards.
+UPDATE collector.openings SET period=collector.game_day(opened_at)
+  WHERE period IS DISTINCT FROM collector.game_day(opened_at);
+
+CREATE OR REPLACE FUNCTION collector.remaining_packs(p_player text, at_time timestamptz)
+RETURNS integer LANGUAGE sql STABLE AS $$
+  SELECT GREATEST(0, 10-COALESCE(sum(packs),0))::integer FROM collector.openings
+    WHERE player_id=p_player AND period=collector.game_day(at_time)
+$$;
+
+-- Twitch's purchase time determines the day even if the PC catches up after midnight.
+CREATE OR REPLACE FUNCTION collector.open_packs_at(p_event text, p_player text, p_login text, p_requested integer, p_time timestamptz)
 RETURNS SETOF collector.draws LANGUAGE plpgsql AS $$
 DECLARE
   current_set text;
-  usage_day date := ((now() AT TIME ZONE 'Europe/Paris') - interval '21 hours')::date;
+  usage_day date := collector.game_day(p_time);
   granted integer;
   previous_player text;
   picked collector.cards%ROWTYPE;
   shiny boolean;
 BEGIN
-  IF p_event IS NULL OR p_event = '' OR p_player IS NULL OR p_player = '' OR
+  IF p_time IS NULL OR p_event IS NULL OR p_event = '' OR p_player IS NULL OR p_player = '' OR
      p_login IS NULL OR p_login = '' OR p_requested IS NULL OR p_requested NOT BETWEEN 1 AND 10 THEN
     RAISE EXCEPTION 'Invalid opening request';
   END IF;
@@ -67,12 +100,16 @@ BEGIN
   IF FOUND THEN
     IF previous_player <> p_player THEN RAISE EXCEPTION 'Conflicting Twitch event'; END IF;
   ELSE
-    SELECT s.id INTO STRICT current_set FROM collector.season active
-      JOIN collector.sets s ON s.id=active.active_set WHERE NOT s.shared FOR SHARE OF active;
-    SELECT LEAST(p_requested, GREATEST(0,10-COALESCE(sum(packs),0))) INTO granted
-      FROM collector.openings WHERE player_id=p_player AND period=usage_day;
-    INSERT INTO collector.openings (event_id,player_id,set_id,period,packs)
-      VALUES (p_event,p_player,current_set,usage_day,granted);
+    PERFORM 1 FROM collector.season FOR SHARE;
+    SELECT s.id INTO STRICT current_set FROM collector.season_history h
+      JOIN collector.sets s ON s.id=h.set_id WHERE h.effective_at<=p_time
+      ORDER BY h.effective_at DESC LIMIT 1;
+    IF EXISTS (SELECT 1 FROM collector.sets WHERE id=current_set AND shared) THEN
+      RAISE EXCEPTION 'A shared card pool cannot be the active season';
+    END IF;
+    granted := LEAST(p_requested, collector.remaining_packs(p_player,p_time));
+    INSERT INTO collector.openings (event_id,player_id,set_id,period,packs,opened_at)
+      VALUES (p_event,p_player,current_set,usage_day,granted,p_time);
     FOR pack_number IN 1..granted LOOP
       FOR position_number IN 1..5 LOOP
         -- Exponential race implements weighted sampling with replacement.
@@ -89,4 +126,9 @@ BEGIN
   END IF;
   RETURN QUERY SELECT d.* FROM collector.draws d WHERE d.event_id=p_event ORDER BY d.pack,d.slot;
 END;
+$$;
+
+CREATE OR REPLACE FUNCTION collector.open_packs(p_event text, p_player text, p_login text, p_requested integer)
+RETURNS SETOF collector.draws LANGUAGE sql AS $$
+  SELECT * FROM collector.open_packs_at(p_event,p_player,p_login,p_requested,statement_timestamp())
 $$;

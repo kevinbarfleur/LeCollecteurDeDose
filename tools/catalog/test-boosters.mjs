@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import pg from 'pg'
+import { processDailyPurchases } from '../../twitch-bot/daily-reward.mjs'
 
 if (!process.env.DATABASE_URL_UNPOOLED) throw Error('Set the development database URL')
 const connection = { connectionString: process.env.DATABASE_URL_UNPOOLED }
@@ -27,6 +28,54 @@ try {
     error => error.code === '55P03')
   assert.equal((await open('-remaining', 10)).rowCount, 40)
   assert.equal((await open('-limit', 1)).rowCount, 0)
+  const buyer = probe + '-buyer'
+  const purchases = ['one','two'].map(id => ({ id: probe + id, user_login: 'test' }))
+  const states = []
+  const notices = []
+  let offline = true
+  const queue = {
+    listPending: async () => purchases.filter(p => !states.some(([id]) => id === p.id)),
+    async draw(p) {
+      const rows = await db.query('SELECT * FROM collector.open_packs_at($1,$2,$3,10,$4)',
+        ['reward:'+p.id, buyer, p.user_login, '2026-11-29T20:00:00Z'])
+      return rows.rowCount / 5
+    },
+    async settle(id,status) {
+      if (offline) throw Error('Twitch temporarily offline')
+      states.push([id,status])
+    },
+    announce: async (_,packs) => notices.push(packs)
+  }
+  await assert.rejects(processDailyPurchases(queue), /temporarily offline/)
+  offline = false
+  await processDailyPurchases(queue)
+  assert.deepEqual(states, [[purchases[0].id,'FULFILLED'],[purchases[1].id,'CANCELED']])
+  assert.deepEqual(notices, [10,0])
+  assert.equal((await db.query('SELECT sum(quantity)::int AS n FROM collector.inventory WHERE player_id=$1',[buyer])).rows[0].n,50)
+  for (const [season, before, after] of [
+    ['winter','2026-11-29T22:59:59Z','2026-11-29T23:00:00Z'],
+    ['summer','2026-07-15T21:59:59Z','2026-07-15T22:00:00Z']
+  ]) {
+    const player = probe + season
+    const draw = (id,count,time) => db.query('SELECT * FROM collector.open_packs_at($1,$2,$3,$4,$5)',
+      [player + id, player, 'test', count, time])
+    assert.equal((await draw('chat',1,before)).rowCount,5)
+    assert.equal((await draw('purchase',10,before)).rowCount,45)
+    assert.equal((await draw('repeat-purchase',10,before)).rowCount,0)
+    assert.equal((await draw('next-day',10,after)).rowCount,50)
+    assert.equal((await draw('purchase',10,before)).rowCount,45)
+    assert.equal((await draw('another-next-day',10,after)).rowCount,0)
+  }
+  const boughtAt = (await db.query('SELECT clock_timestamp()::text AS t')).rows[0].t
+  await db.query("UPDATE collector.season SET active_set='poe1'")
+  await db.query('SELECT * FROM collector.open_packs_at($1,$2,$3,10,$4)',
+    [probe+'-delayed',probe+'-delayed','test',boughtAt])
+  await db.query('SELECT * FROM collector.open_packs($1,$2,$3,10)',
+    [probe+'-new-season',probe+'-new-season','test'])
+  for (const [suffix,set] of [['-delayed','poe2'],['-new-season','poe1']]) {
+    const { rows } = await db.query('SELECT set_id FROM collector.openings WHERE event_id=$1',[probe+suffix])
+    assert.equal(rows[0].set_id,set)
+  }
   await db.query("UPDATE collector.cards SET enabled=false WHERE set_id <> 'community'")
   for (const set of ['poe2','poe1']) {
     await db.query('UPDATE collector.season SET active_set=$1', [set])
@@ -42,7 +91,7 @@ try {
   await db.query('ROLLBACK TO SAVEPOINT unavailable')
   const partial = await db.query('SELECT 1 FROM collector.openings WHERE event_id=$1', [probe+'-empty'])
   assert.equal(partial.rowCount, 0)
-  console.log('Verified five slots, guaranteed tier, set isolation, shared eggs, retries, concurrent exclusion, daily limit and atomic rollback.')
+  console.log('Verified packs, seasonal pools, Paris midnight, daily purchases, refunds, late delivery, retries, concurrency and rollback.')
 } finally {
   await Promise.allSettled([db.query('ROLLBACK'), rival.query('ROLLBACK')])
   await Promise.all([db.end(), rival.end()])
