@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * Atelier des cartes : toutes les raretés dans toutes leurs variantes,
- * pour comparer le dessin actuel et la proposition « reliquaire ».
+ * Atelier des cartes : chaque rang dans chaque variante, pour comparer
+ * le dessin actuel et les propositions, avec les vraies illustrations.
  * Page de travail, non liée dans la navigation.
  */
 import type { Card } from "~/types/card";
@@ -26,8 +26,19 @@ const VARIANTS = [
   { key: "synthesised", label: "Synthétisée" },
 ] as const;
 
+// Des reliques bien différentes par rang (armure, anneau, arme, casque…)
+const PICKS: Record<string, string[]> = {
+  T0: ["Headhunter", "Mageblood", "The Retch"],
+  T1: ["Astramentis", "Megalomaniac"],
+  T2: ["Andvarius", "The Light of Meaning"],
+  T3: ["Goldrim", "Bloodsoaked Medallion"],
+};
+
 const samples = computed(() =>
-  TIERS.map((tier) => catalogue.value.find((card) => card.tier === tier && card.gameData?.img) || null)
+  TIERS.map((tier) => {
+    const pool = catalogue.value.filter((card) => card.tier === tier && card.gameData?.img);
+    return PICKS[tier].map((name) => pool.find((c) => c.name === name)).find(Boolean) || pool[0] || null;
+  })
 );
 
 function variantOf(card: Card, variant: string): Card {
@@ -39,15 +50,19 @@ function variantOf(card: Card, variant: string): Card {
   };
 }
 
-const style = ref<CartesStyle>("actuelles");
+const SECTIONS = [
+  { key: "actuelles", title: "Cartes actuelles", text: "Le dessin d'aujourd'hui, pour comparer." },
+  { key: "ecrin", title: "Proposition A · Écrin", text: "La relique posée dans une vitrine de velours, sous un projecteur ; un liseré de métal biseauté, plus précieux à chaque rang." },
+  { key: "plein", title: "Proposition B · Pleine illustration", text: "La carte baigne dans les couleurs de sa propre relique ; un filet fin, le nom en surimpression." },
+] as const;
+
+// Le détail (carte agrandie) suit le style choisi ici
+const detailStyle = ref<CartesStyle>("actuelles");
 onMounted(() => {
-  style.value = (document.documentElement.dataset.cartes as CartesStyle) || "actuelles";
+  detailStyle.value = (document.documentElement.dataset.cartes as CartesStyle) || "actuelles";
 });
-watch(style, (value) => applyCartes(value));
-const styleOptions = [
-  { value: "actuelles", label: "Cartes actuelles" },
-  { value: "reliquaire", label: "Proposition « reliquaire »" },
-];
+watch(detailStyle, (value) => applyCartes(value));
+const styleOptions = SECTIONS.map((s) => ({ value: s.key, label: s.title.replace("Proposition ", "") }));
 </script>
 
 <template>
@@ -55,18 +70,28 @@ const styleOptions = [
     <div class="page-container page-container--wide atelier">
       <RunicHeader
         title="Atelier des cartes"
-        subtitle="Chaque rang dans chacune de ses variantes. Clique une carte pour ouvrir son détail ; bascule pour comparer."
+        subtitle="Chaque rang dans chaque variante, avec les vraies illustrations. Survole pour la lumière, clique pour le détail."
       />
 
       <div class="atelier__switch">
-        <RunicRadio v-model="style" :options="styleOptions" size="md" />
+        <span class="atelier__switch-label">Style du détail et du site</span>
+        <RunicRadio v-model="detailStyle" :options="styleOptions" size="sm" />
       </div>
 
-      <RunicBox padding="lg" class="atelier__board">
+      <section
+        v-for="section in SECTIONS"
+        :key="section.key"
+        class="atelier__section"
+        :class="section.key !== 'actuelles' ? `cartes-${section.key}` : 'cartes-actuelles'"
+      >
+        <header class="atelier__section-head">
+          <h2>{{ section.title }}</h2>
+          <p>{{ section.text }}</p>
+        </header>
         <div class="atelier__grid">
           <span></span>
           <span v-for="variant in VARIANTS" :key="variant.key" class="atelier__col">{{ variant.label }}</span>
-          <span class="atelier__col">Dos (non possédée)</span>
+          <span class="atelier__col">Dos</span>
 
           <template v-for="(card, row) in samples" :key="TIERS[row]">
             <span class="atelier__row" :class="`atelier__row--${TIERS[row].toLowerCase()}`">{{ TIERS[row] }}</span>
@@ -83,7 +108,7 @@ const styleOptions = [
             </template>
           </template>
         </div>
-      </RunicBox>
+      </section>
     </div>
   </NuxtLayout>
 </template>
@@ -91,12 +116,51 @@ const styleOptions = [
 <style scoped>
 .atelier {
   display: grid;
-  gap: 1.5rem;
+  gap: 2rem;
 }
 
 .atelier__switch {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: center;
+  gap: 1rem;
+}
+
+.atelier__switch-label {
+  font-family: "Cinzel", serif;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--bronze-light);
+}
+
+.atelier__section {
+  padding: 1.75rem 1.5rem 2rem;
+  border: 1px solid rgba(90, 74, 56, 0.35);
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.28);
+}
+
+.atelier__section-head {
+  margin-bottom: 1.5rem;
+}
+
+.atelier__section-head h2 {
+  margin: 0;
+  font-family: "Cinzel", serif;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--text-strong);
+}
+
+.atelier__section-head p {
+  margin: 0.25rem 0 0;
+  font-family: "Crimson Text", "Crimson Pro", serif;
+  font-size: 1.0625rem;
+  font-style: italic;
+  color: var(--text-dim);
 }
 
 .atelier__grid {

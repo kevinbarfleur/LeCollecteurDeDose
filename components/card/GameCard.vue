@@ -800,6 +800,8 @@ const isFloating = computed(() => animationState.value !== "idle");
 const tierStyles = computed(() => ({
   "--tier-color": tierConfig.value?.color ?? "#2a2a2d",
   "--tier-glow": tierConfig.value?.glowColor ?? "#3a3a3d",
+  // L'illustration elle-même, pour les propositions qui en tirent leur fond
+  "--card-art": props.card.gameData?.img ? `url("${props.card.gameData.img}")` : "none",
 }));
 
 // Card classes including foil/synthesised state
@@ -866,6 +868,7 @@ defineExpose({
         >
           <!-- Foil overlay for floating card -->
           <div v-if="isFoil" class="game-card__foil-overlay"></div>
+        <div v-if="isFoil" class="game-card__holo" aria-hidden="true"><span class="game-card__glitter"></span></div>
 
           <!-- Synthesised glitch overlay for floating card -->
           <div v-if="isSynthesised" class="game-card__synthesised-overlay"></div>
@@ -896,7 +899,6 @@ defineExpose({
               <div class="game-card__frame">
                 <div class="game-card__bg"></div>
               </div>
-              <CardFrame :tier="card.tier" :foil="isFoil" :synthesised="isSynthesised" class="game-card__reliquary" />
 
               <div class="game-card__image-wrapper">
                 <img
@@ -943,7 +945,6 @@ defineExpose({
                 <span class="card-back__rune card-back__rune--bl">✧</span>
                 <span class="card-back__rune card-back__rune--br">✧</span>
               </div>
-              <CardFrame :tier="card.tier" back class="game-card__reliquary" />
               <div class="card-back__logo-wrapper">
                 <img
                   :src="cardBackLogoUrl"
@@ -959,7 +960,6 @@ defineExpose({
 
             <!-- Detail view for owned cards -->
             <div v-if="isOwned" ref="detailViewRef" class="card-view card-view--detail">
-              <CardFrame :tier="card.tier" :foil="isFoil" :synthesised="isSynthesised" detail class="game-card__reliquary game-card__reliquary--detail" />
               <div
                 class="detail__title-bar detail__stagger"
                 style="--stagger: 0"
@@ -1020,7 +1020,6 @@ defineExpose({
                 <span class="detail__separator-line"></span>
                 <span class="detail__separator-rune">✧</span>
                 <span class="detail__separator-line"></span>
-                <RunicOrnament variant="fleuron" :seed="`card-${card.id}-a`" class="detail__fleuron" />
               </div>
 
               <div class="detail__flavour detail__stagger" style="--stagger: 4">
@@ -1037,7 +1036,6 @@ defineExpose({
                 <span class="detail__separator-line"></span>
                 <span class="detail__separator-rune">◇</span>
                 <span class="detail__separator-line"></span>
-                <RunicOrnament variant="fleuron" :seed="`card-${card.id}-b`" class="detail__fleuron" />
               </div>
 
               <div
@@ -1115,7 +1113,6 @@ defineExpose({
           <span class="card-back__rune card-back__rune--bl">✧</span>
           <span class="card-back__rune card-back__rune--br">✧</span>
         </div>
-        <CardFrame :tier="card.tier" back class="game-card__reliquary" />
         <div class="card-back__logo-wrapper">
           <img
             :src="cardBackLogoUrl"
@@ -1153,9 +1150,6 @@ defineExpose({
           <div class="game-card__bg"></div>
         </div>
 
-        <!-- Cadre « reliquaire » (proposition, voir cards-reliquaire.css) -->
-        <CardFrame :tier="card.tier" :foil="isFoil" :synthesised="isSynthesised" class="game-card__reliquary" />
-
         <!-- Runic corners -->
         <div class="game-card__corner game-card__corner--tl"></div>
         <div class="game-card__corner game-card__corner--tr"></div>
@@ -1164,6 +1158,7 @@ defineExpose({
 
         <!-- Foil overlay effect -->
         <div v-if="isFoil" class="game-card__foil-overlay"></div>
+        <div v-if="isFoil" class="game-card__holo" aria-hidden="true"><span class="game-card__glitter"></span></div>
 
         <!-- Synthesised glitch overlay effect -->
         <div v-if="isSynthesised" class="game-card__synthesised-overlay"></div>
