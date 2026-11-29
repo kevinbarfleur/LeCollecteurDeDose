@@ -14,22 +14,26 @@
   --m-hi: #fbe7a8; --m-mid: #c99c3f; --m-lo: #5c4214; --m-rgb: 236, 186, 92; --m-name: #efd08a;
   --h1: 38; --h2: 48; --h3: 26; --hs: 92%;
   --art-sat: 1.7; --art-bright: 0.64; --rule: 0.5;
+  --neb-s: 78%; --neb-a: 0.95;
 }
 :is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card):is(.game-card--t1, .game-card--back-t1) {
   --m-hi: #ebdfff; --m-mid: #a08ac6; --m-lo: #3b2f52; --m-rgb: 178, 146, 232; --m-name: #dccbf6;
   --h1: 272; --h2: 305; --h3: 248; --hs: 85%;
   --art-sat: 1.6; --art-bright: 0.6; --rule: 0.45;
+  --neb-s: 58%; --neb-a: 0.82;
 }
 :is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card):is(.game-card--t2, .game-card--back-t2) {
   --m-hi: #dfeefa; --m-mid: #86a6bf; --m-lo: #293b4b; --m-rgb: 132, 178, 218; --m-name: #c8ddec;
   --h1: 198; --h2: 218; --h3: 176; --hs: 85%;
   --art-sat: 1.45; --art-bright: 0.56; --rule: 0.42;
+  --neb-s: 58%; --neb-a: 0.8;
 }
 :is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card):is(.game-card--t3, .game-card--back-t3) {
   --m-hi: #d6d6da; --m-mid: #7d7d84; --m-lo: #2e2e32; --m-rgb: 168, 168, 176; --m-name: #cfccc6;
   --h1: 200; --h2: 320; --h3: 50; --hs: 22%;
   /* la relique courante reste belle, mais plus terne que les autres */
   --art-sat: 0.55; --art-bright: 0.44; --rule: 0.3;
+  --neb-s: 6%; --neb-a: 0.55;
 }
 
 /* Les anciennes gravures s'effacent */
@@ -208,16 +212,37 @@
 
 /* la relique se reflète dans tout le fond de la carte */
 :is([data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-plein .game-card) .game-card__bg {
+  --neb-k: 0.32;
   inset: 0;
   overflow: hidden;
-  background: #0a0908;
+  isolation: isolate;
+  /* la couleur : celle du rang, en trois nappes, discrète sur une carte standard */
+  background:
+    radial-gradient(ellipse 58% 42% at 32% 30%, hsl(var(--h1) var(--neb-s) 44% / calc(var(--neb-a) * var(--neb-k))), transparent 72%),
+    radial-gradient(ellipse 52% 46% at 70% 44%, hsl(var(--h2) var(--neb-s) 38% / calc(var(--neb-a) * var(--neb-k))), transparent 72%),
+    radial-gradient(ellipse 70% 42% at 46% 64%, hsl(var(--h3) var(--neb-s) 30% / calc(var(--neb-a) * var(--neb-k) * 0.85)), transparent 74%),
+    #080707;
+}
+
+:is([data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-plein .game-card).game-card--foil .game-card__bg {
+  --neb-k: 0.85;
+}
+
+:is([data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-plein .game-card).game-card--synthesised .game-card__bg {
+  --neb-k: 0.6;
 }
 
 :is([data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-plein .game-card) .game-card__bg::before {
   inset: -14%;
   background: var(--card-art) center 40% / 150% auto no-repeat;
-  filter: blur(16px) saturate(var(--art-sat, 1.6)) brightness(var(--art-bright, 0.6));
-  opacity: 1;
+  /* la forme : la relique en noir et blanc, étirée en nuage par un bruit
+     fractal puis floutée (filtre #lc-nebula), qui dérive très lentement */
+  filter: url("#lc-nebula") contrast(1.25) brightness(calc(var(--art-bright, 0.6) * 1.9));
+  mix-blend-mode: luminosity;
+  opacity: 0.45;
+  will-change: transform;
+  animation: nebula-drift 18s ease-in-out infinite alternate;
+  animation-delay: var(--card-phase, 0s);
   transition: filter 0.4s ease;
 }
 
@@ -229,8 +254,12 @@
     linear-gradient(180deg, rgba(0, 0, 0, 0.15) 0%, transparent 30%, rgba(6, 5, 4, 0.72) 68%, rgba(6, 5, 4, 0.97) 100%);
 }
 
+:is([data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-plein .game-card).game-card--foil .game-card__bg::before {
+  opacity: 0.85;
+}
+
 :is([data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-plein .game-card).game-card--preview:hover .game-card__bg::before {
-  filter: blur(16px) saturate(calc(var(--art-sat, 1.6) * 1.1)) brightness(calc(var(--art-bright, 0.6) * 1.2));
+  filter: url("#lc-nebula") contrast(1.25) brightness(calc(var(--art-bright, 0.6) * 2.25));
 }
 
 /* filet fin du rang, en retrait du bord */
@@ -323,10 +352,10 @@
 }
 
 /* ==========================================================================
-   DOS (communs) : gravé comme un billet de banque
-   Guilloché, rosace, cadran, écoinçons et gemme du rang (public/images/card-backs)
+   DOS (communs) : le même pour toutes les cartes
+   Une dalle sombre, un double filet de bronze, les écoinçons et fleurons
+   gravés du site, un médaillon discret et le masque au centre.
    ========================================================================== */
-:is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card).game-card--back .game-card__frame,
 :is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card) .game-card__frame--back {
   border: 0;
   background: #070606;
@@ -335,41 +364,78 @@
 
 :is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card) .game-card__bg--back {
   inset: 0;
+  overflow: hidden;
   border-radius: inherit;
   background:
-    var(--back-art) center / 100% 100% no-repeat,
-    radial-gradient(ellipse 70% 52% at 50% 50%, rgba(var(--m-rgb), 0.1), transparent 70%),
-    radial-gradient(ellipse 120% 90% at 50% 50%, #17130f 0%, #0b0a09 60%, #060505 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 240, 215, 0.06);
+    url("/images/card-backs/back.svg") center / 100% 100% no-repeat,
+    radial-gradient(circle at 50% 48%, rgba(175, 110, 55, 0.13), transparent 34%),
+    radial-gradient(ellipse 120% 90% at 50% 46%, #14110f 0%, #0b0a09 60%, #060505 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 240, 215, 0.05);
 }
 
-:is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card):is(.game-card--back-t0, .game-card--t0) { --back-art: url("/images/card-backs/back-t0.svg"); }
-:is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card):is(.game-card--back-t1, .game-card--t1) { --back-art: url("/images/card-backs/back-t1.svg"); }
-:is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card):is(.game-card--back-t2, .game-card--t2) { --back-art: url("/images/card-backs/back-t2.svg"); }
-:is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card):is(.game-card--back-t3, .game-card--t3) { --back-art: url("/images/card-backs/back-t3.svg"); }
+/* le grain du métal, à peine */
+:is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card) .game-card__bg--back::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  display: block;
+  background: var(--mat-panel-texture) 0 0 / 220px;
+  mix-blend-mode: overlay;
+  opacity: 0.18;
+}
+
+:is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card) .game-card__bg--back::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  display: block;
+  background: radial-gradient(ellipse 90% 75% at 50% 48%, transparent 50%, rgba(0, 0, 0, 0.55) 100%);
+  opacity: 1;
+}
 
 :is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card) .game-card__frame--back::before,
-:is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card) .game-card__bg--back::before,
-:is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card) .game-card__bg--back::after,
-:is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card) .card-back__logo-wrapper::before {
+:is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card) .card-back__logo-wrapper::before,
+:is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card) .card-back__border,
+:is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card) .card-back__line {
   display: none;
 }
 
-/* le masque, au cœur du cadran */
+/* le masque, au cœur du médaillon */
 :is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card) .card-back__logo-wrapper {
-  padding: 0 37%;
+  padding: 0 34%;
+  transform: translateY(-2.1%);
 }
 
 :is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card) .card-back__logo {
-  opacity: 0.88;
-  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.9)) brightness(0.92);
+  opacity: 0.92;
+  filter: drop-shadow(0 5px 8px rgba(0, 0, 0, 0.85)) drop-shadow(0 0 12px rgba(175, 96, 37, 0.2));
+  transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1), filter 0.6s ease;
 }
 
-:is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card).game-card--back:hover .game-card__bg--back {
-  background:
-    var(--back-art) center / 100% 100% no-repeat,
-    radial-gradient(ellipse 70% 52% at 50% 50%, rgba(var(--m-rgb), 0.18), transparent 70%),
-    radial-gradient(ellipse 120% 90% at 50% 50%, #1a1511 0%, #0c0a09 60%, #060505 100%);
+:is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card).game-card--back:hover .card-back__logo {
+  transform: scale(1.03);
+  filter: drop-shadow(0 5px 8px rgba(0, 0, 0, 0.85)) drop-shadow(0 0 16px rgba(200, 120, 50, 0.32));
+}
+
+/* le nom du Collecteur, gravé en bas */
+:is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card) .card-back__decoration {
+  display: block;
+}
+
+:is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card) .card-back__decoration::after {
+  content: "Le Collecteur";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 9.5%;
+  font-family: "Cinzel", serif;
+  font-size: 0.5rem;
+  font-weight: 700;
+  letter-spacing: 0.34em;
+  text-align: center;
+  text-transform: uppercase;
+  color: rgba(185, 133, 78, 0.75);
+  text-shadow: 0 -1px 0 rgba(0, 0, 0, 0.95), 0 1px 0 rgba(255, 236, 212, 0.08);
 }
 
 /* ==========================================================================
@@ -398,7 +464,7 @@
   position: absolute;
   inset: 0;
   mix-blend-mode: screen;
-  opacity: 0.68;
+  opacity: 0.9;
   background: linear-gradient(
     118deg,
     hsl(var(--h3) var(--hs) 52%) 0%,
@@ -425,13 +491,80 @@
   animation: foil-holo-idle 8s ease-in-out infinite alternate;
 }
 
+/* le reflet : une bande de lumière balaie la carte au repos ;
+   au survol, l'éclat suit le pointeur et domine */
+:is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card) .game-card__holo::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  mix-blend-mode: overlay;
+  opacity: 0.85;
+  background: linear-gradient(
+    115deg,
+    transparent 30%,
+    rgba(255, 250, 236, 0.0) 38%,
+    rgba(255, 250, 236, 0.55) 47%,
+    rgba(255, 255, 255, 0.85) 50%,
+    rgba(255, 250, 236, 0.55) 53%,
+    rgba(255, 250, 236, 0) 62%,
+    transparent 70%
+  );
+  background-size: 300% 300%;
+  animation: foil-sweep 5.5s ease-in-out infinite;
+  animation-delay: var(--card-phase, 0s);
+}
+
+:is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card).game-card--preview:hover .game-card__holo::after,
+:is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card).game-card--floating .game-card__holo::after {
+  animation: none;
+  opacity: 1;
+  mix-blend-mode: overlay;
+  background:
+    radial-gradient(circle at calc(var(--pointer-x, 50) * 1%) calc(var(--pointer-y, 50) * 1%), rgba(255, 255, 255, 0.95) 0%, rgba(255, 248, 230, 0.45) 16%, rgba(255, 240, 210, 0.12) 34%, transparent 55%),
+    linear-gradient(115deg, transparent 38%, rgba(255, 250, 236, 0.5) 48%, rgba(255, 255, 255, 0.75) 50%, rgba(255, 250, 236, 0.5) 52%, transparent 62%);
+  background-size: 100% 100%, 300% 300%;
+  background-position: 0 0, calc(var(--pointer-x, 50) * 1%) calc(var(--pointer-y, 50) * 1%);
+}
+
+:is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card).game-card--synthesised .game-card__holo::after {
+  display: none;
+}
+
+/* le nom d'une foil est lui aussi en feuille de métal */
+:is([data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-plein .game-card).game-card--foil:not(.game-card--synthesised) .game-card__name-text {
+  background: linear-gradient(105deg, var(--m-name) 0%, var(--m-name) 35%, #fffaf0 48%, var(--m-hi) 54%, var(--m-name) 66%, var(--m-name) 100%);
+  background-size: 260% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: none;
+  filter: drop-shadow(0 1px 0 #000) drop-shadow(0 2px 6px rgba(0, 0, 0, 0.85));
+  animation: foil-name 5.5s ease-in-out infinite;
+  animation-delay: var(--card-phase, 0s);
+}
+
+@keyframes foil-sweep {
+  0% { background-position: 100% 100%; }
+  55%, 100% { background-position: 0% 0%; }
+}
+
+@keyframes foil-name {
+  0% { background-position: 100% 0; }
+  55%, 100% { background-position: 0% 0; }
+}
+
+@keyframes nebula-drift {
+  0% { transform: translate(-1.2%, 0.8%) scale(1.02) rotate(-1.2deg); }
+  100% { transform: translate(1.2%, -1.2%) scale(1.06) rotate(1.2deg); }
+}
+
 /* quelques paillettes prises dans le carton */
 :is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card) .game-card__glitter {
   position: absolute;
   inset: 0;
   background: url("/textures/glitter.webp") 0 0 / 150px;
   mix-blend-mode: screen;
-  opacity: 0.45;
+  opacity: 0.75;
   -webkit-mask-image: radial-gradient(circle at calc(var(--pointer-x, 50) * 1%) calc(var(--pointer-y, 50) * 1%), #000 0%, rgba(0, 0, 0, 0.35) 40%, rgba(0, 0, 0, 0.08) 80%);
   mask-image: radial-gradient(circle at calc(var(--pointer-x, 50) * 1%) calc(var(--pointer-y, 50) * 1%), #000 0%, rgba(0, 0, 0, 0.35) 40%, rgba(0, 0, 0, 0.08) 80%);
   transition: opacity 0.35s ease;
@@ -439,13 +572,13 @@
 
 :is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card).game-card--preview:hover .game-card__holo::before,
 :is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card).game-card--floating .game-card__holo::before {
-  opacity: 0.85;
+  opacity: 1;
   animation: none;
 }
 
 :is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card).game-card--preview:hover .game-card__glitter,
 :is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card).game-card--floating .game-card__glitter {
-  opacity: 0.75;
+  opacity: 1;
 }
 
 /* un reflet de lumière glisse sur la relique : une copie de l'image, réduite
@@ -561,13 +694,11 @@
   animation-delay: var(--glitch-delay, 0s);
 }
 
-:is([data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-plein .game-card).game-card--synthesised .game-card__bg {
-  background: rgba(6, 9, 12, 0.5);
-}
+
 
 :is([data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-plein .game-card).game-card--synthesised .game-card__bg::before {
-  filter: blur(18px) saturate(1.2) brightness(0.5) hue-rotate(-12deg);
-  opacity: 0.85;
+  filter: url("#lc-nebula") contrast(1.2) brightness(calc(var(--art-bright, 0.6) * 1.6));
+  opacity: 0.7;
 }
 
 :is([data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-plein .game-card).game-card--synthesised .game-card__bg::after {
@@ -725,6 +856,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   :is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card) .game-card__holo::before,
+  :is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card) .game-card__holo::after,
+  :is([data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-plein .game-card) .game-card__bg::before,
+  :is([data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-plein .game-card).game-card--foil .game-card__name-text,
   :is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card) .game-card__art-sheen,
   :is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card).game-card--synthesised .game-card__frame,
   :is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card).game-card--synthesised .game-card__glitter {

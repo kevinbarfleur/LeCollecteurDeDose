@@ -802,6 +802,8 @@ const tierStyles = computed(() => ({
   "--tier-glow": tierConfig.value?.glowColor ?? "#3a3a3d",
   // L'illustration elle-même, pour les propositions qui en tirent leur fond
   "--card-art": props.card.gameData?.img ? `url("${props.card.gameData.img}")` : "none",
+  // décalage propre à chaque carte, pour que les nébuleuses ne bougent pas en chœur
+  "--card-phase": `${-(props.card.id.split("").reduce((acc, ch) => acc + ch.charCodeAt(0), 0) % 160) / 10}s`,
 }));
 
 // Card classes including foil/synthesised state
