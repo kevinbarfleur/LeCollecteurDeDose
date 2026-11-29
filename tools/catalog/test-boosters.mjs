@@ -15,6 +15,39 @@ try {
   await db.query('BEGIN')
   await rival.query('BEGIN')
   await db.query("UPDATE collector.season SET active_set='poe2'")
+  // Both purchases and chat can observe the same account under different logins.
+  const original = probe + '-original'
+  const newcomer = probe + '-newcomer'
+  const formerLogin = 'former_name'
+  const newLogin = 'current_name'
+  const purchase = (event, login, time, packs) => db.query(
+    'SELECT * FROM collector.open_packs_at($1,$2,$3,$4,$5)',
+    [probe + event, original, login, packs, time])
+  const older = '2026-11-29T09:00:00Z'
+  const newer = '2026-11-29T11:00:00Z'
+  const oldDraws = await purchase('-before-rename', formerLogin, older, 2)
+  assert.equal(oldDraws.rowCount, 10)
+  const balance = async id => (await db.query(
+    `SELECT collector.remaining_packs($1,$2) AS remaining, COALESCE(sum(quantity),0)::int AS copies
+     FROM collector.inventory WHERE player_id=$1`,
+    [id, newer])).rows[0]
+  assert.deepEqual(await balance(newcomer), { remaining: 10, copies: 0 })
+  // The new holder of a name can appear before the former holder comes back to chat.
+  await db.query('SELECT * FROM collector.open_packs_at($1,$2,$3,10,$4)',
+    [probe + '-reuse', newcomer, formerLogin, newer])
+  assert.deepEqual(await balance(newcomer), { remaining: 0, copies: 50 })
+  assert.deepEqual(await balance(original), { remaining: 8, copies: 10 })
+  assert.equal((await purchase('-after-rename', newLogin, newer, 1)).rowCount, 5)
+  assert.deepEqual(await balance(original), { remaining: 7, copies: 15 })
+  // An old purchase arriving late and a replay received now must preserve the latest login.
+  assert.equal((await purchase('-late-identity', formerLogin, '2026-11-29T10:00:00Z', 1)).rowCount, 5)
+  const replay = await db.query('SELECT * FROM collector.open_packs($1,$2,$3,2)',
+    [probe + '-before-rename', original, formerLogin])
+  assert.deepEqual(replay.rows, oldDraws.rows)
+  const identity = await db.query('SELECT login FROM collector.players WHERE twitch_id=$1', [original])
+  assert.equal(identity.rows[0].login, newLogin)
+  assert.deepEqual(await balance(original), { remaining: 6, copies: 20 })
+  assert.equal(await claimDailyChatBoosters(db, new Map(), { id: probe, username: formerLogin }, '!booster'), undefined)
   for (const used of [0,1,9]) {
     const player = probe + '-chat-' + used
     const tags = { id: player + '-claim', 'user-id': player, username: 'test' }
@@ -107,7 +140,7 @@ try {
   await db.query('ROLLBACK TO SAVEPOINT unavailable')
   const partial = await db.query('SELECT 1 FROM collector.openings WHERE event_id=$1', [probe+'-empty'])
   assert.equal(partial.rowCount, 0)
-  console.log('Verified packs, seasonal pools, Paris midnight, daily purchases, refunds, late delivery, retries, concurrency and rollback.')
+  console.log('Verified Twitch renames and recycled logins, packs, seasonal pools, Paris midnight, daily purchases, refunds, late delivery, retries, concurrency and rollback.')
 } finally {
   await Promise.allSettled([db.query('ROLLBACK'), rival.query('ROLLBACK')])
   await Promise.all([db.end(), rival.end()])

@@ -48,6 +48,12 @@ CREATE TABLE IF NOT EXISTS collector.openings (
   opened_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS openings_player_period ON collector.openings(player_id,period);
+ALTER TABLE collector.players ADD COLUMN IF NOT EXISTS login_observed_at timestamptz NOT NULL DEFAULT '-infinity';
+UPDATE collector.players p SET login_observed_at=(
+  SELECT max(o.opened_at) FROM collector.openings o WHERE o.player_id=p.twitch_id
+) WHERE p.login_observed_at='-infinity' AND EXISTS (
+  SELECT 1 FROM collector.openings o WHERE o.player_id=p.twitch_id
+);
 CREATE TABLE IF NOT EXISTS collector.draws (
   event_id text NOT NULL REFERENCES collector.openings(event_id),
   pack integer NOT NULL,
@@ -94,12 +100,17 @@ BEGIN
      p_login IS NULL OR p_login = '' OR p_requested IS NULL OR p_requested NOT BETWEEN 1 AND 10 THEN
     RAISE EXCEPTION 'Invalid opening request';
   END IF;
-  INSERT INTO collector.players (twitch_id,login) VALUES (p_player,lower(p_login))
-    ON CONFLICT (twitch_id) DO UPDATE SET login=EXCLUDED.login;
+  INSERT INTO collector.players (twitch_id,login,login_observed_at) VALUES (p_player,lower(p_login),p_time)
+    ON CONFLICT (twitch_id) DO NOTHING;
+  -- Serialize claims for this Twitch account, including concurrent deliveries of the same event.
+  PERFORM 1 FROM collector.players WHERE twitch_id=p_player FOR NO KEY UPDATE;
   SELECT player_id INTO previous_player FROM collector.openings WHERE event_id=p_event;
   IF FOUND THEN
     IF previous_player <> p_player THEN RAISE EXCEPTION 'Conflicting Twitch event'; END IF;
   ELSE
+    -- A replay or late purchase bearing a former login must not undo a rename.
+    UPDATE collector.players SET login=lower(p_login), login_observed_at=p_time
+      WHERE twitch_id=p_player AND login_observed_at<p_time;
     PERFORM 1 FROM collector.season FOR SHARE;
     SELECT s.id INTO STRICT current_set FROM collector.season_history h
       JOIN collector.sets s ON s.id=h.set_id WHERE h.effective_at<=p_time

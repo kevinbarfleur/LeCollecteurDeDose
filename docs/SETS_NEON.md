@@ -16,6 +16,12 @@ Le catalogue de référence est `catalog-data/cards.json`. Les images se trouven
 
 Les cartes PoE 2 reçoivent un tier de jeu provisoire, reproductible à partir de leur identifiant. La distribution actuelle est de 29 T0, 53 T1, 124 T2 et 226 T3. Les probabilités de drop du jeu vidéo sont indépendantes de ce choix. Une correction de tier, de poids ou d’éligibilité faite dans `collector.cards` survit au prochain import. L’index actuel devra être comparé aux données publiées lors de la sortie 1.0.
 
+## Identité des joueurs
+
+La collection et le quota quotidien appartiennent à `collector.players.twitch_id`. Le chat fournit cet identifiant dans `user-id`, les achats dans `user_id` et le catalogue le lit dans la session Twitch authentifiée. Le pseudo sert à l’affichage. Lors d’une ouverture, seule une observation plus récente peut le mettre à jour. Un changement de pseudo conserve les cartes et le quota du compte. Un autre compte qui reprend le pseudo commence avec son propre inventaire.
+
+Pour porter les événements, enregistrer l’identifiant Twitch de chaque joueur ciblé, y compris pour le bénéficiaire d’un transfert, le délai de protection et l’historique administrateur. Résoudre tout pseudo saisi par un administrateur vers l’identifiant Twitch actuel avant de valider l’action. Une collection historique dépourvue d’identifiant ne doit jamais être attribuée automatiquement au détenteur actuel du pseudo.
+
 ## Actualiser le catalogue
 
 Depuis la racine du dépôt dans PowerShell, avec Python 3.12 et Node 22.20+ pour les outils d’installation Neon.
@@ -51,6 +57,14 @@ Chaque booster contient cinq tirages, dont une carte T0–T2 garantie. « Récup
 La récompense de Les_Doseurs a été créée désactivée. Ses trois icônes de sachet d’origine sont dans `twitch-bot/reward-icons/`. Les importer depuis le tableau de bord de la chaîne et conserver la file de demandes activée pour que le bot puisse valider ou rembourser les achats. L’ancienne récompense « Acheter un Booster » reste distincte.
 
 Le bot lit la file Twitch via HTTPS sortant toutes les quinze secondes et dès son démarrage. Garder les demandes dans la file pour qu’il les traite aussi après un arrêt du PC. Le jour et le set sont déterminés par l’heure d’achat envoyée par Twitch. Un nouvel essai après une interruption restitue les mêmes cartes via l’identifiant de la demande. Pour changer de set, modifier la ligne unique de `collector.season.active_set` avec `poe1` ou `poe2`. La base conserve les changements dans `collector.season_history`. L’autel, ses replays, les autres commandes et l’administration restent à porter. Renouveler le secret Twitch historique signalé dans l’audit avant de remettre l’ancienne intégration OAuth en service.
+
+## Événements du chat
+
+Le bot local de la saison PoE 2 traite les boosters. Le planificateur, les effets et les commandes administrateur des événements se trouvent dans l’ancien bot Supabase. Son planificateur choisit une cible à intervalles aléatoires parmi les participants suivis. Pour les événements de groupe, la requête historique sélectionne les joueurs qui possèdent des cartes, même si leur dernier message est ancien.
+
+Lors d’un essai local du moteur historique avec deux joueurs fictifs, les dix effets individuels ont produit l’effet attendu sur les cartes, les orbes ou le bonus d’autel. Sur quinze scénarios de groupe, treize ont exécuté toutes leurs actions. Le don de carte de `league_start` et de `flashback_event` échoue avec les migrations du dépôt. Deux fonctions SQL portent le nom `give_random_card_to_user` et l’appel de groupe omet le paramètre qui les distingue.
+
+Deux cas à couvrir avant d’activer les événements de la saison sont le dernier participant dont l’activité a expiré et le groupe dont tous les membres sont encore protégés. Dans les deux cas, l’ancien moteur peut sélectionner une cible. Le portage devra revérifier l’éligibilité au moment du tirage, reporter l’événement si la liste est vide et conserver les délais de protection par identifiant Twitch après un redémarrage. Une même demande d’administration ou de planification doit produire un seul résultat de jeu, y compris après une coupure.
 
 ## Outils d’agent
 
