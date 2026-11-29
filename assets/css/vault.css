@@ -1,0 +1,497 @@
+/* ==========================================================================
+   Le Coffre : mise en page « fiche + coffre » partagée par la Collection
+   et le Registre. Une fiche collante à gauche, un coffre à onglets à droite.
+   ========================================================================== */
+
+.page-container.page-container--wide {
+  max-width: 1480px;
+}
+
+.vault__header {
+  margin-bottom: 1.75rem;
+}
+
+.vault__layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+
+@media (min-width: 1024px) {
+  .vault__layout {
+    grid-template-columns: 300px minmax(0, 1fr);
+  }
+
+  .vault__sidebar {
+    position: sticky;
+    top: var(--vault-sticky-top, 80px);
+    max-height: calc(100vh - var(--vault-sticky-top, 80px) - 16px);
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+
+  .vault__sidebar::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Les onglets et les outils restent sous la main pendant qu'on fouille */
+  .vault__head {
+    isolation: isolate;
+    position: sticky;
+    top: var(--vault-sticky-top, 80px);
+    z-index: 40;
+  }
+}
+
+@media (min-width: 1280px) {
+  .vault__layout {
+    grid-template-columns: 320px minmax(0, 1fr);
+    gap: 2rem;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Fiche (colonne de gauche)
+   -------------------------------------------------------------------------- */
+
+.vault-kicker {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0;
+  font-family: "Cinzel", serif;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--bronze-light);
+}
+
+.vault-sheet > .runic-box__content > .vault-kicker {
+  margin-bottom: 1rem;
+}
+
+.vault-sheet > .runic-box__content > .vault-kicker::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(175, 110, 55, 0.45), transparent);
+}
+
+.vault-sheet__section {
+  margin-top: 1.25rem;
+  padding-top: 1.1rem;
+  border-top: 1px solid rgba(90, 74, 56, 0.28);
+  box-shadow: inset 0 1px 0 rgba(0, 0, 0, 0.5);
+}
+
+.vault-sheet__section > .vault-kicker {
+  margin-bottom: 0.75rem;
+}
+
+.vault-sheet__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.7rem;
+}
+
+.vault-sheet__meta {
+  font-family: "Crimson Text", "Crimson Pro", serif;
+  font-size: 0.9375rem;
+  font-style: italic;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.vault-sheet__empty {
+  margin: 0;
+  font-family: "Crimson Text", "Crimson Pro", serif;
+  font-style: italic;
+  color: var(--text-mute);
+}
+
+.vault-sheet__actions {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+}
+
+.vault-sheet__actions > * {
+  width: 100%;
+}
+
+.vault-sheet .registry-seal {
+  margin-top: 0.25rem;
+}
+
+.vault-sheet__guest p {
+  margin: 0 0 0.9rem;
+  font-family: "Crimson Text", "Crimson Pro", serif;
+  font-size: 1rem;
+  font-style: italic;
+  line-height: 1.45;
+  color: var(--text-dim);
+}
+
+/* Bilan en trois cases gravées */
+.vault-ledger {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  margin: 1.1rem 0 0;
+  background: rgba(0, 0, 0, 0.55);
+  border: 1px solid var(--mat-groove-border);
+  border-radius: var(--mat-radius);
+  box-shadow: var(--mat-groove-shadow);
+  overflow: hidden;
+}
+
+.vault-ledger__cell {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: 0.15rem;
+  padding: 0.65rem 0.25rem 0.55rem;
+  background: var(--mat-groove);
+}
+
+.vault-ledger__cell dt {
+  font-family: "Cinzel", serif;
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-mute);
+}
+
+.vault-ledger__cell dd {
+  margin: 0;
+  font-family: "Cinzel", serif;
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--text-strong);
+  text-shadow: 0 1px 0 #000, 0 0 14px rgba(175, 96, 37, 0.25);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Progression par rareté : chaque ligne filtre le coffre */
+.vault-tiers {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vault-tier {
+  --tier: 154, 154, 160;
+  display: grid;
+  grid-template-columns: 12px auto 1fr;
+  grid-template-areas:
+    "gem label count"
+    "bar bar bar";
+  align-items: center;
+  column-gap: 0.6rem;
+  row-gap: 0.4rem;
+  width: 100%;
+  padding: 0.5rem 0.6rem 0.6rem;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--mat-radius);
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.vault-tier--t0 { --tier: 216, 169, 58; }
+.vault-tier--t1 { --tier: 160, 127, 208; }
+.vault-tier--t2 { --tier: 111, 159, 196; }
+.vault-tier--t3 { --tier: 154, 154, 160; }
+
+.vault-tier:hover {
+  background: rgba(255, 236, 212, 0.03);
+  border-color: rgba(90, 74, 56, 0.35);
+}
+
+.vault-tier.is-active {
+  background: rgba(var(--tier), 0.08);
+  border-color: rgba(var(--tier), 0.45);
+}
+
+.vault-tier:focus-visible {
+  outline: 2px solid var(--bronze-glow);
+  outline-offset: 1px;
+}
+
+.vault-tier__gem {
+  grid-area: gem;
+  width: 8px;
+  height: 8px;
+  margin-left: 2px;
+  transform: rotate(45deg);
+  background: rgb(var(--tier));
+  box-shadow: 0 0 8px rgba(var(--tier), 0.6);
+}
+
+.vault-tier__label {
+  grid-area: label;
+  font-family: "Cinzel", serif;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: rgb(var(--tier));
+}
+
+.vault-tier__count {
+  grid-area: count;
+  justify-self: end;
+  font-family: "Crimson Text", "Crimson Pro", serif;
+  font-size: 0.9375rem;
+  color: var(--text-mute);
+  font-variant-numeric: tabular-nums;
+}
+
+.vault-tier__count strong {
+  font-weight: 600;
+  color: var(--text-strong);
+}
+
+.vault-tier__bar {
+  grid-area: bar;
+  position: relative;
+  display: block;
+  height: 5px;
+  background: #050505;
+  border-radius: 3px;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.9), 0 1px 0 rgba(255, 236, 212, 0.05);
+  overflow: hidden;
+}
+
+.vault-tier__bar > span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, rgba(var(--tier), 0.45), rgb(var(--tier)));
+  box-shadow: 0 0 8px rgba(var(--tier), 0.5);
+  transition: width 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* Dernières reliques arrachées */
+.vault-recent {
+  display: grid;
+  gap: 0.1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vault-recent__item {
+  --tier: 154, 154, 160;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+  padding: 0.3rem 0.25rem;
+  font-family: "Crimson Text", "Crimson Pro", serif;
+  font-size: 0.9875rem;
+  color: var(--text-body);
+}
+
+.vault-recent__item + .vault-recent__item {
+  border-top: 1px dashed rgba(90, 74, 56, 0.22);
+}
+
+.vault-recent__item--t0 { --tier: 216, 169, 58; }
+.vault-recent__item--t1 { --tier: 160, 127, 208; }
+.vault-recent__item--t2 { --tier: 111, 159, 196; }
+
+.vault-recent__gem {
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  transform: rotate(45deg);
+  background: rgb(var(--tier));
+}
+
+.vault-recent__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vault-recent__item--t0 .vault-recent__name { color: #e8c874; }
+
+.vault-recent__foil {
+  flex-shrink: 0;
+  color: #e9c66a;
+  text-shadow: 0 0 8px rgba(233, 198, 106, 0.6);
+}
+
+/* --------------------------------------------------------------------------
+   Coffre (colonne principale)
+   -------------------------------------------------------------------------- */
+
+.vault__main {
+  min-width: 0;
+}
+
+/* Une fois collée, la tête du coffre reçoit un fond plein : les reliques
+   passent dessous proprement au lieu d'apparaître entre les onglets */
+.vault__head::before {
+  content: "";
+  position: absolute;
+  left: -8px;
+  right: -8px;
+  top: -14px;
+  height: 64px;
+  z-index: -1;
+  background: linear-gradient(180deg, #0a0a0c 70%, rgba(10, 10, 12, 0));
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  pointer-events: none;
+}
+
+.vault__head.is-stuck::before {
+  opacity: 1;
+}
+
+.vault__head.is-stuck .vault-toolbar {
+  box-shadow: inset 0 1px 0 var(--mat-panel-edge), 0 16px 24px -12px rgba(0, 0, 0, 0.9);
+}
+
+.vault-toolbar {
+  position: relative;
+  isolation: isolate;
+  padding: 0.9rem 1rem 0.8rem;
+  background: var(--mat-panel-face), #110f0e;
+  border: 1px solid var(--mat-panel-border);
+  border-bottom: 0;
+  border-radius: 0 calc(var(--mat-radius) + 2px) 0 0;
+  box-shadow: inset 0 1px 0 var(--mat-panel-edge);
+}
+
+.vault-toolbar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--mat-panel-texture) 0 0 / 360px;
+  mix-blend-mode: overlay;
+  opacity: var(--mat-panel-texture-opacity);
+  pointer-events: none;
+}
+
+/* filet de séparation entre les outils et les reliques */
+.vault-toolbar::after {
+  content: "";
+  position: absolute;
+  left: 0.75rem;
+  right: 0.75rem;
+  bottom: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(175, 110, 55, 0.45), transparent);
+}
+
+.vault-toolbar__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.vault-toolbar__row--meta {
+  justify-content: space-between;
+  min-height: 34px;
+  margin-top: 0.75rem;
+}
+
+.vault-toolbar__search {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.vault-toolbar__field {
+  flex: 0 1 220px;
+  min-width: 170px;
+}
+
+.vault-toolbar__field--narrow {
+  flex-basis: 180px;
+}
+
+.vault-toolbar__count {
+  font-family: "Crimson Text", "Crimson Pro", serif;
+  font-size: 0.9375rem;
+  font-style: italic;
+  color: var(--text-dim);
+}
+
+.vault-toolbar__count--end {
+  margin-left: auto;
+}
+
+.vault-toolbar__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin-left: auto;
+  font-family: "Crimson Text", "Crimson Pro", serif;
+  font-size: 0.9375rem;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+.vault-toolbar__toggle:hover {
+  color: var(--text-strong);
+}
+
+/* Intérieur du coffre : un quadrillage discret, comme un onglet de coffre */
+.vault__body.vault__body {
+  border-top: 0;
+  min-height: 420px;
+  background:
+    linear-gradient(rgba(255, 236, 212, 0.022) 1px, transparent 1px) 0 0 / 100% 56px,
+    linear-gradient(90deg, rgba(255, 236, 212, 0.022) 1px, transparent 1px) 0 0 / 56px 100%,
+    radial-gradient(ellipse 90% 60% at 50% 0%, rgba(175, 96, 37, 0.06), transparent 70%),
+    var(--mat-panel-face);
+}
+
+@media (min-width: 640px) {
+  .vault__body.vault__body {
+    padding: 1.5rem;
+  }
+}
+
+/* Petits écrans : la fiche devient un bandeau compact au-dessus du coffre */
+@media (max-width: 639px) {
+  .vault-toolbar__field,
+  .vault-toolbar__field--narrow {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  .vault-toolbar__toggle {
+    margin-left: 0;
+  }
+
+  .vault-ledger__cell dt {
+    font-size: 0.5625rem;
+    letter-spacing: 0.08em;
+  }
+}
+
+@media (max-width: 1023px) {
+  .vault-sheet__section--recent {
+    display: none;
+  }
+
+  .vault-sheet__actions {
+    grid-template-columns: 1fr 1fr;
+  }
+}

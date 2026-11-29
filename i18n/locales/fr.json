@@ -33,7 +33,11 @@
     "collection": "Ma Collection",
     "altar": "Autel",
     "ladder": "Classement",
-    "about": "À propos"
+    "about": "À propos",
+    "home": "Retour au Seuil",
+    "label": "Navigation principale",
+    "orbs": "{count} Vaal Orbs en réserve",
+    "collectionShort": "Coffre"
   },
   "auth": {
     "login": "Se manifester",
@@ -49,6 +53,62 @@
     "cta": {
       "collection": "Voir ma Collection",
       "catalogue": "Explorer le Registre"
+    },
+    "kicker": "Fansite Path of Exile · cartes à collectionner sur Twitch",
+    "path": {
+      "title": "Le chemin de l'exilé",
+      "watch": {
+        "title": "Regarde le stream",
+        "text": "Les boosters tombent pendant les lives Twitch. Sois là quand la RNG frappe.",
+        "link": "Rejoindre les Doseurs"
+      },
+      "open": {
+        "title": "Ouvre tes boosters",
+        "text": "Chaque relique rejoint ton coffre, doublons compris. Rien ne se perd, tout se collectionne.",
+        "link": "Ouvrir le Coffre"
+      },
+      "corrupt": {
+        "title": "Corromps à l'Autel",
+        "text": "Une Vaal Orb, une carte, et la RNG décide. Foil, mutation… ou poussière. Courage.",
+        "link": "Approcher l'Autel"
+      }
+    },
+    "chronicle": {
+      "title": "Chronique de l'Autel",
+      "live": "En direct",
+      "replay": "Revoir le sacrifice",
+      "empty": "L'Autel est silencieux… pour l'instant.",
+      "emptyLink": "Sois le premier à saigner",
+      "ago": {
+        "now": "à l'instant",
+        "minutes": "il y a {n} min",
+        "hours": "il y a {n} h",
+        "days": "il y a {n} j"
+      },
+      "verbs": {
+        "nothing": "a corrompu, pour rien,",
+        "foil": "a fait briller",
+        "destroyed": "a réduit en poussière",
+        "transform": "a vu muter",
+        "duplicate": "a dupliqué",
+        "synthesised": "a synthétisé",
+        "lose_foil": "a terni"
+      },
+      "outcomes": {
+        "nothing": "Rien",
+        "foil": "Foil",
+        "destroyed": "Détruite",
+        "transform": "Transformée",
+        "duplicate": "Dupliquée",
+        "synthesised": "Synthétisée",
+        "lose_foil": "Ternie"
+      }
+    },
+    "registry": {
+      "caption": "reliques",
+      "title": "{count} reliques dorment dans le Registre.",
+      "subtitle": "{count} sont de rang T0. Combien en as-tu arrachées ?",
+      "cta": "Ouvrir le Registre"
     }
   },
   "catalogue": {
@@ -72,6 +132,14 @@
       "all": "Toutes",
       "owned": "Possédées",
       "missing": "Manquantes"
+    },
+    "vault": {
+      "sheet": "Progression du Registre",
+      "sheetGuest": "Le Registre",
+      "sealOwned": "reliques arrachées",
+      "sealGuest": "reliques à arracher",
+      "guest": "Connecte-toi pour voir ce que tu as déjà arraché, et tout ce qu'il te reste à souffrir.",
+      "tabAll": "Tout le Registre"
     }
   },
   "altar": {
@@ -134,6 +202,13 @@
       "copied": "✓ Copié",
       "copy": "Copier",
       "generating": "Invocation du lien…"
+    },
+    "offering": {
+      "title": "Choisis une offrande",
+      "hint": "Pose une carte sur l'autel, puis glisse une Vaal Orb dessus. La RNG ne rend jamais ce qu'elle prend."
+    },
+    "chronicle": {
+      "title": "Sacrifices récents"
     }
   },
   "collection": {
@@ -176,6 +251,25 @@
     "history": {
       "title": "Historique des Boosters",
       "button": "Historique"
+    },
+    "vault": {
+      "title": "Le Coffre",
+      "sheet": "Fiche de l'exilé",
+      "relics": "Reliques",
+      "distinct": "Distinctes",
+      "duplicates": "Doublons",
+      "completion": "Registre complété",
+      "byTier": "Par rareté",
+      "recent": "Dernières arrachées",
+      "recentEmpty": "Aucun booster ouvert. Le stream t'attend, exile.",
+      "missing": "Ce qu'il te manque",
+      "tabAll": "Tout le coffre",
+      "tabsLabel": "Onglets du coffre",
+      "ago": {
+        "minutes": "il y a {n} min",
+        "hours": "il y a {n} h",
+        "days": "il y a {n} j"
+      }
     }
   },
   "ladder": {

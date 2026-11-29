@@ -1,7 +1,11 @@
 <script setup lang="ts">
+import poeUniques from "~/data/poe_uniques.json";
+
 const { t } = useI18n();
 
 useHead({ title: t("meta.home.title") });
+
+const { activityLogsEnabled } = useAppSettings();
 
 const isVisible = ref(false);
 onMounted(() => {
@@ -9,23 +13,52 @@ onMounted(() => {
     isVisible.value = true;
   }, 100);
 });
+
+// Le Registre en chiffres, pour donner envie d'y entrer
+const TIERS = ["T0", "T1", "T2", "T3"] as const;
+const registry = computed(() => {
+  const list = poeUniques as Array<{ tier: string }>;
+  const byTier = TIERS.map((tier) => ({
+    key: tier.toLowerCase(),
+    tier,
+    total: list.filter((card) => card.tier === tier).length,
+    owned: 0,
+  }));
+  return { total: list.length, byTier, rarest: byTier[0].total };
+});
+
+const steps = computed(() => [
+  {
+    numeral: "I",
+    title: t("home.path.watch.title"),
+    text: t("home.path.watch.text"),
+    link: { href: "https://www.twitch.tv/les_doseurs", label: t("home.path.watch.link") },
+  },
+  {
+    numeral: "II",
+    title: t("home.path.open.title"),
+    text: t("home.path.open.text"),
+    link: { to: "/collection", label: t("home.path.open.link") },
+  },
+  {
+    numeral: "III",
+    title: t("home.path.corrupt.title"),
+    text: t("home.path.corrupt.text"),
+    link: { to: "/altar", label: t("home.path.corrupt.link") },
+  },
+]);
 </script>
 
 <template>
   <NuxtLayout>
-    <div class="hero-page">
-      <div class="home-bg">
-        <div class="home-bg__gradient"></div>
-        <div class="home-bg__particles"></div>
-      </div>
+    <div class="page-container page-container--wide threshold">
+      <!-- Le Seuil : qui l'on est, ce qu'on gagne, où aller -->
+      <section class="threshold-hero">
+        <div class="threshold-hero__text" :class="{ 'is-visible': isVisible }">
+          <p class="threshold-kicker">{{ t("home.kicker") }}</p>
 
-      <div class="hero-page__content">
-        <div class="hero-page__inner">
-          <section class="hero-section">
-            <div
-              class="hero-mascot"
-              :class="{ 'hero-mascot--visible': isVisible }"
-            >
+          <div class="threshold-hero__brand">
+            <div class="hero-mascot">
               <img
                 src="/images/logo.png"
                 alt="Le Collecteur de Dose - Grizzly"
@@ -33,254 +66,177 @@ onMounted(() => {
               />
               <div class="hero-mascot__glow"></div>
             </div>
+            <h1 class="hero-title">
+              <span class="hero-title__main">{{ t("home.hero.title") }}</span>
+              <span class="hero-title__accent">{{ t("home.hero.accent") }}</span>
+            </h1>
+          </div>
 
-            <div class="hero-text" :class="{ 'hero-text--visible': isVisible }">
-              <h1 class="hero-title">
-                <span class="hero-title__main">{{ t("home.hero.title") }}</span>
-                <span class="hero-title__accent">{{
-                  t("home.hero.accent")
-                }}</span>
-              </h1>
-              <p class="hero-description">
-                {{ t("home.hero.description") }}
-                <span class="hero-description__highlight">
-                  {{ t("home.hero.highlight") }}
-                </span>
-              </p>
-            </div>
-          </section>
+          <p class="hero-description">{{ t("home.hero.description") }}</p>
+          <p class="hero-description__highlight">{{ t("home.hero.highlight") }}</p>
 
-          <!-- Card animation - Desktop only (hidden on mobile) -->
-          <section
-            class="carousel-section my-12"
-            :class="{ 'carousel-section--visible': isVisible }"
-          >
-            <HomeHeroCarousel />
-          </section>
-
-          <section
-            class="cta-section"
-            :class="{ 'cta-section--visible': isVisible }"
-          >
+          <div class="threshold-hero__cta">
             <RunicButton to="/collection" variant="primary">
               {{ t("home.cta.collection") }}
             </RunicButton>
-
-            <RunicButton
-              to="/catalogue"
-              variant="secondary"
-              rune-left="✧"
-              rune-right="✧"
-            >
+            <RunicButton to="/catalogue" variant="secondary" rune-left="✧" rune-right="✧">
               {{ t("home.cta.catalogue") }}
             </RunicButton>
-          </section>
+          </div>
         </div>
+
+        <div class="threshold-hero__stage" :class="{ 'is-visible': isVisible }">
+          <div class="threshold-hero__halo" aria-hidden="true"></div>
+          <HomeHeroCarousel />
+        </div>
+      </section>
+
+      <div class="threshold-band" :class="{ 'threshold-band--solo': !activityLogsEnabled }">
+        <!-- Le chemin de l'exilé -->
+        <RunicBox padding="lg" class="threshold-path">
+          <p class="vault-kicker threshold-path__kicker">{{ t("home.path.title") }}</p>
+          <ol class="path-steps">
+            <li v-for="step in steps" :key="step.numeral" class="path-step">
+              <span class="path-step__numeral" aria-hidden="true">{{ step.numeral }}</span>
+              <div class="path-step__body">
+                <h2 class="path-step__title">{{ step.title }}</h2>
+                <p class="path-step__text">{{ step.text }}</p>
+                <a
+                  v-if="step.link.href"
+                  :href="step.link.href"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="path-step__link"
+                >{{ step.link.label }} <span aria-hidden="true">↗</span></a>
+                <NuxtLink v-else :to="step.link.to" class="path-step__link">
+                  {{ step.link.label }} <span aria-hidden="true">→</span>
+                </NuxtLink>
+              </div>
+            </li>
+          </ol>
+        </RunicBox>
+
+        <!-- Chronique de l'Autel, en direct -->
+        <RunicBox v-if="activityLogsEnabled" padding="lg" class="threshold-chronicle">
+          <div class="threshold-chronicle__head">
+            <p class="vault-kicker">{{ t("home.chronicle.title") }}</p>
+            <span class="threshold-live">{{ t("home.chronicle.live") }}</span>
+          </div>
+          <ClientOnly>
+            <HomeSacrificeChronicle :limit="6" />
+          </ClientOnly>
+        </RunicBox>
       </div>
+
+      <!-- Le Registre en chiffres -->
+      <RunicBox padding="lg" class="threshold-registry">
+        <RegistrySeal
+          :segments="registry.byTier"
+          :show-owned="false"
+          :caption="t('home.registry.caption')"
+          :size="176"
+        />
+        <div class="threshold-registry__text">
+          <h2 class="threshold-registry__title">
+            {{ t("home.registry.title", { count: registry.total }) }}
+          </h2>
+          <p class="threshold-registry__subtitle">
+            {{ t("home.registry.subtitle", { count: registry.rarest }) }}
+          </p>
+          <ul class="threshold-registry__tiers">
+            <li
+              v-for="row in registry.byTier"
+              :key="row.tier"
+              class="threshold-registry__tier"
+              :class="`threshold-registry__tier--${row.key}`"
+            >
+              <span class="threshold-registry__gem" aria-hidden="true"></span>
+              {{ row.tier }}
+              <strong>{{ row.total }}</strong>
+            </li>
+          </ul>
+        </div>
+        <RunicButton to="/catalogue" variant="secondary" rune-left="✧" rune-right="✧">
+          {{ t("home.registry.cta") }}
+        </RunicButton>
+      </RunicBox>
     </div>
   </NuxtLayout>
 </template>
 
 <style scoped>
-/* Hero page container */
-.hero-page {
-  position: relative;
-  width: 100%;
-  min-height: 500px;
-  overflow: hidden;
+.threshold {
+  display: grid;
+  gap: 2rem;
 }
 
-/* On desktop with sufficient height, fit exactly in viewport 
-   100vh - header(~80px) - main margins(~48px) - footer(~110px) = ~100vh - 240px */
-/* Le héros remplit l'écran sans jamais couper son contenu (les boutons restaient sous la ligne de flottaison) */
-@media (min-width: 1024px) and (min-height: 800px) {
-  .hero-page {
-    min-height: calc(100vh - 240px);
-  }
-}
-
-/* For larger screens with more space */
-
-
-.hero-page__content {
-  position: relative;
-  z-index: 10;
-  width: 100%;
-  height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 1.5rem;
-}
-
-@media (min-width: 768px) {
-  .hero-page__content {
-    padding: 2.5rem 2rem;
-  }
-}
-
-.hero-page__inner {
-  display: flex;
-  flex-direction: column;
+/* ---------- Héros ---------- */
+.threshold-hero {
+  display: grid;
   align-items: center;
   gap: 2rem;
-  max-width: 56rem;
-  width: 100%;
-  overflow: visible;
-}
-
-@media (min-width: 768px) {
-  .hero-page__inner {
-    gap: 1.25rem;
-  }
+  padding: 1rem 0 0.5rem;
 }
 
 @media (min-width: 1024px) {
-  .hero-page__inner {
-    gap: 0.75rem;
+  .threshold-hero {
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    gap: 3rem;
+    min-height: min(500px, calc(100vh - 220px));
+    padding: 1.5rem 0 1rem;
   }
 }
 
-.home-bg {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  z-index: 0;
+.threshold-hero__text {
+  opacity: 0;
+  transform: translateY(16px);
+  transition: opacity 0.6s ease 0.15s, transform 0.6s ease 0.15s;
 }
 
-.home-bg__gradient {
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(
-      ellipse at 30% 20%,
-      rgba(175, 96, 37, 0.08) 0%,
-      transparent 50%
-    ),
-    radial-gradient(
-      ellipse at 70% 80%,
-      rgba(122, 106, 138, 0.06) 0%,
-      transparent 40%
-    ),
-    radial-gradient(
-      ellipse at 50% 100%,
-      rgba(201, 162, 39, 0.04) 0%,
-      transparent 30%
-    );
+.threshold-hero__text.is-visible {
+  opacity: 1;
+  transform: none;
 }
 
-.home-bg__particles {
-  position: absolute;
-  inset: 0;
-  background-image: radial-gradient(
-      circle at 20% 30%,
-      rgba(175, 96, 37, 0.3) 0%,
-      transparent 2px
-    ),
-    radial-gradient(
-      circle at 80% 20%,
-      rgba(201, 162, 39, 0.2) 0%,
-      transparent 2px
-    ),
-    radial-gradient(
-      circle at 60% 70%,
-      rgba(122, 106, 138, 0.2) 0%,
-      transparent 1.5px
-    ),
-    radial-gradient(
-      circle at 30% 80%,
-      rgba(175, 96, 37, 0.15) 0%,
-      transparent 1px
-    ),
-    radial-gradient(
-      circle at 90% 60%,
-      rgba(201, 162, 39, 0.15) 0%,
-      transparent 1px
-    );
-  animation: particles-drift 20s ease-in-out infinite;
-}
-
-@keyframes particles-drift {
-  0%,
-  100% {
-    transform: translate(0, 0);
-  }
-  25% {
-    transform: translate(-5px, 10px);
-  }
-  50% {
-    transform: translate(5px, -5px);
-  }
-  75% {
-    transform: translate(-3px, -8px);
-  }
-}
-
-.hero-section {
-  display: flex;
-  flex-direction: column;
+.threshold-kicker {
+  display: inline-flex;
   align-items: center;
-  gap: 1rem;
-  width: 100%;
-  text-align: center;
+  gap: 0.6rem;
+  margin: 0 0 1.25rem;
+  font-family: "Cinzel", serif;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--bronze-light);
 }
 
-@media (min-width: 768px) {
-  .hero-section {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    align-items: center;
-    gap: 1.5rem;
-    text-align: left;
-  }
+.threshold-kicker::before {
+  content: "";
+  width: 28px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(201, 122, 58, 0.8));
 }
 
-@media (min-width: 1024px) {
-  .hero-section {
-    gap: 1.25rem;
-  }
+.threshold-hero__brand {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  margin-bottom: 1rem;
 }
 
 .hero-mascot {
   position: relative;
-  width: 100px;
-  height: 100px;
-  opacity: 0;
-  transform: scale(0.8) translateY(20px);
-  transition: all 0.8s cubic-bezier(0.34, 1.56, 0.64, 1);
   flex-shrink: 0;
-}
-
-@media (min-width: 640px) {
-  .hero-mascot {
-    width: 120px;
-    height: 120px;
-  }
-}
-
-@media (min-width: 768px) {
-  .hero-mascot {
-    width: 130px;
-    height: 130px;
-  }
-}
-
-@media (min-width: 1024px) {
-  .hero-mascot {
-    width: 120px;
-    height: 120px;
-  }
+  width: 96px;
+  height: 96px;
 }
 
 @media (min-width: 1280px) {
   .hero-mascot {
-    width: 140px;
-    height: 140px;
+    width: 116px;
+    height: 116px;
   }
-}
-
-.hero-mascot--visible {
-  opacity: 1;
-  transform: scale(1) translateY(0);
 }
 
 .hero-mascot__image {
@@ -298,13 +254,9 @@ onMounted(() => {
 .hero-mascot__glow {
   position: absolute;
   inset: -20%;
-  background: radial-gradient(
-    ellipse at center,
-    rgba(175, 96, 37, 0.2) 0%,
-    transparent 70%
-  );
-  filter: blur(20px);
   z-index: -1;
+  background: radial-gradient(ellipse at center, rgba(175, 96, 37, 0.22) 0%, transparent 70%);
+  filter: blur(20px);
   animation: glow-pulse 3s ease-in-out infinite;
 }
 
@@ -320,153 +272,311 @@ onMounted(() => {
   }
 }
 
-.hero-text {
-  opacity: 0;
-  transform: translateY(20px);
-  transition: all 0.6s ease 0.2s;
-}
-
-.hero-text--visible {
-  opacity: 1;
-  transform: translateY(0);
-}
-
 .hero-title {
-  margin-bottom: 0.5rem;
-}
-
-@media (min-width: 1024px) {
-  .hero-title {
-    margin-bottom: 0.375rem;
-  }
+  margin: 0;
+  line-height: 1;
 }
 
 .hero-title__main {
   display: block;
   font-family: "Cinzel", serif;
-  font-size: 2rem;
+  font-size: clamp(2.25rem, 4.2vw, 3.5rem);
   font-weight: 700;
-  color: #e8e8e8;
-  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
-}
-
-@media (min-width: 640px) {
-  .hero-title__main {
-    font-size: 2.5rem;
-  }
-}
-
-@media (min-width: 768px) {
-  .hero-title__main {
-    display: inline;
-    font-size: 2.5rem;
-  }
-}
-
-@media (min-width: 1024px) {
-  .hero-title__main {
-    font-size: 2.75rem;
-  }
-}
-
-@media (min-width: 1280px) {
-  .hero-title__main {
-    font-size: 3rem;
-  }
+  color: #ece3d3;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.5), 0 0 40px rgba(175, 96, 37, 0.12);
 }
 
 .hero-title__accent {
   display: block;
+  margin-top: 0.15rem;
   font-family: "Crimson Text", serif;
-  font-size: 1.5rem;
+  font-size: clamp(1.5rem, 2.4vw, 2rem);
   font-style: italic;
-  color: #af6025;
+  color: #c97a3a;
   text-shadow: 0 2px 10px rgba(175, 96, 37, 0.3);
 }
 
-@media (min-width: 768px) {
-  .hero-title__accent {
-    display: inline;
-    font-size: 1.75rem;
-    margin-left: 0.5rem;
-  }
-}
-
 .hero-description {
+  max-width: 34rem;
+  margin: 0;
   font-family: "Crimson Text", serif;
-  font-size: 1.125rem;
-  line-height: 1.7;
-  color: #9a9a9a;
-  max-width: 500px;
-}
-
-@media (min-width: 768px) {
-  .hero-description {
-    font-size: 1.25rem;
-    max-width: none;
-  }
-}
-
-@media (min-width: 1024px) {
-  .hero-description {
-    font-size: 1.3125rem;
-  }
+  font-size: 1.25rem;
+  line-height: 1.6;
+  color: var(--text-dim);
 }
 
 .hero-description__highlight {
-  display: block;
-  margin-top: 0.75rem;
-  color: #c9a227;
+  margin: 0.75rem 0 0;
+  font-family: "Crimson Text", serif;
+  font-size: 1.25rem;
   font-style: italic;
+  color: #c9a227;
 }
 
-/* Carousel Section - Hidden on mobile, visible on desktop only */
-.carousel-section {
-  display: none;
+.threshold-hero__cta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-top: 2rem;
+}
+
+.threshold-hero__stage {
   position: relative;
-  width: 100%;
-  max-width: 700px;
+  display: none;
   opacity: 0;
-  transform: translateY(20px);
-  transition: all 0.8s ease 0.4s;
-  z-index: 1;
-  overflow: visible;
+  transform: translateY(16px);
+  transition: opacity 0.8s ease 0.35s, transform 0.8s ease 0.35s;
 }
 
-/* Show carousel only on desktop (1024px+) */
+.threshold-hero__stage.is-visible {
+  opacity: 1;
+  transform: none;
+}
+
 @media (min-width: 1024px) {
-  .carousel-section {
+  .threshold-hero__stage {
     display: block;
   }
 }
 
-.carousel-section--visible {
-  opacity: 1;
-  transform: translateY(0);
+/* un halo de braise sous les cartes, comme un autel allumé */
+.threshold-hero__halo {
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  bottom: 4%;
+  height: 40%;
+  background: radial-gradient(ellipse at 50% 100%, rgba(255, 110, 30, 0.18), transparent 70%);
+  filter: blur(12px);
+  pointer-events: none;
 }
 
-.cta-section {
+/* ---------- Bande : chemin + chronique ---------- */
+.threshold-band {
+  display: grid;
+  gap: 1.5rem;
+  align-items: stretch;
+}
+
+@media (min-width: 1024px) {
+  .threshold-band {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  }
+
+  .threshold-band--solo {
+    grid-template-columns: 1fr;
+  }
+}
+
+.threshold-path__kicker {
+  margin-bottom: 1.25rem;
+}
+
+.path-steps {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.path-step {
   position: relative;
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  gap: 1.1rem;
+  padding: 0 0 1.5rem;
+}
+
+/* fil qui relie les étapes */
+.path-step:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  left: 25px;
+  top: 52px;
+  bottom: 4px;
+  width: 1px;
+  background: linear-gradient(180deg, rgba(175, 110, 55, 0.55), rgba(175, 110, 55, 0.1));
+}
+
+.path-step:last-child {
+  padding-bottom: 0;
+}
+
+.path-step__numeral {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 50% 35%, rgba(175, 96, 37, 0.2), transparent 65%),
+    var(--mat-groove);
+  box-shadow:
+    inset 0 0 0 1px #000,
+    inset 0 0 0 2px rgba(175, 110, 55, 0.7),
+    inset 0 4px 10px rgba(0, 0, 0, 0.8),
+    0 4px 12px rgba(0, 0, 0, 0.6);
+  font-family: "Cinzel", serif;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  color: var(--bronze-glow);
+  text-shadow: 0 0 12px rgba(255, 122, 40, 0.45), 0 1px 0 #000;
+}
+
+.path-step__title {
+  margin: 0.35rem 0 0.25rem;
+  font-family: "Cinzel", serif;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--text-strong);
+}
+
+.path-step__text {
+  margin: 0;
+  font-family: "Crimson Text", "Crimson Pro", serif;
+  font-size: 1.0625rem;
+  line-height: 1.5;
+  color: var(--text-dim);
+}
+
+.path-step__link {
+  display: inline-block;
+  margin-top: 0.4rem;
+  font-family: "Cinzel", serif;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--bronze-light);
+  text-decoration: none;
+  transition: color 0.2s ease;
+}
+
+.path-step__link:hover,
+.path-step__link:focus-visible {
+  color: var(--bronze-glow);
+}
+
+.threshold-chronicle__head {
   display: flex;
-  flex-direction: column;
-  gap: 1rem;
   align-items: center;
-  justify-content: center;
-  opacity: 0;
-  transform: translateY(20px);
-  transition: all 0.6s ease 0.8s;
-  z-index: 2;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.5rem;
 }
 
-.cta-section--visible {
-  opacity: 1;
-  transform: translateY(0);
+.threshold-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-family: "Cinzel", serif;
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #e2705a;
 }
 
-@media (min-width: 640px) {
-  .cta-section {
-    flex-direction: row;
-    gap: 1.5rem;
+.threshold-live::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #e2483a;
+  box-shadow: 0 0 8px rgba(226, 72, 58, 0.8);
+  animation: live-pulse 1.8s ease-in-out infinite;
+}
+
+@keyframes live-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/* ---------- Registre ---------- */
+.threshold-registry :deep(.runic-box__content) {
+  display: grid;
+  align-items: center;
+  justify-items: center;
+  gap: 1.5rem;
+  text-align: center;
+}
+
+@media (min-width: 768px) {
+  .threshold-registry :deep(.runic-box__content) {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    justify-items: start;
+    gap: 2.5rem;
+    text-align: left;
+  }
+}
+
+.threshold-registry__title {
+  margin: 0;
+  font-family: "Cinzel", serif;
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--text-strong);
+  text-wrap: balance;
+}
+
+.threshold-registry__subtitle {
+  margin: 0.35rem 0 1rem;
+  font-family: "Crimson Text", "Crimson Pro", serif;
+  font-size: 1.125rem;
+  font-style: italic;
+  color: var(--text-dim);
+}
+
+.threshold-registry__tiers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.threshold-registry__tier {
+  --tier: 154, 154, 160;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  height: 30px;
+  padding: 0 0.75rem;
+  border: 1px solid rgba(var(--tier), 0.35);
+  border-radius: 999px;
+  background: rgba(var(--tier), 0.06);
+  font-family: "Cinzel", serif;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: rgb(var(--tier));
+}
+
+.threshold-registry__tier strong {
+  font-family: "Crimson Text", "Crimson Pro", serif;
+  font-size: 0.9375rem;
+  color: var(--text-strong);
+}
+
+.threshold-registry__tier--t0 { --tier: 216, 169, 58; }
+.threshold-registry__tier--t1 { --tier: 160, 127, 208; }
+.threshold-registry__tier--t2 { --tier: 111, 159, 196; }
+
+.threshold-registry__gem {
+  width: 6px;
+  height: 6px;
+  transform: rotate(45deg);
+  background: rgb(var(--tier));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-mascot__glow,
+  .threshold-live::before {
+    animation: none;
   }
 }
 </style>

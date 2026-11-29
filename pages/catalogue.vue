@@ -13,6 +13,7 @@ const { loggedIn, user: authUser } = useUserSession();
 const { isSupabaseData, isInitializing } = useDataSource();
 const { fetchUserCollection, fetchUserCards } = useApi();
 const { loadCatalogue, getCachedCatalogue, isLoading: isCatalogueLoading } = useCatalogueCache();
+const playerOrbs = usePlayerOrbs();
 
 // Fetch real data when using API
 const apiAllCards = ref<Card[]>([]);
@@ -108,6 +109,10 @@ watch([loggedIn, () => authUser.value?.displayName, isSupabaseData, isInitializi
           fetchUserCards(displayName),
         ]);
         
+        if (typeof userCollectionData?.vaalOrbs === "number") {
+          playerOrbs.value = userCollectionData.vaalOrbs;
+        }
+
         if (userCollectionData || userCardsData) {
           apiUserCollection.value = mergeUserDataToCards(
             userCollectionData || {},
@@ -318,104 +323,198 @@ const stats = computed(() => ({
   t2: currentAllCards.value.filter((c) => c.tier === "T2").length,
   t3: currentAllCards.value.filter((c) => c.tier === "T3").length,
 }));
+
+// ---------------------------------------------------------------------------
+// Registre : sceau de progression, onglets de rareté
+// ---------------------------------------------------------------------------
+const TIERS = ["T0", "T1", "T2", "T3"] as const;
+
+const tierProgress = computed(() => {
+  const owned = new Set(ownedCardIds.value);
+  return TIERS.map((tier) => {
+    const cards = currentAllCards.value.filter((c) => c.tier === tier);
+    const ownedCount = cards.filter((c) => owned.has(c.id)).length;
+    return {
+      tier,
+      key: tier.toLowerCase(),
+      owned: ownedCount,
+      total: cards.length,
+      percent: cards.length ? Math.round((ownedCount / cards.length) * 100) : 0,
+    };
+  });
+});
+
+const sealSegments = computed(() =>
+  tierProgress.value.map((row) => ({ key: row.key, total: row.total, owned: row.owned }))
+);
+
+const tierTabs = computed(() => {
+  const countFor = (row: { owned: number; total: number }) =>
+    selectedOwnership.value === "owned"
+      ? row.owned
+      : selectedOwnership.value === "missing"
+        ? row.total - row.owned
+        : row.total;
+  const all = tierProgress.value.reduce(
+    (acc, row) => ({ owned: acc.owned + row.owned, total: acc.total + row.total }),
+    { owned: 0, total: 0 }
+  );
+  return [
+    { value: "all", label: t("catalogue.vault.tabAll"), count: countFor(all) },
+    ...tierProgress.value.map((row) => ({
+      value: row.tier,
+      label: row.tier,
+      color: row.key,
+      count: countFor(row),
+    })),
+  ];
+});
+
+
+function selectTier(tier: CardTier) {
+  selectedTier.value = selectedTier.value === tier ? "all" : tier;
+}
+
+const vaultHead = ref<HTMLElement | null>(null);
+const vaultHeadStuck = useStuck(vaultHead);
 </script>
 
 <template>
   <NuxtLayout>
-    <div class="page-container">
-      <div v-if="!isInitializing && !isLoadingCatalogue" class="mb-4 sm:mb-8">
+    <div class="page-container page-container--wide">
+      <div class="vault">
         <RunicHeader
           :title="t('catalogue.title')"
           :subtitle="t('catalogue.subtitle')"
-          attached
+          class="vault__header"
         />
-        <RunicStats
-          :stats="[
-            {
-              value: stats.total,
-              label: t('cards.stats.total'),
-              color: 'default',
-            },
-            { value: stats.t0, label: t('collection.tiers.t0'), color: 't0' },
-            { value: stats.t1, label: t('collection.tiers.t1'), color: 't1' },
-            { value: stats.t2, label: t('collection.tiers.t2'), color: 't2' },
-            { value: stats.t3, label: t('collection.tiers.t3'), color: 't3' },
-          ]"
-          attached
-        />
-      </div>
 
-      <!-- Filters : une ligne de recherche, une ligne de tri par rareté -->
-      <RunicBox padding="md" class="mb-8 filters-sticky">
-        <div class="filters-bar">
-          <div class="filters-bar__row">
-            <div class="filters-bar__search">
-              <RunicInput
-                v-model="searchQuery"
-                :placeholder="t('catalogue.search.placeholder')"
-                icon="search"
-                size="md"
+        <div class="vault__layout">
+          <!-- Progression du Registre -->
+          <aside class="vault__sidebar" :aria-label="t('catalogue.vault.sheet')">
+            <RunicBox padding="md" class="vault-sheet">
+              <p class="vault-kicker">
+                {{ loggedIn ? t("catalogue.vault.sheet") : t("catalogue.vault.sheetGuest") }}
+              </p>
+
+              <RegistrySeal
+                :segments="sealSegments"
+                :size="188"
+                :show-owned="loggedIn"
+                :caption="loggedIn ? t('catalogue.vault.sealOwned') : t('catalogue.vault.sealGuest')"
               />
-            </div>
 
-            <div class="filters-bar__field">
-              <RunicSelect
-                v-model="selectedCategories"
-                :options="categoryOptions"
-                :placeholder="t('catalogue.filters.categories')"
-                size="md"
-                :searchable="true"
-                :multiple="true"
-                :max-visible-items="10"
-              />
-            </div>
+              <section class="vault-sheet__section">
+                <h2 class="vault-kicker">{{ t("collection.vault.byTier") }}</h2>
+                <ul class="vault-tiers">
+                  <li v-for="row in tierProgress" :key="row.tier">
+                    <button
+                      type="button"
+                      class="vault-tier"
+                      :class="[`vault-tier--${row.key}`, { 'is-active': selectedTier === row.tier }]"
+                      :aria-pressed="selectedTier === row.tier"
+                      @click="selectTier(row.tier)"
+                    >
+                      <span class="vault-tier__gem" aria-hidden="true"></span>
+                      <span class="vault-tier__label">{{ row.tier }}</span>
+                      <span class="vault-tier__count">
+                        <template v-if="loggedIn"><strong>{{ row.owned }}</strong> / {{ row.total }}</template>
+                        <strong v-else>{{ row.total }}</strong>
+                      </span>
+                      <span v-if="loggedIn" class="vault-tier__bar" aria-hidden="true">
+                        <span :style="{ width: `${row.percent}%` }"></span>
+                      </span>
+                    </button>
+                  </li>
+                </ul>
+              </section>
 
-            <div class="filters-bar__field filters-bar__field--wide">
-              <RunicSelect
-                v-model="selectedSort"
-                :options="sortOptions"
-                :placeholder="t('catalogue.filters.sort')"
-                size="md"
-              />
-            </div>
-          </div>
+              <section v-if="!loggedIn" class="vault-sheet__section vault-sheet__guest">
+                <p>{{ t("catalogue.vault.guest") }}</p>
+                <RunicButton
+                  href="/auth/twitch"
+                  :external="false"
+                  variant="twitch"
+                  icon="twitch"
+                  size="sm"
+                >
+                  {{ t("catalogue.auth.button") }}
+                </RunicButton>
+              </section>
+            </RunicBox>
+          </aside>
 
-          <div class="filters-bar__row filters-bar__row--secondary">
-            <div class="filters-bar__extras">
-              <RunicRadio
+          <section class="vault__main" :aria-label="t('catalogue.title')">
+            <div ref="vaultHead" class="vault__head" :class="{ 'is-stuck': vaultHeadStuck }">
+              <RunicTabs
                 v-model="selectedTier"
-                :options="tierOptions"
-                size="md"
+                :tabs="tierTabs"
+                :label="t('collection.vault.tabsLabel')"
               />
-              <RunicRadio
-                v-model="selectedOwnership"
-                :options="ownershipOptions"
-                size="md"
-              />
+              <div class="vault-toolbar">
+                <div class="vault-toolbar__row">
+                  <div class="vault-toolbar__search">
+                    <RunicInput
+                      v-model="searchQuery"
+                      :placeholder="t('catalogue.search.placeholder')"
+                      icon="search"
+                      size="md"
+                      clearable
+                    />
+                  </div>
+                  <div class="vault-toolbar__field">
+                    <RunicSelect
+                      v-model="selectedCategories"
+                      :options="categoryOptions"
+                      :placeholder="t('catalogue.filters.categories')"
+                      size="md"
+                      :searchable="true"
+                      :multiple="true"
+                      :max-visible-items="10"
+                    />
+                  </div>
+                  <div class="vault-toolbar__field">
+                    <RunicSelect
+                      v-model="selectedSort"
+                      :options="sortOptions"
+                      :placeholder="t('catalogue.filters.sort')"
+                      size="md"
+                    />
+                  </div>
+                </div>
+
+                <div class="vault-toolbar__row vault-toolbar__row--meta">
+                  <RunicRadio
+                    v-if="loggedIn"
+                    v-model="selectedOwnership"
+                    :options="ownershipOptions"
+                    size="sm"
+                  />
+                  <FilterChips
+                    v-if="activeChips.length"
+                    :chips="activeChips"
+                    @remove="removeChip"
+                    @clear="clearFilters"
+                  />
+                  <span class="vault-toolbar__count vault-toolbar__count--end">
+                    {{ t("collection.filters.resultCount", { count: filteredCards.length }) }}
+                  </span>
+                </div>
+              </div>
             </div>
-            <span class="filters-bar__count">
-              {{ t('collection.filters.resultCount', { count: filteredCards.length }) }}
-            </span>
-          </div>
 
-          <FilterChips
-            v-if="activeChips.length"
-            class="filters-bar__chips"
-            :chips="activeChips"
-            @remove="removeChip"
-            @clear="clearFilters"
-          />
+            <RunicBox padding="md" attached class="vault__body">
+              <CardGrid
+                :cards="filteredCards"
+                :owned-card-ids="ownedCardIds"
+                :empty-message="t('catalogue.empty')"
+                :is-loading="isInitializing || isLoadingCatalogue"
+                :loading-message="t('catalogue.loading')"
+              />
+            </RunicBox>
+          </section>
         </div>
-      </RunicBox>
-
-      <CardGrid
-        :cards="filteredCards"
-        :owned-card-ids="ownedCardIds"
-        :empty-message="t('catalogue.empty')"
-        :is-loading="isInitializing || isLoadingCatalogue"
-        :loading-message="t('catalogue.loading')"
-      />
+      </div>
     </div>
   </NuxtLayout>
 </template>
-

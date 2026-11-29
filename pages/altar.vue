@@ -37,7 +37,7 @@ const { t } = useI18n();
 // ==========================================
 // ALTAR OPEN/CLOSED STATE (Real-time from Supabase)
 // ==========================================
-const { altarOpen, isLoading: isLoadingSettings } = useAppSettings();
+const { altarOpen, isLoading: isLoadingSettings, activityLogsEnabled } = useAppSettings();
 
 useHead({ title: t("meta.altar.title") });
 
@@ -59,6 +59,12 @@ const user = computed(() => ({
 
 // Vaal Orbs - loaded from API (starts at 0, updated after API load)
 const vaalOrbs = ref(0);
+
+// Le compteur de la barre de navigation suit la réserve de l'Autel
+const playerOrbs = usePlayerOrbs();
+watch(vaalOrbs, (value) => {
+  playerOrbs.value = value;
+});
 
 // Local session copy of the collection - persists during the session
 const localCollection = ref<Card[]>([]);
@@ -2279,7 +2285,7 @@ const endDragOrb = async () => {
 
 <template>
   <NuxtLayout>
-    <div class="page-container">
+    <div class="page-container page-container--wide">
       <!-- Auth required -->
       <div
         v-if="!loggedIn"
@@ -2365,9 +2371,18 @@ const endDragOrb = async () => {
           <RunicHeader
             :title="t('altar.title')"
             :subtitle="t('altar.subtitle')"
-            attached
           />
-          <RunicBox padding="md" attached>
+        </div>
+
+        <!-- Offrande | Autel | Orbes et chronique : tout à portée, sans défiler -->
+        <div class="altar-workbench">
+        <aside
+          class="altar-offering"
+          :class="headerEarthquakeClasses"
+          :style="earthquakeHeaderStyles"
+        >
+          <RunicBox padding="md">
+            <p class="vault-kicker altar-offering__kicker">{{ t("altar.offering.title") }}</p>
             <div class="selector-container">
               <!-- Tier Tabs using RunicRadio -->
               <div class="tier-selector">
@@ -2418,11 +2433,10 @@ const endDragOrb = async () => {
                 </div>
               </div>
             </div>
+            <p class="altar-offering__hint">{{ t("altar.offering.hint") }}</p>
           </RunicBox>
-        </div>
+        </aside>
 
-        <!-- Autel et bassin d'orbes côte à côte sur grand écran -->
-        <div class="altar-workbench">
         <!-- Altar area -->
         <div ref="altarAreaRef" class="altar-area">
           <!-- The altar platform -->
@@ -2672,6 +2686,17 @@ const endDragOrb = async () => {
                 }}</span>
               </div>
             </div>
+          </RunicBox>
+
+          <!-- Les derniers sacrifices des autres exilés -->
+          <RunicBox v-if="activityLogsEnabled" padding="md" class="altar-chronicle">
+            <div class="altar-chronicle__head">
+              <p class="vault-kicker">{{ t("altar.chronicle.title") }}</p>
+              <span class="altar-chronicle__live">{{ t("home.chronicle.live") }}</span>
+            </div>
+            <ClientOnly>
+              <HomeSacrificeChronicle :limit="4" />
+            </ClientOnly>
           </RunicBox>
         </div>
         </div>
@@ -3551,15 +3576,28 @@ const endDragOrb = async () => {
   gap: 2rem;
 }
 
-@media (min-width: 1100px) {
+@media (min-width: 1024px) {
   .altar-workbench {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 400px;
-    align-items: center;
-    gap: 2.5rem;
+    grid-template-columns: minmax(0, 1fr) 360px;
+    grid-template-areas:
+      "offering offering"
+      "altar orbs";
+    align-items: start;
+    gap: 2rem;
+  }
+
+  .altar-offering {
+    grid-area: offering;
+  }
+
+  .altar-workbench > .altar-area {
+    grid-area: altar;
+    align-self: center;
   }
 
   .altar-workbench .vaal-orbs-section {
+    grid-area: orbs;
     max-width: none;
     margin: 0;
   }
@@ -3568,6 +3606,108 @@ const endDragOrb = async () => {
     height: 300px;
     min-height: 300px;
   }
+}
+
+/* Grand écran : trois colonnes. L'offrande à gauche, l'autel au centre,
+   les orbes et la chronique à droite */
+@media (min-width: 1280px) {
+  .altar-workbench {
+    grid-template-columns: 300px minmax(0, 1fr) 360px;
+    grid-template-areas: "offering altar orbs";
+    gap: 2rem;
+  }
+
+  .altar-offering {
+    position: sticky;
+    top: 84px;
+  }
+
+  .altar-offering .selector-controls {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .altar-offering .selector-field--variant,
+  .altar-offering .selector-field--action,
+  .altar-offering .selector-field--action :deep(.runic-button) {
+    flex: 0 0 auto;
+    width: 100%;
+  }
+
+  .altar-offering .tier-selector :deep(.runic-radio) {
+    --r-px: 0.3rem;
+  }
+
+  .altar-offering .tier-selector :deep(.runic-radio__option) {
+    min-width: 0;
+    letter-spacing: 0.03em;
+  }
+
+  .altar-offering .tier-selector :deep(.runic-radio__gem) {
+    display: none;
+  }
+
+  /* l'autel reste en vue pendant qu'on parcourt la chronique */
+  .altar-workbench > .altar-area {
+    position: sticky;
+    top: 96px;
+    align-self: start;
+  }
+}
+
+.altar-offering__kicker {
+  margin-bottom: 0.9rem;
+}
+
+.altar-offering__hint {
+  display: none;
+  margin: 1rem 0 0;
+  padding-top: 0.9rem;
+  border-top: 1px solid rgba(90, 74, 56, 0.28);
+  font-family: "Crimson Text", "Crimson Pro", serif;
+  font-size: 0.9375rem;
+  font-style: italic;
+  line-height: 1.45;
+  color: var(--text-mute);
+}
+
+@media (min-width: 1280px) {
+  .altar-offering__hint {
+    display: block;
+  }
+}
+
+.altar-chronicle {
+  margin-top: 1.5rem;
+}
+
+.altar-chronicle__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.25rem;
+}
+
+.altar-chronicle__live {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-family: "Cinzel", serif;
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #e2705a;
+}
+
+.altar-chronicle__live::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #e2483a;
+  box-shadow: 0 0 8px rgba(226, 72, 58, 0.8);
 }
 
 .vaal-orbs-box {
