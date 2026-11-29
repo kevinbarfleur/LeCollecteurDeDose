@@ -80,6 +80,23 @@ const showGameOfflineMessage = computed(() => {
           <feDisplacementMap in="mono" in2="noise" scale="56" xChannelSelector="R" yChannelSelector="G" result="warped" />
           <feGaussianBlur in="warped" stdDeviation="8" />
         </filter>
+        <!-- synthétisées : la relique irisée comme une pellicule d'huile, sa luminance devient des franges de couleur -->
+        <filter id="lc-prism" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB">
+          <feColorMatrix type="saturate" values="0" result="mono" />
+          <feGaussianBlur in="mono" stdDeviation="3.5" result="soft" />
+          <feComponentTransfer in="soft" result="film">
+            <feFuncR type="table" tableValues="1.000 0.905 0.655 0.345 0.095 0.000 0.095 0.345 0.655 0.905 1.000 0.905 0.655 0.345 0.095 0.000 0.095" />
+            <feFuncG type="table" tableValues="0.250 0.043 0.011 0.165 0.448 0.750 0.957 0.989 0.835 0.552 0.250 0.043 0.011 0.165 0.448 0.750 0.957" />
+            <feFuncB type="table" tableValues="0.250 0.552 0.835 0.989 0.957 0.750 0.448 0.165 0.011 0.043 0.250 0.552 0.835 0.989 0.957 0.750 0.448" />
+          </feComponentTransfer>
+          <!-- seuls les éclats de la relique s'irisent : les franges sont pondérées par sa lumière -->
+          <feComponentTransfer in="mono" result="glint">
+            <feFuncR type="gamma" amplitude="1.6" exponent="2.4" offset="0" />
+            <feFuncG type="gamma" amplitude="1.6" exponent="2.4" offset="0" />
+            <feFuncB type="gamma" amplitude="1.6" exponent="2.4" offset="0" />
+          </feComponentTransfer>
+          <feComposite in="film" in2="glint" operator="arithmetic" k1="1" k2="0" k3="0" k4="0" />
+        </filter>
       </defs>
     </svg>
     <!-- Atmosphère de la page (assets/css/atmosphere.css) -->
