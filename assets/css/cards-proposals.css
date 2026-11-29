@@ -484,12 +484,12 @@
   /* trame de diffraction × bande de lumière qui suit l'angle × bords adoucis */
   -webkit-mask-image: url("/textures/foil-grain.webp"), linear-gradient(115deg, rgba(0, 0, 0, 0.32) 25%, #000 44%, #000 56%, rgba(0, 0, 0, 0.32) 75%), radial-gradient(ellipse 95% 85% at 50% 45%, #000 45%, rgba(0, 0, 0, 0.5) 100%);
   -webkit-mask-size: 128px, 260% 260%, 100% 100%;
-  -webkit-mask-position: 0 0, calc(((var(--pointer-x, 50) - 50) * 1.4 + (var(--foil-idle) - 0.5) * 70 + 50) * 1%) calc(((var(--pointer-y, 50) - 50) * 1.4 + 50) * 1%), center;
+  -webkit-mask-position: 0 0, clamp(0%, calc(((var(--pointer-x, 50) - 50) * 1.4 + (var(--foil-idle) - 0.5) * 70 + 50) * 1%), 100%) clamp(0%, calc(((var(--pointer-y, 50) - 50) * 1.4 + 50) * 1%), 100%), center;
   -webkit-mask-repeat: repeat, no-repeat, no-repeat;
   -webkit-mask-composite: source-in, source-in;
   mask-image: url("/textures/foil-grain.webp"), linear-gradient(115deg, rgba(0, 0, 0, 0.32) 25%, #000 44%, #000 56%, rgba(0, 0, 0, 0.32) 75%), radial-gradient(ellipse 95% 85% at 50% 45%, #000 45%, rgba(0, 0, 0, 0.5) 100%);
   mask-size: 128px, 260% 260%, 100% 100%;
-  mask-position: 0 0, calc(((var(--pointer-x, 50) - 50) * 1.4 + (var(--foil-idle) - 0.5) * 70 + 50) * 1%) calc(((var(--pointer-y, 50) - 50) * 1.4 + 50) * 1%), center;
+  mask-position: 0 0, clamp(0%, calc(((var(--pointer-x, 50) - 50) * 1.4 + (var(--foil-idle) - 0.5) * 70 + 50) * 1%), 100%) clamp(0%, calc(((var(--pointer-y, 50) - 50) * 1.4 + 50) * 1%), 100%), center;
   mask-repeat: repeat, no-repeat, no-repeat;
   mask-composite: intersect, intersect;
   transition: opacity 0.35s ease;
@@ -502,7 +502,8 @@
   content: "";
   position: absolute;
   inset: -14%;
-  background: var(--card-art) center 40% / 150% auto no-repeat;
+  /* fond noir continu : hors de la relique il n'y a aucun reflet, et aucun bord net */
+  background: var(--card-art) center 40% / 150% auto no-repeat, #000;
   filter: url("#lc-nebula-shine") contrast(1.1) brightness(1.25);
   mix-blend-mode: luminosity;
   transform:
@@ -665,16 +666,21 @@
   display: none;
 }
 
-/* le corps de la carte : translucide, il se défait en particules sur les bords */
+/* le corps de la carte : translucide, il se défait en particules sur les bords,
+   et des plaques de grains s'éteignent puis reviennent, au hasard */
 :is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card).game-card--synthesised .game-card__frame {
   background: rgba(4, 6, 8, 0.55);
-  -webkit-mask: url("/textures/dissolve.webp") center / 100% 100% no-repeat;
-  mask: url("/textures/dissolve.webp") center / 100% 100% no-repeat;
-  animation: synth-phase var(--glitch-duration, 2.5s) steps(1) infinite;
+  -webkit-mask-image: url("/textures/dissolve.webp"), url("/textures/memory-holes.webp");
+  -webkit-mask-size: 100% 100%, 210px;
+  -webkit-mask-repeat: no-repeat, repeat;
+  -webkit-mask-composite: source-in;
+  mask-image: url("/textures/dissolve.webp"), url("/textures/memory-holes.webp");
+  mask-size: 100% 100%, 210px;
+  mask-repeat: no-repeat, repeat;
+  mask-composite: intersect;
+  animation: synth-memory var(--glitch-duration, 2.5s) steps(1) infinite;
   animation-delay: var(--glitch-delay, 0s);
 }
-
-
 
 :is([data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-plein .game-card).game-card--synthesised .game-card__bg::before {
   filter: url("#lc-nebula") contrast(1.2) brightness(calc(var(--art-bright, 0.6) * 1.6));
@@ -724,15 +730,47 @@
   background: linear-gradient(135deg, rgba(var(--synth-secondary), 0.06) 0%, transparent 35%, transparent 65%, rgba(var(--synth-glow), 0.06) 100%);
 }
 
-/* la relique, faite de grains qui scintillent */
+/* la relique, faite de grains qui scintillent, avec des plaques qui s'éteignent */
 :is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card).game-card--synthesised .game-card__image {
-  -webkit-mask: url("/textures/speckle.webp") 0 0 / 96px;
-  mask: url("/textures/speckle.webp") 0 0 / 96px;
+  -webkit-mask-image: url("/textures/speckle.webp"), url("/textures/memory-holes.webp");
+  -webkit-mask-size: 96px, 150px;
+  -webkit-mask-composite: source-in;
+  mask-image: url("/textures/speckle.webp"), url("/textures/memory-holes.webp");
+  mask-size: 96px, 150px;
+  mask-composite: intersect;
   animation-name: synth-image-glitch, synth-grain;
-  animation-duration: var(--glitch-duration, 2.5s), 0.42s;
+  animation-duration: var(--glitch-duration, 2.5s), 1.9s;
   animation-timing-function: ease-in-out, steps(1);
   animation-iteration-count: infinite, infinite;
   animation-delay: var(--glitch-delay, 0s), 0s;
+}
+
+/* le nom et le type : le même grain, les mêmes trous, les mêmes sauts */
+:is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card).game-card--synthesised .game-card__name-text,
+:is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card).game-card--synthesised .game-card__class {
+  -webkit-mask-image: url("/textures/speckle.webp"), url("/textures/memory-holes.webp");
+  -webkit-mask-size: 48px, 120px;
+  -webkit-mask-composite: source-in;
+  mask-image: url("/textures/speckle.webp"), url("/textures/memory-holes.webp");
+  mask-size: 48px, 120px;
+  mask-composite: intersect;
+}
+
+:is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card).game-card--synthesised .game-card__name-text {
+  animation-name: synth-text-glitch, synth-grain, synth-text-jump;
+  animation-duration: var(--glitch-duration, 2.5s), 1.9s, var(--glitch-duration, 2.5s);
+  animation-timing-function: ease-in-out, steps(1), steps(1);
+  animation-iteration-count: infinite, infinite, infinite;
+  animation-delay: var(--glitch-delay, 0s), 0.3s, var(--glitch-delay, 0s);
+}
+
+:is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card).game-card--synthesised .game-card__class {
+  display: block;
+  animation-name: synth-class-flicker, synth-grain, synth-text-jump;
+  animation-duration: var(--glitch-duration, 2.5s), 1.9s, var(--glitch-duration, 2.5s);
+  animation-timing-function: ease-in-out, steps(1), steps(1);
+  animation-iteration-count: infinite, infinite, infinite;
+  animation-delay: var(--glitch-delay, 0s), 0.7s, calc(var(--glitch-delay, 0s) + 0.12s);
 }
 
 /* son double en points de lumière, légèrement décalé, qui tremble */
@@ -746,19 +784,21 @@
   animation-delay: var(--glitch-delay, 0s);
 }
 
-/* des particules s'en échappent, surtout par les bords */
+/* des fragments de mémoire scintillent sur place autour de la carte,
+   s'éteignent et se recomposent ailleurs, sans jamais monter */
 :is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card).game-card--synthesised .game-card__glitter {
-  inset: -20% -4% 0;
+  inset: -3%;
   background: rgb(var(--synth-accent));
   mix-blend-mode: screen;
-  opacity: 0.85;
-  -webkit-mask-image: url("/textures/particles.webp"), radial-gradient(ellipse 60% 55% at 50% 52%, transparent 35%, #000 85%);
-  -webkit-mask-size: 160px, 100% 100%;
+  opacity: 0.75;
+  -webkit-mask-image: url("/textures/particles.webp"), radial-gradient(ellipse 58% 54% at 50% 50%, transparent 40%, #000 88%);
+  -webkit-mask-size: 170px, 100% 100%;
   -webkit-mask-composite: source-in;
-  mask-image: url("/textures/particles.webp"), radial-gradient(ellipse 60% 55% at 50% 52%, transparent 35%, #000 85%);
-  mask-size: 160px, 100% 100%;
+  mask-image: url("/textures/particles.webp"), radial-gradient(ellipse 58% 54% at 50% 50%, transparent 40%, #000 88%);
+  mask-size: 170px, 100% 100%;
   mask-composite: intersect;
-  animation: synth-motes 11s linear infinite;
+  animation: synth-fragments 2.2s steps(1) infinite;
+  animation-delay: var(--glitch-delay, 0s);
 }
 
 :is([data-cartes="ecrin"] .game-card:not(.atelier__section .game-card), [data-cartes="plein"] .game-card:not(.atelier__section .game-card), .cartes-ecrin .game-card, .cartes-plein .game-card).game-card--synthesised:hover .game-card__glitter {
@@ -770,19 +810,49 @@
   opacity: 0.92;
 }
 
-@keyframes synth-phase {
-  0%, 100% { -webkit-mask-position: center; mask-position: center; opacity: 1; }
-  36% { -webkit-mask-position: 3px 0; mask-position: 3px 0; opacity: 0.82; }
-  38% { -webkit-mask-position: -4px 1px; mask-position: -4px 1px; opacity: 1; }
-  40% { -webkit-mask-position: center; mask-position: center; }
-  66% { -webkit-mask-position: 0 -3px; mask-position: 0 -3px; opacity: 0.9; }
-  68% { -webkit-mask-position: center; mask-position: center; opacity: 1; }
+/* plaques éteintes qui sautent d'un endroit à l'autre (bord dissous fixe, trous mobiles) */
+@keyframes synth-memory {
+  0%, 100% { -webkit-mask-position: center, 0 0; mask-position: center, 0 0; opacity: 1; }
+  14% { -webkit-mask-position: center, 61px 113px; mask-position: center, 61px 113px; }
+  29% { -webkit-mask-position: center, 140px 37px; mask-position: center, 140px 37px; }
+  36% { -webkit-mask-position: 3px 0, 23px 171px; mask-position: 3px 0, 23px 171px; opacity: 0.85; }
+  38% { -webkit-mask-position: -4px 1px, 188px 90px; mask-position: -4px 1px, 188px 90px; opacity: 1; }
+  52% { -webkit-mask-position: center, 97px 12px; mask-position: center, 97px 12px; }
+  66% { -webkit-mask-position: 0 -3px, 7px 66px; mask-position: 0 -3px, 7px 66px; opacity: 0.9; }
+  68% { -webkit-mask-position: center, 154px 149px; mask-position: center, 154px 149px; opacity: 1; }
+  83% { -webkit-mask-position: center, 42px 201px; mask-position: center, 42px 201px; }
 }
 
+/* les grains scintillent et les plaques se déplacent par à-coups */
 @keyframes synth-grain {
-  0% { -webkit-mask-position: 0 0; mask-position: 0 0; }
-  33% { -webkit-mask-position: 41px 17px; mask-position: 41px 17px; }
-  66% { -webkit-mask-position: 13px 58px; mask-position: 13px 58px; }
+  0% { -webkit-mask-position: 0 0, 0 0; mask-position: 0 0, 0 0; }
+  12% { -webkit-mask-position: 41px 17px, 0 0; mask-position: 41px 17px, 0 0; }
+  24% { -webkit-mask-position: 13px 58px, 77px 31px; mask-position: 13px 58px, 77px 31px; }
+  37% { -webkit-mask-position: 70px 5px, 77px 31px; mask-position: 70px 5px, 77px 31px; }
+  49% { -webkit-mask-position: 29px 88px, 12px 104px; mask-position: 29px 88px, 12px 104px; }
+  61% { -webkit-mask-position: 90px 44px, 12px 104px; mask-position: 90px 44px, 12px 104px; }
+  74% { -webkit-mask-position: 5px 21px, 133px 58px; mask-position: 5px 21px, 133px 58px; }
+  87% { -webkit-mask-position: 57px 70px, 133px 58px; mask-position: 57px 70px, 133px 58px; }
+}
+
+/* le texte saute d'un pixel ou deux au moment des glitchs */
+@keyframes synth-text-jump {
+  0%, 100% { transform: translate(0, 0); }
+  35% { transform: translate(-2px, 0); }
+  37% { transform: translate(3px, -1px); }
+  39% { transform: translate(0, 0); }
+  65% { transform: translate(1px, 1px); }
+  67% { transform: translate(0, 0); }
+}
+
+/* les fragments s'éteignent et se recomposent ailleurs */
+@keyframes synth-fragments {
+  0%, 100% { -webkit-mask-position: 0 0, center; mask-position: 0 0, center; opacity: 0.75; }
+  18% { -webkit-mask-position: 53px 91px, center; mask-position: 53px 91px, center; opacity: 0.5; }
+  33% { -webkit-mask-position: 121px 14px, center; mask-position: 121px 14px, center; opacity: 0.85; }
+  51% { -webkit-mask-position: 17px 140px, center; mask-position: 17px 140px, center; opacity: 0.6; }
+  69% { -webkit-mask-position: 88px 58px, center; mask-position: 88px 58px, center; opacity: 0.9; }
+  84% { -webkit-mask-position: 150px 112px, center; mask-position: 150px 112px, center; opacity: 0.55; }
 }
 
 @keyframes synth-echo {
@@ -794,10 +864,6 @@
   67% { transform: translate(1px, -1px); opacity: 0.4; }
 }
 
-@keyframes synth-motes {
-  from { -webkit-mask-position: 0 0, center; mask-position: 0 0, center; }
-  to { -webkit-mask-position: 20px -320px, center; mask-position: 20px -320px, center; }
-}
 
 /* ==========================================================================
    DÉTAIL (communs)
