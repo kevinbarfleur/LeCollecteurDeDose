@@ -767,33 +767,14 @@ const tierConfig = computed(() => TIER_CONFIG[props.card.tier as CardTier]);
 const tierClass = computed(() => `game-card--${props.card.tier.toLowerCase()}`);
 
 const imageStatus = ref<"loading" | "loaded" | "error">("loading");
-const hasImageUrl = computed(() => !!props.card.gameData?.img);
-
-// Check if image is a GIF (for soft edge effect)
-const isGif = computed(() => {
-  const imgUrl = props.card.gameData?.img?.toLowerCase() || '';
-  return imgUrl.endsWith('.gif');
-});
-
-onMounted(() => {
-  if (!hasImageUrl.value) {
-    imageStatus.value = "error";
-    return;
-  }
-  const img = new Image();
-  img.onload = () => {
-    imageStatus.value = "loaded";
-  };
-  img.onerror = () => {
-    imageStatus.value = "error";
-  };
-  img.src = props.card.gameData.img;
-});
-
-const showImage = computed(() => imageStatus.value === "loaded");
-const showPlaceholder = computed(
-  () => imageStatus.value === "error" || !hasImageUrl.value
-);
+const artwork = computed(() => {
+  const art = props.card.gameData
+  return (isFoil.value ? art?.foilImg : undefined) || art?.img || ""
+})
+const hasImageUrl = computed(() => Boolean(artwork.value))
+const isGif = computed(() => artwork.value.toLowerCase().endsWith(".gif"))
+watch(artwork, () => { imageStatus.value = "loading" })
+const showPlaceholder = computed(() => imageStatus.value === "error" || !hasImageUrl.value)
 
 const isFloating = computed(() => animationState.value !== "idle");
 
@@ -899,8 +880,13 @@ defineExpose({
 
               <div class="game-card__image-wrapper">
                 <img
-                  v-show="showImage"
-                  :src="card.gameData.img"
+                  v-if="!showPlaceholder"
+                  :key="artwork"
+                  :src="artwork"
+                  loading="lazy"
+                  decoding="async"
+                  @load="imageStatus = 'loaded'"
+                  @error="imageStatus = 'error'"
                   :alt="card.name"
                   class="game-card__image"
                   :class="{ 'game-card__image--gif': isGif }"
@@ -978,8 +964,13 @@ defineExpose({
                 </template>
 
                 <img
-                  v-if="showImage"
-                  :src="card.gameData.img"
+                  v-if="!showPlaceholder"
+                  :key="artwork"
+                  :src="artwork"
+                  loading="lazy"
+                  decoding="async"
+                  @load="imageStatus = 'loaded'"
+                  @error="imageStatus = 'error'"
                   :alt="card.name"
                   class="detail__image"
                   :class="{ 'detail__image--gif': isGif }"
@@ -1167,8 +1158,13 @@ defineExpose({
             <div class="game-card__spinner"></div>
           </div>
           <img
-            v-show="showImage"
-            :src="card.gameData.img"
+            v-if="!showPlaceholder"
+            :key="artwork"
+            :src="artwork"
+            loading="lazy"
+            decoding="async"
+            @load="imageStatus = 'loaded'"
+            @error="imageStatus = 'error'"
             :alt="card.name"
             class="game-card__image"
             :class="{ 'game-card__image--gif': isGif }"

@@ -6,22 +6,24 @@ export default defineOAuthTwitchEventHandler({
   },
   async onSuccess(event, { user, tokens }) {
     // Link OAuth user with existing bot-created user (if any)
-    try {
-      const config = useRuntimeConfig()
-      const supabase = createClient(
-        config.public.supabaseUrl,
-        config.supabaseServiceKey
-      )
+    if (!useRuntimeConfig(event).public.cardSets) {
+      try {
+        const config = useRuntimeConfig()
+        const supabase = createClient(
+          config.public.supabaseUrl,
+          config.supabaseServiceKey
+        )
 
-      await supabase.rpc('link_oauth_user', {
-        p_twitch_user_id: user.id,
-        p_twitch_username: user.login,
-        p_display_name: user.display_name,
-        p_avatar_url: user.profile_image_url
-      })
-    } catch (error) {
-      console.error('Failed to link OAuth user:', error)
-      // Don't fail the login if linking fails
+        await supabase.rpc('link_oauth_user', {
+          p_twitch_user_id: user.id,
+          p_twitch_username: user.login,
+          p_display_name: user.display_name,
+          p_avatar_url: user.profile_image_url
+        })
+      } catch (error) {
+        console.error('Failed to link OAuth user:', error)
+        // Don't fail the login if linking fails
+      }
     }
 
     await setUserSession(event, {
@@ -35,7 +37,7 @@ export default defineOAuthTwitchEventHandler({
       loggedInAt: Date.now(),
     })
 
-    return sendRedirect(event, '/collection')
+    return sendRedirect(event, useRuntimeConfig(event).public.cardSets ? '/catalogue' : '/collection')
   },
   onError(event, error) {
     console.error('Twitch OAuth error:', error)

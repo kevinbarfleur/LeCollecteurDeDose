@@ -7,7 +7,10 @@
     "dev": "nuxt dev",
     "generate": "nuxt generate",
     "preview": "nuxt preview",
-    "postinstall": "nuxt prepare"
+    "postinstall": "nuxt prepare",
+    "db:sets": "node --env-file-if-exists=.env.neon.local tools/catalog/seed.mjs",
+    "bot:sets": "node --env-file-if-exists=.env --env-file-if-exists=.env.neon.local twitch-bot/sets.mjs",
+    "dev:sets": "nuxt dev --dotenv .env.neon.local"
   },
   "dependencies": {
     "@codemirror/lang-json": "^6.0.2",
@@ -27,7 +30,9 @@
     "matter-js": "^0.20.0",
     "nuxt": "^3.17.4",
     "nuxt-auth-utils": "^0.5.25",
+    "pg": "^8.23.1",
     "pinia": "^2.1.7",
+    "tmi.js": "^1.8.5",
     "vue": "^3.5.16",
     "vue-router": "^4.5.0"
   },
@@ -35,6 +40,7 @@
     "@nuxt/devtools": "^2.4.0",
     "@nuxtjs/tailwindcss": "^6.13.2",
     "@types/matter-js": "^0.20.2",
+    "@types/pg": "^8.23.1",
     "@vueuse/nuxt": "^13.0.0",
     "typescript": "^5.8.3"
   }

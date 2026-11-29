@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { allCards } from "~/data/mockCards";
+import { cardByUid } from "~/utils/staticCardCatalog";
 import type { Card, CardTier, CardVariation } from "~/types/card";
 import { TIER_CONFIG, VARIATION_CONFIG, getCardVariation } from "~/types/card";
 import { useCardSorting, type SortOption } from "~/composables/useCardSorting";
-import { mergeUserDataToCards, transformUniquesToCards } from "~/utils/dataTransform";
+import { mergeUserDataToCards, sanitizeCardForCatalogue } from "~/utils/dataTransform";
 
 const { t } = useI18n();
 
@@ -19,120 +19,156 @@ const apiAllCards = ref<Card[]>([]);
 const apiUserCollection = ref<Card[]>([]);
 const isLoadingCatalogue = ref(false);
 
-// Load catalogue data once on mount (cached, only fetches once per page session)
-onMounted(async () => {
-  if (isSupabaseData.value && !isInitializing.value) {
-    isLoadingCatalogue.value = true;
+const config = useRuntimeConfig()
+const cardSets = config.public.cardSets
+const previewArtwork = cardSets && !config.public.setsTwitchLogin
+const route = useRoute()
+const setError = ref(false)
+const selectedSet = ref<string>()
+
+if (cardSets) {
+  watch([() => route.query.set, () => authUser.value?.id], async ([set, userId], _, onCleanup) => {
+    let current = true
+    onCleanup(() => { current = false })
+    isLoadingCatalogue.value = true
+    setError.value = false
+    apiAllCards.value = []
+    apiUserCollection.value = []
     try {
-      // Load catalogue from cache (or fetch if cache is empty)
-      // Pass userId to limit information for non-owned cards
-      const userId = loggedIn.value ? authUser.value?.id : undefined;
-      const cachedCards = await loadCatalogue(false, userId);
-      if (cachedCards) {
-        apiAllCards.value = cachedCards;
-      } else {
-        // No data from API
-        apiAllCards.value = [];
+      const result = await useRequestFetch()('/api/sets/catalog', { query: { set: set || undefined } })
+      if (!current) return
+      selectedSet.value = result.setId
+      for (const rule of result.cards) {
+        const descriptor = cardByUid.get(rule.uid)
+        if (!descriptor) throw new Error('Unknown card in season')
+        const card = { ...descriptor, tier: rule.tier }
+        const owned = rule.normal + rule.foil > 0
+        apiAllCards.value.push(userId ? sanitizeCardForCatalogue(card, owned) : card)
+        if (owned) apiUserCollection.value.push({ ...card, foil: rule.foil > 0 })
       }
-    } catch (error) {
-      // Try to use cached data on error
-      const cached = getCachedCatalogue();
-      apiAllCards.value = cached || [];
+    } catch {
+      if (current) { setError.value = true; apiAllCards.value = []; apiUserCollection.value = [] }
     } finally {
-      isLoadingCatalogue.value = false;
+      if (current) isLoadingCatalogue.value = false
     }
-  }
-});
-
-// Watch for data source changes - reload data when switching between API and test
-watch([isSupabaseData, isInitializing], async ([isSupabase, initializing]) => {
-  // Don't do anything while initializing
-  if (initializing) {
-    return;
-  }
-
-  // Always load catalogue data (works for both API and test mode)
-  // Pass userId to limit information for non-owned cards
-  isLoadingCatalogue.value = true;
-  try {
-    const userId = loggedIn.value ? authUser.value?.id : undefined;
-    const cachedCards = await loadCatalogue(false, userId);
-    if (cachedCards) {
-      apiAllCards.value = cachedCards;
-    } else {
-      apiAllCards.value = [];
-    }
-  } catch (error) {
-    const cached = getCachedCatalogue();
-    apiAllCards.value = cached || [];
-  } finally {
-    isLoadingCatalogue.value = false;
-  }
-});
-
-// Watch for login/logout changes - reload catalogue with appropriate data limitation
-watch([loggedIn, () => authUser.value?.id], async ([isLoggedIn, userId]) => {
-  if (isSupabaseData.value && !isInitializing.value) {
-    isLoadingCatalogue.value = true;
-    try {
-      // Force refresh to get correct limited/unlimited data based on login status
-      const currentUserId = isLoggedIn ? userId : undefined;
-      const cachedCards = await loadCatalogue(true, currentUserId);
-      if (cachedCards) {
-        apiAllCards.value = cachedCards;
-      } else {
-        apiAllCards.value = [];
+  }, { immediate: true })
+} else {
+  // Load catalogue data once on mount (cached, only fetches once per page session)
+  onMounted(async () => {
+    if (isSupabaseData.value && !isInitializing.value) {
+      isLoadingCatalogue.value = true;
+      try {
+        // Load catalogue from cache (or fetch if cache is empty)
+        // Pass userId to limit information for non-owned cards
+        const userId = loggedIn.value ? authUser.value?.id : undefined;
+        const cachedCards = await loadCatalogue(false, userId);
+        if (cachedCards) {
+          apiAllCards.value = cachedCards;
+        } else {
+          // No data from API
+          apiAllCards.value = [];
+        }
+      } catch (error) {
+        // Try to use cached data on error
+        const cached = getCachedCatalogue();
+        apiAllCards.value = cached || [];
+      } finally {
+        isLoadingCatalogue.value = false;
       }
-    } catch (error) {
-      const cached = getCachedCatalogue();
-      apiAllCards.value = cached || [];
-    } finally {
-      isLoadingCatalogue.value = false;
     }
-  }
-});
+  });
 
-// Watch for user collection changes (this can change, so we always fetch it)
-watch([loggedIn, () => authUser.value?.displayName, isSupabaseData, isInitializing], 
-  async ([isLoggedIn, displayName, isApi, initializing]) => {
+  // Watch for data source changes - reload data when switching between API and test
+  watch([isSupabaseData, isInitializing], async ([isSupabase, initializing]) => {
     // Don't do anything while initializing
     if (initializing) {
       return;
     }
 
-    // Always fetch user collection if logged in (works for both API and test mode)
-    if (isLoggedIn && displayName) {
+    // Always load catalogue data (works for both API and test mode)
+    // Pass userId to limit information for non-owned cards
+    isLoadingCatalogue.value = true;
+    try {
+      const userId = loggedIn.value ? authUser.value?.id : undefined;
+      const cachedCards = await loadCatalogue(false, userId);
+      if (cachedCards) {
+        apiAllCards.value = cachedCards;
+      } else {
+        apiAllCards.value = [];
+      }
+    } catch (error) {
+      const cached = getCachedCatalogue();
+      apiAllCards.value = cached || [];
+    } finally {
+      isLoadingCatalogue.value = false;
+    }
+  });
+
+  // Watch for login/logout changes - reload catalogue with appropriate data limitation
+  watch([loggedIn, () => authUser.value?.id], async ([isLoggedIn, userId]) => {
+    if (isSupabaseData.value && !isInitializing.value) {
+      isLoadingCatalogue.value = true;
       try {
-        const [userCollectionData, userCardsData] = await Promise.all([
-          fetchUserCollection(displayName),
-          fetchUserCards(displayName),
-        ]);
-        
-        if (userCollectionData || userCardsData) {
-          apiUserCollection.value = mergeUserDataToCards(
-            userCollectionData || {},
-            userCardsData || null,
-            displayName
-          );
+        // Force refresh to get correct limited/unlimited data based on login status
+        const currentUserId = isLoggedIn ? userId : undefined;
+        const cachedCards = await loadCatalogue(true, currentUserId);
+        if (cachedCards) {
+          apiAllCards.value = cachedCards;
         } else {
-          apiUserCollection.value = [];
+          apiAllCards.value = [];
         }
       } catch (error) {
+        const cached = getCachedCatalogue();
+        apiAllCards.value = cached || [];
+      } finally {
+        isLoadingCatalogue.value = false;
+      }
+    }
+  });
+
+  // Watch for user collection changes (this can change, so we always fetch it)
+  watch([loggedIn, () => authUser.value?.displayName, isSupabaseData, isInitializing],
+    async ([isLoggedIn, displayName, isApi, initializing]) => {
+      // Don't do anything while initializing
+      if (initializing) {
+        return;
+      }
+
+      // Always fetch user collection if logged in (works for both API and test mode)
+      if (isLoggedIn && displayName) {
+        try {
+          const [userCollectionData, userCardsData] = await Promise.all([
+            fetchUserCollection(displayName),
+            fetchUserCards(displayName),
+          ]);
+
+          if (userCollectionData || userCardsData) {
+            apiUserCollection.value = mergeUserDataToCards(
+              userCollectionData || {},
+              userCardsData || null,
+              displayName
+            );
+          } else {
+            apiUserCollection.value = [];
+          }
+        } catch (error) {
+          apiUserCollection.value = [];
+        }
+      } else {
         apiUserCollection.value = [];
       }
-    } else {
-      apiUserCollection.value = [];
-    }
-  },
-  { immediate: true }
-);
+    },
+    { immediate: true }
+  );
 
-// Also watch for catalogue loading state
-watch(isCatalogueLoading, (loading) => {
-  if (loading && isSupabaseData.value) {
-    isLoadingCatalogue.value = true;
-  }
-});
+  // Also watch for catalogue loading state
+  watch(isCatalogueLoading, (loading) => {
+    if (loading && isSupabaseData.value) {
+      isLoadingCatalogue.value = true;
+    }
+  });
+
+}
 
 const currentAllCards = computed(() => {
   return apiAllCards.value;
@@ -277,9 +313,13 @@ const stats = computed(() => ({
 </script>
 
 <template>
-  <NuxtLayout>
+  <NuxtLayout :name="cardSets ? 'sets' : 'default'">
     <div class="page-container">
-      <div v-if="!isInitializing && !isLoadingCatalogue" class="mb-4 sm:mb-8">
+      <nav v-if="cardSets" aria-label="Set de cartes" class="flex gap-4 mb-4">
+        <NuxtLink v-for="set in ['poe1', 'poe2']" :key="set" :to="{ query: { set } }" :aria-current="selectedSet === set ? 'page' : undefined">{{ set === 'poe1' ? 'Path of Exile' : 'Path of Exile 2' }}</NuxtLink>
+      </nav>
+      <p v-if="setError" role="alert">Le catalogue de ce set est indisponible.</p>
+      <div v-if="(cardSets || !isInitializing) && !isLoadingCatalogue" class="mb-4 sm:mb-8">
         <RunicHeader
           :title="t('catalogue.title')"
           :subtitle="t('catalogue.subtitle')"
@@ -359,9 +399,9 @@ const stats = computed(() => ({
 
       <CardGrid
         :cards="filteredCards"
-        :owned-card-ids="ownedCardIds"
+        :owned-card-ids="previewArtwork ? undefined : ownedCardIds"
         :empty-message="t('catalogue.empty')"
-        :is-loading="isInitializing || isLoadingCatalogue"
+        :is-loading="(!cardSets && isInitializing) || isLoadingCatalogue"
         :loading-message="t('catalogue.loading')"
       />
     </div>

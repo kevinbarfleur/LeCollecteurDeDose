@@ -3,6 +3,8 @@
  */
 
 export default defineNuxtPlugin(() => {
+  if (useRuntimeConfig().public.cardSets) return
+
   // Initialize stores
   const authStore = useAuthStore()
   const dataSourceStore = useDataSourceStore()

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useActivityLogs } from "~/composables/useActivityLogs";
 import { VAAL_OUTCOMES, FOIL_VAAL_OUTCOMES, type VaalOutcome, type FoilVaalOutcome } from "~/types/vaalOutcome";
-import poeUniques from "~/data/poe_uniques.json";
+import { setCards as poeUniques } from "~/utils/staticCardCatalog";
 import type { Database } from "~/types/database";
 
 const { t } = useI18n();

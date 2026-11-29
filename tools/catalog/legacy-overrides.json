@@ -1,0 +1,146 @@
+[
+  {
+    "uid": 3,
+    "gameData": {
+      "img": "https://pkhwgiwafehlsgrnhxyv.supabase.co/storage/v1/object/public/card-images/the_brass_dome-1766086427607.png",
+      "weight": 0.05,
+      "foilImg": "https://www.poewiki.net/wiki/Special:FilePath/The_Brass_Dome_3D_1.png"
+    }
+  },
+  {
+    "uid": 4,
+    "gameData": {
+      "img": "https://pkhwgiwafehlsgrnhxyv.supabase.co/storage/v1/object/public/card-images/the_covenant-1766086466205.png",
+      "weight": 0.05,
+      "foilImg": "https://www.poewiki.net/wiki/Special:FilePath/Covenant8.png"
+    }
+  },
+  {
+    "uid": 9,
+    "gameData": {
+      "img": "https://pkhwgiwafehlsgrnhxyv.supabase.co/storage/v1/object/public/card-images/kaoms_heart-1766086485997.png",
+      "weight": 0.05,
+      "foilImg": "https://www.poewiki.net/wiki/Special:FilePath/Kaom%27s_Heart_3D_Art.jpg"
+    }
+  },
+  {
+    "uid": 31,
+    "gameData": {
+      "img": "https://pkhwgiwafehlsgrnhxyv.supabase.co/storage/v1/object/public/card-images/carcass_jack-1766086511258.png",
+      "weight": 0.1,
+      "foilImg": "https://www.poewiki.net/wiki/Special:FilePath/Carcass_jack.png"
+    }
+  },
+  {
+    "uid": 32,
+    "gameData": {
+      "img": "https://pkhwgiwafehlsgrnhxyv.supabase.co/storage/v1/object/public/card-images/shavronnes_wrappings-1766086564445.png",
+      "weight": 0.05,
+      "foilImg": "https://www.poewiki.net/wiki/Special:FilePath/Shavronne%27s_Wrappings_3D_Art.png"
+    }
+  },
+  {
+    "uid": 33,
+    "gameData": {
+      "img": "https://pkhwgiwafehlsgrnhxyv.supabase.co/storage/v1/object/public/card-images/darkray_vectors-1766086638217.png",
+      "weight": 0.1,
+      "foilImg": "https://www.poewiki.net/wiki/Special:FilePath/Darkray_Vectors3D.png"
+    }
+  },
+  {
+    "uid": 34,
+    "gameData": {
+      "img": "https://pkhwgiwafehlsgrnhxyv.supabase.co/storage/v1/object/public/card-images/belly_of_the_beast-1766086729953.png",
+      "weight": 0.1,
+      "foilImg": "https://www.poewiki.net/wiki/Special:FilePath/Belly_of_the_Beast_3D_art.png"
+    }
+  },
+  {
+    "uid": 36,
+    "gameData": {
+      "img": "https://pkhwgiwafehlsgrnhxyv.supabase.co/storage/v1/object/public/card-images/rats_nest-1766086369013.png",
+      "weight": 0.1,
+      "foilImg": "https://www.poewiki.net/wiki/Special:FilePath/Rat%27s_Nest_3D_1.png"
+    }
+  },
+  {
+    "uid": 37,
+    "gameData": {
+      "img": "https://pkhwgiwafehlsgrnhxyv.supabase.co/storage/v1/object/public/card-images/starkonjas_head-1766086820591.png",
+      "weight": 0.1,
+      "foilImg": "https://www.poewiki.net/wiki/Special:FilePath/Starkonja%27s_head_front.png"
+    }
+  },
+  {
+    "uid": 38,
+    "gameData": {
+      "img": "https://pkhwgiwafehlsgrnhxyv.supabase.co/storage/v1/object/public/card-images/devotos_devotion-1766086841477.png",
+      "weight": 0.1,
+      "foilImg": "https://www.poewiki.net/wiki/Special:FilePath/Devotos_devotion.png"
+    }
+  },
+  {
+    "uid": 39,
+    "gameData": {
+      "img": "https://pkhwgiwafehlsgrnhxyv.supabase.co/storage/v1/object/public/card-images/heatshiver-1766086860376.png",
+      "weight": 0.1,
+      "foilImg": "https://www.poewiki.net/wiki/Special:FilePath/Heatshiver_AA_front.png"
+    }
+  },
+  {
+    "uid": 41,
+    "gameData": {
+      "img": "https://pkhwgiwafehlsgrnhxyv.supabase.co/storage/v1/object/public/card-images/abyssus-1766086912761.png",
+      "weight": 0.1,
+      "foilImg": "https://www.poewiki.net/wiki/Special:FilePath/Abyssus_front.png"
+    }
+  },
+  {
+    "uid": 42,
+    "gameData": {
+      "img": "https://pkhwgiwafehlsgrnhxyv.supabase.co/storage/v1/object/public/card-images/voidforge-1766086881916.png",
+      "weight": 0.05,
+      "foilImg": "https://www.poewiki.net/wiki/Special:FilePath/Voidforge3d.jpg"
+    }
+  },
+  {
+    "uid": 43,
+    "gameData": {
+      "img": "https://pkhwgiwafehlsgrnhxyv.supabase.co/storage/v1/object/public/card-images/nebulis-1766086951940.png",
+      "weight": 0.1,
+      "foilImg": "https://www.poewiki.net/wiki/Special:FilePath/Nebulis_3D.png"
+    }
+  },
+  {
+    "uid": 44,
+    "gameData": {
+      "img": "https://pkhwgiwafehlsgrnhxyv.supabase.co/storage/v1/object/public/card-images/starforge-1766005585358.png",
+      "weight": 0.05,
+      "foilImg": "https://www.poewiki.net/wiki/Special:FilePath/Starforge_3d.png"
+    }
+  },
+  {
+    "uid": 45,
+    "gameData": {
+      "img": "https://pkhwgiwafehlsgrnhxyv.supabase.co/storage/v1/object/public/card-images/cospris_malice-1766087017073.png",
+      "weight": 0.1,
+      "foilImg": "https://www.poewiki.net/wiki/Special:FilePath/Cospri_s_Malice3D.png"
+    }
+  },
+  {
+    "uid": 46,
+    "gameData": {
+      "img": "https://pkhwgiwafehlsgrnhxyv.supabase.co/storage/v1/object/public/card-images/hand_of_wisdom_and_action-1766087044143.png",
+      "weight": 0.1,
+      "foilImg": "https://www.poewiki.net/wiki/Special:FilePath/Hand_of_Wisdom_and_Action_3D.png"
+    }
+  },
+  {
+    "uid": 47,
+    "gameData": {
+      "img": "https://pkhwgiwafehlsgrnhxyv.supabase.co/storage/v1/object/public/card-images/soul_taker-1766087077213.png",
+      "weight": 0.1,
+      "foilImg": "https://www.poewiki.net/wiki/Special:FilePath/Soul_Taker_3D.png"
+    }
+  }
+]

@@ -1,0 +1,97 @@
+[
+  {
+    "uid": 900001,
+    "id": "montoya_por_favor",
+    "name": "Montoya",
+    "itemClass": "Dose relic",
+    "tier": "T0",
+    "rarity": "Unique",
+    "wikiUrl": "",
+    "flavourText": "They cried \"Montoya, por favor\" as he tore across the shore.",
+    "gameData": {
+      "img": "https://pkhwgiwafehlsgrnhxyv.supabase.co/storage/v1/object/public/card-images/montoya_por_favor-1766008459366.gif",
+      "weight": 0.05,
+      "foilImg": ""
+    },
+    "relevanceScore": 0
+  },
+  {
+    "uid": 900002,
+    "id": "alklfg",
+    "name": "AlkLFG",
+    "itemClass": "Dose Relic",
+    "tier": "T0",
+    "rarity": "Unique",
+    "wikiUrl": "",
+    "flavourText": "He saw the exile fall, raised his arms, and chat roared \"alkLFG\".",
+    "gameData": {
+      "img": "https://pkhwgiwafehlsgrnhxyv.supabase.co/storage/v1/object/public/card-images/alklfg-1766118229530.gif",
+      "weight": 0.05,
+      "foilImg": "https://cdn.7tv.app/emote/66c6c612e5caf0013cd3f575/4x.webp"
+    },
+    "relevanceScore": 0
+  },
+  {
+    "uid": 900003,
+    "id": "nobitchesherald",
+    "name": "NoBitches Herald",
+    "itemClass": "Golden Mask",
+    "tier": "T0",
+    "rarity": "Unique",
+    "wikiUrl": "",
+    "flavourText": "He who cannot triumph in action seeks victory in argument.",
+    "gameData": {
+      "img": "",
+      "weight": 0.05,
+      "foilImg": "https://iili.io/fRoh0Ip.png"
+    },
+    "relevanceScore": 0
+  },
+  {
+    "uid": 900004,
+    "id": "yami",
+    "name": "Yami",
+    "itemClass": "Despot's Axe",
+    "tier": "T0",
+    "rarity": "Unique",
+    "wikiUrl": "",
+    "flavourText": "High Priest of the Church of the Dose, his decree and cleave are absolute.",
+    "gameData": {
+      "img": "",
+      "weight": 0.05,
+      "foilImg": ""
+    },
+    "relevanceScore": 0
+  },
+  {
+    "uid": 900005,
+    "id": "ursarion",
+    "name": "Ursarion",
+    "itemClass": "Golden Mask",
+    "tier": "T0",
+    "rarity": "Unique",
+    "wikiUrl": "",
+    "flavourText": "Revered by all Doseurs, the Archbishop Ursarion rules the Temple of the Dose.",
+    "gameData": {
+      "img": "",
+      "weight": 0.05,
+      "foilImg": "https://iili.io/fRohUG9.png"
+    },
+    "relevanceScore": 0
+  },
+  {
+    "uid": 900006,
+    "id": "8_6_original",
+    "name": "8 morts 6 blessés",
+    "itemClass": "Dose relic",
+    "tier": "T0",
+    "rarity": "Unique",
+    "wikiUrl": "",
+    "flavourText": "8 morts 6 blessés je pète ma bière ma libellule !",
+    "gameData": {
+      "img": "https://pkhwgiwafehlsgrnhxyv.supabase.co/storage/v1/object/public/card-images/8_6_original-1766115216470.gif",
+      "weight": 0.05
+    },
+    "relevanceScore": 0
+  }
+]

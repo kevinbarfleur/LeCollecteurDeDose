@@ -4,7 +4,7 @@ import {
   type ActivityNotification,
 } from "~/composables/useActivityLogs";
 import { VAAL_OUTCOMES, type VaalOutcome } from "~/types/vaalOutcome";
-import poeUniques from "~/data/poe_uniques.json";
+import { setCards as poeUniques } from "~/utils/staticCardCatalog";
 
 const { t } = useI18n();
 

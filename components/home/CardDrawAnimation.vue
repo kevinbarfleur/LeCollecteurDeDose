@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import gsap from "gsap";
-import poeUniques from "~/data/poe_uniques.json";
+import { legacyCards as poeUniques } from "~/utils/staticCardCatalog";
 import type { Card } from "~/types/card";
 
 // Configuration

@@ -7,6 +7,8 @@
  * TODO: Remove or disable this plugin in production
  */
 export default defineNuxtPlugin(async () => {
+  if (useRuntimeConfig().public.cardSets) return
+
   // Only run in development or when explicitly enabled
   if (process.env.NODE_ENV === 'production') {
     return

@@ -1,4 +1,7 @@
 export default defineNuxtConfig({
+  routeRules: {
+    '/catalog/art/**': { headers: { 'cache-control': 'public, max-age=31536000, immutable' } },
+  },
   compatibilityDate: '2025-05-15',
   devtools: { enabled: true },
   
@@ -9,7 +12,7 @@ export default defineNuxtConfig({
     '@vueuse/motion/nuxt',
     'nuxt-auth-utils',
     '@nuxtjs/i18n',
-    '@nuxtjs/supabase',
+    ...(process.env.NUXT_PUBLIC_CARD_SETS === 'true' ? [] : ['@nuxtjs/supabase']),
   ],
 
   supabase: {
@@ -50,6 +53,8 @@ export default defineNuxtConfig({
     supabaseServiceKey: process.env.SUPABASE_SERVICE_ROLE_KEY || '',
     // Public runtime config (accessible client-side)
     public: {
+      cardSets: false,
+      setsTwitchLogin: Boolean(process.env.NUXT_OAUTH_TWITCH_CLIENT_ID && process.env.NUXT_OAUTH_TWITCH_CLIENT_SECRET),
       supabase: {
         url: process.env.SUPABASE_URL || '',
         key: process.env.SUPABASE_KEY || '',

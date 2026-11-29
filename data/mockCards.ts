@@ -1,8 +1,8 @@
 import type { Card } from '~/types/card'
-import poeUniquesData from './poe_uniques.json'
+import { legacyCards } from '~/utils/staticCardCatalog'
 
 // All available cards in the game (catalog) - imported from the POE uniques database
-export const allCards: Card[] = poeUniquesData as Card[]
+export const allCards: Card[] = legacyCards
 
 // Helper to get a card by id from the database
 export function getCardById(id: string): Card | undefined {

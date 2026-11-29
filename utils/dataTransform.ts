@@ -2,7 +2,7 @@
  * Utility functions to transform bot API data into Card format
  */
 
-import type { Card } from '~/types/card'
+import type { Card, CardGameData } from '~/types/card'
 import { allCards } from '~/data/mockCards'
 
 /**
