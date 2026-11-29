@@ -3,6 +3,7 @@ import type { Card, CardTier, CardVariation } from "~/types/card";
 import { TIER_CONFIG, isCardSynthesised, getCardVariation } from "~/types/card";
 import { useFoilEffect } from "~/composables/useFoilEffect";
 import gsap from "gsap";
+import { cardDetailTargets, playCardOpen, playCardClose } from "~/utils/cardOpening.js";
 
 const { t } = useI18n();
 
@@ -68,8 +69,121 @@ const MIN_ZOOM = 1;
 const MAX_ZOOM = 2.5;
 const ZOOM_STEP = 0.15;
 
+// Vue détaillée : « actuel » (la fiche d'origine) ou une proposition où la carte
+// elle-même devient une carte détaillée, « classique » (cadre et fenêtre
+// d'illustration) ou « pleine » (sans bord, l'illustration sous le texte)
+type DetailLayout = "actuel" | "classique" | "pleine";
+const detailLayout = ref<DetailLayout>("actuel");
+const floatingStageRef = ref<HTMLElement | null>(null);
+const codexViewRef = ref<HTMLElement | null>(null);
+const detailAtmosRef = ref<HTMLElement | null>(null);
+const detailHaloRef = ref<HTMLElement | null>(null);
+const detailSparksRef = ref<HTMLElement | null>(null);
+
+const chosenDetailLayout = (): DetailLayout => {
+  const value = import.meta.client ? document.documentElement.dataset.detail : undefined;
+  return value === "classique" || value === "pleine" ? value : "actuel";
+};
+
+const prefersReducedMotion = () =>
+  import.meta.client && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+const detailElements = () => {
+  const stage = floatingStageRef.value;
+  const card = floatingCardRef.value;
+  const overlay = overlayRef.value;
+  const codex = codexViewRef.value;
+  if (!stage || !card || !overlay || !codex) return null;
+  const preview = card.querySelector(".card-view--preview");
+  return {
+    stage,
+    card,
+    overlay,
+    codex,
+    atmos: detailAtmosRef.value,
+    halo: detailHaloRef.value,
+    sparks: detailSparksRef.value,
+    body: codex.querySelector(".codex__body"),
+    parts: codex.querySelectorAll(".codex__part"),
+    relic: preview?.querySelector(".game-card__image-wrapper"),
+    caption: preview?.querySelector(".game-card__info"),
+    // la carte classique a son propre cadre : le filet de l'aperçu s'efface
+    ornament: detailLayout.value === "classique" ? preview?.querySelector(".game-card__ornament") : null,
+  };
+};
+
+// états posés par l'animation d'ouverture (téléportation, glitch, éclat) :
+// tenus par Vue, qui réécrit les classes à chaque rendu
+const detailFlags = reactive<Record<string, boolean>>({
+  "game-card--phasing": false,
+  "codex--glitch-in": false,
+  "codex--shine": false,
+});
+const setDetailFlag = (name: string, on: boolean) => {
+  detailFlags[name] = on;
+};
+
+// les reflets de la foil suivent la carte pendant qu'elle pivote
+const setFloatingPointer = (x: number, y: number, fromCenter: number) => {
+  floatingPointerX.value = x;
+  floatingPointerY.value = y;
+  floatingPointerFromCenter.value = fromCenter;
+};
+
+const openCardDetail = async (layout: DetailLayout) => {
+  if (!cardRef.value) return;
+  if (currentTimeline) currentTimeline.kill();
+
+  const rect = cardRef.value.getBoundingClientRect();
+  originalRect.value = rect;
+  detailLayout.value = layout;
+  animationState.value = "animating";
+
+  await nextTick();
+  const els = detailElements();
+  if (!els) return;
+
+  const to = cardDetailTargets(window.innerWidth, window.innerHeight, props.centerOffset || 0);
+  currentTimeline = playCardOpen(gsap, els, {
+    from: rect,
+    to,
+    kind: cardKind.value,
+    layout,
+    reduced: prefersReducedMotion(),
+    setPointer: setFloatingPointer,
+    setFlag: setDetailFlag,
+  });
+  currentTimeline.eventCallback("onComplete", () => {
+    animationState.value = "expanded";
+  });
+};
+
+const closeCardDetail = () => {
+  const els = detailElements();
+  const rect = originalRect.value;
+  if (!els || !rect) {
+    resetToIdle();
+    return;
+  }
+  if (currentTimeline) currentTimeline.kill();
+  animationState.value = "animating";
+  zoomLevel.value = 1;
+  currentTimeline = playCardClose(gsap, els, {
+    from: rect,
+    kind: cardKind.value,
+    layout: detailLayout.value,
+    reduced: prefersReducedMotion(),
+    setPointer: setFloatingPointer,
+    setFlag: setDetailFlag,
+  });
+  currentTimeline.eventCallback("onComplete", () => resetToIdle());
+};
+
 const openCard = async () => {
   if (!isOwned.value || !cardRef.value) return;
+
+  const layout = chosenDetailLayout();
+  if (layout !== "actuel") return openCardDetail(layout);
 
   if (currentTimeline) {
     currentTimeline.kill();
@@ -167,6 +281,8 @@ const openCard = async () => {
 
 const closeCard = async () => {
   if (animationState.value !== "expanded") return;
+
+  if (detailLayout.value !== "actuel" && isOwned.value) return closeCardDetail();
 
   if (currentTimeline) {
     currentTimeline.kill();
@@ -362,6 +478,8 @@ const resetToIdle = () => {
   if (detailViewRef.value) {
     gsap.set(detailViewRef.value, { clearProps: "all" });
   }
+  detailLayout.value = "actuel";
+  for (const name of Object.keys(detailFlags)) detailFlags[name] = false;
 };
 
 // Handle mouse wheel zoom
@@ -558,6 +676,19 @@ const isFoil = computed(() => {
 const isSynthesised = computed(() => {
   return isCardSynthesised(props.card);
 });
+
+// le type de carte, qui décide de sa façon de s'ouvrir
+const cardKind = computed(() => (isSynthesised.value ? "synth" : isFoil.value ? "foil" : "standard"));
+
+const TIER_NAMES: Record<string, string> = {
+  T0: "Relique mythique",
+  T1: "Relique légendaire",
+  T2: "Relique rare",
+  T3: "Relique courante",
+};
+const KIND_NAMES = { standard: "Standard", foil: "Foil", synth: "Synthétisée" } as const;
+// le symbole d'édition, en bout de ligne de type
+const KIND_SYMBOLS = { standard: "◆", foil: "✦", synth: "◈" } as const;
 
 // Get card variation for backwards compatibility
 const cardVariation = computed<CardVariation>(() =>
@@ -783,6 +914,7 @@ onMounted(() => {
   const img = new Image();
   img.onload = () => {
     imageStatus.value = "loaded";
+    artWidth.value = img.naturalWidth;
   };
   img.onerror = () => {
     imageStatus.value = "error";
@@ -791,6 +923,8 @@ onMounted(() => {
 });
 
 const showImage = computed(() => imageStatus.value === "loaded");
+// largeur naturelle de la relique : agrandie, la carte la garde en proportion
+const artWidth = ref(0);
 const showPlaceholder = computed(
   () => imageStatus.value === "error" || !hasImageUrl.value
 );
@@ -808,6 +942,8 @@ const tierStyles = computed(() => ({
   "--card-art": props.card.gameData?.img ? `url("${props.card.gameData.img}")` : "none",
   // décalage propre à chaque carte, pour que les nébuleuses ne bougent pas en chœur
   "--card-phase": `${-(cardHash.value % 160) / 10}s`,
+  // largeur naturelle de la relique (212 px pour deux cases d'inventaire)
+  "--art-w": artWidth.value || 212,
   // synthétisées : chaque carte a son propre rythme de désagrégation (10 à 14 s)
   "--glitch-cycle": `${10 + (cardHash.value % 5)}s`,
 }));
@@ -834,8 +970,22 @@ defineExpose({
 <template>
   <div class="game-card-container">
     <Teleport to="body">
-      <div v-if="showOverlay" class="floating-card-wrapper">
+      <div
+        v-if="showOverlay"
+        class="floating-card-wrapper"
+        :class="detailLayout !== 'actuel' && `floating-card-wrapper--${detailLayout}`"
+      >
         <div ref="overlayRef" class="card-overlay" @click="handleClose" />
+
+        <!-- l'atmosphère de la vue détaillée, tirée de la relique -->
+        <div
+          v-if="detailLayout !== 'actuel'"
+          ref="detailAtmosRef"
+          class="detail-atmos"
+          :class="[`detail-atmos--${detailLayout}`, `detail-atmos--${card.tier.toLowerCase()}`]"
+          :style="{ '--card-art': tierStyles['--card-art'] }"
+          aria-hidden="true"
+        />
 
         <!-- Variation selector header (when multiple variations) -->
         <div
@@ -855,6 +1005,21 @@ defineExpose({
           />
         </div>
 
+        <div
+          ref="floatingStageRef"
+          class="floating-stage"
+          :class="{ 'floating-stage--detail': detailLayout !== 'actuel' }"
+          :style="{ '--glitch-cycle': tierStyles['--glitch-cycle'] }"
+          :data-glitch="isSynthesised ? glitchVariant : undefined"
+        >
+        <!-- l'éclat de la foil à l'arrivée : halo du rang, couronne de paillettes -->
+        <span
+          v-if="detailLayout !== 'actuel' && cardKind === 'foil'"
+          ref="detailHaloRef"
+          class="detail-fx detail-fx--halo"
+          :class="`detail-fx--${card.tier.toLowerCase()}`"
+          aria-hidden="true"
+        />
         <article
           ref="floatingCardRef"
           class="game-card game-card--floating"
@@ -865,6 +1030,8 @@ defineExpose({
               'game-card--zoomed': zoomLevel > 1,
               'game-card--foil': isFoil,
               'game-card--synthesised': isSynthesised,
+              'game-card--phasing': detailFlags['game-card--phasing'],
+              'game-card--codex': detailLayout !== 'actuel',
             },
           ]"
           :style="{ ...tierStyles, ...floatingFoilStyles, ...glitchStyles }"
@@ -1076,6 +1243,53 @@ defineExpose({
               </div>
             </div>
 
+            <!-- Vue détaillée (propositions) : la carte elle-même devenue carte détaillée.
+                 La nébuleuse et la relique de l'aperçu restent dessous ; la relique
+                 monte dans la fenêtre d'illustration, le reste se pose autour. -->
+            <div
+              v-if="isOwned && detailLayout !== 'actuel'"
+              ref="codexViewRef"
+              class="card-view card-view--codex codex"
+              :class="[
+                `codex--${detailLayout}`,
+                `codex--${cardKind}`,
+                {
+                  'codex--glitch-in': detailFlags['codex--glitch-in'],
+                  'codex--shine': detailFlags['codex--shine'],
+                },
+              ]"
+            >
+              <span class="codex__body" aria-hidden="true"></span>
+              <span class="codex__window codex__part" aria-hidden="true"></span>
+              <header class="codex__title codex__part">
+                <h2 class="codex__name"><span class="codex__name-text">{{ card.name }}</span></h2>
+                <span class="codex__rank" :title="TIER_NAMES[card.tier]">{{ card.tier }}</span>
+              </header>
+              <p class="codex__type codex__part">
+                <span class="codex__type-text">{{ card.itemClass }} — {{ card.rarity }}</span>
+                <span class="codex__set" :title="KIND_NAMES[cardKind]">{{ KIND_SYMBOLS[cardKind] }}</span>
+              </p>
+              <div class="codex__text codex__part">
+                <p class="codex__rules">
+                  {{ TIER_NAMES[card.tier] }}<template v-if="cardKind !== 'standard'"> · {{ KIND_NAMES[cardKind] }}</template>
+                </p>
+                <p v-if="card.flavourText" class="codex__flavour">{{ card.flavourText }}</p>
+                <p v-else class="codex__flavour codex__flavour--empty">Aucune légende n'accompagne cette relique.</p>
+              </div>
+              <footer class="codex__foot codex__part">
+                <span>N° {{ card.uid }}</span>
+                <a
+                  v-if="card.wikiUrl"
+                  :href="card.wikiUrl"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="codex__wiki"
+                  @click.stop
+                >Wiki ↗</a>
+                <span v-if="card.gameData?.weight">◆ {{ card.gameData.weight }}</span>
+              </footer>
+            </div>
+
             <!-- Limited card detail view (no image, reorganized structure) -->
             <div v-else-if="isLimited" ref="detailViewRef" class="card-view card-view--detail card-view--limited">
               <!-- Wrapper to compensate for rotationY: 180 inversion -->
@@ -1101,6 +1315,21 @@ defineExpose({
             </div>
           </div>
         </article>
+        <button
+          v-if="detailLayout !== 'actuel' && animationState === 'expanded'"
+          type="button"
+          class="detail-close"
+          aria-label="Fermer"
+          @click.stop="handleClose"
+        >✕</button>
+        <span
+          v-if="detailLayout !== 'actuel' && cardKind === 'foil'"
+          ref="detailSparksRef"
+          class="detail-fx detail-fx--sparks"
+          aria-hidden="true"
+        />
+        </div>
+
       </div>
     </Teleport>
 
