@@ -148,6 +148,7 @@
     },
     "filters": {
       "showDuplicates": "Révéler les duplicatas",
+      "resultCount": "{count} reliques affichées",
       "categories": "Catégories possédées…",
       "sort": "Trier par…",
       "variation": "Variante…",

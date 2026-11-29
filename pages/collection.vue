@@ -62,6 +62,10 @@ const user = computed(() => ({
     "https://static-cdn.jtvnw.net/jtv_user_pictures/default-profile_image-300x300.png",
 }));
 
+// Repli sur l'initiale si l'avatar ne charge pas
+const profileAvatarFailed = ref(false);
+const profileInitial = computed(() => (user.value.name || "?").trim().charAt(0).toUpperCase());
+
 // Fetch real data when using API
 const apiCollection = ref<Card[]>([]);
 const isLoadingCollection = ref(false);
@@ -316,10 +320,17 @@ const filteredIndividualCards = computed(() => {
                 <div class="collection-profile__avatar-wrapper">
                   <div class="collection-profile__avatar-ring"></div>
                   <img
+                    v-if="!profileAvatarFailed"
                     :src="user.avatar"
-                    :alt="user.name"
+                    alt=""
                     class="collection-profile__avatar"
+                    @error="profileAvatarFailed = true"
                   />
+                  <span
+                    v-else
+                    class="collection-profile__avatar collection-profile__avatar--initial"
+                    aria-hidden="true"
+                  >{{ profileInitial }}</span>
                 </div>
                 <div class="flex flex-col gap-1">
                   <h1
@@ -360,12 +371,11 @@ const filteredIndividualCards = computed(() => {
           </RunicBox>
         </div>
 
-        <!-- Filters -->
+        <!-- Filters : une ligne de recherche, une ligne de tri par rareté -->
         <RunicBox padding="md" class="mb-8">
-          <div class="flex flex-col gap-4">
-            <!-- Search, Category and Sort filters -->
-            <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
-              <div class="flex-1 max-w-full sm:max-w-xs">
+          <div class="filters-bar">
+            <div class="filters-bar__row">
+              <div class="filters-bar__search">
                 <RunicInput
                   v-model="searchQuery"
                   :placeholder="t('catalogue.search.placeholder')"
@@ -374,7 +384,7 @@ const filteredIndividualCards = computed(() => {
                 />
               </div>
 
-              <div class="flex-1 max-w-full sm:max-w-xs">
+              <div class="filters-bar__field">
                 <RunicSelect
                   v-model="selectedCategories"
                   :options="categoryOptions"
@@ -386,7 +396,7 @@ const filteredIndividualCards = computed(() => {
                 />
               </div>
 
-              <div class="w-full sm:w-auto sm:min-w-[160px]">
+              <div class="filters-bar__field filters-bar__field--narrow">
                 <RunicSelect
                   v-model="selectedVariation"
                   :options="variationOptions"
@@ -395,7 +405,7 @@ const filteredIndividualCards = computed(() => {
                 />
               </div>
 
-              <div class="w-full sm:w-auto sm:min-w-[200px]">
+              <div class="filters-bar__field filters-bar__field--wide">
                 <RunicSelect
                   v-model="selectedSort"
                   :options="sortOptions"
@@ -405,32 +415,23 @@ const filteredIndividualCards = computed(() => {
               </div>
             </div>
 
-            <!-- Runic separator -->
-            <div class="runic-separator">
-              <span class="runic-separator__rune">◆</span>
-              <span class="runic-separator__line"></span>
-              <span class="runic-separator__rune-center">✦</span>
-              <span class="runic-separator__line"></span>
-              <span class="runic-separator__rune">◆</span>
-            </div>
+            <div class="filters-bar__row filters-bar__row--secondary">
+              <RunicRadio
+                v-model="selectedTier"
+                :options="tierOptions"
+                size="md"
+              />
 
-            <!-- Duplicates toggle, History button and Tier filter -->
-            <div
-              class="flex flex-col sm:flex-row gap-4 sm:items-center sm:justify-between"
-            >
-              <div class="flex items-center gap-4">
-                <div class="flex items-center gap-3">
+              <div class="filters-bar__extras">
+                <label class="filters-bar__toggle">
                   <RunicRadio
                     v-model="showDuplicates"
                     :toggle="true"
                     toggle-color="default"
                     size="sm"
                   />
-                  <span
-                    class="font-body text-sm text-poe-text-dim transition-colors duration-base"
-                    >{{ t("collection.filters.showDuplicates") }}</span
-                  >
-                </div>
+                  <span>{{ t("collection.filters.showDuplicates") }}</span>
+                </label>
 
                 <RunicButton
                   variant="ghost"
@@ -438,16 +439,13 @@ const filteredIndividualCards = computed(() => {
                   :title="t('collection.history.title')"
                   @click="isHistoryModalOpen = true"
                 >
-                  <span class="mr-2">📦</span>
-                  <span class="hidden sm:inline">{{ t('collection.history.button') }}</span>
+                  {{ t('collection.history.button') }}
                 </RunicButton>
-              </div>
 
-              <RunicRadio
-                v-model="selectedTier"
-                :options="tierOptions"
-                size="md"
-              />
+                <span class="filters-bar__count">
+                  {{ t('collection.filters.resultCount', { count: showDuplicates ? filteredIndividualCards.length : filteredGroupedCards.length }) }}
+                </span>
+              </div>
             </div>
           </div>
         </RunicBox>
@@ -524,6 +522,16 @@ const filteredIndividualCards = computed(() => {
   background: #0a0a0c;
 }
 
+.collection-profile__avatar--initial {
+  display: grid;
+  place-items: center;
+  font-family: "Cinzel", serif;
+  font-size: 1.75rem;
+  font-weight: 700;
+  color: #e8dcc6;
+  background: radial-gradient(circle at 50% 35%, #2a2018, #0e0c0a);
+}
+
 .collection-profile__avatar {
   position: relative;
   width: 72px;
@@ -564,38 +572,6 @@ const filteredIndividualCards = computed(() => {
   .collection-tiers {
     justify-content: flex-end;
   }
-}
-
-.runic-separator {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.25rem 0;
-}
-
-.runic-separator__rune {
-  font-size: 0.5rem;
-  color: var(--color-accent);
-  opacity: 0.5;
-}
-
-.runic-separator__rune-center {
-  font-size: 0.625rem;
-  color: var(--color-accent);
-  opacity: 0.7;
-  text-shadow: 0 0 8px var(--color-accent);
-}
-
-.runic-separator__line {
-  flex: 1;
-  height: 1px;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    rgba(175, 135, 80, 0.15) 30%,
-    rgba(175, 135, 80, 0.15) 70%,
-    transparent
-  );
 }
 
 </style>

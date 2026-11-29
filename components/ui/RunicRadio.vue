@@ -318,14 +318,14 @@ const handleToggleClick = () => {
   text-transform: uppercase;
 
   /* Engraved text effect - carved into stone */
-  color: rgba(60, 58, 55, 0.7);
-  text-shadow: 0 1px 0 rgba(30, 28, 25, 0.8), 0 -1px 0 rgba(80, 75, 70, 0.15);
+  color: rgba(150, 141, 128, 0.85);
+  text-shadow: 0 1px 0 rgba(10, 9, 8, 0.9), 0 -1px 0 rgba(80, 75, 70, 0.15);
 
   transition: all 0.3s ease;
 }
 
 .runic-radio__option:hover .runic-radio__label {
-  color: rgba(90, 85, 80, 0.9);
+  color: #d6cdbf;
 }
 
 /* When option is selected, hide the engraved label (slider shows it) */

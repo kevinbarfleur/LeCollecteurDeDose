@@ -308,7 +308,7 @@ const getRankMedalClass = (rank: number) => {
    ========================================== */
 .podium {
   margin-bottom: 2rem;
-  padding: 1rem 0;
+  padding: 0;
 }
 
 .podium__stage {
@@ -316,7 +316,7 @@ const getRankMedalClass = (rank: number) => {
   justify-content: center;
   align-items: flex-end;
   gap: 0.75rem;
-  padding-top: 2rem;
+  padding-top: 0.5rem;
 }
 
 /* Podium Steps with different heights */
@@ -680,6 +680,25 @@ const getRankMedalClass = (rank: number) => {
 }
 
 /* Progress row */
+/* Sur grand écran, une seule ligne par exilé : rang, nom, chiffres, progression */
+@media (min-width: 768px) {
+  .ladder-entry__content {
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
+  }
+
+  .ladder-entry__user-row {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .ladder-entry__progress-row {
+    flex: 0 0 34%;
+    margin-top: 0 !important;
+  }
+}
+
 .ladder-entry__progress-row {
   /* No bottom margin since stats moved inline */
 }

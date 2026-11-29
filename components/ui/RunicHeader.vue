@@ -47,22 +47,15 @@ withDefaults(defineProps<Props>(), {
   position: relative;
 }
 
+/* L'en-tête attaché fait la même largeur que le panneau qu'il coiffe */
 .runic-header-wrapper--attached {
-  padding: 0 12px;
+  padding: 0;
   margin-bottom: -1px;
 }
 
-@media (min-width: 640px) {
-  .runic-header-wrapper--attached {
-    padding: 0 16px;
-  }
-}
 
-@media (min-width: 768px) {
-  .runic-header-wrapper--attached {
-    padding: 0 20px;
-  }
-}
+
+
 
 .runic-header {
   position: relative;

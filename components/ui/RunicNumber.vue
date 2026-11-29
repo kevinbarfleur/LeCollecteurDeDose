@@ -159,13 +159,13 @@ withDefaults(defineProps<Props>(), {
   font-weight: 600;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: rgba(100, 95, 88, 0.7);
-  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.4);
+  color: rgba(160, 150, 136, 0.9);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.6);
   transition: color 0.3s ease;
 }
 
 .runic-number:hover .runic-number__label {
-  color: rgba(135, 128, 118, 0.9);
+  color: #d6cdbf;
 }
 
 /* Size Variants */
@@ -241,7 +241,7 @@ withDefaults(defineProps<Props>(), {
   border-bottom-color: rgba(201, 162, 39, 0.12);
 }
 .runic-number--t0 .runic-number__label {
-  color: rgba(201, 162, 39, 0.7);
+  color: rgba(214, 176, 60, 0.95);
 }
 .runic-number--t0:hover .runic-number__label {
   color: rgba(201, 162, 39, 0.9);
@@ -258,7 +258,7 @@ withDefaults(defineProps<Props>(), {
   border-bottom-color: rgba(122, 106, 138, 0.12);
 }
 .runic-number--t1 .runic-number__label {
-  color: rgba(122, 106, 138, 0.7);
+  color: #a898bd;
 }
 .runic-number--t1:hover .runic-number__label {
   color: rgba(122, 106, 138, 0.9);
@@ -275,7 +275,7 @@ withDefaults(defineProps<Props>(), {
   border-bottom-color: rgba(90, 112, 128, 0.12);
 }
 .runic-number--t2 .runic-number__label {
-  color: rgba(90, 112, 128, 0.7);
+  color: #8fb0c4;
 }
 .runic-number--t2:hover .runic-number__label {
   color: rgba(90, 112, 128, 0.9);
@@ -292,7 +292,7 @@ withDefaults(defineProps<Props>(), {
   border-bottom-color: rgba(80, 80, 85, 0.12);
 }
 .runic-number--t3 .runic-number__label {
-  color: rgba(90, 90, 95, 0.65);
+  color: #a3a3a8;
 }
 .runic-number--t3:hover .runic-number__label {
   color: rgba(90, 90, 95, 0.85);

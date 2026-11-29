@@ -2421,6 +2421,8 @@ const endDragOrb = async () => {
           </RunicBox>
         </div>
 
+        <!-- Autel et bassin d'orbes côte à côte sur grand écran -->
+        <div class="altar-workbench">
         <!-- Altar area -->
         <div ref="altarAreaRef" class="altar-area">
           <!-- The altar platform -->
@@ -2671,6 +2673,7 @@ const endDragOrb = async () => {
               </div>
             </div>
           </RunicBox>
+        </div>
         </div>
 
         <!-- Dragged orb (follows cursor) - position controlled by GSAP -->
@@ -3538,6 +3541,33 @@ const endDragOrb = async () => {
   max-width: 600px;
   margin: 0 auto;
   width: 100%;
+}
+
+/* Autel + bassin : empilés sur mobile, côte à côte sur grand écran,
+   pour glisser une orbe vers la carte sans faire défiler la page */
+.altar-workbench {
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+}
+
+@media (min-width: 1100px) {
+  .altar-workbench {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 400px;
+    align-items: center;
+    gap: 2.5rem;
+  }
+
+  .altar-workbench .vaal-orbs-section {
+    max-width: none;
+    margin: 0;
+  }
+
+  .altar-workbench .vaal-orbs-physics-container {
+    height: 300px;
+    min-height: 300px;
+  }
 }
 
 .vaal-orbs-box {

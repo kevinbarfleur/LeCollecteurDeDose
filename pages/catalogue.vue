@@ -301,12 +301,11 @@ const stats = computed(() => ({
         />
       </div>
 
-      <!-- Filters -->
+      <!-- Filters : une ligne de recherche, une ligne de tri par rareté -->
       <RunicBox padding="md" class="mb-8">
-        <div class="flex flex-col gap-4">
-          <!-- Search, Category and Sort filters -->
-          <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <div class="flex-1 max-w-full sm:max-w-xs">
+        <div class="filters-bar">
+          <div class="filters-bar__row">
+            <div class="filters-bar__search">
               <RunicInput
                 v-model="searchQuery"
                 :placeholder="t('catalogue.search.placeholder')"
@@ -315,7 +314,7 @@ const stats = computed(() => ({
               />
             </div>
 
-            <div class="flex-1 max-w-full sm:max-w-xs">
+            <div class="filters-bar__field">
               <RunicSelect
                 v-model="selectedCategories"
                 :options="categoryOptions"
@@ -327,7 +326,7 @@ const stats = computed(() => ({
               />
             </div>
 
-            <div class="w-full sm:w-auto sm:min-w-[200px]">
+            <div class="filters-bar__field filters-bar__field--wide">
               <RunicSelect
                 v-model="selectedSort"
                 :options="sortOptions"
@@ -337,22 +336,15 @@ const stats = computed(() => ({
             </div>
           </div>
 
-          <!-- Runic separator -->
-          <div class="runic-separator">
-            <span class="runic-separator__rune">◆</span>
-            <span class="runic-separator__line"></span>
-            <span class="runic-separator__rune-center">✦</span>
-            <span class="runic-separator__line"></span>
-            <span class="runic-separator__rune">◆</span>
-          </div>
-
-          <!-- Tier filter -->
-          <div class="flex justify-end">
+          <div class="filters-bar__row filters-bar__row--secondary">
             <RunicRadio
               v-model="selectedTier"
               :options="tierOptions"
               size="md"
             />
+            <span class="filters-bar__count">
+              {{ t('collection.filters.resultCount', { count: filteredCards.length }) }}
+            </span>
           </div>
         </div>
       </RunicBox>
@@ -368,36 +360,3 @@ const stats = computed(() => ({
   </NuxtLayout>
 </template>
 
-<style scoped>
-.runic-separator {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.25rem 0;
-}
-
-.runic-separator__rune {
-  font-size: 0.5rem;
-  color: var(--color-accent);
-  opacity: 0.5;
-}
-
-.runic-separator__rune-center {
-  font-size: 0.625rem;
-  color: var(--color-accent);
-  opacity: 0.7;
-  text-shadow: 0 0 8px var(--color-accent);
-}
-
-.runic-separator__line {
-  flex: 1;
-  height: 1px;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    rgba(175, 135, 80, 0.15) 30%,
-    rgba(175, 135, 80, 0.15) 70%,
-    transparent
-  );
-}
-</style>

@@ -258,14 +258,14 @@ const showGameOfflineMessage = computed(() => {
   gap: 0.25rem;
   padding: 0.375rem 0.5rem;
   font-family: "Cinzel", serif;
-  font-size: 0.625rem;
+  font-size: 0.6875rem;
   font-weight: 600;
   letter-spacing: 0.03em;
   text-transform: uppercase;
   text-decoration: none;
   border-radius: 3px;
   transition: all 0.3s ease;
-  color: rgba(100, 95, 90, 0.7);
+  color: rgba(168, 158, 144, 0.88);
   text-shadow: 0 1px 0 rgba(0, 0, 0, 0.5), 0 -1px 0 rgba(80, 75, 70, 0.1);
 }
 
@@ -294,7 +294,13 @@ const showGameOfflineMessage = computed(() => {
 }
 
 .app-header__nav-item:hover {
-  color: rgba(180, 175, 170, 0.9);
+  color: #e6dccb;
+}
+
+.app-header__nav-item:focus-visible {
+  outline: 1px solid rgba(201, 122, 58, 0.8);
+  outline-offset: 2px;
+  color: #e6dccb;
 }
 .app-header__nav-item:hover .app-header__nav-rune {
   opacity: 0.4;

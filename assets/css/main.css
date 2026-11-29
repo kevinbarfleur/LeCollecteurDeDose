@@ -80,6 +80,51 @@
     background-clip: text;
   }
 
+  /* Barre de filtres commune (Registre, Collection) */
+  .filters-bar {
+    @apply flex flex-col gap-4;
+  }
+
+  .filters-bar__row {
+    @apply flex flex-col gap-3 sm:flex-row sm:items-center;
+  }
+
+  .filters-bar__row--secondary {
+    @apply sm:justify-between sm:flex-wrap;
+    padding-top: 1rem;
+    border-top: 1px solid rgba(60, 52, 44, 0.35);
+  }
+
+  .filters-bar__search {
+    @apply w-full sm:flex-1 sm:min-w-[220px];
+  }
+
+  .filters-bar__field {
+    @apply w-full sm:w-[240px] sm:flex-none;
+  }
+
+  .filters-bar__field--narrow {
+    @apply sm:w-[190px];
+  }
+
+  .filters-bar__field--wide {
+    @apply sm:w-[340px];
+  }
+
+  .filters-bar__extras {
+    @apply flex flex-wrap items-center gap-x-5 gap-y-2;
+  }
+
+  .filters-bar__toggle {
+    @apply flex items-center gap-3 cursor-pointer font-body text-sm;
+    color: #a89e90;
+  }
+
+  .filters-bar__count {
+    @apply font-body italic text-sm;
+    color: #8c8274;
+  }
+
   .runic-scrollbar {
     scrollbar-width: thin;
     scrollbar-color: rgba(60, 55, 50, 0.4) transparent;

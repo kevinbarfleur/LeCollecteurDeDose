@@ -92,22 +92,15 @@ onMounted(() => {
 
 /* On desktop with sufficient height, fit exactly in viewport 
    100vh - header(~80px) - main margins(~48px) - footer(~110px) = ~100vh - 240px */
+/* Le héros remplit l'écran sans jamais couper son contenu (les boutons restaient sous la ligne de flottaison) */
 @media (min-width: 1024px) and (min-height: 800px) {
   .hero-page {
-    height: calc(100vh - 240px);
-    min-height: 500px;
-    max-height: calc(100vh - 240px);
-    overflow: hidden;
+    min-height: calc(100vh - 240px);
   }
 }
 
 /* For larger screens with more space */
-@media (min-width: 1024px) and (min-height: 900px) {
-  .hero-page {
-    height: calc(100vh - 240px);
-    min-height: 550px;
-  }
-}
+
 
 .hero-page__content {
   position: relative;
@@ -122,7 +115,7 @@ onMounted(() => {
 
 @media (min-width: 768px) {
   .hero-page__content {
-    padding: 1rem 2rem;
+    padding: 2.5rem 2rem;
   }
 }
 
