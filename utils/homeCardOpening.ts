@@ -15,9 +15,6 @@ const landings = [
 ] as const;
 
 const radians = Math.PI / 180;
-const tableTilt = 56;
-const tableCos = Math.cos(tableTilt * radians);
-const tableSin = Math.sin(tableTilt * radians);
 const clamp = (x: number) => Math.max(0, Math.min(1, x));
 const smooth = (x: number) => x * x * (3 - 2 * x);
 const mix = (from: number, to: number, t: number) => from + (to - from) * t;
@@ -41,10 +38,10 @@ export const playCardOpening: typeof playHomeCardDrop = (
   const cameraX = originX - stageWidth / 2;
   const cameraY = originY - stageHeight / 2;
   const runway = Math.max(0, stageWidth / 2 - width * 0.61);
-  const tableY = height * 0.18;
-  const dropHeight = (stageHeight * 0.57 + height * 0.5) / tableSin;
+  const tableY = height * 0.055;
+  const dropHeight = Math.min(cameraZ * 0.24, height * 1.28);
   const impactX = -runway * 0.17;
-  const impactDepth = -height * 0.07;
+  const impactY = tableY - height * 0.07;
   const impactRoll = 17;
   const impactPitch = 6;
   const impactYaw = -13;
@@ -54,6 +51,7 @@ export const playCardOpening: typeof playHomeCardDrop = (
   const end = 2.86;
   const topCard = cards.length - 1;
   const drawTargetX = -targetX; // The two stacks are mirrored around the stage center.
+  surface.style.inset = "10% 1% 5%";
 
   // The two axes are measured in table space. The lowest corner determines the support height.
   const impactSupport = width / 2 * Math.sin(impactRoll * radians)
@@ -71,13 +69,18 @@ export const playCardOpening: typeof playHomeCardDrop = (
     const deckOffset = layers * DECK_STACK_STEP;
     const contactHeight = halfThickness + index * halfThickness;
     const landingX = landing.across * runway;
-    const landingDepth = landing.depth * height;
+    const landingY = tableY + landing.depth * height * 0.34;
     const restRoll = landing.turn ? 180 : 0;
     const finalYaw = rotations[index] ?? 0;
 
     const front = card.querySelector<HTMLElement>(".flip-card__face--front");
     const back = card.querySelector<HTMLElement>(".flip-card__face--back");
     let showFront: boolean | undefined;
+
+    if (shadow) {
+      shadow.style.height = `${height}px`;
+      shadow.style.top = `calc(50% - ${height / 2}px)`;
+    }
 
     card.classList.add("arriving-card--paper");
     card.style.zIndex = String(index + 1);
@@ -89,19 +92,17 @@ export const playCardOpening: typeof playHomeCardDrop = (
 
     return (time: number) => {
       let x: number;
-      let depth: number;
+      let y: number;
       let yaw: number;
       let pitch: number;
       let roll: number;
       let clearance = 0;
-      let tilt = tableTilt;
-      let originY = tableY;
       let lift = 0;
 
       if (time < hit) {
         const p = time / hit;
         x = impactX - width * 0.25 * (1 - p);
-        depth = impactDepth - height * 0.24 * (1 - p);
+        y = impactY - height * 0.14 * (1 - p);
         yaw = mix(-9, impactYaw, p);
         pitch = mix(-5, impactPitch, p);
         roll = mix(7, impactRoll, p);
@@ -111,7 +112,7 @@ export const playCardOpening: typeof playHomeCardDrop = (
         const p = clamp(afterHit / settle);
         const slide = 1 - (1 - clamp(afterHit / coast)) ** 2;
         x = mix(impactX, landingX, slide);
-        depth = mix(impactDepth, landingDepth, slide);
+        y = mix(impactY, landingY, slide);
         yaw = mix(impactYaw, landing.yaw, slide);
         pitch = impactPitch * (1 - p) * (1 - 2 * p);
         roll = landing.turn
@@ -127,26 +128,21 @@ export const playCardOpening: typeof playHomeCardDrop = (
         const gather = smooth(clamp((time - collect) / (gatherEnd - collect)));
         lift = smooth(clamp((time - liftStart) / (gatherEnd - liftStart)));
         x = mix(x, targetX - mix(tableOffset, deckOffset, lift), gather);
-        depth = mix(depth, -tableOffset, gather);
+        y = mix(y, -mix(tableOffset, deckOffset, lift), gather);
         yaw = mix(yaw, finalYaw, gather);
         if (landing.turn) {
           roll += 180 * gather;
           clearance += Math.sin(Math.PI * gather) * width * 0.10;
         }
 
-        // The packet tips up during its last stretch. Its top card is already
-        // peeling off by the time the rest of the stack reaches its final pose.
-        depth *= 1 - lift;
-        tilt = mix(tableTilt, 0, lift);
-        originY = mix(tableY, -deckOffset, lift);
+        // The deck rises slightly off the table as its top card peels away.
         clearance += Math.sin(Math.PI * lift) * height * 0.05;
 
         if (index === topCard) {
           const draw = smooth(clamp((time - drawStart) / (end - drawStart)));
           const arc = Math.sin(Math.PI * draw);
           x = mix(x, drawTargetX, draw);
-          depth *= 1 - draw;
-          originY -= arc * height * 0.09;
+          y = mix(y, 0, draw) - arc * height * 0.09;
           clearance += arc * height * 0.05;
           yaw = mix(yaw, OPENING_DRAW_ROTATION, draw);
           roll += 180 * draw;
@@ -162,22 +158,16 @@ export const playCardOpening: typeof playHomeCardDrop = (
       const rightZ = -sinB;
       const downZ = cosB * sinC;
       const support = width / 2 * Math.abs(rightZ) + height / 2 * Math.abs(downZ);
-      const center = support + contactHeight * (1 - lift) + clearance;
+      const z = support + contactHeight * (1 - lift) + clearance;
 
-      const tiltCos = tilt === tableTilt ? tableCos : Math.cos(tilt * radians);
-      const tiltSin = tilt === tableTilt ? tableSin : Math.sin(tilt * radians);
       const rightY = sinA * cosB;
       const downY = sinA * sinB * sinC + cosA * cosC;
       const normalY = sinA * sinB * cosC - cosA * sinC;
       const normalZ = cosB * cosC;
 
-      const y = originY + depth * tiltCos - center * tiltSin;
-      const z = depth * tiltSin + center * tiltCos;
       const normalX = cosA * sinB * cosC + sinA * sinC;
-      const screenNormalY = normalY * tiltCos - normalZ * tiltSin;
-      const screenNormalZ = normalY * tiltSin + normalZ * tiltCos;
-      const towardCamera = normalX * (cameraX - x) + screenNormalY * (cameraY - y)
-        + screenNormalZ * (cameraZ - z);
+      const towardCamera = normalX * (cameraX - x) + normalY * (cameraY - y)
+        + normalZ * (cameraZ - z);
       const facingFront = towardCamera < 0;
 
       // Orient the painted face toward the camera without changing the physical plane.
@@ -189,17 +179,18 @@ export const playCardOpening: typeof playHomeCardDrop = (
         if (back) back.style.visibility = facingFront ? "hidden" : "visible";
       }
       card.style.transform = `matrix3d(${[
-        side * cosA * cosB, side * (rightY * tiltCos - rightZ * tiltSin), side * (rightY * tiltSin + rightZ * tiltCos), 0,
-        cosA * sinB * sinC - sinA * cosC, downY * tiltCos - downZ * tiltSin, downY * tiltSin + downZ * tiltCos, 0,
-        side * normalX, side * screenNormalY, side * screenNormalZ, 0,
+        side * cosA * cosB, side * rightY, side * rightZ, 0,
+        cosA * sinB * sinC - sinA * cosC, downY, downZ, 0,
+        side * normalX, side * normalY, side * normalZ, 0,
         x, y, z, 1,
       ].join(",")})`;
 
       if (shadow) {
-        const distance = clamp(clearance / (height * 0.65));
-        const shadowFade = 1 - smooth(clamp((time - liftStart) / (gatherEnd - liftStart)));
-        shadow.style.opacity = String((0.48 - distance * 0.44) * shadowFade);
-        shadow.style.transform = `translate(${x}px, ${tableY + depth * tableCos + 2}px) rotate(${yaw * 0.67}deg) scale(${1 + distance * 0.27})`;
+        const distance = clamp(z / (height * 0.85));
+        const blurScale = 1 + distance * 0.22;
+        const shadowWidth = Math.max(0.16, Math.abs(cosB)) * blurScale;
+        shadow.style.opacity = String((0.44 - distance * 0.39) * (1 - lift));
+        shadow.style.transform = `translate(${x + 3}px, ${y + 4}px) rotate(${yaw}deg) scale(${shadowWidth}, ${blurScale})`;
       }
     };
   });

@@ -9,7 +9,7 @@ useHead({ title: "Laboratoire de la chute des cartes · Le Collecteur de Dose" }
 
 const studies = [
   { id: "accueil", label: "Version précédente", note: "La chute avant le raccord avec le premier tirage.", animate: playHomeCardDrop },
-  { id: "impact", label: "Impact et glissade", note: "La glissade se prolonge dans le rassemblement. La première carte quitte le paquet pendant le redressement.", animate: playCardOpening },
+  { id: "impact", label: "Impact et glissade", note: "La scène reste vue du dessus, de la chute du paquet au premier tirage.", animate: playCardOpening },
 ] as const;
 
 const selected = ref<(typeof studies)[number]["id"]>("impact");
