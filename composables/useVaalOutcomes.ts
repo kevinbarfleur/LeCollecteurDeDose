@@ -600,8 +600,11 @@ export function useVaalOutcomes(context: VaalOutcomeContext) {
     
     await new Promise((resolve) => setTimeout(resolve, 100));
     
-    // Calculate translation distance (half card width + small gap)
-    const translateDistance = (cardWidth / 2) + 12;
+    // Keep both cards within the viewport in the season altar.
+    const centerX = cardRect.left + cardWidth / 2;
+    const room = Math.min(centerX, window.innerWidth - centerX) - 20;
+    const splitScale = effectRoot ? Math.min(1, Math.max(0.5, room / (cardWidth + 12))) : 1;
+    const translateDistance = (cardWidth * splitScale / 2) + 12;
     
     // Phase 3: Both cards translate apart - original left, clone right
     const splitTimeline = gsap.timeline();
@@ -609,7 +612,7 @@ export function useVaalOutcomes(context: VaalOutcomeContext) {
     // Original card translates left
     splitTimeline.to(cardElement, {
       x: -translateDistance,
-      scale: 1,
+      scale: splitScale,
       filter: 'brightness(1)',
       boxShadow: glowShadow,
       duration: 0.4,
@@ -619,7 +622,7 @@ export function useVaalOutcomes(context: VaalOutcomeContext) {
     // Clone translates right
     splitTimeline.to(clone, {
       x: translateDistance,
-      scale: 1,
+      scale: splitScale,
       filter: 'brightness(1)',
       duration: 0.4,
       ease: 'power2.out',
@@ -646,6 +649,7 @@ export function useVaalOutcomes(context: VaalOutcomeContext) {
     // Original card returns to center position
     exitTimeline.to(cardElement, {
       x: 0,
+      scale: 1,
       boxShadow: 'none',
       duration: 0.5,
       ease: 'power2.out',
