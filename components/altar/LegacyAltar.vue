@@ -1915,7 +1915,6 @@ const isBlockingInteractions = computed(() => {
 });
 
 const {
-  heartbeatIntensity,
   isOrbOverCard,
   createHeartbeatStyles,
   updateHeartbeat,
@@ -1969,11 +1968,7 @@ watch(isDraggingOrb, (isDragging) => {
   }
 });
 
-const orbAngle = ref(0);
-const sealProximity = computed(() => {
-  if (!isDraggingOrb.value || !isAltarActive.value) return 0;
-  return isOrbOverCard.value ? 1 : Math.max(0, (heartbeatIntensity.value - .3) / .7) ** 1.5;
-});
+const sealCorrupting = computed(() => isAltarActive.value && isDraggingOrb.value && isOrbOverCard.value);
 
 const legacyAura = vaalStudy ? null : useAltarAura({
   containerRef: altarPlatformRef,
@@ -2138,11 +2133,6 @@ const onDragOrb = (event: MouseEvent | TouchEvent) => {
     }
 
     isOrbOverCard.value = isOver;
-    if (vaalStudy) {
-      const dx = orbCenterX - (cardRect.left + cardRect.width / 2);
-      const dy = orbCenterY - (cardRect.top + cardRect.height / 2);
-      if (Math.hypot(dx, dy) > 24) orbAngle.value = Math.atan2(dy, dx);
-    }
   }
 
   // Update heartbeat intensity based on proximity (use orb center)
@@ -2444,8 +2434,8 @@ const endDragOrb = async () => {
               v-if="vaalStudy"
               :foil="isAltarActive && isFoilReady && !isCurrentCardSynthesised"
               :synthesised="isCurrentCardSynthesised"
-              :proximity="sealProximity"
-              :orb-angle="orbAngle"
+              :tier="displayCard?.tier"
+              :corrupting="sealCorrupting"
             />
             <AltarRunes v-else />
 
