@@ -9,6 +9,8 @@ import { claimChatVaals } from './chat-vaals.mjs'
 import { startSeasonEvents } from './season-events.mjs'
 
 const rewardId = process.env.TWITCH_DAILY_REWARD_ID
+const rehearsalAccount = process.env.SEASON_CHAT_TEST_TWITCH_ID
+if (rehearsalAccount && !/^\d+$/.test(rehearsalAccount)) throw Error('Invalid rehearsal Twitch account')
 if (process.env.TWITCH_BOT_ENV_FILE) {
   const existing = parseEnv(await readFile(process.env.TWITCH_BOT_ENV_FILE, 'utf8'))
   for (const key of ['TWITCH_BOT_USERNAME','TWITCH_BOT_OAUTH_TOKEN','TWITCH_CHANNEL_NAME','TWITCH_CHANNEL_ID','TWITCH_USER_TOKEN']) {
@@ -16,7 +18,7 @@ if (process.env.TWITCH_BOT_ENV_FILE) {
   }
 }
 const required = ['DATABASE_URL', 'TWITCH_BOT_USERNAME', 'TWITCH_BOT_OAUTH_TOKEN', 'TWITCH_CHANNEL_NAME']
-if (rewardId) required.push('TWITCH_CHANNEL_ID','TWITCH_USER_TOKEN')
+if (rewardId && !rehearsalAccount) required.push('TWITCH_CHANNEL_ID','TWITCH_USER_TOKEN')
 for (const key of required) if (!process.env[key]) throw Error('Missing ' + key)
 const chatBoosters = process.env.BOOSTER_CHAT_ENABLED === undefined ? !rewardId : process.env.BOOSTER_CHAT_ENABLED === 'true'
 const chatVaals = process.env.VAAL_CHAT_ENABLED === 'true'
@@ -36,7 +38,7 @@ client.on('notice', (channel, code) => {
   if (code?.startsWith('msg_')) console.warn('Twitch chat notice:', channel, code)
 })
 client.on('message', async (channel, tags, message, self) => {
-  if (self) return
+  if (self || (rehearsalAccount && tags['user-id'] !== rehearsalAccount)) return
   const isVaalClaim = chatVaals && /^!vaals(?:\s|$)/i.test(message.trim())
   if (!isVaalClaim && (!chatBoosters || message.trim().toLowerCase() !== '!booster')) return
   try {
@@ -51,14 +53,15 @@ client.on('message', async (channel, tags, message, self) => {
 })
 await client.connect()
 console.info('Free booster chat command enabled:', chatBoosters)
-if (process.env.SEASON_CHAT_EVENTS_ENABLED === 'true') {
+if (rehearsalAccount) console.info('Private rehearsal enabled: only the configured Twitch account may claim packs or orbs')
+if (!rehearsalAccount && process.env.SEASON_CHAT_EVENTS_ENABLED === 'true') {
   await startSeasonEvents({
     client, pool, cards, channel: process.env.TWITCH_CHANNEL_NAME, botLogin: process.env.TWITCH_BOT_USERNAME,
     token: process.env.TWITCH_BOT_OAUTH_TOKEN, chattersToken: process.env.TWITCH_CHATTERS_TOKEN,
     admins: new Set((process.env.SEASON_EVENT_ADMIN_TWITCH_IDS ?? '').split(/[\s,]+/).filter(Boolean)),
   }).catch(error => console.warn('Season events are unavailable:', error.code ?? error.name))
 }
-if (rewardId) {
+if (rewardId && !rehearsalAccount) {
   await startDailyRewards({
     pool, rewardId, channelId: process.env.TWITCH_CHANNEL_ID, token: process.env.TWITCH_USER_TOKEN,
     announce: (login, packs) => client.say(process.env.TWITCH_CHANNEL_NAME,

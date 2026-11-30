@@ -65,6 +65,7 @@ Appliquer `npm run db:sets` sur la branche de vérification avant de basculer l�
 - `NUXT_PUBLIC_SETS_LIVE_ALTAR=true` active le rituel de saison, la Chronique, les reconstitutions et le classement. Le jeu commence en mode essai. Seul le mode réel consomme la réserve et modifie le Coffre.
 - `VAAL_CHAT_ENABLED=true` rétablit `!vaals`, `!vaals 1` à `!vaals 5` et `!vaals all`. La règle historique est de cinq demandes de cinq orbes par jour, à minuit en heure de Paris. Une demande rejouée garde son résultat.
 - `NUXT_PUBLIC_PRELAUNCH=false` ouvre le site aux visiteurs. Le changement d’accès se fait séparément de l’activation de l’Autel et du bot.
+- `SEASON_CHAT_TEST_TWITCH_ID` limite les réponses aux commandes `!booster` et `!vaals` à un compte pendant la répétition. Le bot suspend les achats et les scénarios automatiques dans ce mode.
 
 Vérifier l’URL de la branche avec les paramètres Vercel avant chaque migration. Le nom d’un fichier local ne garantit pas qu’il pointe vers une base de test.
 Renseigner `COLLECTEUR_SITE_ROLE` avec le rôle PostgreSQL du site lors du seed pour accorder la lecture des nouveaux écrans et l’exécution de la fonction de corruption. Le rôle du site conserve ses droits de lecture sur l’inventaire.
