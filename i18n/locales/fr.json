@@ -200,6 +200,7 @@
     },
     "empty": "Dépose une carte sur l'autel… ou retourne pleurer ton absence de loot.",
     "verdict": {
+      "emptySocket": "Dépose une carte sur l’Autel",
       "pending": "Corruption en cours…",
       "unconfirmed": "Résultat non confirmé",
       "nothing": "Aucun changement",

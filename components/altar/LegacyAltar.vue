@@ -32,13 +32,15 @@ import { useAltarDebug } from "~/composables/useAltarDebug";
 import { transformUserCollectionToCards } from "~/utils/dataTransform";
 import { logCollectionState, logCollectionStateComparison } from "~/utils/collectionLogger";
 import { showReloadModal } from "~/composables/useReloadModal";
+import { playVaalAsh } from "~/utils/vaalAsh";
 import { logAltarAction, createAltarState } from "~/services/diagnosticLogger.service";
 import { getUserBuffs, consumeUserBuff } from "~/services/supabase-collection.service";
 import type { VaalOutcomeType } from "~/types/diagnostic";
 
-const props = defineProps<{ referenceCards?: Card[]; vaalStudy?: boolean }>();
+const props = defineProps<{ referenceCards?: Card[]; vaalStudy?: boolean; carvedSocket?: boolean }>();
 const reference = import.meta.dev && Boolean(props.referenceCards?.length);
 const vaalStudy = reference && props.vaalStudy;
+const carvedSocket = vaalStudy && props.carvedSocket;
 const showVerdicts = !reference || vaalStudy;
 const { t } = useI18n();
 
@@ -1464,6 +1466,15 @@ const destroyCard = async (skipSync: boolean = false) => {
 
   const destroyedCardUid = destroyedCard.uid;
 
+  if (vaalStudy && altarCardRef.value.parentElement) {
+    const cardElement = altarCardRef.value;
+    isAltarActive.value = false;
+    if (await playVaalAsh(cardElement, altarCardRef.value.parentElement)) {
+      return cleanupAfterDestruction(destroyedCardUid, skipSync);
+    }
+    if (!cardElement.isConnected) return false;
+  }
+
   const shakeTl = gsap.timeline();
   for (let i = 0; i < 6; i++) {
     shakeTl.to(altarCardRef.value, {
@@ -2470,6 +2481,7 @@ const endDragOrb = async () => {
               :synthesised="isCurrentCardSynthesised"
               :tier="displayCard?.tier"
               :corrupting="sealCorrupting"
+              :carved-socket="carvedSocket"
             />
             <AltarRunes v-else />
 
@@ -2479,12 +2491,13 @@ const endDragOrb = async () => {
               :class="{
                 'altar-card-slot--active': isCardOnAltar,
                 'altar-card-slot--highlight': isOrbOverCard,
+                'altar-card-slot--carved': carvedSocket,
               }"
             >
               <!-- Empty state -->
               <div v-if="!displayCard" class="altar-empty">
-                <div class="altar-empty__icon">◈</div>
-                <p class="altar-empty__text">{{ t("altar.empty") }}</p>
+                <div v-if="!carvedSocket" class="altar-empty__icon">◈</div>
+                <p class="altar-empty__text">{{ carvedSocket ? t("altar.verdict.emptySocket") : t("altar.empty") }}</p>
               </div>
 
               <!-- Card display with 3D flip -->
@@ -3263,6 +3276,18 @@ const endDragOrb = async () => {
   box-shadow: inset 0 4px 15px #0009, 0 0 12px #d74e352f;
 }
 
+.altar-platform--vaal-study .altar-card-slot--carved {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+
+.altar-card-slot--carved .altar-empty__text {
+  margin-top: 65px;
+  color: #ad9277;
+  font-size: .92rem;
+}
+
 .altar-card--panicking::before {
   content: "";
   position: absolute;
@@ -3415,6 +3440,10 @@ const endDragOrb = async () => {
   animation: destructionGlow 0.15s ease-in-out infinite;
   pointer-events: none;
   z-index: -1;
+}
+
+.altar-platform--vaal-study .altar-card--destroying::before {
+  content: none;
 }
 
 @keyframes destructionGlow {

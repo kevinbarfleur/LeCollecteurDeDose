@@ -70,6 +70,9 @@ onBeforeUnmount(() => {
         <RunicButton size="sm" variant="secondary" to="/atelier-animations-autel?etude=sceau-vaal">
           Essayer l’étude Vaal
         </RunicButton>
+        <RunicButton size="sm" variant="ghost" to="/atelier-animations-autel?etude=sceau-vaal&empreinte=pierre">
+          Voir l’empreinte en pierre
+        </RunicButton>
       </nav>
 
       <div ref="field">

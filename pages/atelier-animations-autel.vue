@@ -6,6 +6,7 @@ if (!import.meta.dev) throw createError({ statusCode: 404 });
 
 const route = useRoute();
 const vaalStudy = computed(() => route.query.etude === "sceau-vaal");
+const carvedSocket = computed(() => vaalStudy.value && route.query.empreinte === "pierre");
 const picks = ["Headhunter", "The Brass Dome", "Carcass Jack", "The Light of Meaning", "Vivinsect"];
 const cards = picks.flatMap(name => {
   const base = legacyCards.find(card => card.name === name);
@@ -15,5 +16,6 @@ const cards = picks.flatMap(name => {
 </script>
 
 <template>
-  <LegacyAltar :key="String(vaalStudy)" :reference-cards="cards" :vaal-study="vaalStudy" />
+  <LegacyAltar :key="`${vaalStudy}-${carvedSocket}`" :reference-cards="cards" :vaal-study="vaalStudy"
+    :carved-socket="carvedSocket" />
 </template>

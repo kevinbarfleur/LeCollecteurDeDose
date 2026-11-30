@@ -7,6 +7,7 @@ const props = defineProps<{
   synthesised: boolean;
   tier?: CardTier;
   corrupting: boolean;
+  carvedSocket?: boolean;
 }>();
 
 const id = useId();
@@ -31,6 +32,7 @@ const inscriptions = Array.from({ length: 36 }, (_, index) => {
   };
 });
 const plate = "M180 10C220 11 250 21 276 44L281 52 290 55C326 88 346 145 348 207L345 227 349 240C347 321 314 391 271 420L255 425 246 432C225 441 202 445 180 445 136 445 103 429 76 405L68 391 59 387C28 355 12 300 11 242L15 220 12 208C15 138 36 80 70 51L80 48 85 38C112 19 144 10 180 10Z";
+const socket = "M102 90H257L275 108V343L258 360H102L85 343V109Z";
 
 // Each fragment shares its cut with its neighbour. The cuts meet under the card slot.
 const cuts = [
@@ -270,6 +272,13 @@ onBeforeUnmount(() => {
           <stop offset=".54" stop-color="#4b332b"/><stop offset=".78" stop-color="#886445"/><stop offset="1" stop-color="#52362d"/>
         </linearGradient>
         <clipPath :id="`${id}-plate`"><path :d="plate"/></clipPath>
+        <linearGradient v-if="carvedSocket" :id="`${id}-socket-rim`" x2=".2" y2="1">
+          <stop stop-color="#1b1010"/><stop offset=".47" stop-color="#392826"/><stop offset="1" stop-color="#836047"/>
+        </linearGradient>
+        <linearGradient v-if="carvedSocket" :id="`${id}-socket-floor`" x2=".35" y2="1">
+          <stop stop-color="#100c0e"/><stop offset=".44" stop-color="#211718"/><stop offset="1" stop-color="#2c201d"/>
+        </linearGradient>
+        <clipPath v-if="carvedSocket" :id="`${id}-socket-floor-clip`"><path :d="socket"/></clipPath>
         <clipPath v-for="(part, i) in fragments" :id="`${id}-piece-${i}`" :key="i">
           <path :d="part.clip"/>
         </clipPath>
@@ -305,6 +314,22 @@ onBeforeUnmount(() => {
           </g>
           <use :href="fragment('traces')" stroke="#0c0809" stroke-width="3" opacity=".9"/>
           <use :href="fragment('traces')" :stroke="paint('bronze')" stroke-width="1.25" stroke-linejoin="bevel" transform="translate(0 .65)"/>
+          <g v-if="carvedSocket" class="vaal-seal__socket">
+            <path d="M98 82H261L283 104V346L261 368H99L77 347V105Z" :fill="paint('socket-rim')" stroke="#432d24" stroke-width="1.35"/>
+            <path :d="socket" :fill="paint('socket-floor')" stroke="#120b0c" stroke-width="2"/>
+            <g :clip-path="paint('socket-floor-clip')">
+              <path d="M84 108l20-19h154l19 19v11l-25-18H110l-25 22z" fill="#0e090a" opacity=".61"/>
+              <path d="M81 334l25 24h150l22-22v17l-18 17H101l-23-19z" fill="#694836" opacity=".35"/>
+              <rect x="83" y="88" width="195" height="274" :filter="paint('grain')" opacity=".16" style="mix-blend-mode: soft-light"/>
+              <g fill="none" stroke-linejoin="bevel">
+                <path d="M96 151V114L114 102H150m60 0h36l18 12v37M264 299v36l-18 14h-36m-60 0h-36l-18-14v-36" stroke="#73503b" opacity=".65"/>
+                <path d="M85 168l19 9 6 17-9 15m174 91-21 5-11 12-18 2-8 15M177 359l8-12-3-10" stroke="#100b0c" stroke-width="2"/>
+                <path d="M180 172l27 32-27 32-27-32z m0 11 17 21-17 21-17-21z M180 163v10m0 63v10m-37-42h10m54 0h10" stroke="#0d090a" stroke-width="2.8"/>
+                <path d="M180 173l27 32-27 32-27-32z m0 11 17 21-17 21-17-21z M180 165v9m0 63v9m-37-41h10m54 0h10" stroke="#795844" opacity=".75"/>
+              </g>
+            </g>
+            <path d="M88 344l15 15h154l16-15" fill="none" stroke="#9f7552" opacity=".57"/>
+          </g>
           <use :href="fragment('sigil')" x="180" y="76"/>
           <use :href="fragment('sigil')" x="180" y="374" transform="rotate(180 180 374)"/>
           <use :href="fragment('sigil')" transform="translate(62 225) rotate(-90) scale(.69)"/>
