@@ -6,6 +6,7 @@ export const altarOutcomeClips = [
   { id: "destruction", title: "Désagrégation d’une standard" },
   { id: "destruction-foil", title: "Désagrégation d’une foil" },
   { id: "synthese", title: "Synthèse d’une foil" },
+  { id: "retour-synthese", title: "La dalle se reforme après la synthèse" },
   { id: "ternissement", title: "Perte de la finition foil" },
 ];
 

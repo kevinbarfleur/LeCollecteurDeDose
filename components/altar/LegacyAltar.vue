@@ -428,6 +428,8 @@ const displayCard = computed<Card | null>(() => {
   // Fallback to first card
   return selectedCardGroup.value.cards[0] || null;
 });
+const outgoingCard = shallowRef<Card>();
+const cardOnStage = computed(() => outgoingCard.value ?? displayCard.value);
 
 // ==========================================
 // ALTAR THEME BASED ON CARD
@@ -507,6 +509,8 @@ watch(selectedCardId, async (newId, oldId) => {
     // Mark that we're switching cards to prevent variation animation
     isCardSwitching.value = true;
 
+    const previous = groupedCards.value.find(g => g.cardId === oldId);
+    const oldCard = previous?.variations.find(v => v.variation === selectedVariation.value)?.cards[0];
     const group = groupedCards.value.find((g) => g.cardId === newId);
     if (group && group.variations.length > 0) {
       selectedVariation.value = group.variations[0].variation;
@@ -526,7 +530,7 @@ watch(selectedCardId, async (newId, oldId) => {
       !isAnimating.value
     ) {
       isAnimating.value = true;
-      await ejectCard();
+      await ejectCard(oldCard ?? previous?.cards[0]);
     }
 
     // Animate new card onto altar
@@ -575,7 +579,8 @@ watch(selectedVariation, async (newVariation, oldVariation) => {
 
     // Animate out, then back in with new variation
     isAnimating.value = true;
-    await ejectCard();
+    const oldCard = selectedCardGroup.value?.variations.find(v => v.variation === oldVariation)?.cards[0];
+    await ejectCard(oldCard);
     placeCardOnAltar();
   }
 });
@@ -1772,9 +1777,10 @@ const handleVaalOutcome = async (
 };
 
 // Card is thrown/ejected towards a random direction with spin
-const ejectCard = async () => {
+const ejectCard = async (card?: Card) => {
   if (!altarCardRef.value) return;
 
+  outgoingCard.value = card;
   isCardAnimatingOut.value = true;
   isAltarActive.value = false;
 
@@ -1796,6 +1802,7 @@ const ejectCard = async () => {
 
   isCardOnAltar.value = false;
   isCardFlipped.value = false;
+  outgoingCard.value = undefined;
 };
 
 // Reset card selection
@@ -2478,7 +2485,8 @@ const endDragOrb = async () => {
             <AltarVaalSeal
               v-if="vaalStudy"
               :foil="isAltarActive && isFoilReady && !isCurrentCardSynthesised"
-              :synthesised="isCurrentCardSynthesised"
+              :synthesised="isAltarActive && isCardOnAltar && isCurrentCardSynthesised"
+              :synthesising="isSynthesisedGlitchActive"
               :tier="displayCard?.tier"
               :corrupting="sealCorrupting"
               :carved-socket="carvedSocket"
@@ -2502,7 +2510,7 @@ const endDragOrb = async () => {
 
               <!-- Card display with 3D flip -->
               <div
-                v-if="displayCard && isCardOnAltar"
+                v-if="cardOnStage && isCardOnAltar"
                 ref="altarCardRef"
                 class="altar-card"
                 :class="{
@@ -2526,7 +2534,7 @@ const endDragOrb = async () => {
                   class="altar-card__face altar-card__face--front"
                 >
                   <div class="altar-card__game-card-wrapper">
-                    <GameCard :card="displayCard" :owned="true" />
+                    <GameCard :card="cardOnStage" :owned="true" />
                   </div>
                 </div>
 
@@ -3318,34 +3326,71 @@ const endDragOrb = async () => {
 
 .altar-verdict {
   z-index: 2;
-  width: min(100%, 320px);
+  width: min(100%, 295px);
 }
 
 .altar-verdict__seal {
-  display: flex;
+  --verdict-ink: #ad8054;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  gap: .7rem;
-  margin-top: .8rem;
-  padding: .65rem .85rem;
-  border: 1px solid #594232;
-  border-radius: 4px;
-  background: linear-gradient(155deg, #211713, #100d0e 72%);
-  box-shadow: 0 6px 16px #0007;
+  column-gap: .55rem;
+  row-gap: .3rem;
+  margin-top: 2.5rem;
+  text-align: center;
+}
+
+.altar-verdict__seal::before,
+.altar-verdict__seal::after {
+  content: "";
+  grid-row: 1;
+  height: 3px;
+  border-block: 1px solid var(--verdict-ink);
+  border-image: linear-gradient(90deg, transparent, var(--verdict-ink)) 1;
+  opacity: .59;
+}
+
+.altar-verdict__seal::before {
+  grid-column: 1;
+}
+
+.altar-verdict__seal::after {
+  grid-column: 3;
+  transform: scaleX(-1);
+}
+
+.altar-verdict__seal > .outcome-sigil {
+  grid-area: 1 / 2;
+}
+
+.altar-verdict__seal > div,
+.altar-verdict__seal > strong {
+  grid-column: 1 / -1;
 }
 
 .altar-verdict__seal[data-outcome="destroyed"] {
-  border-color: #783c2f;
+  --verdict-ink: #c07161;
+}
+
+.altar-verdict__seal[data-outcome="synthesised"] {
+  --verdict-ink: #8dc5b5;
 }
 
 .altar-verdict__seal strong {
   display: block;
   color: var(--text-strong, #f3e2c9);
   font-family: Cinzel, serif;
-  font-size: .86rem;
+  font-size: .89rem;
+  line-height: 1.3;
+  letter-spacing: .045em;
+  text-shadow: 0 2px 5px #000;
 }
 
 .altar-verdict__seal p {
   color: var(--text-muted, #c1ad99);
+  font-family: "Crimson Text", serif;
+  font-style: italic;
+  font-size: .96rem;
   line-height: 1.25;
   overflow-wrap: anywhere;
 }

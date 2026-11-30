@@ -5,6 +5,7 @@ import type { CardTier } from "~/types/card";
 const props = defineProps<{
   foil: boolean;
   synthesised: boolean;
+  synthesising?: boolean;
   tier?: CardTier;
   corrupting: boolean;
   carvedSocket?: boolean;
@@ -61,11 +62,41 @@ const fragments = cuts.map((cut, i) => {
     seam: `M${perimeter.join("L")}`,
   };
 });
+// The six original cuts remain the boundaries between the larger sections.
+// Each section also opens along a smaller seam when the card becomes synthesised.
+const finerCuts = [
+  [[208, -55], [212, 13], [205, 31], [215, 49], [201, 74], [180, 225]],
+  [[432, 105], [331, 126], [315, 139], [313, 156], [277, 172], [180, 225]],
+  [[364, 503], [293, 399], [289, 381], [271, 377], [267, 351], [180, 225]],
+  [[86, 505], [112, 432], [119, 418], [105, 402], [125, 378], [180, 225]],
+  [[-56, 298], [15, 269], [29, 274], [48, 255], [68, 260], [180, 225]],
+  [[-49, 20], [40, 95], [56, 104], [63, 122], [92, 128], [180, 225]],
+];
+const outerCornersByHalf = [
+  [[], []], [[[435, -25]], []], [[[445, 465]], [[278, 509]]],
+  [[], []], [[[-54, 467]], []], [[], [[-44, -34]]],
+];
+const suspended = cuts.flatMap((cut, i) => {
+  const boundaries = [cut, finerCuts[i], cuts[(i + 1) % cuts.length]];
+  return outerCornersByHalf[i].map((corners, half) => {
+    const seam = [...boundaries[half]].reverse().concat(corners, boundaries[half + 1]);
+    const angle = -1.61 + (i * 2 + half + .4) * Math.PI / 6;
+    return {
+      outline: `M${seam.join("L")}`,
+      x: Math.cos(angle),
+      y: Math.sin(angle),
+      yaw: ((i + half) % 2 ? -1 : 1) * (3 + (i % 3) * .9),
+      phase: i * 1.83 + half * 2.14,
+      depth: .78 + ((i * 3 + half) % 5) * .112,
+    };
+  });
+});
 const stone = ref<SVGSVGElement | null>(null);
 const canvas = ref<HTMLCanvasElement | null>(null);
 const motion = usePreferredReducedMotion();
 const onScreen = useElementVisibility(canvas);
 let shardNodes: SVGGElement[] = [];
+let floatingNodes: SVGGElement[] = [];
 let frame = 0;
 let context: CanvasRenderingContext2D | null = null;
 let observer: ResizeObserver | undefined;
@@ -77,6 +108,11 @@ let heat = 0;
 let fracture = 0;
 let impactTime = 0;
 let splitting = false;
+let levitating = false;
+let lift = 0;
+let fogBrush: HTMLCanvasElement | undefined;
+let fogTint = "96, 194, 190";
+let fogAccent = "156, 231, 212";
 let seed = 3319;
 
 const foilTint = computed(() => {
@@ -98,6 +134,57 @@ const motes = Array.from({ length: 100 }, () => ({
   size: .42 + random() ** 2 * 1.55,
   tone: random(),
 }));
+
+const vapour = Array.from({ length: 13 }, (_, i) => ({
+  angle: i / 13 * Math.PI * 2,
+  spread: .56 + random() * .75,
+  phase: random() * Math.PI * 2,
+}));
+const interference = Array.from({ length: 65 }, () => ({
+  angle: random() * Math.PI * 2,
+  phase: random(),
+  travel: .42 + random() * .62,
+  size: .38 + random() * 1.25,
+}));
+
+function prepareFog() {
+  const card = stone.value?.closest(".altar-platform")?.querySelector(".game-card--synthesised");
+  const palette = card && getComputedStyle(card);
+  const nextTint = palette?.getPropertyValue("--synth-chromatic-b").trim() || "96, 194, 190";
+  fogAccent = palette?.getPropertyValue("--synth-accent").trim() || "156, 231, 212";
+  if (fogBrush && fogTint === nextTint) return;
+  fogTint = nextTint;
+  const brush = document.createElement("canvas");
+  const size = 100;
+  brush.width = brush.height = size;
+  const ctx = brush.getContext("2d");
+  if (!ctx) return;
+  const raster = ctx.createImageData(size, size);
+  const rgb = fogTint.split(",").map(Number);
+  const knots = Array.from({ length: 12 }, () => ({
+    x: .19 + random() * .62,
+    y: .19 + random() * .62,
+    radius: .12 + random() * .28,
+  }));
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const u = x / size, v = y / size;
+      const falloff = Math.max(0, 1 - Math.hypot(u - .5, v - .5) * 2);
+      let density = .13;
+      for (const knot of knots) {
+        const distance = Math.hypot(u - knot.x, v - knot.y) / knot.radius;
+        density += Math.max(0, 1 - distance) ** 2 * .7;
+      }
+      const offset = (y * size + x) * 4;
+      raster.data[offset] = rgb[0];
+      raster.data[offset + 1] = rgb[1];
+      raster.data[offset + 2] = rgb[2];
+      raster.data[offset + 3] = Math.min(1, density) * (225 + random() * 30) * falloff;
+    }
+  }
+  ctx.putImageData(raster, 0, 0);
+  fogBrush = brush;
+}
 
 function glow(ctx: CanvasRenderingContext2D, x: number, y: number, tint: string, opacity: number, size: number) {
   if (opacity < .01) return;
@@ -132,6 +219,83 @@ function moveStone(open: boolean, elapsed: number) {
   }
 }
 
+function moveSuspendedStone(active: boolean) {
+  if (active !== levitating) {
+    stone.value?.toggleAttribute("data-synthesis", active);
+    levitating = active;
+  }
+  if (!active) return;
+  stone.value?.removeAttribute("data-fracturing");
+  splitting = false;
+  fracture = 0;
+
+  for (const [i, node] of floatingNodes.entries()) {
+    const { x, y, yaw, phase, depth } = suspended[i];
+    const sway = Math.sin(age * 1.74 + phase);
+    const bob = Math.cos(age * 2.04 + phase) * 4.7 + Math.sin(age * 3.2 - phase) * 1.9;
+    const skip = Math.sin(age * 7.3 + phase) > .977 ? 2.6 : 0;
+    const tx = lift * (x * 25 * depth + sway * 4 + skip);
+    const ty = lift * (y * 23 * depth - 13 + bob);
+    const angle = lift * (yaw + sway * 2.1);
+    const px = 180 + x * 117, py = 225 + y * 159;
+    node.setAttribute("transform", `translate(${tx} ${ty}) rotate(${angle} ${px} ${py})`);
+  }
+}
+
+function drawVapour(ctx: CanvasRenderingContext2D) {
+  if (!fogBrush || lift < .009) return;
+  const size = fogBrush.width;
+  for (const puff of vapour) {
+    const angle = puff.angle + Math.sin(age * .69 + puff.phase) * .21;
+    const x = 180 + Math.cos(angle) * (126 + lift * 24);
+    const y = 211 + Math.sin(angle) * (165 + lift * 17);
+    const width = 100 + puff.spread * 98;
+    const height = width * .68;
+    const left = x - width / 2;
+    const top = y - height / 2;
+    ctx.globalAlpha = lift * (.44 + Math.sin(age * 1.26 + puff.phase) * .13);
+    ctx.drawImage(fogBrush, left, top, width, height);
+    // Brief horizontal offsets break the vapour into slices before it closes again.
+    const glitch = Math.sin(age * 4.9 + puff.phase);
+    if (glitch > .83) {
+      const slice = 29 + Math.floor((age * 11 + puff.phase * 8) % 36);
+      ctx.globalAlpha = lift * .35;
+      ctx.drawImage(fogBrush, 0, slice, size, 5, left + 9 + glitch * 9, top + slice * height / size, width, 5 * height / size);
+    }
+  }
+
+  for (const mote of interference) {
+    const step = (mote.phase + age * mote.travel * .32) % 1;
+    const angle = mote.angle + step * .15;
+    const radius = 122 + step * 68;
+    const x = 180 + Math.cos(angle) * radius + Math.sin(age * 3 + mote.angle) * 3;
+    const y = 211 + Math.sin(angle) * (radius + 28) - step * 21;
+    const light = 4 * step * (1 - step) * lift;
+    ctx.globalAlpha = light * (.26 + mote.size * .3);
+    ctx.fillStyle = `rgb(${mote.phase > .72 ? fogAccent : fogTint})`;
+    ctx.fillRect(x, y, mote.size * (mote.phase > .86 ? 3.7 : 1.5), Math.max(.55, mote.size * .8));
+  }
+  ctx.globalAlpha = 1;
+
+  // Feather the whole layer, including shifted strips, before painting the other halos.
+  ctx.globalCompositeOperation = "destination-in";
+  const horizontal = ctx.createLinearGradient(-40, 0, 400, 0);
+  horizontal.addColorStop(0, "#0000");
+  horizontal.addColorStop(.10, "#000");
+  horizontal.addColorStop(.90, "#000");
+  horizontal.addColorStop(1, "#0000");
+  ctx.fillStyle = horizontal;
+  ctx.fillRect(-40, -40, 440, 530);
+  const vertical = ctx.createLinearGradient(0, -40, 0, 490);
+  vertical.addColorStop(0, "#0000");
+  vertical.addColorStop(.07, "#000");
+  vertical.addColorStop(.93, "#000");
+  vertical.addColorStop(1, "#0000");
+  ctx.fillStyle = vertical;
+  ctx.fillRect(-40, -40, 440, 530);
+  ctx.globalCompositeOperation = "source-over";
+}
+
 function draw(now: number) {
   frame = 0;
   if (!context) return;
@@ -140,23 +304,29 @@ function draw(now: number) {
   const elapsed = last ? Math.min((now - last) / 1000, .05) : 1 / 60;
   last = now;
   const red = Number(props.corrupting);
-  const foil = props.foil ? 1 - red : 0;
+  const targetLift = props.synthesised ? 1 : props.synthesising ? .37 : 0;
+  const foil = props.foil ? (1 - red) * (1 - targetLift) : 0;
   if (!reduced) age += elapsed;
   foilArrival *= reduced ? 0 : Math.exp(-elapsed * 2.15);
   foilLight += (foil - foilLight) * (reduced ? 1 : 1 - Math.exp(-elapsed * (foil > foilLight ? 4.2 : 9)));
   heat += (red - heat) * (reduced ? 1 : 1 - Math.exp(-elapsed * (red > heat ? 18 : 22)));
+  lift += (targetLift - lift) * (reduced ? 1 : 1 - Math.exp(-elapsed * (targetLift > lift ? 4 : 9.8)));
   if (reduced) {
     fracture = 0;
     stone.value?.removeAttribute("data-fracturing");
     splitting = false;
+    moveSuspendedStone(false);
   } else {
-    moveStone(props.corrupting, elapsed);
+    const floating = Boolean(targetLift || lift > .014);
+    moveSuspendedStone(floating);
+    if (!floating) moveStone(props.corrupting, elapsed);
   }
 
   ctx.clearRect(-40, -40, 440, 530);
   const tint = foilTint.value;
   const foilBloom = foilLight * (1 + foilArrival * .55);
   const breathe = .89 + .11 * Math.sin(age * 1.65);
+  drawVapour(ctx);
   glow(ctx, 180, 86, tint.base, foilBloom * .38 * breathe, 92);
   glow(ctx, 176, 360, tint.base, foilBloom * .45, 96);
   glow(ctx, 80, 241, tint.base, foilBloom * .3, 73);
@@ -210,7 +380,7 @@ function draw(now: number) {
     ctx.fill();
   }
 
-  if (!reduced && onScreen.value && !document.hidden && (foil || red || foilLight > .008 || heat > .008 || splitting)) {
+  if (!reduced && onScreen.value && !document.hidden && (foil || red || foilLight > .008 || heat > .008 || splitting || levitating)) {
     frame = requestAnimationFrame(draw);
   } else {
     last = 0;
@@ -228,6 +398,7 @@ onMounted(() => {
   const element = canvas.value;
   if (!element) return;
   shardNodes = Array.from(stone.value?.querySelectorAll<SVGGElement>(".vaal-seal__shard") ?? []);
+  floatingNodes = Array.from(stone.value?.querySelectorAll<SVGGElement>(".vaal-seal__levitating") ?? []);
   context = element.getContext("2d");
   observer = new ResizeObserver(([entry]) => {
     const { width, height } = entry.contentRect;
@@ -245,7 +416,11 @@ watch(() => props.foil, value => {
   if (value) foilArrival = 1;
 });
 
-watch([onScreen, motion, () => props.foil, () => props.corrupting, foilTint], () => {
+watch([() => props.synthesised, () => props.synthesising, () => props.tier], () => {
+  if (props.synthesised || props.synthesising) prepareFog();
+}, { flush: "post" });
+
+watch([onScreen, motion, () => props.foil, () => props.corrupting, () => props.synthesised, () => props.synthesising, foilTint], () => {
   if (!frame || !onScreen.value || motion.value === "reduce") schedule();
 });
 
@@ -281,6 +456,9 @@ onBeforeUnmount(() => {
         <clipPath v-if="carvedSocket" :id="`${id}-socket-floor-clip`"><path :d="socket"/></clipPath>
         <clipPath v-for="(part, i) in fragments" :id="`${id}-piece-${i}`" :key="i">
           <path :d="part.clip"/>
+        </clipPath>
+        <clipPath v-for="(part, i) in suspended" :id="`${id}-levitation-${i}`" :key="i">
+          <path :d="part.outline + 'Z'"/>
         </clipPath>
         <filter :id="`${id}-grain`" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
           <feTurbulence type="fractalNoise" baseFrequency=".47" numOctaves="3" seed="29" stitchTiles="stitch"/>
@@ -353,6 +531,18 @@ onBeforeUnmount(() => {
           </g>
         </g>
       </g>
+      <g class="vaal-seal__suspended">
+        <g v-for="(part, i) in suspended" :key="i" class="vaal-seal__levitating">
+          <g :clip-path="paint('levitation-' + i)">
+            <path :d="plate" fill="#100e12" stroke="#080709" stroke-width="2" transform="translate(0 3.2)"/>
+            <use :href="fragment('face')"/>
+          </g>
+          <g :clip-path="paint('plate')" fill="none" stroke-linejoin="bevel">
+            <path :d="part.outline" stroke="#0b1012" stroke-width="2.4"/>
+            <path :d="part.outline" stroke="#8ac6ad" stroke-width=".85" opacity=".61"/>
+          </g>
+        </g>
+      </g>
     </svg>
     <canvas ref="canvas" class="vaal-seal__light" />
   </div>
@@ -375,11 +565,17 @@ onBeforeUnmount(() => {
 }
 
 .vaal-seal__pieces,
-.vaal-seal__stone[data-fracturing] .vaal-seal__whole {
+.vaal-seal__suspended,
+.vaal-seal__stone[data-fracturing] .vaal-seal__whole,
+.vaal-seal__stone[data-synthesis] .vaal-seal__whole {
   display: none;
 }
 
 .vaal-seal__stone[data-fracturing] .vaal-seal__pieces {
+  display: inline;
+}
+
+.vaal-seal__stone[data-synthesis] .vaal-seal__suspended {
   display: inline;
 }
 

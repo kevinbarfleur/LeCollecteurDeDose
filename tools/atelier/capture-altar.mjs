@@ -31,6 +31,7 @@ const outcomes = {
   destruction: ["destroyed", false, 4800, "Destruction complete"],
   "destruction-foil": ["destroyed", true, 4800, "Destruction complete"],
   synthese: ["synthesised", true, 4800, "Synthesised outcome completed"],
+  "retour-synthese": ["synthesised", true, 4800, "Synthesised outcome completed"],
   ternissement: ["lose_foil", true, 2100, "Lose foil outcome completed"],
 };
 const delay = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds));
@@ -102,7 +103,7 @@ try {
           return {
             x, y,
             width: Math.min(innerWidth, Math.ceil(center + 310)) - x,
-            height: Math.min(innerHeight, Math.ceil(plate.bottom + (includeVerdict ? 108 : 56))) - y,
+            height: Math.min(innerHeight, Math.ceil(plate.bottom + (includeVerdict ? 148 : 56))) - y,
           };
         }
         const a = document.querySelector(".altar-area").getBoundingClientRect();
@@ -146,7 +147,13 @@ try {
         void cdp.send("Page.screencastFrameAck", { sessionId: frame.sessionId }).catch(() => {});
       });
       try {
-        if (id === "annulation" || id === "absorption" || outcome) {
+        if (id === "retour-synthese") {
+          await reachCard();
+          await page.mouse.up();
+          if (vaalStudy) await page.locator('.altar-verdict [data-outcome="synthesised"]').waitFor();
+          await altar.locator(".game-card--synthesised").waitFor();
+          await delay(1100);
+        } else if (id === "annulation" || id === "absorption" || outcome) {
           await reachCard();
           await delay(120);
         }
@@ -179,11 +186,17 @@ try {
           await page.mouse.up();
           await page.locator(".vaal-orb--floating").waitFor({ state: "hidden" });
           await delay(550);
+        } else if (id === "retour-synthese") {
+          await cardChoice.click();
+          await option(/Brass Dome/).click();
+          await altar.locator(".altar-card:not(.altar-card--animating) .game-card:not(.game-card--synthesised)").waitFor();
+          if (vaalStudy) await altar.locator("svg[data-synthesis]").waitFor({ state: "detached" });
+          await delay(680);
         } else {
           await page.mouse.up();
           if (vaalStudy && outcome) {
             await page.locator(`.altar-verdict [data-outcome="${outcome[0]}"]`).waitFor();
-            await delay(1100);
+            await delay(outcome[0] === "synthesised" ? 1800 : 1100);
           } else {
             await delay(outcome?.[2] ?? 500);
           }
