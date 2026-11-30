@@ -76,6 +76,7 @@ const showGameOfflineMessage = computed(() => {
     <!-- Filtres partagés des cartes : la nébuleuse naît de la silhouette de la relique -->
     <svg class="sr-only" width="0" height="0" aria-hidden="true" focusable="false">
       <defs>
+        <SynthDustFilter />
         <filter id="lc-nebula" x="-30%" y="-30%" width="160%" height="160%" color-interpolation-filters="sRGB">
           <feColorMatrix type="saturate" values="0" result="mono" />
           <feTurbulence type="fractalNoise" baseFrequency="0.018 0.026" numOctaves="3" seed="11" result="noise" />

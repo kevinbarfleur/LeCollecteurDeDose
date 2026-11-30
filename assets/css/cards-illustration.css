@@ -1082,34 +1082,41 @@ html[data-cartes="plein"] .card-tilt-container:not(.card-skin-off .card-tilt-con
   100% { --flare: 0; }
 }
 
+/* Chasser les grains avant de déchirer la carte entière. L'ancienne fiche
+   utilise aussi le pinceau, sans animation de déchirure sur sa scène. */
+:is(.card-tilt-container, .floating-stage)[data-dust-brush] {
+  --synth-brush: url("#lc-dust-push");
+  filter: var(--synth-brush);
+}
+
 @keyframes synth-tear-a {
-  0% { filter: none; }
-  17% { filter: url("#lc-tear-5"); }
-  17.6% { filter: none; }
-  31% { filter: url("#lc-tear-3"); }
-  31.6% { filter: none; }
-  32% { filter: url("#lc-tear-5"); }
-  32.5% { filter: none; }
-  46% { filter: url("#lc-tear-4"); }
-  46.7% { filter: url("#lc-tear-1"); }
-  47.3% { filter: none; }
-  61% { filter: url("#lc-tear-1"); }
-  61.6% { filter: none; }
-  62% { filter: url("#lc-tear-5"); }
-  62.5% { filter: url("#lc-tear-4"); }
-  63.1% { filter: none; }
-  79% { filter: url("#lc-tear-6"); }
-  79.7% { filter: none; }
-  80.2% { filter: url("#lc-tear-2"); }
-  81.3% { filter: url("#lc-tear-4"); }
-  82% { filter: url("#lc-tear-3"); }
-  82.6% { filter: none; }
-  83.2% { filter: url("#lc-tear-2"); }
-  83.8% { filter: url("#lc-tear-1"); }
-  84.4% { filter: none; }
-  85% { filter: url("#lc-tear-5"); }
-  85.5% { filter: none; }
-  100% { filter: none; }
+  0% { filter: var(--synth-brush, none); }
+  17% { filter: var(--synth-brush,) url("#lc-tear-5"); }
+  17.6% { filter: var(--synth-brush, none); }
+  31% { filter: var(--synth-brush,) url("#lc-tear-3"); }
+  31.6% { filter: var(--synth-brush, none); }
+  32% { filter: var(--synth-brush,) url("#lc-tear-5"); }
+  32.5% { filter: var(--synth-brush, none); }
+  46% { filter: var(--synth-brush,) url("#lc-tear-4"); }
+  46.7% { filter: var(--synth-brush,) url("#lc-tear-1"); }
+  47.3% { filter: var(--synth-brush, none); }
+  61% { filter: var(--synth-brush,) url("#lc-tear-1"); }
+  61.6% { filter: var(--synth-brush, none); }
+  62% { filter: var(--synth-brush,) url("#lc-tear-5"); }
+  62.5% { filter: var(--synth-brush,) url("#lc-tear-4"); }
+  63.1% { filter: var(--synth-brush, none); }
+  79% { filter: var(--synth-brush,) url("#lc-tear-6"); }
+  79.7% { filter: var(--synth-brush, none); }
+  80.2% { filter: var(--synth-brush,) url("#lc-tear-2"); }
+  81.3% { filter: var(--synth-brush,) url("#lc-tear-4"); }
+  82% { filter: var(--synth-brush,) url("#lc-tear-3"); }
+  82.6% { filter: var(--synth-brush, none); }
+  83.2% { filter: var(--synth-brush,) url("#lc-tear-2"); }
+  83.8% { filter: var(--synth-brush,) url("#lc-tear-1"); }
+  84.4% { filter: var(--synth-brush, none); }
+  85% { filter: var(--synth-brush,) url("#lc-tear-5"); }
+  85.5% { filter: var(--synth-brush, none); }
+  100% { filter: var(--synth-brush, none); }
 }
 
 @keyframes synth-decay-b {
@@ -1178,34 +1185,34 @@ html[data-cartes="plein"] .card-tilt-container:not(.card-skin-off .card-tilt-con
 }
 
 @keyframes synth-tear-b {
-  0% { filter: none; }
-  11% { filter: url("#lc-tear-3"); }
-  11.5% { filter: none; }
-  24% { filter: url("#lc-tear-5"); }
-  24.7% { filter: none; }
-  37% { filter: url("#lc-tear-1"); }
-  37.5% { filter: none; }
-  38% { filter: url("#lc-tear-4"); }
-  38.6% { filter: none; }
-  49% { filter: url("#lc-tear-4"); }
-  49.5% { filter: url("#lc-tear-2"); }
-  50.2% { filter: none; }
-  59% { filter: url("#lc-tear-5"); }
-  59.5% { filter: none; }
-  59.9% { filter: url("#lc-tear-1"); }
-  60.6% { filter: none; }
-  72% { filter: url("#lc-tear-2"); }
-  72.8% { filter: url("#lc-tear-6"); }
-  73.4% { filter: none; }
-  74% { filter: url("#lc-tear-3"); }
-  74.6% { filter: none; }
-  75.2% { filter: url("#lc-tear-4"); }
-  76% { filter: url("#lc-tear-2"); }
-  76.6% { filter: none; }
-  77.4% { filter: url("#lc-tear-1"); }
-  78.2% { filter: url("#lc-tear-5"); }
-  78.6% { filter: none; }
-  100% { filter: none; }
+  0% { filter: var(--synth-brush, none); }
+  11% { filter: var(--synth-brush,) url("#lc-tear-3"); }
+  11.5% { filter: var(--synth-brush, none); }
+  24% { filter: var(--synth-brush,) url("#lc-tear-5"); }
+  24.7% { filter: var(--synth-brush, none); }
+  37% { filter: var(--synth-brush,) url("#lc-tear-1"); }
+  37.5% { filter: var(--synth-brush, none); }
+  38% { filter: var(--synth-brush,) url("#lc-tear-4"); }
+  38.6% { filter: var(--synth-brush, none); }
+  49% { filter: var(--synth-brush,) url("#lc-tear-4"); }
+  49.5% { filter: var(--synth-brush,) url("#lc-tear-2"); }
+  50.2% { filter: var(--synth-brush, none); }
+  59% { filter: var(--synth-brush,) url("#lc-tear-5"); }
+  59.5% { filter: var(--synth-brush, none); }
+  59.9% { filter: var(--synth-brush,) url("#lc-tear-1"); }
+  60.6% { filter: var(--synth-brush, none); }
+  72% { filter: var(--synth-brush,) url("#lc-tear-2"); }
+  72.8% { filter: var(--synth-brush,) url("#lc-tear-6"); }
+  73.4% { filter: var(--synth-brush, none); }
+  74% { filter: var(--synth-brush,) url("#lc-tear-3"); }
+  74.6% { filter: var(--synth-brush, none); }
+  75.2% { filter: var(--synth-brush,) url("#lc-tear-4"); }
+  76% { filter: var(--synth-brush,) url("#lc-tear-2"); }
+  76.6% { filter: var(--synth-brush, none); }
+  77.4% { filter: var(--synth-brush,) url("#lc-tear-1"); }
+  78.2% { filter: var(--synth-brush,) url("#lc-tear-5"); }
+  78.6% { filter: var(--synth-brush, none); }
+  100% { filter: var(--synth-brush, none); }
 }
 
 @media (prefers-reduced-motion: reduce) {
