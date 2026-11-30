@@ -24,7 +24,7 @@ export default defineEventHandler(async event => {
     return { setId, cards }
   }
   pool ??= new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 3, idleTimeoutMillis: 10000 })
-  const session = await getUserSession(event)
+  const playerId = config.public.setsTwitchLogin ? (await getUserSession(event)).user?.id : undefined
   const result = await pool.query(`
     WITH selection AS (SELECT COALESCE($1, active_set) AS id FROM collector.season)
     SELECT selection.id AS set_id, c.uid, c.tier,
@@ -33,6 +33,6 @@ export default defineEventHandler(async event => {
     FROM selection JOIN collector.cards c ON c.set_id=selection.id OR c.set_id IN
         (SELECT id FROM collector.sets WHERE shared)
     LEFT JOIN collector.inventory i ON i.uid=c.uid AND i.player_id=$2
-    GROUP BY selection.id,c.uid ORDER BY c.uid`, [requested ?? null, session.user?.id ?? null])
+    GROUP BY selection.id,c.uid ORDER BY c.uid`, [requested ?? null, playerId ?? null])
   return { setId: result.rows[0]?.set_id, cards: result.rows.map(({ uid, tier, foil, normal }) => ({ uid, tier, foil, normal })) }
 })
