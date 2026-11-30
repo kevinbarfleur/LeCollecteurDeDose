@@ -39,6 +39,8 @@ export interface OutcomeOptions {
   skipSync?: boolean;
   /** For transform: server-provided new card (skips random selection) */
   serverNewCard?: VaalOutcomeNewCard;
+  /** Optional local choreography for the same synthesis outcome. */
+  animateSynthesised?: (card: HTMLElement, reveal: () => void) => Promise<void>;
 }
 
 // ==========================================
@@ -766,21 +768,7 @@ export function useVaalOutcomes(context: VaalOutcomeContext) {
   // Foil card becomes Synthesised (rarest outcome)
   // ==========================================
 
-  const executeSynthesised = async (options?: OutcomeOptions): Promise<OutcomeResult> => {
-    if (!cardRef.value || !displayCard.value) {
-      console.error('[VaalOutcomes] executeSynthesised: cardRef or displayCard is null');
-      return { success: false };
-    }
-
-    const currentCard = displayCard.value;
-    console.log(`[VaalOutcomes] executeSynthesised: Starting synthesised transformation for ${currentCard.name} (UID: ${currentCard.uid})`);
-
-    isAnimating.value = true;
-
-    const cardElement = cardRef.value;
-    const currentTier = currentCard.tier as CardTier;
-    const tierColors = getTierColors(currentTier);
-
+  const playLegacySynthesised = async (cardElement: HTMLElement, reveal: () => void) => {
     // Create full-screen overlay for the epic effect
     const overlay = document.createElement('div');
     overlay.id = 'synthesised-overlay';
@@ -942,23 +930,7 @@ export function useVaalOutcomes(context: VaalOutcomeContext) {
 
     await glitchTimeline2.then();
 
-    // Phase 4: TRANSFORMATION - Big flash and card becomes synthesised
-    // Update collection BEFORE the reveal
-    const cardIndex = localCollection.value.findIndex(
-      (c) => c.uid === currentCard.uid
-    );
-    if (cardIndex !== -1) {
-      localCollection.value[cardIndex].synthesised = true;
-      localCollection.value[cardIndex].foil = false; // No longer just foil
-    }
-
-    // Notify callback
-    if (onCardSynthesised) {
-      onCardSynthesised({ ...currentCard, synthesised: true, foil: false });
-    }
-    if (onCardUpdate) {
-      onCardUpdate({ ...currentCard, synthesised: true, foil: false });
-    }
+    reveal();
 
     // Create cyan flash
     const flash = document.createElement('div');
@@ -1033,8 +1005,48 @@ export function useVaalOutcomes(context: VaalOutcomeContext) {
     flash.remove();
 
     gsap.set(cardElement, { clearProps: 'all' });
+  };
 
-    isAnimating.value = false;
+  const executeSynthesised = async (options?: OutcomeOptions): Promise<OutcomeResult> => {
+    if (!cardRef.value || !displayCard.value) {
+      console.error('[VaalOutcomes] executeSynthesised: cardRef or displayCard is null');
+      return { success: false };
+    }
+
+    const currentCard = displayCard.value;
+    console.log(`[VaalOutcomes] executeSynthesised: Starting synthesised transformation for ${currentCard.name} (UID: ${currentCard.uid})`);
+
+    isAnimating.value = true;
+
+    const cardElement = cardRef.value;
+
+    let revealed = false;
+    const reveal = () => {
+      const cardIndex = localCollection.value.findIndex(
+        (c) => c.uid === currentCard.uid
+      );
+      if (cardIndex !== -1) {
+        localCollection.value[cardIndex].synthesised = true;
+        localCollection.value[cardIndex].foil = false; // No longer just foil
+      }
+
+      // Notify callback
+      if (onCardSynthesised) {
+        onCardSynthesised({ ...currentCard, synthesised: true, foil: false });
+      }
+      if (onCardUpdate) {
+        onCardUpdate({ ...currentCard, synthesised: true, foil: false });
+      }
+      revealed = true;
+    };
+
+    try {
+      const animate = options?.animateSynthesised ?? playLegacySynthesised;
+      await animate(cardElement, reveal);
+    } finally {
+      isAnimating.value = false;
+    }
+    if (!revealed) return { success: false };
 
     // Sync with API: foil: -1, synthesised: +1
     if (onSyncRequired && !options?.skipSync) {

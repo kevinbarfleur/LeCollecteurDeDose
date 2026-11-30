@@ -33,6 +33,7 @@ import { transformUserCollectionToCards } from "~/utils/dataTransform";
 import { logCollectionState, logCollectionStateComparison } from "~/utils/collectionLogger";
 import { showReloadModal } from "~/composables/useReloadModal";
 import { playVaalAsh } from "~/utils/vaalAsh";
+import { playVaalScreenGlitch } from "~/utils/vaalScreenGlitch";
 import { logAltarAction, createAltarState } from "~/services/diagnosticLogger.service";
 import { getUserBuffs, consumeUserBuff } from "~/services/supabase-collection.service";
 import type { VaalOutcomeType } from "~/types/diagnostic";
@@ -982,7 +983,10 @@ const {
 
 // Wrapper to use the composable with our ref
 const findCardImageElement = () => findCardImageElementBase(cardFrontRef);
-const captureCardSnapshot = () => captureCardSnapshotBase(cardFrontRef);
+const captureCardSnapshot = () => {
+  // Both the ash effect and the synthesis reveal use the live card in the workshop.
+  if (!vaalStudy) return captureCardSnapshotBase(cardFrontRef);
+};
 
 // Sync callback for API updates
 type CardUpdate = { normalDelta: number; foilDelta: number; currentNormal?: number; currentFoil?: number; cardData?: Partial<Card> };
@@ -1665,6 +1669,7 @@ const handleVaalOutcome = async (
   const outcomeOptions = {
     skipSync,
     serverNewCard,
+    animateSynthesised: vaalStudy ? playVaalScreenGlitch : undefined,
   };
 
   switch (outcome) {
@@ -2784,7 +2789,7 @@ const endDragOrb = async () => {
 
         <!-- Synthesised Glitch Overlay (on outcome only) -->
         <Teleport to="body">
-          <AltarGlitch v-if="isSynthesisedGlitchActive" :tier="displayCard?.tier" />
+          <AltarGlitch v-if="isSynthesisedGlitchActive && !vaalStudy" :tier="displayCard?.tier" />
         </Teleport>
 
         <!-- Preferences Modal -->

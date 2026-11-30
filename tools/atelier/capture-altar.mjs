@@ -94,7 +94,9 @@ try {
       }
       if (trigger) await trigger.click({ trial: true });
 
-      const crop = await page.evaluate(({ closeUp, includeVerdict }) => {
+      const fullScreen = vaalStudy && id === "synthese";
+      const crop = await page.evaluate(({ closeUp, includeVerdict, fullScreen }) => {
+        if (fullScreen) return { x: 0, y: 0, width: innerWidth, height: innerHeight };
         if (closeUp) {
           const plate = document.querySelector(".altar-platform").getBoundingClientRect();
           const center = plate.left + plate.width / 2;
@@ -113,7 +115,7 @@ try {
         const width = Math.min(innerWidth, Math.ceil(b.right + 12)) - x;
         const height = Math.min(innerHeight, Math.ceil(Math.max(a.bottom, b.bottom) + 20)) - y;
         return { x, y, width, height };
-      }, { closeUp: comparison, includeVerdict: vaalStudy && Boolean(outcome) });
+      }, { closeUp: comparison, includeVerdict: vaalStudy && Boolean(outcome), fullScreen });
       assert(crop.width >= 590 && crop.height > 280, "Reference altar must be fully visible");
       const orbs = page.locator(".vaal-orb--physics");
       const slot = altar.locator(".altar-card-slot");
@@ -226,7 +228,7 @@ try {
         const prefix = vaalStudy ? "vaal-" : comparison ? "reference-" : "";
         const name = prefix + id;
         const temporary = join(cache, name + ".encoding.mp4");
-        const size = comparison ? "720:600" : "940:570";
+        const size = fullScreen ? "1080:720" : comparison ? "720:600" : "940:570";
         const vf = `crop=${crop.width}:${crop.height}:${crop.x}:${crop.y}:exact=1,scale=${size}:force_original_aspect_ratio=decrease,pad=${size}:(ow-iw)/2:(oh-ih)/2:color=0x0a090a,setsar=1,fps=30,format=yuv420p`;
         const ffmpeg = spawnSync("ffmpeg", [
           "-hide_banner", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", concat,

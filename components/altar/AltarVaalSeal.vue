@@ -92,6 +92,7 @@ const suspended = cuts.flatMap((cut, i) => {
   });
 });
 const stone = ref<SVGSVGElement | null>(null);
+const floatingFace = shallowRef("");
 const canvas = ref<HTMLCanvasElement | null>(null);
 const rearCanvas = ref<HTMLCanvasElement | null>(null);
 const motion = usePreferredReducedMotion();
@@ -117,6 +118,42 @@ let fogBrush: HTMLCanvasElement | undefined;
 let fogTint = "96, 194, 190";
 let fogAccent = "156, 231, 212";
 let seed = 3319;
+
+// The surface stays identical while the shards move. Rasterize its engraving once
+// so each moving SVG clip can reuse it without repeating the noise filter.
+async function prepareFloatingFace(source: SVGSVGElement) {
+  const defs = source.querySelector("defs");
+  if (!defs) return;
+  const ns = "http://www.w3.org/2000/svg";
+  const imageSource = document.createElementNS(ns, "svg");
+  imageSource.setAttribute("viewBox", "0 0 360 450");
+  imageSource.setAttribute("width", "720");
+  imageSource.setAttribute("height", "900");
+  const face = document.createElementNS(ns, "use");
+  face.setAttribute("href", fragment("face"));
+  imageSource.append(defs.cloneNode(true), face);
+
+  const xml = new XMLSerializer().serializeToString(imageSource);
+  const url = URL.createObjectURL(new Blob([xml], { type: "image/svg+xml" }));
+  try {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    if (!source.isConnected) return;
+    const raster = document.createElement("canvas");
+    raster.width = 720;
+    raster.height = 900;
+    const drawing = raster.getContext("2d");
+    if (!drawing) return;
+    drawing.drawImage(image, 0, 0);
+    const bitmap = await new Promise<Blob | null>(resolve => raster.toBlob(resolve));
+    if (bitmap && source.isConnected) floatingFace.value = URL.createObjectURL(bitmap);
+  } catch {
+    // The same vector surface remains available when SVG rasterization is unavailable.
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
 
 const foilTint = computed(() => {
   const palette = TIER_COLORS[props.tier ?? "T3"];
@@ -415,6 +452,7 @@ onMounted(() => {
   if (!element) return;
   shardNodes = Array.from(stone.value?.querySelectorAll<SVGGElement>(".vaal-seal__shard") ?? []);
   floatingNodes = Array.from(stone.value?.querySelectorAll<SVGGElement>(".vaal-seal__levitating") ?? []);
+  if (stone.value) void prepareFloatingFace(stone.value);
   context = element.getContext("2d");
   rearContext = rearCanvas.value?.getContext("2d") ?? null;
   observer = new ResizeObserver(([entry]) => {
@@ -448,6 +486,7 @@ watch([onScreen, motion, () => props.foil, () => props.corrupting, () => props.s
 onBeforeUnmount(() => {
   observer?.disconnect();
   cancelAnimationFrame(frame);
+  if (floatingFace.value) URL.revokeObjectURL(floatingFace.value);
   document.removeEventListener("visibilitychange", schedule);
 });
 </script>
@@ -557,7 +596,8 @@ onBeforeUnmount(() => {
         <g v-for="(part, i) in suspended" :key="i" class="vaal-seal__levitating">
           <g :clip-path="paint('levitation-' + i)">
             <path :d="plate" fill="#100e12" stroke="#080709" stroke-width="2" transform="translate(0 3.2)"/>
-            <use :href="fragment('face')"/>
+            <image v-if="floatingFace" :href="floatingFace" width="360" height="450"/>
+            <use v-else :href="fragment('face')"/>
           </g>
           <g :clip-path="paint('plate')" fill="none" stroke-linejoin="bevel">
             <path :d="part.outline" stroke="#0b1012" stroke-width="2.4"/>
