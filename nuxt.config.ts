@@ -1,3 +1,7 @@
+const refontePreview = process.env.VERCEL_ENV === 'preview' &&
+  process.env.VERCEL_GIT_COMMIT_REF === 'codex/reprise-refonte'
+const cardSets = refontePreview || process.env.NUXT_PUBLIC_CARD_SETS === 'true'
+
 export default defineNuxtConfig({
   routeRules: {
     '/catalog/art/**': { headers: { 'cache-control': 'public, max-age=31536000, immutable' } },
@@ -17,7 +21,7 @@ export default defineNuxtConfig({
     '@vueuse/motion/nuxt',
     'nuxt-auth-utils',
     '@nuxtjs/i18n',
-    ...(process.env.NUXT_PUBLIC_CARD_SETS === 'true' ? [] : ['@nuxtjs/supabase']),
+    ...(cardSets ? [] : ['@nuxtjs/supabase']),
   ],
 
   supabase: {
@@ -42,6 +46,7 @@ export default defineNuxtConfig({
   },
 
   runtimeConfig: {
+    refontePreview,
     oauth: {
       twitch: {
         clientId: process.env.NUXT_OAUTH_TWITCH_CLIENT_ID,
@@ -58,8 +63,12 @@ export default defineNuxtConfig({
     supabaseServiceKey: process.env.SUPABASE_SERVICE_ROLE_KEY || '',
     // Public runtime config (accessible client-side)
     public: {
-      cardSets: false,
-      setsTwitchLogin: Boolean(process.env.NUXT_OAUTH_TWITCH_CLIENT_ID && process.env.NUXT_OAUTH_TWITCH_CLIENT_SECRET),
+      cardSets,
+      setsTwitchLogin: Boolean(
+        (!refontePreview || process.env.NUXT_PUBLIC_SETS_TWITCH_LOGIN === 'true') &&
+        process.env.NUXT_OAUTH_TWITCH_CLIENT_ID && process.env.NUXT_OAUTH_TWITCH_CLIENT_SECRET &&
+        (!cardSets || process.env.DATABASE_URL),
+      ),
       supabase: {
         url: process.env.SUPABASE_URL || '',
         key: process.env.SUPABASE_KEY || '',

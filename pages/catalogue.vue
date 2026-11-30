@@ -38,7 +38,7 @@ if (cardSets) {
     apiAllCards.value = []
     apiUserCollection.value = []
     try {
-      const result = await fetchSeason('/api/sets/catalog', { query: { set: set || undefined } })
+      const result = await fetchSeason('/api/sets/catalog', { query: { set: set || 'poe2' } })
       if (!current) return
       selectedSet.value = result.setId
       for (const rule of result.cards) {

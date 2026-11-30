@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js'
 
-export default defineOAuthTwitchEventHandler({
+const twitchLogin = defineOAuthTwitchEventHandler({
   config: {
     scope: ['user:read:email'],
   },
@@ -43,5 +43,14 @@ export default defineOAuthTwitchEventHandler({
     console.error('Twitch OAuth error:', error)
     return sendRedirect(event, '/?error=auth_failed')
   },
+})
+
+export default defineEventHandler((event) => {
+  const { public: config, oauth } = useRuntimeConfig(event)
+  if (config.cardSets && (!config.setsTwitchLogin || !process.env.DATABASE_URL ||
+    !oauth.twitch.clientId || !oauth.twitch.clientSecret)) {
+    throw createError({ statusCode: 503, statusMessage: 'Twitch login is not configured' })
+  }
+  return twitchLogin(event)
 })
 
