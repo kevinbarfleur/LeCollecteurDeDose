@@ -35,16 +35,22 @@ import { logAltarAction, createAltarState } from "~/services/diagnosticLogger.se
 import { getUserBuffs, consumeUserBuff } from "~/services/supabase-collection.service";
 import type { VaalOutcomeType } from "~/types/diagnostic";
 
+const props = defineProps<{ referenceCards?: Card[] }>();
+const reference = import.meta.dev && Boolean(props.referenceCards?.length);
 const { t } = useI18n();
 
 // ==========================================
 // ALTAR OPEN/CLOSED STATE (Real-time from Supabase)
 // ==========================================
-const { altarOpen, isLoading: isLoadingSettings, activityLogsEnabled } = useAppSettings();
+const { altarOpen, isLoading: isLoadingSettings, activityLogsEnabled } = reference
+  ? { altarOpen: ref(true), isLoading: ref(false), activityLogsEnabled: ref(false) }
+  : useAppSettings();
 
 useHead({ title: t("meta.altar.title") });
 
-const { loggedIn, user: authUser } = useUserSession();
+const { loggedIn: sessionLoggedIn, user: sessionUser } = useUserSession();
+const loggedIn = computed(() => reference || sessionLoggedIn.value);
+const authUser = computed(() => reference ? null : sessionUser.value);
 const { isSupabaseData, isInitializing } = useDataSource();
 const { fetchUserCollection } = useApi();
 const { syncCollectionToApi, updateCardCounts, isSyncing: isCollectionSyncing } = useCollectionSync();
@@ -61,7 +67,7 @@ const user = computed(() => ({
 // ==========================================
 
 // Vaal Orbs - loaded from API (starts at 0, updated after API load)
-const vaalOrbs = ref(0);
+const vaalOrbs = ref(reference ? 8 : 0);
 
 // Le compteur de la barre de navigation suit la réserve de l'Autel
 const playerOrbs = usePlayerOrbs();
@@ -70,7 +76,7 @@ watch(vaalOrbs, (value) => {
 });
 
 // Local session copy of the collection - persists during the session
-const localCollection = ref<Card[]>([]);
+const localCollection = ref<Card[]>(reference ? (props.referenceCards ?? []).map(card => ({ ...card })) : []);
 const isLoadingCollection = ref(false);
 const isReloadingCollection = ref(false);
 
@@ -83,6 +89,7 @@ const atlasInfluenceBuff = ref<{ foilBoost: number } | null>(null);
 
 // Load collection from API or test data
 const loadCollection = async () => {
+  if (reference) return;
   if (!loggedIn.value || !authUser.value?.displayName) {
     // Not logged in, can't load collection
     localCollection.value = [];
@@ -188,6 +195,7 @@ watch([isSupabaseData, isInitializing, () => authUser.value?.displayName, logged
 
 // Initialize collection on mount
 onMounted(async () => {
+  if (reference) return;
   // Wait for initialization to complete
   if (isInitializing.value) {
     await new Promise<void>((resolve) => {
@@ -818,6 +826,7 @@ watch(
 );
 
 const startAutoRecording = () => {
+  if (reference) return;
   // Check if any recording is enabled
   const anyRecordingEnabled =
     recordOnNothing.value ||
@@ -947,7 +956,7 @@ const callVaalOutcomeEdgeFunction = async (): Promise<VaalOutcomeResponse> => {
 // Determine if we should use server-side or client-side outcome calculation
 const shouldUseServerOutcome = computed(() => {
   // Use client-side in mock mode or when forced outcome is set (debug)
-  if (!isSupabaseData.value) return false;
+  if (reference || !isSupabaseData.value) return false;
   if (forcedOutcome.value !== "random") return false;
   return true;
 });
@@ -1595,7 +1604,7 @@ const handleVaalOutcome = async (
   serverNewCard?: import('~/types/vaalOutcome').VaalOutcomeNewCard
 ) => {
   // Determine if we should skip sync (server already applied changes)
-  const skipSync = shouldUseServerOutcome.value;
+  const skipSync = reference || shouldUseServerOutcome.value;
   // IMPORTANT: Capture card data BEFORE animation starts
   // After animation, displayCard may have changed (foil, transform, etc.)
   const cardBeforeAnimation = displayCard.value;
@@ -1603,6 +1612,8 @@ const handleVaalOutcome = async (
 
     return;
   }
+
+  if (reference && outcome !== "destroyed") vaalOrbs.value = Math.max(0, vaalOrbs.value - 1);
 
   // Capture state BEFORE action for diagnostic logging
   if (loggedIn.value && authUser.value?.displayName) {
@@ -1717,7 +1728,7 @@ const handleVaalOutcome = async (
   } else {
     // No replay recorded - but still log the activity for the real-time feed
     // Use captured card data from BEFORE the animation
-    logActivityOnly(capturedCardData, outcome, resultCardId);
+    if (!reference) logActivityOnly(capturedCardData, outcome, resultCardId);
 
     // Cancel any in-progress recording if outcome wasn't selected for recording
     if (isRecording.value) {
@@ -2343,6 +2354,9 @@ const endDragOrb = async () => {
         </div>
 
         <!-- Offrande | Autel | Orbes et chronique : tout à portée, sans défiler -->
+        <p v-if="reference" class="altar-reference">
+          Référence du revamp · cartes et orbes de démonstration
+        </p>
         <div class="altar-workbench">
         <aside
           class="altar-offering"
@@ -2728,8 +2742,19 @@ const endDragOrb = async () => {
                 </div>
 
                 <div class="prefs-modal__content">
+                  <div v-if="reference" class="prefs-section">
+                    <label class="altar-reference__control">
+                      {{ t("altar.preferences.forceOutcome") }}
+                      <select v-model="forcedOutcome">
+                        <option v-for="outcome in forcedOutcomeOptions" :key="outcome.value" :value="outcome.value">
+                          {{ outcome.label }}
+                        </option>
+                      </select>
+                    </label>
+                    <p class="prefs-section__hint">{{ t("altar.preferences.forceOutcomeHint") }}</p>
+                  </div>
                   <!-- Recording Preferences Section -->
-                  <div class="prefs-section">
+                  <div v-else class="prefs-section">
                     <h4 class="prefs-section__title">
                       {{ t("altar.preferences.autoRecording") }}
                     </h4>
@@ -3525,6 +3550,26 @@ const endDragOrb = async () => {
   .altar-offering .tier-selector :deep(.runic-radio__gem) {
     display: none;
   }
+}
+
+.altar-reference {
+  margin: 0 0 1rem;
+  color: var(--text-dim);
+  text-align: center;
+  font-style: italic;
+}
+
+.altar-reference__control {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.altar-reference__control select {
+  padding: 0.5rem;
+  color: var(--text-strong);
+  background: #121012;
+  border: 1px solid #6f523b;
+  border-radius: 4px;
 }
 
 .altar-offering__kicker {
