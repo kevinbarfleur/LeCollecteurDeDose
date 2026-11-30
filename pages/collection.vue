@@ -77,8 +77,11 @@ const catalogueCards = ref<Card[]>([]);
 const fetchSeason = useRequestFetch();
 const retrySeason = ref(0);
 
-if (cardSets && import.meta.client) {
-  watch([() => authUser.value?.id, retrySeason], async ([userId], _, onCleanup) => {
+if (cardSets) {
+  const mounted = ref(false);
+  onMounted(() => { mounted.value = true; });
+  watch([mounted, () => authUser.value?.id, retrySeason], async ([ready, userId], _, onCleanup) => {
+    if (!ready) return;
     let current = true;
     onCleanup(() => { current = false; });
     apiCollection.value = [];
@@ -111,7 +114,7 @@ if (cardSets && import.meta.client) {
     } finally {
       if (current) isLoadingCollection.value = false;
     }
-  }, { immediate: true });
+  });
 }
 
 const loadingCards = computed(() => isLoadingCollection.value || (!cardSets && isInitializing.value));
@@ -693,15 +696,9 @@ function openMissing() {
                 </RunicButton>
               </div>
               <CardGrid
-                v-else-if="!showDuplicates"
-                :grouped-cards="filteredGroupedCards"
-                :empty-message="t('collection.empty')"
-                :is-loading="loadingCards"
-                :loading-message="t('collection.loading')"
-              />
-              <CardGrid
                 v-else
-                :cards="filteredIndividualCards"
+                :grouped-cards="showDuplicates ? undefined : filteredGroupedCards"
+                :cards="showDuplicates ? filteredIndividualCards : undefined"
                 :empty-message="t('collection.empty')"
                 :is-loading="loadingCards"
                 :loading-message="t('collection.loading')"
