@@ -93,12 +93,15 @@ const suspended = cuts.flatMap((cut, i) => {
 });
 const stone = ref<SVGSVGElement | null>(null);
 const canvas = ref<HTMLCanvasElement | null>(null);
+const rearCanvas = ref<HTMLCanvasElement | null>(null);
 const motion = usePreferredReducedMotion();
 const onScreen = useElementVisibility(canvas);
 let shardNodes: SVGGElement[] = [];
 let floatingNodes: SVGGElement[] = [];
 let frame = 0;
 let context: CanvasRenderingContext2D | null = null;
+let rearContext: CanvasRenderingContext2D | null = null;
+let rearFogVisible = false;
 let observer: ResizeObserver | undefined;
 let last = 0;
 let age = 0;
@@ -139,6 +142,7 @@ const vapour = Array.from({ length: 13 }, (_, i) => ({
   angle: i / 13 * Math.PI * 2,
   spread: .56 + random() * .75,
   phase: random() * Math.PI * 2,
+  crossesStone: i === 2 || i === 7 || i === 10,
 }));
 const interference = Array.from({ length: 65 }, () => ({
   angle: random() * Math.PI * 2,
@@ -242,27 +246,32 @@ function moveSuspendedStone(active: boolean) {
   }
 }
 
-function drawVapour(ctx: CanvasRenderingContext2D) {
-  if (!fogBrush || lift < .009) return;
+function drawVapour(ctx: CanvasRenderingContext2D, nearStone = false) {
+  if (!fogBrush) return;
   const size = fogBrush.width;
   for (const puff of vapour) {
+    if (nearStone && !puff.crossesStone) continue;
     const angle = puff.angle + Math.sin(age * .69 + puff.phase) * .21;
-    const x = 180 + Math.cos(angle) * (126 + lift * 24);
-    const y = 211 + Math.sin(angle) * (165 + lift * 17);
-    const width = 100 + puff.spread * 98;
-    const height = width * .68;
+    const x = 180 + Math.cos(angle) * (126 + lift * (nearStone ? 13 : 24));
+    const y = 211 + Math.sin(angle) * (165 + lift * (nearStone ? 9 : 17));
+    const width = nearStone ? 67 + puff.spread * 44 : 100 + puff.spread * 98;
+    const height = width * (nearStone ? .37 : .68);
     const left = x - width / 2;
     const top = y - height / 2;
-    ctx.globalAlpha = lift * (.44 + Math.sin(age * 1.26 + puff.phase) * .13);
+    const drift = Math.sin(age * 1.26 + puff.phase);
+    ctx.globalAlpha = lift * (nearStone ? .075 + drift * .037 : .62 + drift * .16);
     ctx.drawImage(fogBrush, left, top, width, height);
     // Brief horizontal offsets break the vapour into slices before it closes again.
     const glitch = Math.sin(age * 4.9 + puff.phase);
-    if (glitch > .83) {
+    if (!nearStone && glitch > .83) {
       const slice = 29 + Math.floor((age * 11 + puff.phase * 8) % 36);
-      ctx.globalAlpha = lift * .35;
+      ctx.globalAlpha = lift * .40;
       ctx.drawImage(fogBrush, 0, slice, size, 5, left + 9 + glitch * 9, top + slice * height / size, width, 5 * height / size);
     }
   }
+
+  ctx.globalAlpha = 1;
+  if (nearStone) return;
 
   for (const mote of interference) {
     const step = (mote.phase + age * mote.travel * .32) % 1;
@@ -323,10 +332,17 @@ function draw(now: number) {
   }
 
   ctx.clearRect(-40, -40, 440, 530);
+  const showFog = lift > .014 && Boolean(fogBrush);
+  if (rearContext && (showFog || rearFogVisible)) {
+    rearContext.clearRect(-40, -40, 440, 530);
+    if (showFog) drawVapour(rearContext);
+    rearFogVisible = showFog;
+  }
+  if (showFog) drawVapour(ctx, true);
+
   const tint = foilTint.value;
   const foilBloom = foilLight * (1 + foilArrival * .55);
   const breathe = .89 + .11 * Math.sin(age * 1.65);
-  drawVapour(ctx);
   glow(ctx, 180, 86, tint.base, foilBloom * .38 * breathe, 92);
   glow(ctx, 176, 360, tint.base, foilBloom * .45, 96);
   glow(ctx, 80, 241, tint.base, foilBloom * .3, 73);
@@ -400,12 +416,17 @@ onMounted(() => {
   shardNodes = Array.from(stone.value?.querySelectorAll<SVGGElement>(".vaal-seal__shard") ?? []);
   floatingNodes = Array.from(stone.value?.querySelectorAll<SVGGElement>(".vaal-seal__levitating") ?? []);
   context = element.getContext("2d");
+  rearContext = rearCanvas.value?.getContext("2d") ?? null;
   observer = new ResizeObserver(([entry]) => {
     const { width, height } = entry.contentRect;
     const dpr = Math.min(devicePixelRatio, 2);
-    element.width = Math.max(1, Math.round(width * dpr));
-    element.height = Math.max(1, Math.round(height * dpr));
-    context?.setTransform(element.width / 440, 0, 0, element.height / 530, element.width * 40 / 440, element.height * 40 / 530);
+    for (const ctx of [context, rearContext]) {
+      if (!ctx) continue;
+      const layer = ctx.canvas;
+      layer.width = Math.max(1, Math.round(width * dpr));
+      layer.height = Math.max(1, Math.round(height * dpr));
+      ctx.setTransform(layer.width / 440, 0, 0, layer.height / 530, layer.width * 40 / 440, layer.height * 40 / 530);
+    }
     schedule();
   });
   observer.observe(element);
@@ -432,7 +453,8 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="vaal-seal" :class="{ 'vaal-seal--synthesised': synthesised }" aria-hidden="true">
+  <div class="vaal-seal" aria-hidden="true">
+    <canvas ref="rearCanvas" class="vaal-seal__fog" />
     <svg ref="stone" viewBox="0 0 360 450" class="vaal-seal__stone">
       <defs>
         <linearGradient :id="`${id}-bevel`" x2=".62" y2="1">
@@ -539,7 +561,7 @@ onBeforeUnmount(() => {
           </g>
           <g :clip-path="paint('plate')" fill="none" stroke-linejoin="bevel">
             <path :d="part.outline" stroke="#0b1012" stroke-width="2.4"/>
-            <path :d="part.outline" stroke="#8ac6ad" stroke-width=".85" opacity=".61"/>
+            <path :d="part.outline" stroke="#785944" stroke-width=".85" opacity=".63"/>
           </g>
         </g>
       </g>
@@ -557,6 +579,8 @@ onBeforeUnmount(() => {
 }
 
 .vaal-seal__stone {
+  position: relative;
+  z-index: 1;
   display: block;
   width: 100%;
   height: 100%;
@@ -579,15 +603,20 @@ onBeforeUnmount(() => {
   display: inline;
 }
 
+.vaal-seal__fog,
 .vaal-seal__light {
   position: absolute;
   inset: -8.8889% -11.1111%;
   width: 122.2222%;
   height: 117.7778%;
-  mix-blend-mode: screen;
 }
 
-.vaal-seal--synthesised .vaal-seal__stone {
-  filter: drop-shadow(0 0 10px #46635c88) drop-shadow(0 12px 13px #000a);
+.vaal-seal__fog {
+  z-index: 0;
+}
+
+.vaal-seal__light {
+  z-index: 2;
+  mix-blend-mode: screen;
 }
 </style>
