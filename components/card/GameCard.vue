@@ -32,6 +32,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   click: [card: Card];
   close: [card: Card];
+  "inspection-change": [open: boolean];
   "update:selectedVariation": [value: string];
 }>();
 
@@ -656,11 +657,16 @@ onMounted(() => {
   });
 });
 
-watch(animationState, (state) => {
+watch(() => animationState.value !== "idle", (isOpen) => {
   if (import.meta.client) {
-    const isOpen = state !== "idle";
     document.body.style.overflow = isOpen ? "hidden" : "";
+    emit("inspection-change", isOpen);
   }
+});
+
+onBeforeUnmount(() => {
+  currentTimeline?.kill();
+  if (animationState.value !== "idle") document.body.style.overflow = "";
 });
 
 // Check if card is foil - supports both foil: true and variation: 'foil'

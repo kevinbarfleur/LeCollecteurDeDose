@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { Card, CardVariation } from "~/types/card";
 import { useAutoAnimate } from "@formkit/auto-animate/vue";
+import { defaultRangeExtractor, useWindowVirtualizer } from "@tanstack/vue-virtual";
 
 const { t } = useI18n();
 
@@ -26,6 +27,7 @@ const props = defineProps<{
   ownedCardIds?: string[];
   isLoading?: boolean;
   loadingMessage?: string;
+  virtual?: boolean;
 }>();
 
 const displayEmptyMessage = computed(
@@ -36,10 +38,8 @@ const displayLoadingMessage = computed(
   () => props.loadingMessage || t("common.loading")
 );
 
-const isCardOwned = (cardId: string): boolean => {
-  if (!props.ownedCardIds) return true;
-  return props.ownedCardIds.includes(cardId);
-};
+const ownedCardIds = computed(() => props.ownedCardIds ? new Set(props.ownedCardIds) : undefined);
+const isCardOwned = (cardId: string) => ownedCardIds.value?.has(cardId) ?? true;
 
 const isGroupedMode = computed(
   () =>
@@ -59,6 +59,111 @@ const hasItems = computed(() => {
 
 const safeGroupedCards = computed(() => props.groupedCards || []);
 const safeCards = computed(() => props.cards || []);
+const virtualGrid = ref<HTMLElement | null>(null);
+const virtualActive = computed(() => props.virtual === true && !isGroupedMode.value && hasItems.value);
+const geometry = shallowRef({ columns: 2, cardHeight: 196, gap: 16, padding: 16, offset: 0 });
+const openedCard = ref<string>();
+const focusedCard = ref<string>();
+
+const cardKey = (card: Card) => `${card.id}-${card.uid}`;
+const pinnedRows = computed(() => {
+  const keys = new Set([openedCard.value, focusedCard.value].filter(Boolean));
+  const rows = new Set<number>();
+  if (keys.size) {
+    safeCards.value.forEach((card, index) => {
+      if (keys.has(cardKey(card))) rows.add(Math.floor(index / geometry.value.columns));
+    });
+  }
+  return [...rows];
+});
+
+const virtualizer = useWindowVirtualizer(computed(() => {
+  const { columns, cardHeight, gap, padding, offset } = geometry.value;
+  const pinned = pinnedRows.value;
+  return {
+    enabled: virtualActive.value,
+    count: Math.ceil(safeCards.value.length / columns),
+    estimateSize: () => cardHeight,
+    initialRect: { width: 390, height: 720 },
+    initialOffset: 0,
+    overscan: 2,
+    paddingStart: padding,
+    paddingEnd: 12,
+    gap,
+    scrollMargin: offset,
+    rangeExtractor: (range: Parameters<typeof defaultRangeExtractor>[0]) =>
+      [...new Set([...defaultRangeExtractor(range), ...pinned])].sort((a, b) => a - b),
+  };
+}));
+
+const visibleCards = computed(() => {
+  const { columns, offset } = geometry.value;
+  return virtualizer.value.getVirtualItems().flatMap(row => {
+    const start = row.index * columns;
+    return safeCards.value.slice(start, start + columns).map((card, column) => ({
+      card, column, top: row.start - offset, position: start + column + 1,
+    }));
+  });
+});
+
+watch(virtualGrid, (el, _, onCleanup) => {
+  if (!el) return;
+  function measure() {
+    if (!el) return;
+    const css = getComputedStyle(el);
+    const bounds = el.getBoundingClientRect();
+    const minimum = parseFloat(css.getPropertyValue("--grid-min-column"));
+    const gap = parseFloat(css.getPropertyValue("--grid-gap"));
+    const limit = parseInt(css.getPropertyValue("--grid-max-columns"), 10);
+    const next = {
+      columns: Math.max(1, Math.min(limit, Math.floor((bounds.width + gap + 0.1) / (minimum + gap)))),
+      cardHeight: parseFloat(css.getPropertyValue("--card-height")),
+      padding: parseFloat(css.getPropertyValue("--grid-top-padding")),
+      gap,
+      offset: bounds.top + window.scrollY,
+    };
+    const previous = geometry.value;
+    if (next.columns !== previous.columns || next.cardHeight !== previous.cardHeight ||
+        next.gap !== previous.gap || next.padding !== previous.padding || next.offset !== previous.offset) {
+      geometry.value = next;
+      if (next.cardHeight !== previous.cardHeight || next.gap !== previous.gap) {
+        void nextTick(() => virtualizer.value.measure());
+      }
+    }
+  }
+  const observer = new ResizeObserver(measure);
+  observer.observe(el);
+  const layout = el.closest(".vault__layout");
+  if (layout) observer.observe(layout);
+  window.addEventListener("resize", measure, { passive: true });
+  measure();
+  onCleanup(() => {
+    observer.disconnect();
+    window.removeEventListener("resize", measure);
+  });
+}, { flush: "post" });
+
+watch(() => props.cards, () => {
+  const el = virtualGrid.value;
+  if (!el || !virtualActive.value) return;
+  const toolbar = el.closest(".vault__main")?.querySelector<HTMLElement>(".vault__head");
+  const stickyTop = toolbar && getComputedStyle(toolbar).position === "sticky"
+    ? parseFloat(getComputedStyle(toolbar).top) + toolbar.offsetHeight : 0;
+  const firstRow = el.getBoundingClientRect().top + window.scrollY - stickyTop;
+  if (window.scrollY > firstRow && window.scrollY > 0) {
+    window.scrollTo({ top: Math.max(0, firstRow), behavior: "instant" });
+  }
+});
+
+function updateFocus(target: EventTarget | null) {
+  const item = target instanceof Element ? target.closest<HTMLElement>("[data-virtual-card]") : null;
+  focusedCard.value = item && virtualGrid.value?.contains(item) ? item.dataset.virtualCard : undefined;
+}
+
+function updateInspection(card: Card, open: boolean) {
+  if (open) openedCard.value = cardKey(card);
+  else if (openedCard.value === cardKey(card)) openedCard.value = undefined;
+}
 
 const [gridRef] = useAutoAnimate({
   duration: 400,
@@ -90,10 +195,38 @@ const [gridRef] = useAutoAnimate({
       </div>
     </div>
 
+    <div
+      v-else-if="virtualActive"
+      ref="virtualGrid"
+      class="card-window"
+      role="list"
+      :style="{ height: `${virtualizer.getTotalSize()}px`, '--grid-columns': geometry.columns }"
+      @focusin="updateFocus($event.target)"
+      @focusout="updateFocus($event.relatedTarget)"
+    >
+      <div
+        v-for="{ card, column, top, position } in visibleCards"
+        :key="cardKey(card)"
+        class="card-grid__item card-window__item"
+        role="listitem"
+        :aria-posinset="position"
+        :aria-setsize="safeCards.length"
+        :data-virtual-card="cardKey(card)"
+        :style="{ top: `${top}px`, '--card-column': column }"
+      >
+        <GameCard
+          :card="card"
+          :show-flavour="false"
+          :owned="isCardOwned(card.id)"
+          @inspection-change="updateInspection(card, $event)"
+        />
+      </div>
+    </div>
+
     <div v-else-if="!isGroupedMode && hasItems" ref="gridRef" class="card-grid">
       <div
-        v-for="(card, index) in safeCards"
-        :key="`${card.id}-${card.uid}`"
+        v-for="card in safeCards"
+        :key="cardKey(card)"
         class="card-grid__item"
       >
         <GameCard
@@ -159,34 +292,65 @@ const [gridRef] = useAutoAnimate({
 </template>
 
 <style scoped>
+.card-grid,
+.card-window {
+  --grid-min-column: 140px;
+  --grid-max-columns: 2;
+  --grid-gap: 16px;
+  --grid-top-padding: 16px;
+}
+
 .card-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: 1rem;
+  gap: var(--grid-gap);
   justify-items: center;
   padding: 0.75rem 0;
-  padding-top: 1rem;
+  padding-top: var(--grid-top-padding);
+}
+
+.card-window {
+  position: relative;
+  overflow-anchor: none;
+}
+
+.card-window__item {
+  --card-column-stride: calc((100% + var(--grid-gap)) / var(--grid-columns));
+  position: absolute;
+  inset-inline-start: calc(var(--card-column) * var(--card-column-stride));
+}
+
+.card-window__item.card-grid__item {
+  width: calc(var(--card-column-stride) - var(--grid-gap));
+  animation: none;
 }
 
 @media (min-width: 480px) {
+  .card-grid,
+  .card-window {
+    --grid-min-column: 160px;
+    --grid-max-columns: 999;
+    --grid-gap: 20px;
+  }
   .card-grid {
-    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-    gap: 1.25rem;
+    grid-template-columns: repeat(auto-fill, minmax(var(--grid-min-column), 1fr));
   }
 }
 
 @media (min-width: 640px) {
-  .card-grid {
-    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-    gap: 1.5rem;
-    padding-top: 1.5rem;
+  .card-grid,
+  .card-window {
+    --grid-min-column: 180px;
+    --grid-gap: 24px;
+    --grid-top-padding: 24px;
   }
 }
 
 @media (min-width: 1024px) {
-  .card-grid {
-    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-    gap: 2rem;
+  .card-grid,
+  .card-window {
+    --grid-min-column: 200px;
+    --grid-gap: 32px;
   }
 }
 

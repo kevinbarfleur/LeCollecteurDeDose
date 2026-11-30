@@ -550,6 +550,7 @@ const vaultHeadStuck = useStuck(vaultHead);
             <RunicBox padding="md" attached class="vault__body">
               <CardGrid
                 :cards="filteredCards"
+                virtual
                 :owned-card-ids="previewArtwork ? undefined : ownedCardIds"
                 :empty-message="t('catalogue.empty')"
                 :is-loading="(!cardSets && isInitializing) || isLoadingCatalogue"
