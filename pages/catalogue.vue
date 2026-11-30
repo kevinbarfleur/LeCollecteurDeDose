@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { cardByUid } from "~/utils/staticCardCatalog";
-import type { Card, CardTier, CardVariation } from "~/types/card";
+import type { Card, CardVariation } from "~/types/card";
 import { TIER_CONFIG, VARIATION_CONFIG, getCardVariation } from "~/types/card";
 import { useCardSorting, type SortOption } from "~/composables/useCardSorting";
 import { mergeUserDataToCards, sanitizeCardForCatalogue } from "~/utils/dataTransform";
@@ -383,7 +383,6 @@ const tierProgress = computed(() => {
       key: tier.toLowerCase(),
       owned: ownedCount,
       total: cards.length,
-      percent: cards.length ? Math.round((ownedCount / cards.length) * 100) : 0,
     };
   });
 });
@@ -414,10 +413,6 @@ const tierTabs = computed(() => {
   ];
 });
 
-
-function selectTier(tier: CardTier) {
-  selectedTier.value = selectedTier.value === tier ? "all" : tier;
-}
 
 const vaultHead = ref<HTMLElement | null>(null);
 const vaultHeadStuck = useStuck(vaultHead);
@@ -457,31 +452,6 @@ const vaultHeadStuck = useStuck(vaultHead);
                 :show-owned="loggedIn"
                 :caption="loggedIn ? t('catalogue.vault.sealOwned') : t('catalogue.vault.sealGuest')"
               />
-
-              <section class="vault-sheet__section">
-                <h2 class="vault-kicker">{{ t("collection.vault.byTier") }}</h2>
-                <ul class="vault-tiers">
-                  <li v-for="row in tierProgress" :key="row.tier">
-                    <button
-                      type="button"
-                      class="vault-tier"
-                      :class="[`vault-tier--${row.key}`, { 'is-active': selectedTier === row.tier }]"
-                      :aria-pressed="selectedTier === row.tier"
-                      @click="selectTier(row.tier)"
-                    >
-                      <span class="vault-tier__gem" aria-hidden="true"></span>
-                      <span class="vault-tier__label">{{ row.tier }}</span>
-                      <span class="vault-tier__count">
-                        <template v-if="loggedIn"><strong>{{ row.owned }}</strong> / {{ row.total }}</template>
-                        <strong v-else>{{ row.total }}</strong>
-                      </span>
-                      <span v-if="loggedIn" class="vault-tier__bar" aria-hidden="true">
-                        <span :style="{ width: `${row.percent}%` }"></span>
-                      </span>
-                    </button>
-                  </li>
-                </ul>
-              </section>
 
               <section v-if="!loggedIn && !previewArtwork" class="vault-sheet__section vault-sheet__guest">
                 <p>{{ t("catalogue.vault.guest") }}</p>

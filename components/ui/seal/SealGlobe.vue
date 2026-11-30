@@ -23,6 +23,7 @@ const RADIUS = 74;
 const TOP = CENTER - RADIUS;
 const BOTTOM = CENTER + RADIUS;
 const HEIGHT = 2 * RADIUS;
+const motion = usePreferredReducedMotion();
 
 // Ambre, améthyste, encre bleue et étain. La lumière change de teinte
 // entre la surface et le fond pour donner de l'épaisseur à chaque strate.
@@ -32,6 +33,18 @@ const PALETTE = {
   t2: { rim: "#9fdfde", light: "#5398aa", body: "#275979", dark: "#172d4d" },
   t3: { rim: "#aebdbb", light: "#657d82", body: "#3c4f59", dark: "#1d252a" },
 };
+
+function liquidOutline(y: number, bend: number, amplitude: number, phase: number) {
+  const crest = Math.cos(phase) * amplitude;
+  const trough = Math.sin(phase) * amplitude;
+  const at = (offset = 0) => (y + offset).toFixed(2);
+  // Les points extrêmes se raccordent au verre hors de l'ouverture.
+  return `M20 ${at()}
+    C46 ${at(bend + crest)} 65 ${at(-bend + trough)} 88 ${at(trough * 0.65)}
+    S125 ${at(-bend - crest)} 146 ${at(-trough * 0.75)}
+    Q166 ${at(bend - trough)} 180 ${at()}
+    V176 H20 Z`;
+}
 
 const layers = computed(() => {
   const total = props.segments.reduce((sum, segment) => sum + segment.total, 0) || 1;
@@ -52,17 +65,19 @@ const layers = computed(() => {
   // Peindre du haut vers le bas permet aux ménisques irréguliers de se
   // recouvrir naturellement. Les strates fines gardent leur place.
   return fromBottom.reverse().map((layer, index, visible) => {
-    const amplitude = Math.min(3.5, layer.height / 4, (visible[index - 1]?.height ?? 16) / 4);
     const y = layer.top;
-    const direction = index % 2 === 0 ? 1 : -1;
-    const bend = amplitude * direction;
-    const surface = `M20 ${y - bend * 0.7} C46 ${y + bend * 1.5} 66 ${y - bend * 1.7} 91 ${y}
-      S130 ${y + bend * 1.15} 149 ${y - bend * 0.25} Q165 ${y - bend} 180 ${y - bend * 0.45}`;
+    const meniscus = y > TOP + 0.5;
+    const bend = meniscus ? Math.min(1.6, layer.height / 5, (visible[index - 1]?.height ?? 16) / 5) : 0;
+    // Une même houle traverse les couches, y compris les strates très fines.
+    const amplitude = Math.min(4.4, (y - TOP) / 5, (BOTTOM - y) / 5);
+    const wave = Array.from({ length: 9 }, (_, step) =>
+      liquidOutline(y, bend, amplitude, (step % 8) * Math.PI / 4)
+    ).join(";");
     return {
       ...layer,
-      surface,
-      shape: `${surface} V176 H20 Z`,
-      meniscus: y > TOP + 0.5,
+      shape: liquidOutline(y, bend, 0, 0),
+      meniscus,
+      wave,
       shapeId: `${uid}-${layer.key}-volume`,
       fillId: `${uid}-${layer.key}-color`,
       maskId: `${uid}-${layer.key}-clip`,
@@ -107,7 +122,15 @@ const layers = computed(() => {
           <stop offset=".36" :stop-color="layer.color.body" />
           <stop offset="1" :stop-color="layer.color.dark" />
         </linearGradient>
-        <path :id="layer.shapeId" :d="layer.shape" />
+        <path :id="layer.shapeId" :d="layer.shape">
+          <animate
+            v-if="layer.meniscus && motion !== 'reduce'"
+            attributeName="d"
+            :values="layer.wave"
+            dur="7.8s"
+            repeatCount="indefinite"
+          />
+        </path>
         <clipPath :id="layer.maskId"><use :href="`#${layer.shapeId}`" /></clipPath>
       </template>
     </defs>
@@ -129,8 +152,8 @@ const layers = computed(() => {
               </g>
             </g>
           </g>
-          <path v-if="layer.meniscus" class="seal-globe__meniscus"
-            :d="layer.surface" :stroke="layer.color.rim" />
+          <use v-if="layer.meniscus" class="seal-globe__meniscus"
+            :href="`#${layer.shapeId}`" :stroke="layer.color.rim" />
         </g>
         <g v-if="layers.length" :clip-path="`url(#${layers[0].maskId})`">
           <g class="seal-globe__motes">
