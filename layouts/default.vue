@@ -433,6 +433,9 @@ const showGameOfflineMessage = computed(() => {
    ========================================================================== */
 
 .forged-metal {
+  --app-header-height: 64px;
+  --app-cornice-height: 36px;
+  --vault-sticky-top: calc(var(--app-header-height) + var(--app-cornice-height));
   position: relative;
   background: #0a0a0c;
 }
@@ -471,7 +474,7 @@ const showGameOfflineMessage = computed(() => {
   align-items: center;
   gap: 16px;
   max-width: 1480px;
-  height: 64px;
+  height: var(--app-header-height);
   margin: 0 auto;
   padding: 0 24px;
 }
@@ -610,10 +613,15 @@ const showGameOfflineMessage = computed(() => {
   left: 0;
   right: 0;
   top: 100%;
-  height: 36px;
+  height: var(--app-cornice-height);
   overflow-x: clip;
   pointer-events: none;
   filter: drop-shadow(0 7px 7px rgba(0, 0, 0, 0.6));
+}
+
+.app-header--scrolled .app-cornice {
+  background: linear-gradient(180deg, #0e0d0b, #14100d 37%, #0a0a0c);
+  pointer-events: auto;
 }
 
 .app-cornice__eave {
@@ -715,9 +723,13 @@ const showGameOfflineMessage = computed(() => {
 }
 
 @media (max-width: 1023px) {
+  .forged-metal {
+    --app-header-height: 58px;
+    --app-cornice-height: 27px;
+  }
+
   .app-header__bar {
     grid-template-columns: minmax(0, 1fr) auto;
-    height: 58px;
     padding: 0 14px;
   }
 
@@ -727,10 +739,6 @@ const showGameOfflineMessage = computed(() => {
 
   .app-header__brand-text {
     display: flex;
-  }
-
-  .app-cornice {
-    height: 27px;
   }
 
   .app-cornice__eave {

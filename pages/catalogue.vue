@@ -26,11 +26,21 @@ const previewArtwork = cardSets && !config.public.setsTwitchLogin
 const route = useRoute()
 const router = useRouter()
 const setError = ref(false)
-const selectedSet = ref<string>()
+const setOptions = [
+  { value: 'poe2', label: 'Path of Exile 2' },
+  { value: 'poe1', label: 'Path of Exile' },
+]
+const selectedSet = computed(() => route.query.set === 'poe1' ? 'poe1' : 'poe2')
+
+function selectSet(set: string | string[]) {
+  if ((set === 'poe1' || set === 'poe2') && set !== selectedSet.value) {
+    void router.push({ query: { ...route.query, set } })
+  }
+}
 
 if (cardSets) {
   const fetchSeason = useRequestFetch()
-  watch([() => route.query.set, () => authUser.value?.id], async ([set, userId], _, onCleanup) => {
+  watch([selectedSet, () => authUser.value?.id], async ([set, userId], _, onCleanup) => {
     let current = true
     onCleanup(() => { current = false })
     isLoadingCatalogue.value = true
@@ -38,9 +48,8 @@ if (cardSets) {
     apiAllCards.value = []
     apiUserCollection.value = []
     try {
-      const result = await fetchSeason('/api/sets/catalog', { query: { set: set || 'poe2' } })
+      const result = await fetchSeason('/api/sets/catalog', { query: { set } })
       if (!current) return
-      selectedSet.value = result.setId
       for (const rule of result.cards) {
         const descriptor = cardByUid.get(rule.uid)
         if (!descriptor) throw new Error('Unknown card in season')
@@ -424,21 +433,21 @@ const vaultHeadStuck = useStuck(vaultHead);
           class="vault__header"
         />
 
-        <nav v-if="cardSets" aria-label="Set de cartes" class="flex flex-wrap justify-center gap-3">
-          <RunicButton v-for="set in ['poe1', 'poe2']" :key="set"
-            :to="router.resolve({ path: '/catalogue', query: { ...route.query, set } }).fullPath"
-            :variant="selectedSet === set ? 'primary' : 'secondary'" size="sm"
-            :aria-label="set === 'poe1' ? 'Path of Exile' : 'Path of Exile 2'"
-            :aria-current="selectedSet === set ? 'page' : undefined">
-            {{ set === 'poe1' ? 'Path of Exile' : 'Path of Exile 2' }}
-          </RunicButton>
-        </nav>
         <p v-if="setError" role="alert">Le catalogue de ce set est indisponible.</p>
         <div class="vault__layout">
           <!-- Progression du Registre -->
           <aside class="vault__sidebar" :aria-label="t('catalogue.vault.sheet')">
             <RunicBox padding="md" class="vault-sheet">
-              <p class="vault-kicker">
+              <RunicSelect
+                v-if="cardSets"
+                class="vault-sheet__edition"
+                label="Édition du Registre"
+                size="sm"
+                :options="setOptions"
+                :model-value="selectedSet"
+                @update:model-value="selectSet"
+              />
+              <p v-else class="vault-kicker">
                 {{ loggedIn ? t("catalogue.vault.sheet") : t("catalogue.vault.sheetGuest") }}
               </p>
 
@@ -563,3 +572,31 @@ const vaultHeadStuck = useStuck(vaultHead);
     </div>
   </NuxtLayout>
 </template>
+
+<style scoped>
+.vault-sheet__edition {
+  margin-bottom: 0.9rem;
+}
+
+.vault-sheet__edition :deep(.runic-select__label) {
+  color: var(--bronze-light);
+  font-size: 0.6875rem;
+  letter-spacing: 0.14em;
+}
+
+.vault-sheet__edition :deep(.runic-select__trigger) {
+  background: linear-gradient(180deg, #241c16, #17130f);
+  border-color: #594330;
+  box-shadow: inset 0 1px 0 #3d2e21;
+  color: var(--text-strong);
+}
+
+.vault-sheet__edition :deep(.runic-select__trigger:is(:hover, :focus-visible, [aria-expanded="true"])) {
+  border-color: var(--bronze-light);
+}
+
+.vault-sheet__edition :deep(.runic-select__trigger:focus-visible) {
+  outline: 2px solid var(--bronze-glow);
+  outline-offset: 2px;
+}
+</style>
