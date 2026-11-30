@@ -3,7 +3,7 @@ definePageMeta({ layout: false });
 
 const config = useRuntimeConfig().public;
 const route = useRoute();
-const { loggedIn, clear } = useUserSession();
+const { loggedIn, user, clear } = useUserSession();
 const { data } = await useFetch<{ allowed: boolean }>("/api/sets/prelaunch", {
   key: "collector-prelaunch-access",
 });
@@ -45,6 +45,9 @@ async function changeAccount() {
         <RunicButton v-else href="/auth/twitch/start" :external="false" variant="ghost" size="sm" icon="twitch">
           Connexion Twitch
         </RunicButton>
+        <p v-if="loggedIn && !allowed && user?.id" class="launch__account">
+          Ton identifiant Twitch <code>{{ user.id }}</code>
+        </p>
         <p v-if="authFailed" class="launch__error" role="status">La connexion Twitch a échoué. Tu peux réessayer.</p>
       </div>
     </section>
@@ -131,5 +134,13 @@ async function changeAccount() {
 }
 
 .launch__access { margin-top: 2rem; }
+.launch__account {
+  margin: .25rem 0 0;
+  color: #c3ae91;
+  font-size: .85rem;
+}
+
+.launch__account code { margin-left: .35rem; color: #ebdbc1; user-select: all; }
+
 .launch__error { margin-top: .7rem; color: #e6aa97; }
 </style>

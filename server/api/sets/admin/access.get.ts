@@ -5,5 +5,5 @@ export default defineEventHandler(async event => {
   const { cardSets, setsTwitchLogin } = useRuntimeConfig(event).public
   if (!cardSets || !setsTwitchLogin) return { allowed: false }
   const { user } = await getUserSession(event)
-  return { allowed: isSeasonAdmin(user?.id) }
+  return { allowed: await isSeasonAdmin(event, user?.id) }
 })

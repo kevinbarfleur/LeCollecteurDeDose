@@ -2,6 +2,7 @@
 import type { Card, CardTier } from '~/types/card'
 import type { SeasonEventDefinition } from '~/types/seasonEvents'
 import SeasonEvents from '~/components/admin/SeasonEvents.vue'
+import SeasonAdminRoles from '~/components/admin/SeasonAdminRoles.vue'
 import type { SeasonSettings } from '~/server/utils/seasonSettings'
 
 type CardRow = Card & { setId: string; enabled: boolean; weight: number }
@@ -30,6 +31,7 @@ const navigation = [
     { value: 'bot', label: 'Bot et commandes', icon: 'twitch', description: 'Vérifie la connexion du bot local et règle les commandes du chat.' },
     { value: 'system', label: 'Réglages du jeu', icon: 'settings', description: 'Gère l’accès à l’Autel, la Chronique et la maintenance.' },
     { value: 'backups', label: 'Sauvegardes', icon: null, description: 'Crée ou télécharge une copie des collections de saison.' },
+    { value: 'admins', label: 'Comptes admin', icon: 'users', description: 'Accorde et retire des droits d’administration aux comptes Twitch.' },
     { value: 'audit', label: 'Journal admin', icon: null, description: 'Consulte les dernières modifications faites depuis le panneau.' },
   ] },
 ] as const
@@ -73,7 +75,7 @@ const retry = shallowRef<{ id: string; fingerprint: string }>()
 const actionLabels: Record<string, string> = {
   card: 'Carte enregistrée', settings: 'Réglages mis à jour', give_boosters: 'Boosters ouverts',
   give_vaals: 'Vaal Orbs créditées', reset_limits: 'Quota du joueur renouvelé', backup: 'Sauvegarde créée',
-  restore_inventory: 'Collection restaurée', event: 'Scénario mis en file', event_messages: 'Annonce Twitch modifiée',
+  restore_inventory: 'Collection restaurée', event: 'Scénario mis en file', event_messages: 'Annonce Twitch modifiée', admin_role: 'Accès admin modifié',
 }
 const statusLabels: Record<string, string> = {
   queued: 'En attente', applied: 'Appliqué', skipped: 'Aucune cible éligible', failed: 'Échec', expired: 'Expiré',
@@ -529,6 +531,8 @@ async function toggleMaintenance() {
               </label>
             </section>
           </template>
+
+          <SeasonAdminRoles v-else-if="tab === 'admins'" @change="refresh()" />
 
           <template v-else-if="tab === 'system'">
             <section class="admin-panel">

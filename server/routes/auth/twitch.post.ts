@@ -20,5 +20,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 401, statusMessage: 'Invalid Twitch identity' })
   })
   await replaceUserSession(event, { user, loggedInAt: Date.now() })
+  await seasonDb().query('SELECT collector.record_season_twitch_account($1,$2)', [user.id, user.login])
+    .catch(error => console.warn('Twitch account directory unavailable:', error.code ?? error.name))
   return { ok: true }
 })
