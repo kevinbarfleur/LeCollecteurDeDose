@@ -1,9 +1,13 @@
 <script setup lang="ts">
 import gsap from "gsap";
 import type { Card } from "~/types/card";
-import { playHomeCardDrop } from "~/utils/homeCardDrop";
+import type { playHomeCardDrop } from "~/utils/homeCardDrop";
+import { DECK_STACK_STEP, OPENING_DRAW_ROTATION, playCardOpening } from "~/utils/homeCardOpening";
 import { REGISTRY_DEFAULT_SET } from "~/utils/registryEditions";
 import { setCards } from "~/utils/staticCardCatalog";
+
+const props = defineProps<{ study?: typeof playHomeCardDrop }>();
+const emit = defineEmits<{ "study-ready": [timeline: gsap.core.Timeline] }>();
 
 const { cardSets } = useRuntimeConfig().public;
 const heroCards = setCards.filter((card) =>
@@ -268,9 +272,14 @@ const dropDeck = async () => {
 
   const stage = containerRef.value;
   if (!stage) return;
-  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    drawnCards.value = newDeck.slice(-1);
+  const settleDeck = () => {
+    const revealed = newDeck.at(-1);
+    drawnCards.value = revealed ? [{ ...revealed, rotation: OPENING_DRAW_ROTATION }] : [];
     deckCards.value = newDeck.slice(0, -1);
+  };
+
+  if (!props.study && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    settleDeck();
     return;
   }
 
@@ -281,14 +290,15 @@ const dropDeck = async () => {
   if (!mounted || !surface) return;
 
   const finish = () => {
+    if (props.study) return;
     introTimeline = null;
     isIntroducing.value = false;
-    deckCards.value = newDeck;
+    settleDeck();
     arrivingCards.value = [];
-    scheduleNextDraw(0.32);
+    scheduleNextDraw();
   };
 
-  introTimeline = playHomeCardDrop(
+  introTimeline = (props.study ?? playCardOpening)(
     Array.from(stage.querySelectorAll<HTMLElement>(".arriving-card--physical")),
     Array.from(stage.querySelectorAll<HTMLElement>(".card-draw__shadow")),
     surface,
@@ -297,11 +307,17 @@ const dropDeck = async () => {
     newDeck.map(({ rotation }) => rotation),
     finish,
   );
+  if (props.study) emit("study-ready", introTimeline.pause(0));
+  else introTimeline.play(0);
 };
 
 // Initialize
 onMounted(() => {
   mounted = true;
+  if (props.study) {
+    void dropDeck();
+    return;
+  }
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (!cardSets && !reducedMotion) startAmbientAnimation();
 
@@ -781,7 +797,7 @@ const drawCard = () => {
 
 // Stack layer offset (deck - right side)
 const getDeckStyle = (index: number, total: number) => {
-  const offset = (total - 1 - index) * 3;
+  const offset = (total - 1 - index) * DECK_STACK_STEP;
   return {
     transform: `translate3d(${-offset}px, ${-offset}px, 0)`,
     zIndex: index + 1,
@@ -1063,5 +1079,15 @@ const getDrawnStyle = (index: number) => {
 .arriving-card--physical {
   opacity: 0;
   transform-style: preserve-3d;
+}
+
+.arriving-card--paper :deep(.flip-card__face) {
+  box-shadow: none;
+}
+
+.arriving-card--paper :deep(.flip-card__edge) {
+  inset: 0.5px;
+  background: #51473e;
+  box-shadow: none;
 }
 </style>
