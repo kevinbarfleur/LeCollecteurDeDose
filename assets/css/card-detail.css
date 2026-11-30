@@ -26,9 +26,7 @@
   perspective: 1400px;
 }
 
-/* la fiche d'origine et sa croix laissent place à la carte détaillée
-   (sélecteurs renforcés face aux styles du composant) */
-.floating-stage.floating-stage--detail .game-card .game-card__close,
+/* la fiche d'origine laisse place à la carte détaillée */
 .floating-stage.floating-stage--detail .game-card .card-view.card-view--detail {
   display: none;
 }
@@ -53,6 +51,13 @@
   cursor: pointer;
   pointer-events: auto;
   transition: color 0.2s ease, border-color 0.2s ease;
+}
+
+/* La fiche d'origine occupe une scène plein écran. */
+.detail-close--original {
+  top: max(16px, env(safe-area-inset-top));
+  right: max(16px, env(safe-area-inset-right));
+  z-index: 1002;
 }
 
 .detail-close:hover {

@@ -147,13 +147,33 @@
   "altar": {
     "title": "L'Autel",
     "subtitle": "Approche, exile… et laisse la corruption juger ta dignité.",
+    "practice": {
+      "subtitle": "Choisis une relique, applique une Vaal Orb et découvre son destin.",
+      "mode": "Mode d’essai",
+      "notice": "Chaque essai préserve ta collection et ta réserve d’orbes.",
+      "normal": "Standard ×{count}",
+      "foil": "Foil ×{count}",
+      "demo": "Cartes de démonstration",
+      "owned": "{count} reliques distinctes dans ton Coffre",
+      "card": "Carte",
+      "signIn": "Utiliser mon Coffre",
+      "stage": "Cercle de corruption",
+      "empty": "Choisis une offrande",
+      "inspect": "Sélectionne la carte pour ouvrir sa fiche.",
+      "rite": "Appliquer une Vaal Orb",
+      "outcome": "Issue à tester",
+      "random": "Aléatoire",
+      "apply": "Corrompre la carte",
+      "charging": "Corruption en cours…",
+      "guide": "Utilise le bouton ou glisse l’orbe sur la carte.",
+      "history": "Essais de cette visite",
+      "noHistory": "Tes résultats apparaîtront ici après le premier essai."
+    },
     "closed": {
       "title": "L'Autel est Scellé",
       "description": "Les forces obscures sommeillent… Patiente, exile. L'Autel rouvrira lors de la prochaine session rituelle.",
       "hint": "Rejoins le stream pour participer aux prochaines corruptions.",
-      "seasonDescription": "Les corruptions à la Vaal Orb sont en préparation pour la saison Path of Exile 2.",
-      "seasonOffering": "Tu pourras déposer une carte de ton Coffre lorsque l’Autel ouvrira.",
-      "seasonOrbs": "La réserve d’orbes sera disponible à l’ouverture de l’Autel."
+      "seasonDescription": "L’Autel est ouvert en mode d’essai pour la saison Path of Exile 2."
     },
     "auth": {
       "title": "Prouve ton existence",

@@ -1048,26 +1048,6 @@ defineExpose({
           <div v-if="isSynthesised" class="game-card__synthesised-overlay"></div>
 
           <div class="game-card__tilt-wrapper">
-            <button
-              v-if="animationState === 'expanded'"
-              class="game-card__close"
-              @click.stop="handleClose"
-            >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-              >
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  d="M6 18L18 6M6 6l12 12"
-                />
-              </svg>
-            </button>
-
             <!-- Preview view for owned cards -->
             <div v-if="isOwned" ref="previewViewRef" class="card-view card-view--preview">
               <div class="game-card__frame">
@@ -1324,10 +1304,11 @@ defineExpose({
           </div>
         </article>
         <button
-          v-if="detailLayout !== 'actuel' && animationState === 'expanded'"
+          v-if="animationState === 'expanded'"
           type="button"
           class="detail-close"
-          aria-label="Fermer"
+          :class="{ 'detail-close--original': detailLayout === 'actuel' }"
+          :aria-label="t('common.close')"
           @click.stop="handleClose"
         >✕</button>
         <span
@@ -1587,34 +1568,6 @@ defineExpose({
 
 .detail__stagger {
   will-change: opacity, transform;
-}
-
-.game-card__close {
-  position: absolute;
-  top: -45px;
-  right: 0;
-  width: 36px;
-  height: 36px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(30, 30, 35, 0.9);
-  border: 1px solid rgba(60, 60, 65, 0.5);
-  border-radius: 50%;
-  color: #7f7f7f;
-  cursor: pointer;
-  z-index: 10;
-  transition: all 0.2s ease;
-}
-
-.game-card__close:hover {
-  background: rgba(50, 50, 55, 0.95);
-  color: #fff;
-}
-
-.game-card__close svg {
-  width: 16px;
-  height: 16px;
 }
 
 .game-card__frame {
