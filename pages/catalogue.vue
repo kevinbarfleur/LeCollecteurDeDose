@@ -476,8 +476,8 @@ const vaultHeadStuck = useStuck(vaultHead);
               <section v-if="!loggedIn && !previewArtwork" class="vault-sheet__section vault-sheet__guest">
                 <p>{{ t("catalogue.vault.guest") }}</p>
                 <RunicButton
-                  href="/auth/twitch"
-                  :external="false"
+                  :href="cardSets ? '/auth/twitch/start' : '/auth/twitch'"
+                  :external="cardSets"
                   variant="twitch"
                   icon="twitch"
                   size="sm"

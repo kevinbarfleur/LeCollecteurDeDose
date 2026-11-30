@@ -1,6 +1,7 @@
 <script setup lang="ts">
 const { t } = useI18n();
 const { loggedIn, user, clear } = useUserSession();
+const season = useRuntimeConfig().public.cardSets;
 
 // Repli sur l'initiale quand l'avatar Twitch est absent ou ne charge pas
 const avatarFailed = ref(false);
@@ -11,7 +12,7 @@ const avatarInitial = computed(() =>
 watch(() => user.value?.avatar, () => { avatarFailed.value = false; });
 
 const handleLogout = async () => {
-  await $fetch("/api/auth/logout", { method: "POST" });
+  if (!season) await $fetch("/api/auth/logout", { method: "POST" });
   await clear();
   navigateTo("/");
 };
@@ -45,8 +46,8 @@ const handleLogout = async () => {
 
     <RunicButton
       v-else
-      href="/auth/twitch"
-      :external="false"
+      :href="season ? '/auth/twitch/start' : '/auth/twitch'"
+      :external="season"
       variant="twitch"
       size="sm"
       icon="twitch"

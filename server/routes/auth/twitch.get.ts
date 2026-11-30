@@ -1,4 +1,6 @@
+import { randomBytes } from 'node:crypto'
 import { createClient } from '@supabase/supabase-js'
+import { seasonTwitch } from '~/server/utils/seasonTwitch'
 
 const twitchLogin = defineOAuthTwitchEventHandler({
   config: {
@@ -46,11 +48,37 @@ const twitchLogin = defineOAuthTwitchEventHandler({
 })
 
 export default defineEventHandler((event) => {
-  const { public: config, oauth } = useRuntimeConfig(event)
-  if (config.cardSets && (!config.setsTwitchLogin || !process.env.DATABASE_URL ||
-    !oauth.twitch.clientId || !oauth.twitch.clientSecret)) {
-    throw createError({ statusCode: 503, statusMessage: 'Twitch login is not configured' })
+  if (!useRuntimeConfig(event).public.cardSets) return twitchLogin(event)
+  seasonTwitch(event)
+
+  const nonce = randomBytes(18).toString('base64')
+  setResponseHeader(event, 'Content-Type', 'text/html; charset=utf-8')
+  setResponseHeader(event, 'Cache-Control', 'no-store')
+  setResponseHeader(event, 'Referrer-Policy', 'no-referrer')
+  setResponseHeader(event, 'Content-Security-Policy',
+    `default-src 'none'; script-src 'nonce-${nonce}'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'`)
+  return `<!doctype html><html lang="fr"><meta charset="utf-8"><title>Connexion Twitch</title>
+<p>Connexion au Registre…</p>
+<noscript>Active JavaScript pour terminer la connexion. <a href="/catalogue">Retour au Registre</a></noscript>
+<script nonce="${nonce}">
+  const result = new URLSearchParams(location.hash.slice(1));
+  const cancelled = result.has('error') || new URLSearchParams(location.search).has('error');
+  const token = result.get('id_token');
+  const state = result.get('state');
+  history.replaceState(null, '', location.pathname);
+  if (cancelled) {
+    location.replace('/catalogue?error=auth_failed');
+  } else if (!token || !state) {
+    location.replace('/auth/twitch/start');
+  } else {
+    fetch('/auth/twitch', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token, state })
+    }).then(response => {
+      location.replace(response.ok ? '/catalogue' : '/catalogue?error=auth_failed');
+    }).catch(() => location.replace('/catalogue?error=auth_failed'));
   }
-  return twitchLogin(event)
+</script></html>`
 })
 

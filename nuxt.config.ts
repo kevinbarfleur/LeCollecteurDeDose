@@ -1,6 +1,13 @@
 const refontePreview = process.env.VERCEL_ENV === 'preview' &&
   process.env.VERCEL_GIT_COMMIT_REF === 'codex/reprise-refonte'
 const cardSets = refontePreview || process.env.NUXT_PUBLIC_CARD_SETS === 'true'
+const seasonLogin = Boolean(
+  (!refontePreview || process.env.NUXT_PUBLIC_SETS_TWITCH_LOGIN === 'true') &&
+  process.env.NUXT_OAUTH_TWITCH_CLIENT_ID &&
+  process.env.NUXT_OAUTH_TWITCH_REDIRECT_URL &&
+  process.env.DATABASE_URL &&
+  (process.env.NUXT_SESSION_PASSWORD?.length ?? 0) >= 32,
+)
 
 export default defineNuxtConfig({
   routeRules: {
@@ -49,9 +56,9 @@ export default defineNuxtConfig({
     refontePreview,
     oauth: {
       twitch: {
-        clientId: process.env.NUXT_OAUTH_TWITCH_CLIENT_ID,
-        clientSecret: process.env.NUXT_OAUTH_TWITCH_CLIENT_SECRET,
-        redirectURL: process.env.NUXT_OAUTH_TWITCH_REDIRECT_URL,
+        clientId: process.env.NUXT_OAUTH_TWITCH_CLIENT_ID || '',
+        clientSecret: process.env.NUXT_OAUTH_TWITCH_CLIENT_SECRET || '',
+        redirectURL: process.env.NUXT_OAUTH_TWITCH_REDIRECT_URL || '',
       }
     },
     session: {
@@ -64,11 +71,7 @@ export default defineNuxtConfig({
     // Public runtime config (accessible client-side)
     public: {
       cardSets,
-      setsTwitchLogin: Boolean(
-        (!refontePreview || process.env.NUXT_PUBLIC_SETS_TWITCH_LOGIN === 'true') &&
-        process.env.NUXT_OAUTH_TWITCH_CLIENT_ID && process.env.NUXT_OAUTH_TWITCH_CLIENT_SECRET &&
-        (!cardSets || process.env.DATABASE_URL),
-      ),
+      setsTwitchLogin: cardSets && seasonLogin,
       supabase: {
         url: process.env.SUPABASE_URL || '',
         key: process.env.SUPABASE_KEY || '',
