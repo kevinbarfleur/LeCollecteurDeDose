@@ -6,7 +6,8 @@ import type { Database } from "~/types/database";
 
 const { t } = useI18n();
 const { loggedIn, user } = useUserSession();
-const supabase = useSupabaseClient<Database>();
+const { cardSets } = useRuntimeConfig().public;
+const supabase = cardSets ? null : useSupabaseClient<Database>();
 
 // Tab state (only shown if logged in)
 const activeTab = ref<'activity' | 'history'>('activity');
@@ -44,7 +45,7 @@ const triggerIcons: Record<string, string> = {
 
 // Fetch trigger history for current user
 async function fetchTriggerHistory() {
-  if (!user.value?.displayName) return;
+  if (!supabase || !user.value?.displayName) return;
 
   isLoadingHistory.value = true;
   try {
@@ -104,6 +105,19 @@ const {
   togglePanel,
   closePanel,
 } = useActivityLogs();
+
+const panelId = useId();
+const toggleButton = ref<HTMLButtonElement | null>(null);
+const closeButton = ref<HTMLButtonElement | null>(null);
+
+function dismissPanel() {
+  closePanel();
+  toggleButton.value?.focus();
+}
+
+watch(isOpen, (open) => {
+  if (open) closeButton.value?.focus();
+}, { flush: 'post' });
 
 // Search and filter state
 const searchQuery = ref("");
@@ -259,13 +273,17 @@ const getOutcomeClass = (outcome: string): string => {
   <div class="activity-logs-wrapper">
     <!-- Toggle Tab (attached to edge) -->
     <button
+      ref="toggleButton"
       class="activity-tab"
       :class="{
         'activity-tab--open': isOpen,
         'activity-tab--has-unread': hasUnread && !isOpen,
       }"
-      @click="togglePanel"
+      @click="isOpen ? dismissPanel() : togglePanel()"
+      :title="t('activityLogs.toggleLabel')"
+      :aria-controls="isOpen ? panelId : undefined"
       :aria-label="t('activityLogs.toggleLabel')"
+      :aria-expanded="isOpen"
     >
       <div class="activity-tab__inner">
         <!-- Connection indicator -->
@@ -303,7 +321,9 @@ const getOutcomeClass = (outcome: string): string => {
 
     <!-- Panneau : la chronique complète, dans la matière du site -->
     <Transition name="slide-panel">
-      <aside v-if="isOpen" class="activity-panel" :aria-label="t('activityLogs.title')">
+      <aside v-if="isOpen" :id="panelId" class="activity-panel" :aria-label="t('activityLogs.title')"
+        @keydown.esc="dismissPanel">
+
         <RunicWear seed="activity-panel" :frame="false" :intensity="0.5" class="activity-panel__wear" />
         <RunicOrnament position="tl" seed="activity-panel-tl" class="activity-panel__corner activity-panel__corner--tl" />
         <RunicOrnament position="bl" seed="activity-panel-bl" class="activity-panel__corner activity-panel__corner--bl" />
@@ -312,11 +332,11 @@ const getOutcomeClass = (outcome: string): string => {
           <div class="activity-panel__heading">
             <p class="activity-panel__kicker">
               <span class="activity-panel__live" :class="{ 'activity-panel__live--on': isConnected }"></span>
-              {{ isConnected ? t("home.chronicle.live") : t("activityLogs.offline") }}
+              {{ t(cardSets ? 'activityLogs.season' : isConnected ? 'home.chronicle.live' : 'activityLogs.offline') }}
             </p>
             <h3 class="activity-panel__title">{{ t("activityLogs.title") }}</h3>
           </div>
-          <button class="activity-panel__close" :aria-label="t('common.close')" @click="closePanel">
+          <button ref="closeButton" class="activity-panel__close" :aria-label="t('common.close')" @click="dismissPanel">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
               <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
             </svg>
@@ -360,7 +380,7 @@ const getOutcomeClass = (outcome: string): string => {
             :limit="200"
             compact
             external
-            :empty-text="searchQuery || selectedOutcome ? t('activityLogs.noResults') : t('activityLogs.empty')"
+            :empty-text="searchQuery || selectedOutcome ? t('activityLogs.noResults') : t(cardSets ? 'home.chronicle.seasonEmpty' : 'activityLogs.empty')"
           />
 
           <!-- Historique des événements du stream -->
@@ -371,7 +391,7 @@ const getOutcomeClass = (outcome: string): string => {
             </div>
             <div v-else-if="triggerHistory.length === 0" class="activity-empty">
               <OutcomeSigil outcome="nothing" :size="40" />
-              <p>{{ t("activityLogs.noTriggerHistory") }}</p>
+              <p>{{ t(cardSets ? "activityLogs.seasonTriggerEmpty" : "activityLogs.noTriggerHistory") }}</p>
             </div>
             <ol v-else class="history-list">
               <li v-for="log in triggerHistory" :key="log.id" class="history-entry">
@@ -399,7 +419,7 @@ const getOutcomeClass = (outcome: string): string => {
 
     <!-- Backdrop for mobile -->
     <Transition name="fade">
-      <div v-if="isOpen" class="activity-backdrop" @click="closePanel" />
+      <div v-if="isOpen" class="activity-backdrop" @click="dismissPanel" />
     </Transition>
   </div>
 </template>

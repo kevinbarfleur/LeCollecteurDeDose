@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AltarRunes from "~/components/altar/AltarRunes.vue";
 import AltarClosed from "~/components/altar/AltarClosed.vue";
 import type { Card, CardTier, CardVariation } from "~/types/card";
 import { TIER_CONFIG, isCardFoil, isCardSynthesised } from "~/types/card";
@@ -2411,16 +2412,7 @@ const endDragOrb = async () => {
             class="altar-platform"
             :class="altarClasses"
           >
-            <!-- Runic circles decoration -->
-            <div class="altar-circle altar-circle--outer"></div>
-            <div class="altar-circle altar-circle--middle"></div>
-            <div class="altar-circle altar-circle--inner"></div>
-
-            <!-- Corner runes -->
-            <span class="altar-rune altar-rune--n">✧</span>
-            <span class="altar-rune altar-rune--e">✧</span>
-            <span class="altar-rune altar-rune--s">✧</span>
-            <span class="altar-rune altar-rune--w">✧</span>
+            <AltarRunes />
 
             <!-- Card slot -->
             <div
@@ -3117,18 +3109,6 @@ const endDragOrb = async () => {
 /* ==========================================
    ALTAR AREA
    ========================================== */
-.altar-area {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  min-height: 450px;
-  padding: 2rem;
-  overflow: visible;
-  /* Higher z-index so animated cards appear above other page elements */
-  position: relative;
-  z-index: 10;
-}
-
 /* ==========================================
    ALTAR STYLES
    Most altar styling is in assets/css/altar.css (globally loaded)
@@ -3534,60 +3514,7 @@ const endDragOrb = async () => {
   width: 100%;
 }
 
-/* Autel + bassin : empilés sur mobile, côte à côte sur grand écran,
-   pour glisser une orbe vers la carte sans faire défiler la page */
-.altar-workbench {
-  display: flex;
-  flex-direction: column;
-  gap: 2rem;
-}
-
-@media (min-width: 1024px) {
-  .altar-workbench {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 360px;
-    grid-template-areas:
-      "offering offering"
-      "altar orbs";
-    align-items: start;
-    gap: 2rem;
-  }
-
-  .altar-offering {
-    grid-area: offering;
-  }
-
-  .altar-workbench > .altar-area {
-    grid-area: altar;
-    align-self: center;
-  }
-
-  .altar-workbench .vaal-orbs-section {
-    grid-area: orbs;
-    max-width: none;
-    margin: 0;
-  }
-
-  .altar-workbench .vaal-orbs-physics-container {
-    height: 300px;
-    min-height: 300px;
-  }
-}
-
-/* Grand écran : trois colonnes. L'offrande à gauche, l'autel au centre,
-   les orbes et la chronique à droite */
 @media (min-width: 1280px) {
-  .altar-workbench {
-    grid-template-columns: 300px minmax(0, 1fr) 360px;
-    grid-template-areas: "offering altar orbs";
-    gap: 2rem;
-  }
-
-  .altar-offering {
-    position: sticky;
-    top: 114px;
-  }
-
   .altar-offering .selector-controls {
     flex-direction: column;
     align-items: stretch;
@@ -3611,13 +3538,6 @@ const endDragOrb = async () => {
 
   .altar-offering .tier-selector :deep(.runic-radio__gem) {
     display: none;
-  }
-
-  /* l'autel reste en vue pendant qu'on parcourt la chronique */
-  .altar-workbench > .altar-area {
-    position: sticky;
-    top: 122px;
-    align-self: start;
   }
 }
 

@@ -1,5 +1,4 @@
 <script setup lang="ts">
-defineProps<{ season?: boolean }>();
 const { t } = useI18n();
 </script>
 
@@ -17,9 +16,9 @@ const { t } = useI18n();
         {{ t("altar.closed.title") }}
       </h1>
       <p class="altar-closed__description">
-        {{ t(season ? 'altar.closed.seasonDescription' : 'altar.closed.description') }}
+        {{ t('altar.closed.description') }}
       </p>
-      <div v-if="!season" class="altar-closed__hint">
+      <div class="altar-closed__hint">
         <span class="altar-closed__rune">◆</span>
         <span>{{ t("altar.closed.hint") }}</span>
         <span class="altar-closed__rune">◆</span>

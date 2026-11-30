@@ -34,9 +34,11 @@ export function useActivityLogs() {
   // Get current user session to filter own notifications
   const { user } = useUserSession();
   
-  try {
-    supabase = useSupabaseClient<Database>();
-  } catch (e) {
+  if (!useRuntimeConfig().public.cardSets) {
+    try {
+      supabase = useSupabaseClient<Database>();
+    } catch (e) {
+    }
   }
 
   // Subscribe to realtime changes

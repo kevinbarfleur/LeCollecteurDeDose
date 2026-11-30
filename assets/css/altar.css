@@ -2302,3 +2302,78 @@ body.no-scroll-during-drag {
     transform: rotate(var(--ray-angle, 0deg)) translateY(-130px) scaleY(1.5);
   }
 }
+
+/* Disposition commune de l’Autel */
+.altar-area {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 450px;
+  padding: 2rem;
+  overflow: visible;
+  /* Higher z-index so animated cards appear above other page elements */
+  position: relative;
+  z-index: 10;
+}
+
+/* Autel + bassin : empilés sur mobile, côte à côte sur grand écran,
+   pour glisser une orbe vers la carte sans faire défiler la page */
+.altar-workbench {
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+}
+
+@media (min-width: 1024px) {
+  .altar-workbench {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 360px;
+    grid-template-areas:
+      "offering offering"
+      "altar orbs";
+    align-items: start;
+    gap: 2rem;
+  }
+
+  .altar-offering {
+    grid-area: offering;
+  }
+
+  .altar-workbench > .altar-area {
+    grid-area: altar;
+    align-self: center;
+  }
+
+  .altar-workbench .vaal-orbs-section {
+    grid-area: orbs;
+    max-width: none;
+    margin: 0;
+  }
+
+  .altar-workbench .vaal-orbs-physics-container {
+    height: 300px;
+    min-height: 300px;
+  }
+}
+
+/* Grand écran : trois colonnes. L'offrande à gauche, l'autel au centre,
+   les orbes et la chronique à droite */
+@media (min-width: 1280px) {
+  .altar-workbench {
+    grid-template-columns: 300px minmax(0, 1fr) 360px;
+    grid-template-areas: "offering altar orbs";
+    gap: 2rem;
+  }
+
+  .altar-offering {
+    position: sticky;
+    top: 114px;
+  }
+
+  /* l'autel reste en vue pendant qu'on parcourt la chronique */
+  .altar-workbench > .altar-area {
+    position: sticky;
+    top: 122px;
+    align-self: start;
+  }
+}

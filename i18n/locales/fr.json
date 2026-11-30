@@ -76,6 +76,7 @@
     },
     "chronicle": {
       "title": "Chronique de l'Autel",
+      "seasonEmpty": "Aucun sacrifice enregistré pour la saison Path of Exile 2.",
       "live": "En direct",
       "replay": "Revoir le sacrifice",
       "empty": "L'Autel est silencieux… pour l'instant.",
@@ -150,7 +151,9 @@
       "title": "L'Autel est Scellé",
       "description": "Les forces obscures sommeillent… Patiente, exile. L'Autel rouvrira lors de la prochaine session rituelle.",
       "hint": "Rejoins le stream pour participer aux prochaines corruptions.",
-      "seasonDescription": "Les corruptions à la Vaal Orb sont en préparation pour la saison Path of Exile 2."
+      "seasonDescription": "Les corruptions à la Vaal Orb sont en préparation pour la saison Path of Exile 2.",
+      "seasonOffering": "Tu pourras déposer une carte de ton Coffre lorsque l’Autel ouvrira.",
+      "seasonOrbs": "La réserve d’orbes sera disponible à l’ouverture de l’Autel."
     },
     "auth": {
       "title": "Prouve ton existence",
@@ -345,7 +348,8 @@
     "rules": {
       "title": "Les Règles Sacrées",
       "subtitle": "Les lois qui régissent la traque aux reliques",
-      "button": "Consulter les Règles"
+      "button": "Consulter les Règles",
+      "originalBooklet": "Livret d’origine (PDF)"
     },
     "socials": {
       "title": "Rejoins la Cave",
@@ -370,6 +374,7 @@
       "articles": {
         "boosters": {
           "title": "Les boosters de reliques",
+          "seasonText": "Tape !booster dans le chat des Doseurs pour ouvrir tes boosters du jour. Chaque booster contient cinq reliques, dont au moins une de rang T2, T1 ou T0.",
           "text": "Offre tes Vaal Orbs au temple de la Dose pour obtenir un booster. Chacun contient cinq reliques : une issue des rangs supérieurs (T2, T1 ou T0), garantie, et quatre autres tirées parmi tous les rangs. Laisse la chance te guider… ou te trahir."
         },
         "duplicates": {
@@ -378,14 +383,17 @@
         },
         "completion": {
           "title": "L'ascension du collectionneur",
+          "seasonText": "Retrouve ta progression dans le Coffre. Chaque relique distincte compte une seule fois, quel que soit le nombre d’exemplaires.",
           "text": "La complétion s'atteint en trouvant au moins une fois chaque relique unique. Les doublons n'y comptent pas. Les trois premiers exilés à compléter la collection recevront une récompense à la hauteur de leur effort."
         },
         "foils": {
           "title": "Les échos scintillants",
+          "seasonText": "Certaines reliques apparaissent en version foil. Si tu possèdes les deux versions, elles restent regroupées sous la même relique dans ton Coffre.",
           "text": "Certaines reliques apparaissent en version foil, éclatante et extrêmement rare. Elles ne comptent pas pour la complétion, mais tout exilé le sait : la brillance attire le regard… et l'envie."
         },
         "march": {
           "title": "La marche vers la complétion",
+          "seasonText": "Tu peux ouvrir jusqu’à dix boosters par jour. Le quota se renouvelle à minuit, heure de Paris.",
           "text": "Tu progresses au rythme de tes boosters, et tu peux utiliser tes Vaal Orbs toutes les 30 minutes sur le stream. Nul ne peut deviner quand une relique mythique se révélera à toi."
         }
       },
@@ -681,7 +689,9 @@
     "noTriggerHistory": "Tu n'as pas encore été touché par le destin des Vaal.",
     "cardsChange": "Cartes : {before} → {after}",
     "vaalsChange": "Vaal Orbs : {before} → {after}",
-    "offline": "Hors ligne"
+    "offline": "Hors ligne",
+    "season": "Saison Path of Exile 2",
+    "seasonTriggerEmpty": "Aucun événement Twitch enregistré pour cette saison."
   },
   "legal": {
     "title": "Mentions Légales",

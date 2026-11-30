@@ -31,7 +31,7 @@ const RULES_PDF = "/documents/TCG Collector Rules.pdf";
 
 <template>
   <NuxtLayout>
-    <div class="page-container page-container--wide codex">
+    <div class="page-container page-container--wide about-codex">
       <!-- Le Codex s'ouvre : le Collecteur dans sa niche -->
       <section class="codex-hero">
         <div class="codex-hero__niche" aria-hidden="true">
@@ -51,7 +51,7 @@ const RULES_PDF = "/documents/TCG Collector Rules.pdf";
           <p class="codex-hero__glory">{{ t("about.codex.glory") }}</p>
           <div class="codex-hero__cta">
             <RunicButton :href="RULES_PDF" variant="primary" icon="document">
-              {{ t("about.rules.button") }}
+              {{ t(cardSets ? "about.rules.originalBooklet" : "about.rules.button") }}
             </RunicButton>
             <RunicButton href="https://www.twitch.tv/les_doseurs" variant="twitch" icon="twitch">
               {{ t("about.socials.twitch") }}
@@ -86,7 +86,7 @@ const RULES_PDF = "/documents/TCG Collector Rules.pdf";
           >
             <span class="codex-article__numeral" aria-hidden="true">{{ article.numeral }}</span>
             <h3 class="codex-article__title">{{ t(`about.codex.articles.${article.key}.title`) }}</h3>
-            <p class="codex-article__text">{{ t(`about.codex.articles.${article.key}.text`) }}</p>
+            <p class="codex-article__text">{{ t(`about.codex.articles.${article.key}.${cardSets && article.key !== 'duplicates' ? 'seasonText' : 'text'}`) }}</p>
 
             <!-- un booster : cinq reliques, dont une des rangs supérieurs garantie -->
             <div v-if="article.key === 'boosters'" class="codex-booster" aria-hidden="true">
@@ -148,7 +148,7 @@ const RULES_PDF = "/documents/TCG Collector Rules.pdf";
 </template>
 
 <style scoped>
-.codex {
+.about-codex {
   display: grid;
   gap: 3.5rem;
   max-width: 1240px;
@@ -177,7 +177,7 @@ const RULES_PDF = "/documents/TCG Collector Rules.pdf";
   isolation: isolate;
   display: grid;
   place-items: center;
-  width: 260px;
+  width: min(260px, 100%);
   height: 330px;
   overflow: hidden;
   border-radius: 130px 130px 6px 6px / 110px 110px 6px 6px;
@@ -341,7 +341,7 @@ const RULES_PDF = "/documents/TCG Collector Rules.pdf";
 /* ---------- Rangs ---------- */
 .codex-tiers {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
   gap: 1rem;
   margin: 0;
   padding: 0;
@@ -409,6 +409,7 @@ const RULES_PDF = "/documents/TCG Collector Rules.pdf";
 /* ---------- Articles ---------- */
 .codex-articles {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.25rem;
 }
 
@@ -480,8 +481,8 @@ const RULES_PDF = "/documents/TCG Collector Rules.pdf";
 .codex-booster__card {
   display: grid;
   place-items: center;
-  width: 54px;
-  height: 76px;
+  width: min(54px, 16%);
+  aspect-ratio: 54 / 76;
   border-radius: 4px;
   background:
     radial-gradient(circle at 50% 40%, rgba(175, 96, 37, 0.15), transparent 70%),
@@ -563,7 +564,7 @@ const RULES_PDF = "/documents/TCG Collector Rules.pdf";
 /* ---------- La cave ---------- */
 .codex-cave {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
   gap: 1rem;
 }
 

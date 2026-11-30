@@ -7,7 +7,7 @@ const { t } = useI18n();
 useHead({ title: t("meta.home.title") });
 
 const { cardSets } = useRuntimeConfig().public;
-const activityLogsEnabled = cardSets ? ref(false) : useAppSettings().activityLogsEnabled;
+const showChronicle = cardSets ? true : useAppSettings().activityLogsEnabled;
 
 const isVisible = ref(false);
 onMounted(() => {
@@ -93,7 +93,7 @@ const steps = computed(() => [
         </div>
       </section>
 
-      <div class="threshold-band" :class="{ 'threshold-band--solo': !activityLogsEnabled }">
+      <div class="threshold-band" :class="{ 'threshold-band--solo': !showChronicle }">
         <!-- Le chemin de l'exilé -->
         <RunicBox padding="lg" class="threshold-path">
           <p class="vault-kicker threshold-path__kicker">{{ t("home.path.title") }}</p>
@@ -119,12 +119,13 @@ const steps = computed(() => [
         </RunicBox>
 
         <!-- Chronique de l'Autel, en direct -->
-        <RunicBox v-if="activityLogsEnabled" padding="lg" class="threshold-chronicle">
+        <RunicBox v-if="showChronicle" padding="lg" class="threshold-chronicle">
           <div class="threshold-chronicle__head">
             <p class="vault-kicker">{{ t("home.chronicle.title") }}</p>
-            <span class="threshold-live">{{ t("home.chronicle.live") }}</span>
+            <span v-if="!cardSets" class="threshold-live">{{ t("home.chronicle.live") }}</span>
           </div>
-          <ClientOnly>
+          <HomeSacrificeChronicle v-if="cardSets" :empty-text="t('home.chronicle.seasonEmpty')" />
+          <ClientOnly v-else>
             <HomeSacrificeChronicle :limit="6" />
           </ClientOnly>
         </RunicBox>

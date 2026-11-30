@@ -402,7 +402,7 @@ const showGameOfflineMessage = computed(() => {
 
     <!-- Activity Logs Panel -->
     <ClientOnly>
-      <ActivityLogsPanel v-if="!cardSets && activityLogsEnabled" />
+      <ActivityLogsPanel v-if="cardSets || activityLogsEnabled" />
       <template #fallback>
         <div v-if="!cardSets && activityLogsEnabled" style="display: none;"></div>
       </template>
