@@ -1,6 +1,8 @@
 const refontePreview = process.env.VERCEL_ENV === 'preview' &&
   process.env.VERCEL_GIT_COMMIT_REF === 'codex/reprise-refonte'
 const cardSets = refontePreview || process.env.NUXT_PUBLIC_CARD_SETS === 'true'
+const prelaunch = process.env.NUXT_PUBLIC_PRELAUNCH === 'true' ||
+  (process.env.NUXT_PUBLIC_PRELAUNCH !== 'false' && process.env.NODE_ENV === 'production')
 const seasonLogin = Boolean(
   (!refontePreview || process.env.NUXT_PUBLIC_SETS_TWITCH_LOGIN === 'true') &&
   process.env.NUXT_OAUTH_TWITCH_CLIENT_ID &&
@@ -71,6 +73,7 @@ export default defineNuxtConfig({
     // Public runtime config (accessible client-side)
     public: {
       cardSets,
+      prelaunch: cardSets && prelaunch,
       setsTwitchLogin: cardSets && seasonLogin,
       supabase: {
         url: process.env.SUPABASE_URL || '',
