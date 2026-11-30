@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import type { Card, CardTier } from '~/types/card'
+import type { SeasonEventDefinition } from '~/types/seasonEvents'
+import SeasonEvents from '~/components/admin/SeasonEvents.vue'
 import type { SeasonSettings } from '~/server/utils/seasonSettings'
 
 type CardRow = Card & { setId: string; enabled: boolean; weight: number }
@@ -13,7 +15,7 @@ type State = {
   audit: { request_id: string; action: string; created_at: string }[]
   backups: { id: string; created_at: string }[]
 }
-type Dashboard = { state: State; cards: CardRow[]; scenarios: { id: string; title: string }[] }
+type Dashboard = { state: State; cards: CardRow[]; scenarios: SeasonEventDefinition[] }
 
 const navigation = [
   { label: '', views: [
@@ -71,7 +73,7 @@ const retry = shallowRef<{ id: string; fingerprint: string }>()
 const actionLabels: Record<string, string> = {
   card: 'Carte enregistrée', settings: 'Réglages mis à jour', give_boosters: 'Boosters ouverts',
   give_vaals: 'Vaal Orbs créditées', reset_limits: 'Quota du joueur renouvelé', backup: 'Sauvegarde créée',
-  restore_inventory: 'Collection restaurée', event: 'Scénario mis en file',
+  restore_inventory: 'Collection restaurée', event: 'Scénario mis en file', event_messages: 'Annonce Twitch modifiée',
 }
 const statusLabels: Record<string, string> = {
   queued: 'En attente', applied: 'Appliqué', skipped: 'Aucune cible éligible', failed: 'Échec', expired: 'Expiré',
@@ -269,15 +271,12 @@ async function playerAction(action: string) {
   }
 }
 
-const scenario = ref('')
-const target = ref('')
-async function queueEvent() {
-  if (!eventsReady.value || !scenario.value || !await confirm({
-    title: 'Déclencher un événement Twitch',
-    message: 'Le bot vérifiera la présence et les protections avant d’appliquer cet événement à la collection des joueurs.',
-    confirmText: 'Mettre en file', cancelText: 'Annuler',
-  })) return
-  await submit('event', { scenario: scenario.value, target: target.value })
+async function queueEvent(scenario: string, target: string) {
+  return eventsReady.value && Boolean(await submit('event', { scenario, target }))
+}
+
+async function saveEventMessages(scenario: string, slot: string, variants: string[]) {
+  return Boolean(await submit('event_messages', { scenario, slot, variants }))
 }
 
 async function updateSetting(event: Event, key: typeof botSettingKeys[number] | typeof gameSettingKeys[number]) {
@@ -487,37 +486,31 @@ async function toggleMaintenance() {
             </template>
           </template>
 
-          <template v-else-if="tab === 'events'">
-            <div v-if="!eventsReady" class="admin-notice"><strong>{{ botTitle }}</strong><p>{{ eventAvailability }}</p><NuxtLink :to="adminLink('bot')">Voir l’état du bot →</NuxtLink></div>
-            <section class="admin-panel admin-event-form">
-              <h3>Lancer un scénario</h3>
-              <form class="admin-inline" @submit.prevent="queueEvent">
-                <label class="admin-grow">Scénario <select v-model="scenario" required><option value="">Choisir un scénario</option><option v-for="entry in data?.scenarios" :key="entry.id" :value="entry.id">{{ entry.title }}</option></select></label>
-                <label>Cible facultative <input v-model="target" placeholder="@pseudo" maxlength="26"></label>
-                <button class="admin-submit" type="submit" :disabled="saving || !scenario || !eventsReady">Mettre en file</button>
-              </form>
-              <p class="admin-muted">Sans pseudo, le bot choisit une personne présente et éligible.</p>
-            </section>
-            <div class="admin-panels">
-              <section class="admin-panel">
-                <h3>Suivi des demandes</h3>
-                <ul v-if="state.requests.length" class="admin-log">
-                  <li v-for="entry in state.requests" :key="entry.id">
-                    <div><strong>{{ scenarioNames.get(entry.scenario) ?? entry.scenario }}</strong><small>{{ entry.target_login ? '@' + entry.target_login : 'Cible automatique' }} · {{ dateLabel(entry.created_at) }}</small></div>
-                    <span class="admin-state" :class="{ 'is-positive': entry.status === 'applied', 'is-pending': entry.status === 'queued' }">{{ statusLabels[entry.status] ?? entry.status }}</span>
-                  </li>
-                </ul>
-                <p v-else class="admin-muted">Aucune demande envoyée depuis le panneau.</p>
-              </section>
-              <section class="admin-panel">
-                <h3>Événements appliqués</h3>
-                <ul v-if="state.events.length" class="admin-log">
-                  <li v-for="entry in state.events" :key="entry.id"><div><strong>{{ scenarioNames.get(entry.scenario) ?? entry.scenario }}</strong><p>{{ entry.summary }}</p><small>{{ dateLabel(entry.applied_at) }}</small></div></li>
-                </ul>
-                <p v-else class="admin-muted">Aucun événement enregistré pour l’instant.</p>
-              </section>
-            </div>
-          </template>
+          <SeasonEvents v-else-if="tab === 'events'" :scenarios="data?.scenarios ?? []"
+            :ready="eventsReady" :bot-title="botTitle" :availability="eventAvailability" :busy="saving"
+            :save="saveEventMessages" :launch="queueEvent">
+            <template #history>
+              <div class="admin-panels">
+                <section class="admin-panel">
+                  <h3>Suivi des demandes</h3>
+                  <ul v-if="state.requests.length" class="admin-log">
+                    <li v-for="entry in state.requests" :key="entry.id">
+                      <div><strong>{{ scenarioNames.get(entry.scenario) ?? entry.scenario }}</strong><small>{{ entry.target_login ? '@' + entry.target_login : 'Cible automatique' }} · {{ dateLabel(entry.created_at) }}</small></div>
+                      <span class="admin-state" :class="{ 'is-positive': entry.status === 'applied', 'is-pending': entry.status === 'queued' }">{{ statusLabels[entry.status] ?? entry.status }}</span>
+                    </li>
+                  </ul>
+                  <p v-else class="admin-muted">Aucune demande envoyée depuis le panneau.</p>
+                </section>
+                <section class="admin-panel">
+                  <h3>Événements appliqués</h3>
+                  <ul v-if="state.events.length" class="admin-log">
+                    <li v-for="entry in state.events" :key="entry.id"><div><strong>{{ scenarioNames.get(entry.scenario) ?? entry.scenario }}</strong><p>{{ entry.summary }}</p><small>{{ dateLabel(entry.applied_at) }}</small></div></li>
+                  </ul>
+                  <p v-else class="admin-muted">Aucun événement enregistré pour l’instant.</p>
+                </section>
+              </div>
+            </template>
+          </SeasonEvents>
 
           <template v-else-if="tab === 'bot'">
             <section class="admin-panel">

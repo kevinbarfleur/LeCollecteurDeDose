@@ -109,7 +109,10 @@ export async function applySeasonEvent(pool, catalog, { id, channel, scenario, s
         await applyChanges(db, plan)
       }
       await db.query('COMMIT')
-      return { title: definition.title, summary: plans.map(plan => plan.text) }
+      return {
+        title: definition.title, summary: plans.map(plan => plan.text),
+        plans: plans.map(plan => ({ players: plan.players.map(player => player.id), notices: plan.notices })),
+      }
     }
     await db.query('COMMIT')
   } catch (error) {

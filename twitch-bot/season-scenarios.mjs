@@ -15,7 +15,10 @@ function weightedCard(cards, excluded) {
   }, null)?.card
 }
 
-const playerChange = (player, values) => ({ changes: [], players: [player], ...values })
+const playerChange = (player, { slot, tokens, ...values }) => ({
+  changes: [], players: [player], ...values,
+  notices: [{ slot, text: values.text, values: { username: player.login, ...tokens } }],
+})
 const debit = (player, stack) => ({ player, stack, delta: -1 })
 const credit = (player, stack, variant = 'normal') => ({ player, stack: { ...stack, variant }, delta: 1 })
 const choose = (player, filter) => pick(player.stacks.filter(filter))
@@ -25,6 +28,7 @@ function convert(player, from, to, filter = matchAny) {
   if (!stack) return
   return playerChange(player, {
     changes: [debit(player, stack), credit(player, stack, to)],
+    slot: to === 'foil' ? 'foil' : 'dull', tokens: { card: stack.name },
     text: `@${player.login} · ${stack.name} devient ${to === 'foil' ? 'foil' : 'standard'}`,
   })
 }
@@ -34,7 +38,7 @@ function remove(player, filter = matchAny, tiers = []) {
     ? tiers.map(tier => () => choose(player, s => s.tier === tier && filter(s))).reduce((card, get) => card ?? get(), undefined)
     : choose(player, filter)
   if (!stack) return
-  return playerChange(player, { changes: [debit(player, stack)], text: `@${player.login} perd ${stack.name} (${stack.variant})` })
+  return playerChange(player, { changes: [debit(player, stack)], slot: 'remove', tokens: { card: stack.name, variant: stack.variant }, text: `@${player.login} perd ${stack.name} (${stack.variant})` })
 }
 
 function gift(player, pool, count = 1) {
@@ -42,6 +46,7 @@ function gift(player, pool, count = 1) {
   if (cards.length !== count) return
   return playerChange(player, {
     changes: cards.map(card => credit(player, card)),
+    slot: 'gift', tokens: { card: cards.map(card => card.name).join(' et '), count },
     text: `@${player.login} reçoit ${cards.map(card => card.name).join(' et ')}`,
   })
 }
@@ -49,7 +54,7 @@ function gift(player, pool, count = 1) {
 function copy(player) {
   const stack = choose(player, matchAny)
   if (!stack) return
-  return playerChange(player, { changes: [credit(player, stack)], text: `@${player.login} reçoit une copie standard de ${stack.name}` })
+  return playerChange(player, { changes: [credit(player, stack)], slot: 'copy', tokens: { card: stack.name }, text: `@${player.login} reçoit une copie standard de ${stack.name}` })
 }
 
 function transfer(player, _pool, partner) {
@@ -57,6 +62,7 @@ function transfer(player, _pool, partner) {
   if (!stack || !partner) return
   return playerChange(player, {
     players: [player, partner], changes: [debit(player, stack), credit(partner, stack, stack.variant)],
+    slot: 'transfer', tokens: { card: stack.name, variant: stack.variant, targetUsername: partner.login },
     text: `${stack.name} (${stack.variant}) passe de @${player.login} à @${partner.login}`,
   })
 }
@@ -67,6 +73,7 @@ function swap(player, pool) {
   if (!replacement) return
   return playerChange(player, {
     changes: [debit(player, stack), credit(player, replacement, stack.variant)],
+    slot: 'swap', tokens: { oldCard: stack.name, newCard: replacement.name, variant: stack.variant },
     text: `@${player.login} · ${stack.name} devient ${replacement.name} (${stack.variant})`,
   })
 }
@@ -83,7 +90,7 @@ function follow(plan, player, next) {
     else stacks.delete(key)
   }
   const second = next({ ...player, stacks: [...stacks.values()] })
-  return second ? { ...plan, changes: [...plan.changes, ...second.changes], text: `${plan.text} · ${second.text}` } : plan
+  return second ? { ...plan, changes: [...plan.changes, ...second.changes], notices: [...plan.notices, ...second.notices], text: `${plan.text} · ${second.text}` } : plan
 }
 
 const shine = (p, filter) => convert(p, 'normal', 'foil', filter)
@@ -93,12 +100,12 @@ const individual = (weight, title, apply, needsPartner = false) => ({ weight, ti
 const group = (title, apply, needsPartner = false) => ({ title, apply, needsPartner, group: true })
 
 export const scenarios = {
-  blessing_rngesus: individual(23, 'Blessing of RNGesus', p => playerChange(p, { orbs: 1, text: `@${p.login} gagne un orbe de Vaal` })),
+  blessing_rngesus: individual(23, 'Blessing of RNGesus', p => playerChange(p, { orbs: 1, slot: 'gain_orb', text: `@${p.login} gagne un orbe de Vaal` })),
   cartographer_gift: individual(22, "Cartographer’s Gift", gift),
   einhar_approved: individual(10, 'Einhar Approved', p => shine(p)),
-  heist_tax: individual(10, 'Heist Tax', p => p.orbs > 0 && playerChange(p, { orbs: -1, text: `@${p.login} perd un orbe de Vaal` })),
+  heist_tax: individual(10, 'Heist Tax', p => p.orbs > 0 && playerChange(p, { orbs: -1, slot: 'lose_orb', text: `@${p.login} perd un orbe de Vaal` })),
   alch_misclick: individual(10, 'Alch & Go Misclick', swap),
-  atlas_influence: individual(7, 'Atlas Influence', p => !p.atlas && playerChange(p, { atlas: true, text: `@${p.login} gagne un bonus foil sur sa prochaine corruption standard` })),
+  atlas_influence: individual(7, 'Atlas Influence', p => !p.atlas && playerChange(p, { atlas: true, slot: 'atlas', tokens: { boostPercent: 10 }, text: `@${p.login} gagne un bonus foil sur sa prochaine corruption standard` })),
   mirror_moment: individual(5, 'Mirror-tier Moment', copy),
   trade_scam: individual(5, 'Trade Scam', transfer, true),
   chris_wilson: individual(5, "Chris Wilson’s Vision", p => dull(p)),

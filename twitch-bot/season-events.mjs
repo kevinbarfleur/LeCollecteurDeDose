@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { applySeasonEvent } from './season-event-store.mjs'
 import { randomScenario, scenarios } from './season-scenarios.mjs'
+import { eventChatLines } from './season-event-messages.mjs'
 
 const SPEAKER_TTL = 10 * 60_000
 const CHATTERS_TTL = 2 * 60_000
@@ -96,7 +97,13 @@ export async function startSeasonEvents({ client, pool, cards, channel, botLogin
       })
       if (result) {
         event.done = true
-        for (const line of result.summary) await client.say(channel, `${result.title} · ${line}`)
+        const templates = await pool.query('SELECT slot,variants FROM collector.admin_event_messages WHERE scenario=$1', [event.scenario])
+          .catch(error => {
+            if (error.code !== '42P01') console.warn('Event templates unavailable:', error.code ?? error.name)
+            return { rows: [] }
+          })
+        const messages = Object.fromEntries(templates.rows.map(row => [row.slot, row.variants]))
+        for (const line of eventChatLines(result, messages)) await client.say(channel, line)
       }
       return result
     } finally {

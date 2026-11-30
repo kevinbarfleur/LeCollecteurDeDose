@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { scenarios } from '~/twitch-bot/season-scenarios.mjs'
+import { allowedScenarioSlot, validEventTemplate } from '~/twitch-bot/season-event-messages.mjs'
 import { cardByUid } from '~/utils/staticCardCatalog'
 
 
@@ -96,6 +97,16 @@ export default defineEventHandler(async event => {
       payload = { scenario, target: target || null }
       break
     }
+    case 'event_messages': {
+      const scenario = text(data.scenario, 80, true)
+      const slot = text(data.slot, 40, true)
+      if (!Object.hasOwn(scenarios, scenario) || !allowedScenarioSlot(scenario, slot) || !Array.isArray(data.variants)
+        || data.variants.length > 8 || data.variants.some(variant => !validEventTemplate(slot, variant))) {
+        throw invalid('Vérifie les variantes et les variables du message.')
+      }
+      payload = { scenario, slot, variants: data.variants.map((variant: string) => variant.trim()) }
+      break
+    }
     case 'give_boosters':
     case 'give_vaals':
     case 'reset_limits':
@@ -120,6 +131,11 @@ export default defineEventHandler(async event => {
   }
 
   try {
+    if (body.action === 'event_messages') {
+      const { rows } = await seasonDb().query('SELECT collector.admin_set_event_messages($1,$2,$3,$4,$5) AS result',
+        [actor, body.requestId, payload.scenario, payload.slot, payload.variants])
+      return rows[0].result
+    }
     const { rows } = await seasonDb().query('SELECT collector.admin_apply($1,$2,$3,$4,$5,$6,$7) AS result',
       [actor, body.requestId, body.action, payload, image?.digest, image?.mime, image?.bytes])
     return rows[0].result
