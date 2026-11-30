@@ -2,7 +2,7 @@
 import gsap from "gsap";
 import type { Card } from "~/types/card";
 import type { playHomeCardDrop } from "~/utils/homeCardDrop";
-import { DECK_STACK_STEP, OPENING_DRAW_ROTATION, playCardOpening } from "~/utils/homeCardOpening";
+import { DECK_STACK_STEP, OPENING_DRAW_ROTATION } from "~/utils/homeCardOpening";
 import { REGISTRY_DEFAULT_SET } from "~/utils/registryEditions";
 import { setCards } from "~/utils/staticCardCatalog";
 
@@ -190,98 +190,57 @@ const scheduleNextDraw = (delaySeconds: number = DRAW_INTERVAL / 1000) => {
   nextDrawCall = gsap.delayedCall(delaySeconds, drawCard);
 };
 
-// Initial animation - cards arrive from right on first load
-const initialArrival = async () => {
-  const { startX } = getStackPositions();
-
-  // Create new deck with fixed rotations
-  const newDeck = createRealisticDeck(CARD_COUNT);
-
-  // Use the deck as arriving cards
-  arrivingCards.value = newDeck;
-
-  await nextTick();
-
-  // Pre-calculate entry points for each card
-  const entryPoints = newDeck.map(() => getRandomEntryPoint());
-
-  // Collect DOM elements and set initial positions
-  const arriveElements: HTMLElement[] = [];
-  arrivingCards.value.forEach((cardData, index) => {
-    const el = document.querySelector(
-      `[data-arrive-id="${cardData.id}"]`
-    ) as HTMLElement;
-
-    if (el) {
-      arriveElements.push(el);
-      const entry = entryPoints[index];
-      gsap.set(el, {
-        x: entry.x,
-        y: entry.y,
-        rotation: entry.rotation,
-        scale: 1,
-        force3D: true,
-      });
-    }
-  });
-
-  // Small delay to ensure DOM is ready
-  await gsapDelay(0.05);
-
-  // Create GSAP Timeline with stagger for arrival
-  const arriveTimeline = gsap.timeline();
-
-  arriveElements.forEach((el, index) => {
-    const cardData = arrivingCards.value[index];
-    arriveTimeline.to(
-      el,
-      {
-        x: startX,
-        y: 0,
-        rotation: cardData.rotation,
-        duration: 0.6,
-        ease: "expo.out",
-      },
-      index * 0.1 // Stagger: 0.1s between each card
-    );
-  });
-
-  // Wait for arrival to complete
-  await waitForTimeline(arriveTimeline, 8000);
-
-  // Transfer arriving cards to deck
-  deckCards.value = newDeck;
-  arrivingCards.value = [];
-
-  // Small delay before first draw
-  await gsapDelay(0.5);
-  drawCard();
-};
-
-const dropDeck = async () => {
+const createOpeningDeck = () => {
   const featured = featuredItems
     .map((name) => heroCards.find((card) => card.name === name))
     .filter((card) => card !== undefined);
-  const newDeck = cardSets && featured.length === CARD_COUNT
+  return cardSets && featured.length === CARD_COUNT
     ? featured.map((card, index) => ({
         card: { ...card, foil: index === 6 },
         rotation: getCardRotation(index, 2.5),
         id: `opening-${card.uid}`,
       }))
     : createRealisticDeck(CARD_COUNT);
+};
 
+// Restores the original staggered entry from the right, then runs the regular draw.
+const initialArrival = async () => {
   const stage = containerRef.value;
   if (!stage) return;
-  const settleDeck = () => {
-    const revealed = newDeck.at(-1);
-    drawnCards.value = revealed ? [{ ...revealed, rotation: OPENING_DRAW_ROTATION }] : [];
-    deckCards.value = newDeck.slice(0, -1);
-  };
+  const newDeck = createOpeningDeck();
+  arrivingCards.value = newDeck;
+  await nextTick();
+  if (!mounted) return;
 
-  if (!props.study && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    settleDeck();
-    return;
-  }
+  const { startX } = getStackPositions();
+  introTimeline = gsap.timeline({
+    delay: 0.55,
+    onComplete: () => {
+      introTimeline = null;
+      deckCards.value = newDeck;
+      arrivingCards.value = [];
+      scheduleNextDraw(0.5);
+    },
+  });
+  const timeline = introTimeline;
+  stage.querySelectorAll<HTMLElement>(".arriving-card").forEach((element, index) => {
+    const card = newDeck[index];
+    if (!card) return;
+    gsap.set(element, { ...getRandomEntryPoint(), scale: 1, force3D: true });
+    timeline.to(element, {
+      x: startX,
+      y: 0,
+      rotation: card.rotation,
+      duration: 0.6,
+      ease: "expo.out",
+    }, index * 0.1);
+  });
+};
+
+const previewDrop = async (animate: typeof playHomeCardDrop) => {
+  const stage = containerRef.value;
+  if (!stage) return;
+  const newDeck = createOpeningDeck();
 
   isIntroducing.value = true;
   arrivingCards.value = newDeck;
@@ -289,52 +248,43 @@ const dropDeck = async () => {
   const surface = surfaceRef.value;
   if (!mounted || !surface) return;
 
-  const finish = () => {
-    if (props.study) return;
-    introTimeline = null;
-    isIntroducing.value = false;
-    settleDeck();
-    arrivingCards.value = [];
-    scheduleNextDraw();
-  };
-
-  introTimeline = (props.study ?? playCardOpening)(
+  introTimeline = animate(
     Array.from(stage.querySelectorAll<HTMLElement>(".arriving-card--physical")),
     Array.from(stage.querySelectorAll<HTMLElement>(".card-draw__shadow")),
     surface,
     getStackPositions().startX,
     stage.clientWidth,
     newDeck.map(({ rotation }) => rotation),
-    finish,
+    () => {},
   );
-  if (props.study) emit("study-ready", introTimeline.pause(0));
-  else introTimeline.play(0);
+  emit("study-ready", introTimeline.pause(0));
 };
 
-// Initialize
 onMounted(() => {
   mounted = true;
   if (props.study) {
-    void dropDeck();
+    void previewDrop(props.study);
     return;
   }
-  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (!cardSets && !reducedMotion) startAmbientAnimation();
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const deck = createOpeningDeck();
+    const revealed = deck.at(-1);
+    drawnCards.value = revealed ? [{ ...revealed, rotation: OPENING_DRAW_ROTATION }] : [];
+    deckCards.value = deck.slice(0, -1);
+    return;
+  }
+  if (!cardSets) startAmbientAnimation();
 
   const stage = containerRef.value;
-  if (reducedMotion || !stage) {
-    void dropDeck();
-    return;
-  }
+  if (!stage) return;
   introObserver = new IntersectionObserver(([entry]) => {
     if (!entry || entry.intersectionRatio < 0.2) return;
     introObserver?.disconnect();
-    // Ancienne entrée de droite, à réactiver à la place de dropDeck si besoin.
-    // gsap.delayedCall(0.5, initialArrival);
-    void dropDeck();
+    void initialArrival();
   }, { threshold: 0.2 });
   introObserver.observe(stage);
 });
+
 
 // Cleanup
 onBeforeUnmount(() => {
