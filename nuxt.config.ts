@@ -19,7 +19,7 @@ export default defineNuxtConfig({
     // Nuxt disables HMR for SSR; Vite 7 otherwise still opens its own WebSocket listener.
     $server: { server: { ws: false } },
   },
-  devtools: { enabled: true },
+  devtools: { enabled: process.env.ALTAR_STUDY !== '1' },
   
   modules: [
     '@pinia/nuxt',

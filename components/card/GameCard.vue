@@ -23,6 +23,7 @@ const props = defineProps<{
   showFlavour?: boolean;
   owned?: boolean;
   previewOnly?: boolean; // When true, disables click to open detail view
+  previewLight?: { x: number; y: number };
   // Variation selector props (optional - for stack multi-variation support)
   variationOptions?: VariationOption[];
   selectedVariation?: string;
@@ -782,6 +783,16 @@ const onMouseMove = (e: MouseEvent) => {
 // CSS variables for foil effect
 const foilStyles = computed(() => {
   if (!isFoil.value) return {};
+  if (props.previewLight) {
+    const { x, y } = props.previewLight;
+    return {
+      "--pointer-x": x,
+      "--pointer-y": y,
+      "--pointer-from-center": Math.min(1, Math.hypot(x / 50 - 1, y / 50 - 1) / Math.SQRT2),
+      "--pointer-from-left": x / 100,
+      "--pointer-from-top": y / 100,
+    };
+  }
   return {
     "--pointer-x": pointerX.value,
     "--pointer-y": pointerY.value,
@@ -912,10 +923,21 @@ const hasImageUrl = computed(() => Boolean(artwork.value))
 const isGif = computed(() => artwork.value.toLowerCase().endsWith(".gif"))
 const artWidth = ref(0)
 const showImage = computed(() => imageStatus.value === "loaded")
-watch(artwork, () => {
+watch(artwork, async () => {
   imageStatus.value = "loading"
   artWidth.value = 0
+  await nextTick()
+  recoverLoadedArtwork()
 })
+onMounted(recoverLoadedArtwork)
+
+function recoverLoadedArtwork() {
+  const surface = floatingCardRef.value ?? cardRef.value
+  const img = surface?.querySelector<HTMLImageElement>(".game-card__image")
+  if (!img?.complete || !img.naturalWidth) return
+  artWidth.value = img.naturalWidth
+  imageStatus.value = "loaded"
+}
 function onArtworkLoad(event: Event) {
   artWidth.value = (event.currentTarget as HTMLImageElement).naturalWidth
   imageStatus.value = "loaded"
