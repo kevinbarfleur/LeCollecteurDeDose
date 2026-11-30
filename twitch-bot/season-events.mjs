@@ -1,0 +1,181 @@
+import { randomUUID } from 'node:crypto'
+import { applySeasonEvent } from './season-event-store.mjs'
+import { randomScenario, scenarios } from './season-scenarios.mjs'
+
+const SPEAKER_TTL = 10 * 60_000
+const CHATTERS_TTL = 2 * 60_000
+const WINDOW = 30_000
+const channelLogin = channel => channel.replace(/^#/, '').toLowerCase()
+
+async function identity(token) {
+  const response = await fetch('https://id.twitch.tv/oauth2/validate', {
+    headers: { Authorization: 'OAuth ' + token }, signal: AbortSignal.timeout(6000),
+  })
+  if (!response.ok) throw Error('Twitch token validation failed')
+  return await response.json()
+}
+
+async function helix(path, token, clientId, params) {
+  const url = new URL(path, 'https://api.twitch.tv/helix/')
+  url.search = new URLSearchParams(params)
+  const response = await fetch(url, {
+    headers: { Authorization: 'Bearer ' + token, 'Client-Id': clientId }, signal: AbortSignal.timeout(6500),
+  })
+  if (!response.ok) throw Error('Twitch request failed: ' + response.status)
+  return await response.json()
+}
+
+export async function startSeasonEvents({ client, pool, cards, channel, botLogin, token, chattersToken, admins }) {
+  const login = channelLogin(channel)
+  const accessToken = token.replace(/^oauth:/, '')
+  const chatToken = chattersToken?.replace(/^oauth:/, '') ?? accessToken
+  const botIdentity = await identity(accessToken)
+  const moderator = chatToken === accessToken ? botIdentity : await identity(chatToken).catch(() => null)
+  const knownBots = new Set([
+    botLogin.toLowerCase(), 'nightbot', 'streamelements', 'streamlabs', 'moobot', 'wizebot',
+    ...(process.env.SEASON_CHAT_BOT_LOGINS ?? '').toLowerCase().split(/[\s,]+/),
+  ])
+  const catalog = new Map(cards.map(card => [card.uid, card]))
+  const speakers = new Map()
+  const departed = new Set()
+  let listening = true
+  let silent = { loaded: 0, users: [] }
+  let current
+
+  function eligibleIdentity(id, name) {
+    return /^\d+$/.test(id ?? '') && /^[a-z0-9_]{1,25}$/.test(name ?? '') && !knownBots.has(name)
+  }
+
+  async function refreshSilent(broadcaster) {
+    if (!(moderator?.scopes ?? []).includes('moderator:read:chatters')) return
+    if (silent.loaded > Date.now() - CHATTERS_TTL) return
+    const users = []
+    let cursor
+    do {
+      const params = { broadcaster_id: broadcaster, moderator_id: moderator.user_id, first: '1000' }
+      if (cursor) params.after = cursor
+      const result = await helix('chat/chatters', chatToken, moderator.client_id, params)
+      users.push(...result.data.map(user => ({ id: user.user_id, login: user.user_login, spoken: 0 })))
+      cursor = result.pagination?.cursor
+    } while (cursor)
+    silent = { loaded: Date.now(), users }
+  }
+
+  async function streamState() {
+    const { data } = await helix('streams', accessToken, botIdentity.client_id, { user_login: login })
+    const live = data[0]
+    if (live) await refreshSilent(live.user_id).catch(() => { silent = { loaded: 0, users: [] } })
+    return Boolean(live)
+  }
+
+  function presence(windowStart) {
+    const now = Date.now()
+    const roster = new Map()
+    if (silent.loaded > now - CHATTERS_TTL) {
+      for (const person of silent.users) {
+        if (!departed.has(person.login) && eligibleIdentity(person.id, person.login)) roster.set(person.id, person)
+      }
+    }
+    for (const [id, speaker] of speakers) {
+      if (speaker.at < now - SPEAKER_TTL) speakers.delete(id)
+      else if (!departed.has(speaker.login)) {
+        roster.set(id, { id, login: speaker.login, spoken: speaker.at >= windowStart ? 2 : 1 })
+      }
+    }
+    return [...roster.values()]
+  }
+
+  async function resolveEvent(event, early) {
+    if (event.busy || event.done || !listening) return
+    event.busy = true
+    try {
+      const result = await applySeasonEvent(pool, catalog, {
+        ...event, channel: login, early, candidates: presence(event.start),
+        isPresent: person => listening && !departed.has(person.login),
+      })
+      if (result) {
+        event.done = true
+        for (const line of result.summary) await client.say(channel, `${result.title} · ${line}`)
+      }
+      return result
+    } finally {
+      event.busy = false
+    }
+  }
+
+  async function closeWindow(event) {
+    try {
+      if (event.busy) return setTimeout(() => void closeWindow(event), 300)
+      if (current === event) await resolveEvent(event, false)
+    } catch (error) {
+      console.warn('Season event not applied:', error.code ?? error.name)
+    } finally {
+      if (!event.busy && current === event) current = undefined
+    }
+  }
+
+  function schedule() {
+    setTimeout(async () => {
+      try {
+        if (!listening || !await streamState() || !listening) return
+        const event = { id: 'automatic:' + randomUUID(), start: Date.now(), source: 'automatic', scenario: randomScenario() }
+        current = event
+        setTimeout(() => void closeWindow(event), WINDOW)
+      } catch (error) {
+        console.warn('Season event window skipped:', error.code ?? error.name)
+      } finally {
+        // Wait after the window so the intervals are between completed opportunities.
+        setTimeout(schedule, WINDOW)
+      }
+    }, 5 * 60_000 + Math.random() * 10 * 60_000)
+  }
+  schedule()
+
+  client.on('disconnected', () => {
+    listening = false
+    current = undefined
+    speakers.clear()
+    departed.clear()
+    silent = { loaded: 0, users: [] }
+  })
+  client.on('join', (activeChannel, name, self) => {
+    if (channelLogin(activeChannel) !== login) return
+    if (self) listening = true
+    departed.delete(name.toLowerCase())
+  })
+  client.on('part', (activeChannel, name) => {
+    if (channelLogin(activeChannel) === login) {
+      if (silent.users.some(person => person.login === name.toLowerCase())) departed.add(name.toLowerCase())
+      for (const [id, speaker] of speakers) if (speaker.login === name.toLowerCase()) speakers.delete(id)
+    }
+  })
+  client.on('message', async (activeChannel, tags, message, self) => {
+    if (!listening || self || channelLogin(activeChannel) !== login) return
+    const id = tags['user-id']
+    const name = tags.username?.toLowerCase()
+    if (!eligibleIdentity(id, name)) return
+    const command = /^!evenement\s+([a-z_]+)(?:\s+@?([a-z0-9_]+))?$/i.exec(message.trim())
+    if (command && admins.has(id) && tags.id) {
+      const [, scenario, target] = command
+      if (!Object.hasOwn(scenarios, scenario.toLowerCase())) return
+      try {
+        await streamState().catch(() => false)
+        await resolveEvent({ id: 'manual:' + tags.id, start: Date.now(), source: 'manual',
+          scenario: scenario.toLowerCase(), target: target?.toLowerCase() }, false)
+      } catch (error) {
+        console.warn('Manual season event not applied:', error.code ?? error.name)
+      }
+      return
+    }
+    if (message.trimStart().startsWith('!') || !message.trim()) return
+    departed.delete(name)
+    speakers.set(id, { at: Date.now(), login: name })
+    const event = current
+    if (!event || event.done || event.talkTimer || event.busy || Date.now() >= event.start + WINDOW) return
+    event.talkTimer = setTimeout(() => {
+      event.talkTimer = undefined
+      if (current === event) void resolveEvent(event, Date.now() < event.start + WINDOW)
+        .catch(error => console.warn('Season speech event not applied:', error.code ?? error.name))
+    }, Math.min(2000, event.start + WINDOW - Date.now()))
+  })
+}

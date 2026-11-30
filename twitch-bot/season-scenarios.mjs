@@ -1,0 +1,136 @@
+const pick = items => items.length ? items[Math.floor(Math.random() * items.length)] : undefined
+const bows = /^(bows?|quivers?)$/i
+const caster = /^(wands?|scepters?|sceptres?|rune daggers?)$/i
+const weapons = /swords?|axe|mace|staff|staves|claw|dagger|spear|flail/i
+const jewellery = /^(rings?|amulets?|belts?)$/i
+const armour = /body armou?r|helmet|glove|boot|shield|buckler/i
+const byClass = (pattern) => stack => pattern.test(stack.itemClass)
+const byTier = (tier) => stack => stack.tier === tier
+const matchAny = () => true
+
+function weightedCard(cards, excluded) {
+  return cards.filter(card => card.uid !== excluded).reduce((best, card) => {
+    const score = -Math.log(1 - Math.random()) / Number(card.weight)
+    return !best || score < best.score ? { card, score } : best
+  }, null)?.card
+}
+
+const playerChange = (player, values) => ({ changes: [], players: [player], ...values })
+const debit = (player, stack) => ({ player, stack, delta: -1 })
+const credit = (player, stack, variant = 'normal') => ({ player, stack: { ...stack, variant }, delta: 1 })
+const choose = (player, filter) => pick(player.stacks.filter(filter))
+
+function convert(player, from, to, filter = matchAny) {
+  const stack = choose(player, s => s.variant === from && filter(s))
+  if (!stack) return
+  return playerChange(player, {
+    changes: [debit(player, stack), credit(player, stack, to)],
+    text: `@${player.login} · ${stack.name} devient ${to === 'foil' ? 'foil' : 'standard'}`,
+  })
+}
+
+function remove(player, filter = matchAny, tiers = []) {
+  const stack = tiers.length
+    ? tiers.map(tier => () => choose(player, s => s.tier === tier && filter(s))).reduce((card, get) => card ?? get(), undefined)
+    : choose(player, filter)
+  if (!stack) return
+  return playerChange(player, { changes: [debit(player, stack)], text: `@${player.login} perd ${stack.name} (${stack.variant})` })
+}
+
+function gift(player, pool, count = 1) {
+  const cards = Array.from({ length: count }, () => weightedCard(pool)).filter(Boolean)
+  if (cards.length !== count) return
+  return playerChange(player, {
+    changes: cards.map(card => credit(player, card)),
+    text: `@${player.login} reçoit ${cards.map(card => card.name).join(' et ')}`,
+  })
+}
+
+function copy(player) {
+  const stack = choose(player, matchAny)
+  if (!stack) return
+  return playerChange(player, { changes: [credit(player, stack)], text: `@${player.login} reçoit une copie standard de ${stack.name}` })
+}
+
+function transfer(player, _pool, partner) {
+  const stack = choose(player, matchAny)
+  if (!stack || !partner) return
+  return playerChange(player, {
+    players: [player, partner], changes: [debit(player, stack), credit(partner, stack, stack.variant)],
+    text: `${stack.name} (${stack.variant}) passe de @${player.login} à @${partner.login}`,
+  })
+}
+
+function swap(player, pool) {
+  const stack = choose(player, matchAny)
+  const replacement = stack && weightedCard(pool, stack.uid)
+  if (!replacement) return
+  return playerChange(player, {
+    changes: [debit(player, stack), credit(player, replacement, stack.variant)],
+    text: `@${player.login} · ${stack.name} devient ${replacement.name} (${stack.variant})`,
+  })
+}
+
+function follow(plan, player, next) {
+  if (!plan) return
+  const stacks = new Map(player.stacks.map(stack => [`${stack.uid}:${stack.variant}`, { ...stack }]))
+  for (const { stack, delta, player: owner } of plan.changes) {
+    if (owner.id !== player.id) continue
+    const key = `${stack.uid}:${stack.variant}`
+    const current = stacks.get(key)
+    const quantity = (current?.quantity ?? 0) + delta
+    if (quantity > 0) stacks.set(key, { ...stack, quantity })
+    else stacks.delete(key)
+  }
+  const second = next({ ...player, stacks: [...stacks.values()] })
+  return second ? { ...plan, changes: [...plan.changes, ...second.changes], text: `${plan.text} · ${second.text}` } : plan
+}
+
+const shine = (p, filter) => convert(p, 'normal', 'foil', filter)
+const dull = (p, filter) => convert(p, 'foil', 'normal', filter)
+const melee = p => remove(p, byClass(weapons), ['T3', 'T2'])
+const individual = (weight, title, apply, needsPartner = false) => ({ weight, title, apply, needsPartner, group: false })
+const group = (title, apply, needsPartner = false) => ({ title, apply, needsPartner, group: true })
+
+export const scenarios = {
+  blessing_rngesus: individual(23, 'Blessing of RNGesus', p => playerChange(p, { orbs: 1, text: `@${p.login} gagne un orbe de Vaal` })),
+  cartographer_gift: individual(22, "Cartographer’s Gift", gift),
+  einhar_approved: individual(10, 'Einhar Approved', p => shine(p)),
+  heist_tax: individual(10, 'Heist Tax', p => p.orbs > 0 && playerChange(p, { orbs: -1, text: `@${p.login} perd un orbe de Vaal` })),
+  alch_misclick: individual(10, 'Alch & Go Misclick', swap),
+  atlas_influence: individual(7, 'Atlas Influence', p => !p.atlas && playerChange(p, { atlas: true, text: `@${p.login} gagne un bonus foil sur sa prochaine corruption standard` })),
+  mirror_moment: individual(5, 'Mirror-tier Moment', copy),
+  trade_scam: individual(5, 'Trade Scam', transfer, true),
+  chris_wilson: individual(5, "Chris Wilson’s Vision", p => dull(p)),
+  sirus: individual(3, 'Sirus Voice Line', p => remove(p)),
+
+  bow_meta: group('Bow Meta', p => shine(p, byClass(bows))),
+  caster_supremacy: group('Caster Supremacy', p => shine(p, byClass(caster))),
+  divine_blessing: group('Divine Blessing', p => shine(p)),
+  melee_funeral: group('Melee Funeral', melee),
+  harvest_nerf: group('Harvest Nerf', p => dull(p, s => jewellery.test(s.itemClass) || armour.test(s.itemClass))),
+  aura_stacker_rip: group('Aura Stacker RIP', p => {
+    const destroy = q => remove(q, s => jewellery.test(s.itemClass) && byTier('T3')(s))
+    return follow(dull(p, byClass(jewellery)), p, destroy) ?? destroy(p)
+  }),
+  vaal_roulette: group('Vaal Roulette', p => Math.random() < .5 ? shine(p) : remove(p, s => s.variant === 'normal')),
+  mirror_event: group('Mirror of Kalandra', copy),
+  heist_gone_wrong: group('Heist Gone Wrong', transfer, true),
+  steelmage_rip: group('Steelmage RIP', p => remove(p, matchAny, ['T0','T1','T2'])),
+  league_start: group('League Start', (p, pool) => gift(p, pool, 2)),
+  league_end_fire_sale: group('Fire Sale', p => {
+    const roll = Math.random()
+    return roll < .33 ? shine(p) : roll < .66 ? remove(p) : null
+  }),
+  flashback_event: group('Flashback Event', (p, pool) => follow(shine(p), p, q => gift(q, pool)) ?? gift(p, pool)),
+  path_of_math_drama: group('Path of Math Drama', (p, pool, partner) => follow(transfer(p, pool, partner), p, q => dull(q, byClass(jewellery))), true),
+  patch_notes: group('Patch Notes', p => follow(shine(p, byClass(bows)), p, melee) ?? melee(p)),
+}
+
+export function randomScenario() {
+  let roll = Math.random() * 100
+  for (const [key, { weight }] of Object.entries(scenarios)) {
+    if (weight && (roll -= weight) < 0) return key
+  }
+  return 'blessing_rngesus'
+}

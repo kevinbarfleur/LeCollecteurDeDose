@@ -470,17 +470,22 @@
   }
 }
 
-[data-cartes="plein"] .game-card:not(.card-skin-off .game-card).game-card--foil .game-card__ornament::before {
-  background: linear-gradient(
-    115deg,
-    rgba(var(--m-rgb), 0.5) 0%,
-    rgba(var(--m-rgb), 0.5) 40%,
-    rgba(255, 248, 230, 0.95) 50%,
-    rgba(var(--m-rgb), 0.5) 60%,
-    rgba(var(--m-rgb), 0.5) 100%
+/* Même finition du métal sur la carte et sa fiche détaillée. */
+.game-card.game-card--foil:not(.game-card--synthesised) {
+  --foil-engraving: linear-gradient(
+    145deg,
+    rgba(var(--m-rgb, 168, 168, 176), calc(var(--rule, 0.42) + 0.08)),
+    rgba(var(--m-rgb, 168, 168, 176), calc(var(--rule, 0.42) + 0.03)) 54%,
+    rgba(var(--m-rgb, 168, 168, 176), var(--rule, 0.42))
   );
-  background-size: 300% 300%;
-  background-position: clamp(0%, calc((var(--pointer-x, 50) - 50) * 1.4% + (var(--foil-idle) - 0.5) * 70% + 50%), 100%) 50%;
+}
+
+[data-cartes="plein"] .game-card:not(.card-skin-off .game-card).game-card--foil:not(.game-card--synthesised) .game-card__ornament {
+  z-index: 2;
+}
+
+[data-cartes="plein"] .game-card:not(.card-skin-off .game-card).game-card--foil:not(.game-card--synthesised) .game-card__ornament::before {
+  background: var(--foil-engraving);
 }
 
 /* ==========================================================================

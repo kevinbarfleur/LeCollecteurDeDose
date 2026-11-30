@@ -14,7 +14,7 @@ Les deux index sont des sources d’import. Une consultation du catalogue charge
 
 Le catalogue de référence est `catalog-data/cards.json`. Les images se trouvent dans `public/catalog/art/`. Les 21 illustrations qui résidaient dans le stockage Supabase ont été reprises. Les GIF conservent leur animation. NoBitches Herald et Ursarion utilisent leur illustration brillante en standard. Yami a un visuel d’attente. L’illustration brillante distincte de Voidforge a également été récupérée et embarquée.
 
-Les cartes PoE 2 reçoivent un tier de jeu provisoire, reproductible à partir de leur identifiant. La distribution actuelle est de 29 T0, 53 T1, 124 T2 et 226 T3. Les probabilités de drop du jeu vidéo sont indépendantes de ce choix. Une correction de tier, de poids ou d’éligibilité faite dans `collector.cards` survit au prochain import. L’index actuel devra être comparé aux données publiées lors de la sortie 1.0.
+Les cartes PoE 2 reçoivent un tier de jeu provisoire, reproductible à partir de leur identifiant, sauf indication dans `tools/catalog/poe2-ranks.json`. Le catalogue PoE 2 contient 36 T0, 53 T1, 121 T2 et 222 T3, auxquels s’ajoutent six cartes communautaires T0. Les poids des boosters du Collecteur sont indépendants des probabilités du jeu vidéo. Les modifications éditoriales dans `collector.cards` survivent aux imports. Comparer à nouveau l’index et les notes de version lors de la sortie 1.0.
 
 ## Identité des joueurs
 
@@ -56,17 +56,26 @@ Chaque booster contient cinq tirages, dont une carte T0–T2 garantie. « Récup
 
 La récompense de Les_Doseurs a été créée désactivée. Ses trois icônes de sachet d’origine sont dans `twitch-bot/reward-icons/`. Les importer depuis le tableau de bord de la chaîne et conserver la file de demandes activée pour que le bot puisse valider ou rembourser les achats. L’ancienne récompense « Acheter un Booster » reste distincte.
 
-Le bot lit la file Twitch via HTTPS sortant toutes les quinze secondes et dès son démarrage. Garder les demandes dans la file pour qu’il les traite aussi après un arrêt du PC. Le jour et le set sont déterminés par l’heure d’achat envoyée par Twitch. Un nouvel essai après une interruption restitue les mêmes cartes via l’identifiant de la demande. Pour changer de set, modifier la ligne unique de `collector.season.active_set` avec `poe1` ou `poe2`. La base conserve les changements dans `collector.season_history`. L’autel, ses replays, les autres commandes et l’administration restent à porter. Renouveler le secret Twitch historique signalé dans l’audit avant de remettre l’ancienne intégration OAuth en service.
+Le bot lit la file Twitch via HTTPS sortant toutes les quinze secondes et dès son démarrage. Garder les demandes dans la file pour qu’il les traite aussi après un arrêt du PC. Le jour et le set sont déterminés par l’heure d’achat envoyée par Twitch. Un nouvel essai après une interruption restitue les mêmes cartes via l’identifiant de la demande. Pour changer de set, modifier la ligne unique de `collector.season.active_set` avec `poe1` ou `poe2`. La base conserve les changements dans `collector.season_history`. Renouveler le secret Twitch historique signalé dans l’audit avant de remettre l’ancienne intégration OAuth en service.
+
+## Activation de la progression de saison
+
+Appliquer `npm run db:sets` sur la branche de vérification avant de basculer l’environnement du site. Le seed inclut `db/neon/002_season_altar.sql` et met à jour les rangs revus qui ont encore leur valeur d’import. Les illustrations et les identifiants restent ceux du catalogue. Les rangs hors de `tools/catalog/poe2-ranks.json` restent provisoires.
+
+- `NUXT_PUBLIC_SETS_LIVE_ALTAR=true` active le rituel de saison, la Chronique, les reconstitutions et le classement. Le jeu commence en mode essai. Seul le mode réel consomme la réserve et modifie le Coffre.
+- `VAAL_CHAT_ENABLED=true` rétablit `!vaals`, `!vaals 1` à `!vaals 5` et `!vaals all`. La règle historique est de cinq demandes de cinq orbes par jour, à minuit en heure de Paris. Une demande rejouée garde son résultat.
+- `NUXT_PUBLIC_PRELAUNCH=false` ouvre le site aux visiteurs. Le changement d’accès se fait séparément de l’activation de l’Autel et du bot.
+
+Vérifier l’URL de la branche avec les paramètres Vercel avant chaque migration. Le nom d’un fichier local ne garantit pas qu’il pointe vers une base de test.
+Renseigner `COLLECTEUR_SITE_ROLE` avec le rôle PostgreSQL du site lors du seed pour accorder la lecture des nouveaux écrans et l’exécution de la fonction de corruption. Le rôle du site conserve ses droits de lecture sur l’inventaire.
 
 ## Événements du chat
 
-La [spécification de sélection pour PoE 2](EVENEMENTS_CHAT.md) définit la protection de quatre heures, l’ordre de passage des joueurs et la priorité donnée à la parole.
+La [spécification de sélection pour PoE 2](EVENEMENTS_CHAT.md) définit la protection de quatre heures, l’ordre de passage des joueurs et la priorité donnée à la parole. Le bot Neon charge le portage des 25 scénarios avec `SEASON_CHAT_EVENTS_ENABLED=true`. Les administrateurs configurés par identifiants Twitch dans `SEASON_EVENT_ADMIN_TWITCH_IDS` peuvent lancer `!evenement <identifiant> [@cible]`. Les identifiants se trouvent dans `twitch-bot/season-scenarios.mjs`. Les commandes de boosters et d’orbes restent indépendantes.
 
-Le bot local de la saison PoE 2 traite les boosters. Le planificateur, les effets et les commandes administrateur des événements se trouvent dans l’ancien bot Supabase. Son planificateur choisit une cible à intervalles aléatoires parmi les participants suivis. Pour les événements de groupe, la requête historique sélectionne les joueurs qui possèdent des cartes, même si leur dernier message est ancien.
+Le bot réutilise son jeton pour inclure les personnes silencieuses s’il a le droit `moderator:read:chatters` sur la chaîne. `TWITCH_CHATTERS_TOKEN` permet d’utiliser un autre jeton de modération. Sans ce droit, le bot utilise les personnes ayant écrit récemment. Les scénarios automatiques attendent que la chaîne soit en direct.
 
-Le [catalogue des 25 scénarios et de leurs essais](EVENEMENTS_CHAT.md#scénarios-disponibles-dans-le-moteur-historique) détaille les effets et les probabilités historiques. Les essais ont révélé trois problèmes à traiter au portage. Le serveur de l’autel ignore le bonus Atlas enregistré par le bot, certaines destructions ou certains transferts touchent des exemplaires synthétisés supplémentaires, et les dons de carte de deux scénarios de groupe échouent.
-
-Deux cas à couvrir avant d’activer les événements de la saison sont le dernier participant dont l’activité a expiré et le groupe dont tous les membres sont encore protégés. Dans les deux cas, l’ancien moteur peut sélectionner une cible. Le portage devra revérifier l’éligibilité au moment du tirage, reporter l’événement si la liste est vide et conserver les délais de protection par identifiant Twitch après un redémarrage. Une même demande d’administration ou de planification doit produire un seul résultat de jeu, y compris après une coupure.
+Le [catalogue des 25 scénarios et de leurs essais](EVENEMENTS_CHAT.md#scénarios-disponibles-dans-le-moteur-historique) décrit le moteur Supabase. Dans le portage, les réceptions et transferts enregistrent chaque personne touchée dans la même transaction que les effets. Le bonus Atlas modifie la prochaine corruption standard. Les corruptions et événements manipulent séparément les quantités de cartes standard, foil et synthétisées.
 
 ## Outils d’agent
 

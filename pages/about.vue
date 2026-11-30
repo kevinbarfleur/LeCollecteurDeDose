@@ -61,16 +61,25 @@ const RULES_PDF = "/documents/TCG Collector Rules.pdf";
       </section>
 
       <!-- Les quatre rangs -->
-      <section class="codex-section" :aria-labelledby="'codex-tiers'">
-        <h2 id="codex-tiers" class="codex-heading">{{ t("about.codex.tiersTitle") }}</h2>
-        <ul class="codex-tiers">
-          <li v-for="row in tiers" :key="row.tier" class="codex-tier" :class="`codex-tier--${row.key}`">
-            <span class="codex-tier__gem" aria-hidden="true"></span>
-            <span class="codex-tier__rank">{{ row.tier }}</span>
-            <span class="codex-tier__name">{{ row.name }}</span>
-            <span class="codex-tier__count">{{ t("about.codex.relicCount", { count: row.count }) }}</span>
-          </li>
-        </ul>
+      <section aria-labelledby="codex-tiers">
+        <RunicBox padding="lg" seed="codex-ranks" class="codex-rank-table">
+          <header class="codex-rank-table__head">
+            <h2 id="codex-tiers" class="codex-rank-table__title">{{ t("about.codex.tiersTitle") }}</h2>
+            <RunicOrnament variant="fleuron" class="codex-rank-table__fleuron" />
+          </header>
+          <ul class="codex-tiers" role="list">
+            <li v-for="row in tiers" :key="row.tier" class="codex-tier" :class="`codex-tier--${row.key}`">
+              <span class="codex-tier__seal" aria-hidden="true"><span class="codex-tier__gem"></span></span>
+              <span class="codex-tier__identity">
+                <span class="codex-tier__rank">{{ row.tier }}</span>
+                <span class="codex-tier__name">{{ row.name }}</span>
+              </span>
+              <i18n-t keypath="about.codex.relicCount" scope="global" tag="span" class="codex-tier__count">
+                <template #count><strong>{{ row.count }}</strong></template>
+              </i18n-t>
+            </li>
+          </ul>
+        </RunicBox>
       </section>
 
       <!-- Le rituel, article par article -->
@@ -339,71 +348,169 @@ const RULES_PDF = "/documents/TCG Collector Rules.pdf";
 }
 
 /* ---------- Rangs ---------- */
+.codex-rank-table {
+  background:
+    radial-gradient(ellipse 68% 45% at 50% 0%, rgba(156, 101, 58, 0.14), transparent),
+    var(--mat-panel-face);
+}
+
+.codex-rank-table__head {
+  display: grid;
+  justify-items: center;
+  gap: 0.55rem;
+  margin-bottom: 0.75rem;
+}
+
+.codex-rank-table__title {
+  margin: 0;
+  font: 700 clamp(1.16rem, 2.4vw, 1.5rem) / 1.3 "Cinzel", serif;
+  letter-spacing: 0.1em;
+  text-align: center;
+  color: #e2d4ba;
+}
+
+.codex-rank-table__fleuron {
+  --orn-width: 152px;
+  opacity: 0.8;
+}
+
 .codex-tiers {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
-  gap: 1rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .codex-tier {
-  --tier: 168, 168, 174;
+  --tier: 178, 174, 178;
   position: relative;
   display: grid;
-  grid-template-columns: auto 1fr;
-  grid-template-areas:
-    "gem rank"
-    "gem name"
-    "gem count";
-  align-items: center;
-  column-gap: 1rem;
-  padding: 1rem 1.25rem;
-  border: 1px solid rgba(var(--tier), 0.3);
-  border-radius: var(--mat-radius);
-  background:
-    radial-gradient(ellipse at 0% 50%, rgba(var(--tier), 0.12), transparent 65%),
-    var(--mat-panel-face);
-  box-shadow: inset 0 1px 0 var(--mat-panel-edge), 0 10px 22px -14px rgba(0, 0, 0, 0.9);
+  grid-template-rows: auto 1fr auto;
+  justify-items: center;
+  align-content: start;
+  gap: 0.55rem;
+  padding: 0.9rem clamp(0.5rem, 2vw, 1.65rem);
+  min-width: 0;
+  text-align: center;
 }
 
-.codex-tier--t0 { --tier: 216, 169, 58; }
-.codex-tier--t1 { --tier: 160, 127, 208; }
-.codex-tier--t2 { --tier: 111, 159, 196; }
+.codex-tier--t0 { --tier: 222, 176, 72; }
+.codex-tier--t1 { --tier: 182, 151, 230; }
+.codex-tier--t2 { --tier: 128, 177, 213; }
+
+.codex-tier::before {
+  content: "";
+  position: absolute;
+  background: linear-gradient(90deg, transparent, rgba(164, 110, 61, 0.45) 20% 80%, transparent);
+  height: 1px;
+  inset: 0 0 auto;
+}
+
+.codex-tier:nth-child(-n+2)::before {
+  display: none;
+}
+
+.codex-tier__seal {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(var(--tier), 0.13), #080706 68%);
+  box-shadow: inset 0 0 0 1px rgba(var(--tier), 0.3), inset 0 0 0 3px #090807, 0 2px 4px #050403;
+}
+
+.codex-tier__seal::before {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border-radius: inherit;
+  background: repeating-conic-gradient(from -1deg, rgba(var(--tier), 0.5) 0 2deg, transparent 2deg 30deg);
+  mask-image: radial-gradient(circle, transparent 56%, #000 58% 68%, transparent 70%);
+}
 
 .codex-tier__gem {
-  grid-area: gem;
-  width: 26px;
-  height: 26px;
-  transform: rotate(45deg);
-  background: linear-gradient(135deg, rgba(var(--tier), 1), rgba(var(--tier), 0.45));
-  box-shadow: 0 0 0 2px #050404, 0 0 0 3px rgba(var(--tier), 0.5), 0 0 16px rgba(var(--tier), 0.55);
+  width: 1.4rem;
+  aspect-ratio: 1;
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  background:
+    linear-gradient(45deg, transparent 50%, rgba(4, 3, 3, 0.32) 50%),
+    linear-gradient(-45deg, rgba(var(--tier), 0.25) 50%, transparent 50%),
+    linear-gradient(125deg, rgb(var(--tier)), rgba(var(--tier), 0.4));
+}
+
+.codex-tier__identity {
+  display: grid;
+  gap: 0.2rem;
 }
 
 .codex-tier__rank {
-  grid-area: rank;
-  font-family: "Cinzel", serif;
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.14em;
+  font: 700 0.72rem / 1 "Cinzel", serif;
+  letter-spacing: 0.18em;
   color: rgb(var(--tier));
 }
 
 .codex-tier__name {
-  grid-area: name;
-  font-family: "Cinzel", serif;
-  font-size: 1.0625rem;
-  font-weight: 700;
+  font: 700 clamp(0.875rem, 1.65vw, 1.06rem) / 1.26 "Cinzel", serif;
   color: var(--text-strong);
+  text-wrap: balance;
 }
 
 .codex-tier__count {
-  grid-area: count;
-  font-family: "Crimson Text", "Crimson Pro", serif;
-  font-size: 0.9375rem;
-  font-style: italic;
+  font: italic 1rem / 1.1 "Crimson Text", serif;
   color: var(--text-dim);
+}
+
+.codex-tier__count strong {
+  display: inline;
+  margin-inline-end: 0.15rem;
+  font: 600 1.32em / 1 "Crimson Text", serif;
+  font-variant-numeric: tabular-nums;
+  color: rgb(var(--tier));
+}
+
+@media (min-width: 860px) {
+  .codex-tiers {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .codex-tier:nth-child(n+2)::before {
+    display: block;
+    width: 1px;
+    height: auto;
+    inset: 9% auto 9% 0;
+    background: linear-gradient(180deg, transparent, rgba(164, 110, 61, 0.45) 23% 77%, transparent);
+  }
+}
+
+@media (max-width: 400px) {
+  .codex-tiers {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .codex-tier:nth-child(n+2)::before {
+    display: block;
+  }
+
+  .codex-tier {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    align-items: center;
+    justify-items: start;
+    gap: 0.2rem 0.7rem;
+    text-align: start;
+  }
+
+  .codex-tier__seal {
+    grid-row: span 2;
+    width: 2.7rem;
+  }
+
+  .codex-tier__gem {
+    width: 1rem;
+  }
 }
 
 /* ---------- Articles ---------- */

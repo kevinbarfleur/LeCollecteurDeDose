@@ -4,6 +4,7 @@
  * S'appuie sur le flux temps réel des activity_logs (même source que le panneau d'activité).
  */
 import poeUniques from "~/data/poe_uniques.json";
+import { seasonCards } from "~/utils/staticCardCatalog";
 
 import type { ActivityLog } from "~/types/database";
 
@@ -21,11 +22,12 @@ const props = withDefaults(
 );
 
 const { t, te } = useI18n();
+const season = useRuntimeConfig().public.cardSets;
 const { logs: liveLogs } = useActivityLogs();
 const source = computed(() => props.logs ?? liveLogs.value);
 
 const cardNames = new Map(
-  (poeUniques as Array<{ id: string; name: string }>).map((card) => [card.id, card.name])
+  (season ? seasonCards : poeUniques).map((card) => [card.id, card.name])
 );
 const nameOf = (id: string) => cardNames.get(id) || id;
 
@@ -102,7 +104,7 @@ const entries = computed(() =>
 
       <NuxtLink
         v-if="entry.replay"
-        :to="`/replay/${entry.replay}`"
+        :to="`/${season ? 'rituel' : 'replay'}/${entry.replay}`"
         :target="external ? '_blank' : undefined"
         class="chronicle__replay"
         :title="t('home.chronicle.replay')"

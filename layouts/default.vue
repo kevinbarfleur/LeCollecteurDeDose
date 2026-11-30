@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useDataSource } from "~/composables/useDataSourceStore";
 const { t } = useI18n();
-const { cardSets } = useRuntimeConfig().public;
+const { cardSets, setsTwitchLogin } = useRuntimeConfig().public;
 const route = useRoute();
 const { user, loggedIn } = useUserSession();
 const { checkIsAdmin, isSupabaseData } = useDataSource();

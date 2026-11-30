@@ -37,7 +37,8 @@ export interface LadderFilters {
 }
 
 export function useLadder() {
-  const supabase = useRuntimeConfig().public.cardSets ? null : useSupabaseClient()
+  const { cardSets, setsLiveAltar } = useRuntimeConfig().public
+  const supabase = cardSets ? null : useSupabaseClient()
 
   const rawPlayers = ref<LadderPlayer[]>([])
   const globalStats = ref<LadderGlobalStats | null>(null)
@@ -60,11 +61,17 @@ export function useLadder() {
    * Fetch ladder data from Supabase
    */
   async function fetchLadder() {
-    if (!supabase) return
+    if (!supabase && !setsLiveAltar) return
     isLoading.value = true
     error.value = null
 
     try {
+      if (!supabase) {
+        const season = await $fetch('/api/sets/ladder')
+        rawPlayers.value = season.players
+        globalStats.value = season.globalStats
+        return
+      }
       // Fetch player stats (cast to any to bypass strict RPC type checking)
       const { data: ladderData, error: ladderError } = await (supabase as any)
         .rpc('get_ladder_stats')

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import poeUniques from "~/data/poe_uniques.json";
+import { seasonCards } from "~/utils/staticCardCatalog";
 import type { LadderPlayer, SortColumn } from "~/composables/useLadder";
 
 definePageMeta({
@@ -7,7 +8,8 @@ definePageMeta({
 });
 
 const { t } = useI18n();
-const { cardSets } = useRuntimeConfig().public;
+const { cardSets, setsLiveAltar } = useRuntimeConfig().public;
+const seasonPending = cardSets && !setsLiveAltar;
 useHead({ title: t("meta.ladder.title") });
 
 const { user: authUser } = useUserSession();
@@ -19,6 +21,7 @@ onMounted(() => {
 });
 
 const isCurrentUser = (player: LadderPlayer) => {
+  if (cardSets) return authUser.value?.id === player.userId;
   if (!authUser.value?.displayName) return false;
   return player.displayName?.toLowerCase() === authUser.value.displayName.toLowerCase();
 };
@@ -26,7 +29,7 @@ const isCurrentUser = (player: LadderPlayer) => {
 // Reliques par rang dans le Registre (pour les cadrans et les barres)
 const tierTotals = (() => {
   const totals: Record<string, number> = { T0: 0, T1: 0, T2: 0, T3: 0 };
-  for (const card of poeUniques as Array<{ tier: string }>) totals[card.tier] = (totals[card.tier] || 0) + 1;
+  for (const card of (cardSets ? seasonCards : poeUniques)) totals[card.tier] = (totals[card.tier] || 0) + 1;
   return totals;
 })();
 const registryTotal = computed(() => globalStats.value?.totalUniqueCards || Object.values(tierTotals).reduce((a, b) => a + b, 0));
@@ -64,7 +67,7 @@ const me = computed(() => players.value.find((player) => isCurrentUser(player)) 
 
 const statsCells = computed(() => [
   { label: t("ladder.stats.players"), value: globalStats.value?.totalPlayers ?? players.value.length },
-  { label: t("ladder.stats.distributed"), value: globalStats.value?.totalCardsDistributed ?? 0 },
+  { label: t(cardSets ? "ladder.stats.held" : "ladder.stats.distributed"), value: globalStats.value?.totalCardsDistributed ?? 0 },
   { label: t("ladder.stats.catalogue"), value: registryTotal.value },
 ]);
 
@@ -89,7 +92,7 @@ const failedAvatars = ref(new Set<string>());
       <RunicHeader :title="t('ladder.title')" :subtitle="t('ladder.subtitle')" />
 
       <!-- Les chiffres du Panthéon, et ta place si tu y es -->
-      <div v-if="!cardSets" class="ladder-summary" :class="{ 'ladder-summary--with-me': me }">
+      <div v-if="!seasonPending" class="ladder-summary" :class="{ 'ladder-summary--with-me': me }">
         <dl class="vault-ledger ladder-summary__ledger">
           <div v-for="cell in statsCells" :key="cell.label" class="vault-ledger__cell">
             <dt>{{ cell.label }}</dt>
@@ -128,8 +131,8 @@ const failedAvatars = ref(new Set<string>());
             <span>{{ ["II", "I", "III"][n - 1] }}</span>
           </span>
         </div>
-        <h2 class="ladder-state__title">{{ t(cardSets ? "ladder.seasonTitle" : "ladder.waitingTitle") }}</h2>
-        <p class="ladder-state__text">{{ t(cardSets ? "ladder.seasonText" : "ladder.waitingText") }}</p>
+        <h2 class="ladder-state__title">{{ t(seasonPending ? "ladder.seasonTitle" : "ladder.waitingTitle") }}</h2>
+        <p class="ladder-state__text">{{ t(seasonPending ? "ladder.seasonText" : "ladder.waitingText") }}</p>
         <div class="ladder-state__actions">
           <RunicButton href="https://www.twitch.tv/les_doseurs" variant="twitch" icon="twitch" size="sm">
             {{ t("ladder.waitingCta") }}

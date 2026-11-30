@@ -106,6 +106,9 @@ if (cardSets) {
         for (let i = 0; i < row.foil; i++) {
           owned.push({ ...card, foil: true, instanceId: `${row.uid}-foil-${i}` });
         }
+        for (let i = 0; i < (row.synthesised ?? 0); i++) {
+          owned.push({ ...card, synthesised: true, instanceId: `${row.uid}-synthesised-${i}` });
+        }
       }
       catalogueCards.value = catalogue;
       apiCollection.value = owned;

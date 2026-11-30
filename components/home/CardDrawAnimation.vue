@@ -1,9 +1,28 @@
 <script setup lang="ts">
 import gsap from "gsap";
-import { legacyCards, seasonCards } from "~/utils/staticCardCatalog";
-
-const heroCards = useRuntimeConfig().public.cardSets ? seasonCards : legacyCards;
 import type { Card } from "~/types/card";
+import { playHomeCardDrop } from "~/utils/homeCardDrop";
+import { REGISTRY_DEFAULT_SET } from "~/utils/registryEditions";
+import { setCards } from "~/utils/staticCardCatalog";
+
+const { cardSets } = useRuntimeConfig().public;
+const heroCards = setCards.filter((card) =>
+  card.setId === (cardSets ? REGISTRY_DEFAULT_SET : "poe1") &&
+  !card.isLimited &&
+  card.gameData?.img?.startsWith("/catalog/art/")
+);
+// Montrer des silhouettes bien distinctes dès l’ouverture du paquet.
+const featuredItems = [
+  "The Searing Touch",
+  "The Adorned",
+  "The Last Flame",
+  "Dream Fragments",
+  "Prism Guardian",
+  "The Pandemonius",
+  "Cloak of Defiance",
+  "Mageblood",
+  "Headhunter",
+];
 
 // Configuration
 const CARD_COUNT = 9;
@@ -76,6 +95,7 @@ const flyingCard = ref<CardWithRotation | null>(null);
 const isAnimating = ref(false);
 const showFlyingCard = ref(false);
 const isRenewing = ref(false);
+const isIntroducing = ref(false);
 
 // Cards being ejected (for renewal animation)
 const ejectingCards = ref<CardWithRotation[]>([]);
@@ -95,6 +115,11 @@ const containerRef = ref<HTMLElement | null>(null);
 const flyingCardRef = ref<HTMLElement | null>(null);
 const leftStackRef = ref<HTMLElement | null>(null);
 const rightStackRef = ref<HTMLElement | null>(null);
+const surfaceRef = ref<HTMLElement | null>(null);
+let introTimeline: gsap.core.Timeline | null = null;
+let drawTimeline: gsap.core.Timeline | null = null;
+let introObserver: IntersectionObserver | null = null;
+let mounted = false;
 
 // Delayed call for next draw (replaces setInterval for more reliable timing)
 let nextDrawCall: gsap.core.Tween | null = null;
@@ -229,18 +254,78 @@ const initialArrival = async () => {
   drawCard();
 };
 
+const dropDeck = async () => {
+  const featured = featuredItems
+    .map((name) => heroCards.find((card) => card.name === name))
+    .filter((card) => card !== undefined);
+  const newDeck = cardSets && featured.length === CARD_COUNT
+    ? featured.map((card, index) => ({
+        card: { ...card, foil: index === 6 },
+        rotation: getCardRotation(index, 2.5),
+        id: `opening-${card.uid}`,
+      }))
+    : createRealisticDeck(CARD_COUNT);
+
+  const stage = containerRef.value;
+  if (!stage) return;
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    drawnCards.value = newDeck.slice(-1);
+    deckCards.value = newDeck.slice(0, -1);
+    return;
+  }
+
+  isIntroducing.value = true;
+  arrivingCards.value = newDeck;
+  await nextTick();
+  const surface = surfaceRef.value;
+  if (!mounted || !surface) return;
+
+  const finish = () => {
+    introTimeline = null;
+    isIntroducing.value = false;
+    deckCards.value = newDeck;
+    arrivingCards.value = [];
+    scheduleNextDraw(0.32);
+  };
+
+  introTimeline = playHomeCardDrop(
+    Array.from(stage.querySelectorAll<HTMLElement>(".arriving-card--physical")),
+    Array.from(stage.querySelectorAll<HTMLElement>(".card-draw__shadow")),
+    surface,
+    getStackPositions().startX,
+    stage.clientWidth,
+    newDeck.map(({ rotation }) => rotation),
+    finish,
+  );
+};
+
 // Initialize
 onMounted(() => {
-  // Start with empty deck (no cards visible)
-  deckCards.value = [];
-  startAmbientAnimation();
+  mounted = true;
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!cardSets && !reducedMotion) startAmbientAnimation();
 
-  // Cards arrive from right after a short delay
-  gsap.delayedCall(0.5, initialArrival);
+  const stage = containerRef.value;
+  if (reducedMotion || !stage) {
+    void dropDeck();
+    return;
+  }
+  introObserver = new IntersectionObserver(([entry]) => {
+    if (!entry || entry.intersectionRatio < 0.2) return;
+    introObserver?.disconnect();
+    // Ancienne entrée de droite, à réactiver à la place de dropDeck si besoin.
+    // gsap.delayedCall(0.5, initialArrival);
+    void dropDeck();
+  }, { threshold: 0.2 });
+  introObserver.observe(stage);
 });
 
 // Cleanup
-onUnmounted(() => {
+onBeforeUnmount(() => {
+  mounted = false;
+  introObserver?.disconnect();
+  introTimeline?.kill();
+  drawTimeline?.kill();
   // Stop scheduled draw
   if (nextDrawCall) {
     nextDrawCall.kill();
@@ -264,7 +349,7 @@ onUnmounted(() => {
   }
 
   // Kill any remaining ejecting/arriving card animations
-  document.querySelectorAll(".ejecting-card, .arriving-card").forEach((el) => {
+  containerRef.value?.querySelectorAll(".ejecting-card, .arriving-card").forEach((el) => {
     gsap.killTweensOf(el);
   });
 });
@@ -541,7 +626,7 @@ const renewDeck = async () => {
 
 // Draw animation
 const drawCard = () => {
-  if (isAnimating.value || isRenewing.value) return;
+  if (!mounted || isAnimating.value || isRenewing.value) return;
 
   // If deck is empty, trigger renewal animation
   if (deckCards.value.length === 0) {
@@ -611,8 +696,9 @@ const drawCard = () => {
     });
 
     // Main animation timeline
-    const tl = gsap.timeline({
+    const tl = drawTimeline = gsap.timeline({
       onComplete: () => {
+        drawTimeline = null;
         // Add the card with its NEW rotation to drawn pile
         drawnCards.value.unshift(cardWithNewRotation);
         showFlyingCard.value = false;
@@ -713,7 +799,11 @@ const getDrawnStyle = (index: number) => {
 </script>
 
 <template>
-  <div ref="containerRef" class="card-draw">
+  <div ref="containerRef" class="card-draw" :class="{ 'card-draw--introducing': isIntroducing }" inert aria-hidden="true">
+    <div v-if="isIntroducing" ref="surfaceRef" class="card-draw__surface"></div>
+    <template v-if="isIntroducing">
+      <i v-for="entry in arrivingCards" :key="entry.id" class="card-draw__shadow"></i>
+    </template>
     <!-- Drawn stack (LEFT) - uses stored rotations -->
     <div ref="leftStackRef" class="card-draw__stack card-draw__stack--left">
       <!-- Placeholder always visible in background -->
@@ -760,12 +850,14 @@ const getDrawnStyle = (index: number) => {
       :key="cardData.id"
       :data-arrive-id="cardData.id"
       class="arriving-card"
+      :class="{ 'arriving-card--physical': isIntroducing }"
     >
       <HomeFlipCard
         :card="cardData.card"
         :flipped="false"
         :rotation="0"
         :animated="true"
+        :physical="isIntroducing"
         :pointer-x="ambientPointer.x"
         :pointer-y="ambientPointer.y"
       />
@@ -816,15 +908,19 @@ const getDrawnStyle = (index: number) => {
 
 <style scoped>
 .card-draw {
+  --card-w: min(120px, 30cqw);
+  --card-h: calc(var(--card-w) * 1.4);
+  --stack-gap: clamp(23px, 12cqw, 70px);
   position: relative;
   width: 100%;
-  height: 260px;
+  height: 230px;
   display: flex;
   align-items: center;
   justify-content: center;
   overflow: visible;
   z-index: 1;
-  perspective: 1000px;
+  perspective: 960px;
+  perspective-origin: 50% 40%;
   /* Disable all mouse interactions */
   pointer-events: none;
   user-select: none;
@@ -833,20 +929,56 @@ const getDrawnStyle = (index: number) => {
 
 @media (min-width: 640px) {
   .card-draw {
+    --card-w: min(140px, 30cqw);
     height: 280px;
   }
 }
 
 @media (min-width: 1024px) {
   .card-draw {
+    --card-w: min(150px, 33cqw);
     height: 280px;
   }
 }
 
 @media (min-width: 1280px) {
   .card-draw {
+    --card-w: min(170px, 33cqw);
     height: 320px;
   }
+}
+
+.card-draw__surface {
+  position: absolute;
+  inset: 29% 0 1%;
+  border-radius: 50%;
+  opacity: 0;
+  background:
+    radial-gradient(ellipse at 54% 44%, #95664132, transparent 62%),
+    radial-gradient(ellipse, #2e221d 8%, #1d1714 42%, transparent 71%);
+}
+
+.card-draw__surface::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: url("/textures/stone.webp") center / 310px;
+  opacity: 0.28;
+  mix-blend-mode: soft-light;
+  mask-image: radial-gradient(ellipse, #000 26%, transparent 70%);
+}
+
+.card-draw__shadow {
+  position: absolute;
+  left: calc(50% - var(--card-w) / 2);
+  top: calc(50% - var(--card-h) * 0.28);
+  width: var(--card-w);
+  height: calc(var(--card-h) * 0.56);
+  border-radius: 14%;
+  opacity: 0;
+  background: #050303;
+  filter: blur(6px);
 }
 
 /* ==========================================
@@ -856,58 +988,21 @@ const getDrawnStyle = (index: number) => {
   position: absolute;
   top: 50%;
   transform: translateY(-50%);
-  --card-w: 120px;
-  --card-h: 168px;
   width: var(--card-w);
   height: var(--card-h);
   perspective: 800px;
 }
 
-@media (min-width: 640px) {
-  .card-draw__stack {
-    --card-w: 140px;
-    --card-h: 196px;
-  }
-}
-
-@media (min-width: 1024px) {
-  .card-draw__stack {
-    --card-w: 150px;
-    --card-h: 210px;
-  }
-}
-
-@media (min-width: 1280px) {
-  .card-draw__stack {
-    --card-w: 170px;
-    --card-h: 238px;
-  }
-}
-
 .card-draw__stack--left {
-  left: calc(50% - var(--card-w) - 30px);
+  left: calc(50% - var(--card-w) - var(--stack-gap));
 }
 
 .card-draw__stack--right {
-  right: calc(50% - var(--card-w) - 30px);
+  right: calc(50% - var(--card-w) - var(--stack-gap));
 }
 
-@media (min-width: 640px) {
-  .card-draw__stack--left {
-    left: calc(50% - var(--card-w) - 50px);
-  }
-  .card-draw__stack--right {
-    right: calc(50% - var(--card-w) - 50px);
-  }
-}
-
-@media (min-width: 1024px) {
-  .card-draw__stack--left {
-    left: calc(50% - var(--card-w) - 70px);
-  }
-  .card-draw__stack--right {
-    right: calc(50% - var(--card-w) - 70px);
-  }
+.card-draw--introducing .stack-placeholder {
+  visibility: hidden;
 }
 
 /* ==========================================
@@ -937,12 +1032,12 @@ const getDrawnStyle = (index: number) => {
 /* ==========================================
    FLYING CARD - Same size as stack cards
    ========================================== */
-.flying-card {
+.flying-card,
+.ejecting-card,
+.arriving-card {
   position: absolute;
   top: 50%;
   left: 50%;
-  --card-w: 120px;
-  --card-h: 168px;
   width: var(--card-w);
   height: var(--card-h);
   margin-top: calc(var(--card-h) / -2);
@@ -957,104 +1052,16 @@ const getDrawnStyle = (index: number) => {
   visibility: hidden;
 }
 
-@media (min-width: 640px) {
-  .flying-card {
-    --card-w: 140px;
-    --card-h: 196px;
-  }
-}
-
-@media (min-width: 1024px) {
-  .flying-card {
-    --card-w: 150px;
-    --card-h: 210px;
-  }
-}
-
-@media (min-width: 1280px) {
-  .flying-card {
-    --card-w: 170px;
-    --card-h: 238px;
-  }
-}
-
-/* ==========================================
-   EJECTING CARDS (renewal animation)
-   GSAP controls all transforms - Same size as stack cards
-   ========================================== */
 .ejecting-card {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  --card-w: 120px;
-  --card-h: 168px;
-  width: var(--card-w);
-  height: var(--card-h);
-  margin-top: calc(var(--card-h) / -2);
-  margin-left: calc(var(--card-w) / -2);
   z-index: 90;
-  will-change: transform;
-  pointer-events: none;
 }
 
-@media (min-width: 640px) {
-  .ejecting-card {
-    --card-w: 140px;
-    --card-h: 196px;
-  }
-}
-
-@media (min-width: 1024px) {
-  .ejecting-card {
-    --card-w: 150px;
-    --card-h: 210px;
-  }
-}
-
-@media (min-width: 1280px) {
-  .ejecting-card {
-    --card-w: 170px;
-    --card-h: 238px;
-  }
-}
-
-/* ==========================================
-   ARRIVING CARDS (renewal animation)
-   GSAP controls all transforms - Same size as stack cards
-   ========================================== */
 .arriving-card {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  --card-w: 120px;
-  --card-h: 168px;
-  width: var(--card-w);
-  height: var(--card-h);
-  margin-top: calc(var(--card-h) / -2);
-  margin-left: calc(var(--card-w) / -2);
   z-index: 80;
-  will-change: transform;
-  pointer-events: none;
 }
 
-@media (min-width: 640px) {
-  .arriving-card {
-    --card-w: 140px;
-    --card-h: 196px;
-  }
-}
-
-@media (min-width: 1024px) {
-  .arriving-card {
-    --card-w: 150px;
-    --card-h: 210px;
-  }
-}
-
-@media (min-width: 1280px) {
-  .arriving-card {
-    --card-w: 170px;
-    --card-h: 238px;
-  }
+.arriving-card--physical {
+  opacity: 0;
+  transform-style: preserve-3d;
 }
 </style>

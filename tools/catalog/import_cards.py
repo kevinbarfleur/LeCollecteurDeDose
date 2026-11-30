@@ -24,6 +24,7 @@ HOSTS = {'poedb.tw', 'poe2db.tw', 'cdn.poedb.tw', 'cdn.poe2db.tw',
          'www.poewiki.net', 'iili.io', 'cdn.7tv.app', 'pkhwgiwafehlsgrnhxyv.supabase.co'}
 LIMIT = 16 * 1024 * 1024
 FALLBACK = '/catalog/missing.png'
+TIER_WEIGHTS = {'T0': .05, 'T1': .1, 'T2': .25, 'T3': .6}
 
 
 def read(path):
@@ -80,6 +81,7 @@ def build_cards(idx1, idx2):
     community = read(INPUT / 'community.json')
     editorial = {c['uid'] for c in community}
     overrides = {c['uid']: c for c in read(INPUT / 'legacy-overrides.json')}
+    poe2_ranks = read(INPUT / 'poe2-ranks.json')
     art_by_name = defaultdict(set)
     for item in idx1.values():
         art_by_name[key(item['name'])].add(item['img'])
@@ -106,12 +108,13 @@ def build_cards(idx1, idx2):
         card_id = 'poe2:' + slug
         fingerprint = hashlib.sha256(card_id.encode()).digest()
         uid = 10000000 + int.from_bytes(fingerprint[:4], 'big') % 2000000000
-        # Stable opening-season game balance, independent of real PoE drop rates.
+        # Provisional weights until this unique has a reviewed rank.
         percentile = fingerprint[4] * 100 / 256
-        tier, weight = ('T0', .05) if percentile < 6 else ('T1', .1) if percentile < 18 else ('T2', .25) if percentile < 48 else ('T3', .6)
+        fallback = 'T0' if percentile < 6 else 'T1' if percentile < 18 else 'T2' if percentile < 48 else 'T3'
+        tier = poe2_ranks.get(card_id, {}).get('tier', fallback)
         cards.append(dict(uid=uid, id=card_id, name=entry['name'], itemClass=entry['itemClass'],
                           baseType=entry['baseType'], rarity='Unique', tier=tier, setId='poe2',
-                          wikiUrl=entry['wikiUrl'], flavourText=None, gameData={'weight': weight},
+                          wikiUrl=entry['wikiUrl'], flavourText=None, gameData={'weight': TIER_WEIGHTS[tier]},
                           _original=[entry['img']], _foil=[]))
     for field in ('uid', 'id'):
         if len({c[field] for c in cards}) != len(cards):

@@ -477,8 +477,7 @@ html[data-cartes="plein"] .game-card:not(.card-skin-off .game-card).game-card--s
 }
 
 .codex--foil.codex--classique .codex__body::after {
-  background: linear-gradient(120deg, rgba(var(--m-rgb, 168, 168, 176), 0.55) 30%, rgba(255, 255, 255, 0.8) 50%, rgba(var(--m-rgb, 168, 168, 176), 0.55) 70%) 0 0 / 300% 300%;
-  animation: codex-filet-shine 5s ease-in-out infinite;
+  background: var(--foil-engraving);
 }
 
 .codex--synth.codex--classique .codex__body::after {
@@ -487,11 +486,6 @@ html[data-cartes="plein"] .game-card:not(.card-skin-off .game-card).game-card--s
   -webkit-mask-composite: source-in;
   mask: url("/images/card-frame.svg") center / 100% 100% no-repeat, url("/textures/speckle.webp") 0 0 / 64px;
   mask-composite: intersect;
-}
-
-@keyframes codex-filet-shine {
-  0%, 100% { background-position: 100% 0; }
-  50% { background-position: 0% 0; }
 }
 
 /* ---------- Sans bord : l'illustration court sous des plaques translucides ---------- */
@@ -519,7 +513,7 @@ html[data-cartes="plein"] .game-card:not(.card-skin-off .game-card).game-card--s
 }
 
 /* ---------- Ce que chaque type ajoute ---------- */
-/* foil : les filets s'irisent, le symbole scintille, le nom s'allume à l'arrivée */
+/* foil : le symbole scintille et le nom s'allume à l'arrivée */
 .codex--foil {
   --edge: rgba(var(--m-rgb, 168, 168, 176), 0.75);
 }
@@ -589,7 +583,6 @@ html[data-cartes="plein"] .game-card:not(.card-skin-off .game-card).game-card--s
 @media (prefers-reduced-motion: reduce) {
   .detail-atmos::before,
   .codex--foil .codex__set,
-  .codex--foil.codex--classique .codex__body::after,
   .codex--synth .codex__name-text,
   .codex--glitch-in .codex__part,
   .codex--shine .codex__name-text {

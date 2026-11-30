@@ -75,6 +75,7 @@ export default defineNuxtConfig({
       cardSets,
       prelaunch: cardSets && prelaunch,
       setsTwitchLogin: cardSets && seasonLogin,
+      setsLiveAltar: process.env.NUXT_PUBLIC_SETS_LIVE_ALTAR === 'true',
       supabase: {
         url: process.env.SUPABASE_URL || '',
         key: process.env.SUPABASE_KEY || '',

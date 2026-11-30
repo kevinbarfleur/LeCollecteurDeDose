@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { Card, CardTier } from "~/types/card";
 import { TIER_CONFIG } from "~/types/card";
+import GameCard from "~/components/card/GameCard.vue";
 
 interface Props {
   card: Card;
@@ -11,6 +12,7 @@ interface Props {
   pointerY?: number;
   // If true, GSAP will control rotation - don't apply inline transform
   animated?: boolean;
+  physical?: boolean;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -20,6 +22,7 @@ const props = withDefaults(defineProps<Props>(), {
   pointerY: 50,
   animated: false,
 });
+const { cardSets } = useRuntimeConfig().public;
 
 // Card back logo (same as real cards)
 const cardBackLogoUrl = "/images/orb.png";
@@ -80,9 +83,10 @@ const truncatedFlavour = computed(() => {
 <template>
   <div
     class="flip-card"
-    :class="[tierClass, { 'flip-card--foil': isFoil }]"
+    :class="[tierClass, { 'flip-card--foil': isFoil, 'flip-card--physical': physical }]"
     :style="cardStyles"
   >
+    <span v-if="physical" class="flip-card__edge" aria-hidden="true"></span>
     <!-- Back face (visible when not flipped) - NO tier border, NO foil effect -->
     <div class="flip-card__face flip-card__face--back">
       <div class="card-back">
@@ -106,8 +110,13 @@ const truncatedFlavour = computed(() => {
       </div>
     </div>
 
-    <!-- Front face (visible when flipped) - Detail view style -->
-    <div class="flip-card__face flip-card__face--front">
+    <!-- Vitrine du registre actuel -->
+    <div v-if="cardSets" class="flip-card__face flip-card__face--front flip-card__face--registry">
+      <GameCard :card="card" :owned="true" preview-only />
+    </div>
+
+    <!-- Face d'origine, utilisée par l'ancien catalogue -->
+    <div v-else class="flip-card__face flip-card__face--front">
       <div class="card-front">
         <!-- Title bar -->
         <div class="detail__title-bar">
@@ -208,6 +217,26 @@ const truncatedFlavour = computed(() => {
 
 .flip-card__face--front {
   transform: rotateY(180deg);
+}
+
+.flip-card__face--registry :deep(.game-card--preview) {
+  border-radius: inherit;
+}
+
+.flip-card__edge {
+  position: absolute;
+  inset: 1px;
+  border-radius: 9px;
+  background: #59402d;
+  box-shadow: 0 0 0 1px #a17a53, 0 0 2px 1px #3a2418;
+}
+
+.flip-card--physical .flip-card__face--back {
+  transform: translateZ(1.6px);
+}
+
+.flip-card--physical .flip-card__face--front {
+  transform: rotateY(180deg) translateZ(1.6px);
 }
 
 /* ==========================================

@@ -6,8 +6,10 @@ const { t } = useI18n();
 
 useHead({ title: t("meta.home.title") });
 
-const { cardSets } = useRuntimeConfig().public;
+const { cardSets, setsLiveAltar } = useRuntimeConfig().public;
 const showChronicle = cardSets ? true : useAppSettings().activityLogsEnabled;
+const seasonChronicle = cardSets && setsLiveAltar ? useFetch("/api/sets/chronicle", { server: false }) : null;
+const chatEvents = cardSets && setsLiveAltar ? useFetch("/api/sets/chat-events", { server: false }) : null;
 
 const isVisible = ref(false);
 onMounted(() => {
@@ -87,7 +89,7 @@ const steps = computed(() => [
           </div>
         </div>
 
-        <div class="threshold-hero__stage" :class="{ 'is-visible': isVisible }">
+        <div class="threshold-hero__stage">
           <div class="threshold-hero__halo" aria-hidden="true"></div>
           <HomeHeroCarousel />
         </div>
@@ -124,12 +126,20 @@ const steps = computed(() => [
             <p class="vault-kicker">{{ t("home.chronicle.title") }}</p>
             <span v-if="!cardSets" class="threshold-live">{{ t("home.chronicle.live") }}</span>
           </div>
-          <HomeSacrificeChronicle v-if="cardSets" :empty-text="t('home.chronicle.seasonEmpty')" />
+          <HomeSacrificeChronicle v-if="cardSets" :logs="seasonChronicle?.data.value ?? []" :empty-text="t('home.chronicle.seasonEmpty')" />
           <ClientOnly v-else>
             <HomeSacrificeChronicle :limit="6" />
           </ClientOnly>
         </RunicBox>
       </div>
+
+      <RunicBox v-if="cardSets && setsLiveAltar" padding="lg" class="threshold-chronicle">
+        <h2 class="vault-kicker threshold-path__kicker">{{ t("home.chatEvents.title") }}</h2>
+        <p v-if="!chatEvents?.data.value?.length">{{ t("home.chatEvents.empty") }}</p>
+        <ul v-else class="threshold-chat-events">
+          <li v-for="entry in chatEvents.data.value" :key="entry.id">{{ entry.summary }}</li>
+        </ul>
+      </RunicBox>
 
       <!-- Le Registre en chiffres -->
       <RunicBox padding="lg" class="threshold-registry">
@@ -325,21 +335,10 @@ const steps = computed(() => [
 
 .threshold-hero__stage {
   position: relative;
-  display: none;
-  opacity: 0;
-  transform: translateY(16px);
-  transition: opacity 0.8s ease 0.35s, transform 0.8s ease 0.35s;
-}
-
-.threshold-hero__stage.is-visible {
-  opacity: 1;
-  transform: none;
-}
-
-@media (min-width: 1024px) {
-  .threshold-hero__stage {
-    display: block;
-  }
+  min-width: 0;
+  container-type: inline-size;
+  overflow: clip;
+  overflow-clip-margin: 18px;
 }
 
 /* un halo de braise sous les cartes, comme un autel allumé */
@@ -468,6 +467,12 @@ const steps = computed(() => [
   justify-content: space-between;
   gap: 1rem;
   margin-bottom: 0.5rem;
+}
+
+.threshold-chat-events {
+  display: grid;
+  gap: 0.6rem;
+  color: var(--text-body);
 }
 
 .threshold-live {

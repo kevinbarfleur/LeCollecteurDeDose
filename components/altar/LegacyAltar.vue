@@ -51,15 +51,19 @@ const props = defineProps<{
   seasonLoading?: boolean;
   seasonFailed?: boolean;
   seasonCanForce?: boolean;
+  seasonLive?: boolean;
+  seasonBalance?: number;
+  seasonCanPlayLive?: boolean;
+  seasonReplay?: { outcome: AnyVaalOutcome; newCard?: import('~/types/vaalOutcome').VaalOutcomeNewCard };
 }>();
-const emit = defineEmits<{ restart: []; retry: [] }>();
+const emit = defineEmits<{ restart: []; retry: []; 'toggle-live': [] }>();
 const reference = import.meta.dev && Boolean(props.referenceCards?.length);
 const season = Boolean(props.seasonPractice);
 const practice = reference || season;
 const vaalStudy = season || (reference && props.vaalStudy);
 const carvedSocket = vaalStudy && props.carvedSocket;
 const showVerdicts = !reference || vaalStudy;
-const canForceOutcome = computed(() => reference || (season && props.seasonCanForce));
+const canForceOutcome = computed(() => reference || (season && !props.seasonLive && props.seasonCanForce));
 const { t } = useI18n();
 const { setsTwitchLogin } = useRuntimeConfig().public;
 
@@ -91,7 +95,10 @@ const user = computed(() => ({
 // ==========================================
 
 // Vaal Orbs - loaded from API (starts at 0, updated after API load)
-const vaalOrbs = ref(practice ? 8 : 0);
+const vaalOrbs = ref(props.seasonLive ? props.seasonBalance ?? 0 : practice ? 8 : 0);
+watch(() => props.seasonBalance, value => {
+  if (props.seasonLive) vaalOrbs.value = value ?? 0;
+});
 
 // Le compteur de la barre de navigation suit la réserve de l'Autel
 const playerOrbs = usePlayerOrbs();
@@ -1346,7 +1353,7 @@ const cleanupAfterDestruction = async (destroyedCardUid: number, skipSync: boole
     console.log(`[Altar] cleanupAfterDestruction: Removed card from collection, now ${localCollection.value.length} cards`);
     
     // In server mode the confirmed balance has already been applied.
-    if (practice || !skipSync) {
+    if (!props.seasonLive && (practice || !skipSync)) {
       vaalOrbs.value = Math.max(0, vaalOrbs.value - 1);
     }
     
@@ -1785,7 +1792,7 @@ const handleVaalOutcome = async (
     resetAura();
     return;
   }
-  if (practice && outcome !== "destroyed") vaalOrbs.value = Math.max(0, vaalOrbs.value - 1);
+  if (practice && !props.seasonLive && outcome !== "destroyed") vaalOrbs.value = Math.max(0, vaalOrbs.value - 1);
 
   // Handle recording AFTER the outcome so we have the result info
   if (shouldRecord) {
@@ -2269,7 +2276,18 @@ const endDragOrb = async () => {
       // ========================================================================
       // NEW FLOW: Server-side vs Client-side outcome calculation
       // ========================================================================
-      if (shouldUseServerOutcome.value) {
+      if (props.seasonReplay) {
+        await handleVaalOutcome(props.seasonReplay.outcome, props.seasonReplay.newCard);
+      } else if (props.seasonLive && card) {
+        const result = await $fetch<{ outcome: AnyVaalOutcome; vaalOrbs: number; newCard?: import('~/types/vaalOutcome').VaalOutcomeNewCard }>('/api/sets/corrupt', {
+          method: 'POST',
+          body: { uid: Math.floor(card.uid), foil: isCardFoil(card), requestId: crypto.randomUUID() },
+          retry: 1,
+          retryStatusCodes: [502, 503, 504],
+        });
+        vaalOrbs.value = result.vaalOrbs;
+        await handleVaalOutcome(result.outcome, result.newCard);
+      } else if (shouldUseServerOutcome.value) {
         // PRODUCTION MODE: Use Edge Function for server-side outcome
         console.log('[Altar] Using server-side outcome calculation');
 
@@ -2320,6 +2338,7 @@ const endDragOrb = async () => {
       }
     } catch (error) {
       console.error("[Altar] Corruption could not finish:", error);
+      if (props.seasonLive) vaalOrbs.value = 0;
       if (isRecording.value) cancelRecording();
       if (isVaalProcessing.value) await cancelVaalProcessing();
       if (draggedOrbIndex.value !== null) physicsRespawnFromTop(draggedOrbIndex.value);
@@ -2457,9 +2476,19 @@ const endDragOrb = async () => {
         <p v-if="reference" class="altar-reference">
           Référence du revamp · cartes et orbes de démonstration
         </p>
-        <p v-else-if="season" class="altar-reference">
-          <strong>{{ t("altar.practice.mode") }}</strong> · {{ t("altar.practice.notice") }}
-        </p>
+        <div v-else-if="season" class="altar-reference">
+          <strong>{{ t(seasonReplay ? "altar.live.replay" : seasonLive ? "altar.live.mode" : "altar.practice.mode") }}</strong>
+          · {{ t(seasonReplay ? "altar.live.replayNotice" : seasonLive ? "altar.live.notice" : seasonCanPlayLive ? "altar.live.practiceNotice" : "altar.practice.notice") }}
+          <RunicButton v-if="seasonCanPlayLive" variant="secondary" size="sm"
+            :disabled="isResolvingCorruption || isDraggingOrb || seasonLoading"
+            @click="emit('toggle-live')">
+            {{ t(seasonLive ? "altar.live.try" : "altar.live.enter") }}
+          </RunicButton>
+          <RunicButton v-if="seasonReplay && verdict" variant="secondary" size="sm"
+            :disabled="isResolvingCorruption" @click="emit('restart')">
+            {{ t("altar.live.replayAgain") }}
+          </RunicButton>
+        </div>
         <div class="altar-workbench">
         <aside
           class="altar-offering"
@@ -2797,9 +2826,10 @@ const endDragOrb = async () => {
               <!-- Empty state -->
               <div v-if="vaalOrbs === 0" class="vaal-orbs-empty">
                 <span class="vaal-orbs-empty__icon">◇</span>
-                <RunicButton v-if="season" variant="ghost" size="sm" @click="emit('restart')">
-                  {{ t("altar.practice.restart") }}
+                <RunicButton v-if="season" variant="ghost" size="sm" @click="seasonLive ? emit('retry') : emit('restart')">
+                  {{ t(seasonLive ? "altar.live.refresh" : "altar.practice.restart") }}
                 </RunicButton>
+                <p v-if="seasonLive">{{ t("altar.live.claim") }}</p>
                 <span v-else class="vaal-orbs-empty__text">{{ t("altar.vaalOrbs.empty") }}</span>
               </div>
             </div>

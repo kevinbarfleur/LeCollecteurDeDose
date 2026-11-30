@@ -53,9 +53,9 @@ if (cardSets) {
         const descriptor = cardByUid.get(rule.uid)
         if (!descriptor) throw new Error('Unknown card in season')
         const card = { ...descriptor, tier: rule.tier }
-        const owned = rule.normal + rule.foil > 0
+        const owned = rule.normal + rule.foil + (rule.synthesised ?? 0) > 0
         apiAllCards.value.push(userId ? sanitizeCardForCatalogue(card, owned) : card)
-        if (owned) apiUserCollection.value.push({ ...card, foil: rule.foil > 0 })
+        if (owned) apiUserCollection.value.push({ ...card, foil: rule.foil > 0, synthesised: rule.synthesised > 0 })
       }
     } catch {
       if (current) { setError.value = true; apiAllCards.value = []; apiUserCollection.value = [] }

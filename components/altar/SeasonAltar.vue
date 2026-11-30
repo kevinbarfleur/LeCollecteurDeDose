@@ -3,7 +3,7 @@ import LegacyAltar from "~/components/altar/LegacyAltar.vue";
 import { cardByUid, seasonCards } from "~/utils/staticCardCatalog";
 import type { Card, CardTier } from "~/types/card";
 
-const { setsTwitchLogin } = useRuntimeConfig().public;
+const { setsTwitchLogin, setsLiveAltar } = useRuntimeConfig().public;
 const { user } = useUserSession();
 const fetchSeason = useRequestFetch();
 const twitchId = computed(() => setsTwitchLogin ? user.value?.id : undefined);
@@ -18,16 +18,21 @@ const demo = ref(true);
 const loading = ref(Boolean(twitchId.value));
 const failed = ref(false);
 const canForce = ref(false);
+const live = ref(false);
+const balance = ref(0);
+const canPlayLive = computed(() => Boolean(setsLiveAltar && twitchId.value));
 const revision = ref(0);
 const retry = ref(0);
 
 onMounted(() => {
-  watch([twitchId, retry], async ([id], _, onCleanup) => {
+  watch(twitchId, () => { live.value = false; });
+  watch([twitchId, retry, live], async ([id, , liveMode], _, onCleanup) => {
     let current = true;
     onCleanup(() => { current = false; });
-    cards.value = samples;
+    cards.value = liveMode ? [] : samples;
     catalogue.value = seasonCards;
-    demo.value = true;
+    demo.value = !liveMode;
+    balance.value = 0;
     loading.value = Boolean(id);
     failed.value = false;
     canForce.value = false;
@@ -38,7 +43,7 @@ onMounted(() => {
       .then(({ canForce: granted }) => { if (current) canForce.value = granted; })
       .catch(() => {});
     try {
-      const result = await fetchSeason<{ cards: Array<{ uid: number; tier: CardTier; normal: number; foil: number }> }>("/api/sets/catalog");
+      const result = await fetchSeason<{ vaalOrbs?: number; cards: Array<{ uid: number; tier: CardTier; normal: number; foil: number }> }>("/api/sets/catalog");
       if (!current) return;
       const available: Card[] = [];
       const owned: Card[] = [];
@@ -53,6 +58,7 @@ onMounted(() => {
         }
       }
       catalogue.value = available;
+      balance.value = result.vaalOrbs ?? 0;
       if (owned.length) {
         cards.value = owned;
         demo.value = false;
@@ -72,5 +78,6 @@ onMounted(() => {
   <LegacyAltar :key="revision" season-practice carved-socket
     :season-cards="cards" :season-catalogue="catalogue" :season-demo="demo"
     :season-loading="loading" :season-failed="failed" :season-can-force="canForce"
-    @restart="revision++" @retry="retry++" />
+    :season-live="live" :season-balance="balance" :season-can-play-live="canPlayLive"
+    @toggle-live="live = !live" @restart="revision++" @retry="retry++" />
 </template>

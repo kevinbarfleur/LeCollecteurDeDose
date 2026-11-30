@@ -74,6 +74,10 @@
         "link": "Approcher l'Autel"
       }
     },
+    "chatEvents": {
+      "title": "Les événements du chat",
+      "empty": "Aucun événement de saison enregistré."
+    },
     "chronicle": {
       "title": "Chronique de l'Autel",
       "seasonEmpty": "Aucun sacrifice enregistré pour la saison Path of Exile 2.",
@@ -147,6 +151,18 @@
   "altar": {
     "title": "L'Autel",
     "subtitle": "Approche, exile… et laisse la corruption juger ta dignité.",
+    "live": {
+      "mode": "Rituel de saison",
+      "notice": "Chaque rituel consomme un orbe. Son résultat est enregistré dans ton Coffre.",
+      "practiceNotice": "Tu peux essayer les rituels avec une copie de tes cartes.",
+      "try": "Revenir au mode essai",
+      "enter": "Jouer avec mes orbes",
+      "refresh": "Actualiser la réserve",
+      "replay": "Reconstitution du rituel",
+      "replayNotice": "Sélectionne la carte d’origine et pose un orbe pour rejouer le verdict enregistré.",
+      "replayAgain": "Rejouer le rituel",
+      "claim": "Réclame des orbes avec !vaals dans le chat des Doseurs."
+    },
     "practice": {
       "subtitle": "Choisis une relique, applique une Vaal Orb et découvre son destin.",
       "mode": "Mode d’essai",
@@ -354,6 +370,7 @@
     "stats": {
       "players": "Exilés",
       "distributed": "Cartes distribuées",
+      "held": "Exemplaires dans les coffres",
       "catalogue": "Cartes au catalogue"
     },
     "columns": {

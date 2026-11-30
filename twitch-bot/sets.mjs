@@ -5,6 +5,8 @@ import tmi from 'tmi.js'
 import pg from 'pg'
 import { startDailyRewards } from './daily-reward.mjs'
 import { claimDailyChatBoosters } from './chat-boosters.mjs'
+import { claimChatVaals } from './chat-vaals.mjs'
+import { startSeasonEvents } from './season-events.mjs'
 
 const rewardId = process.env.TWITCH_DAILY_REWARD_ID
 if (process.env.TWITCH_BOT_ENV_FILE) {
@@ -17,6 +19,7 @@ const required = ['DATABASE_URL', 'TWITCH_BOT_USERNAME', 'TWITCH_BOT_OAUTH_TOKEN
 if (rewardId) required.push('TWITCH_CHANNEL_ID','TWITCH_USER_TOKEN')
 for (const key of required) if (!process.env[key]) throw Error('Missing ' + key)
 const chatBoosters = process.env.BOOSTER_CHAT_ENABLED === undefined ? !rewardId : process.env.BOOSTER_CHAT_ENABLED === 'true'
+const chatVaals = process.env.VAAL_CHAT_ENABLED === 'true'
 const cards = JSON.parse(await readFile(new URL('../catalog-data/cards.json', import.meta.url), 'utf8'))
 const names = new Map(cards.map(card => [card.uid, card.name]))
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 3, idleTimeoutMillis: 10000 })
@@ -33,17 +36,28 @@ client.on('notice', (channel, code) => {
   if (code?.startsWith('msg_')) console.warn('Twitch chat notice:', channel, code)
 })
 client.on('message', async (channel, tags, message, self) => {
-  if (!chatBoosters || self) return
+  if (self) return
+  const isVaalClaim = chatVaals && /^!vaals(?:\s|$)/i.test(message.trim())
+  if (!isVaalClaim && (!chatBoosters || message.trim().toLowerCase() !== '!booster')) return
   try {
-    const reply = await claimDailyChatBoosters(pool, names, tags, message)
+    const reply = isVaalClaim
+      ? await claimChatVaals(pool, tags, message)
+      : await claimDailyChatBoosters(pool, names, tags, message)
     if (reply) await client.say(channel, reply)
   } catch (error) {
-    console.error('Booster request failed:', error.code ?? error.name)
-    await client.say(channel, '@' + tags.username + ' Le service de boosters est indisponible.')
+    console.error('Chat claim failed:', error.code ?? error.name)
+    await client.say(channel, '@' + tags.username + ' La commande est temporairement indisponible.')
   }
 })
 await client.connect()
 console.info('Free booster chat command enabled:', chatBoosters)
+if (process.env.SEASON_CHAT_EVENTS_ENABLED === 'true') {
+  await startSeasonEvents({
+    client, pool, cards, channel: process.env.TWITCH_CHANNEL_NAME, botLogin: process.env.TWITCH_BOT_USERNAME,
+    token: process.env.TWITCH_BOT_OAUTH_TOKEN, chattersToken: process.env.TWITCH_CHATTERS_TOKEN,
+    admins: new Set((process.env.SEASON_EVENT_ADMIN_TWITCH_IDS ?? '').split(/[\s,]+/).filter(Boolean)),
+  }).catch(error => console.warn('Season events are unavailable:', error.code ?? error.name))
+}
 if (rewardId) {
   await startDailyRewards({
     pool, rewardId, channelId: process.env.TWITCH_CHANNEL_ID, token: process.env.TWITCH_USER_TOKEN,
