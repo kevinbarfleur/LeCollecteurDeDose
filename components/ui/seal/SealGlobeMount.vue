@@ -6,11 +6,17 @@ const leaf = `lc-mount-leaf-${uid}`;
 const socket = `lc-mount-socket-${uid}`;
 const scroll = `lc-mount-scroll-${uid}`;
 const rivet = `lc-mount-rivet-${uid}`;
+const shield = `lc-mount-shield-${uid}`;
 </script>
 
 <template>
   <g class="seal-mount">
     <defs>
+      <!-- La feuillure recouvre les attaches des volutes, hors de l'ouverture. -->
+      <clipPath :id="shield">
+        <path clip-rule="evenodd"
+          d="M0 0 H200 V200 H0 Z M30 92 a70 70 0 1 0 140 0 a70 70 0 1 0 -140 0 Z" />
+      </clipPath>
       <linearGradient :id="bronze" x1="13%" y1="2%" x2="82%" y2="100%">
         <stop offset="0" stop-color="#f0ca8f" />
         <stop offset=".16" stop-color="#b27f4e" />
@@ -88,18 +94,20 @@ const rivet = `lc-mount-rivet-${uid}`;
       d="M18 92 a82 82 0 1 0 164 0 a82 82 0 1 0 -164 0 Z
          M34.3 92 a65.7 65.7 0 1 0 131.4 0 a65.7 65.7 0 1 0 -131.4 0 Z" />
     <circle class="bevel" cx="100" cy="92" r="79.8" :stroke="`url(#${bevel})`" />
-    <circle class="etched-ring" cx="100" cy="92" r="76.2" />
+    <circle class="engraving" cx="100" cy="92" r="75.8" />
     <path class="bright-cut" d="M43 47 A72.6 72.6 0 0 1 157 47 M49 143 A72.6 72.6 0 0 0 151 143" />
-    <g v-for="angle in [-37, -25, -13, 0, 13, 25, 37]" :key="angle"
+    <g v-for="angle in [-36, -18, 0, 18, 36]" :key="angle"
        :transform="`rotate(${angle} 100 92)`">
-      <path class="engraving" d="M100 18 L102 21 L100 25 L98 21 Z M96 21 l-1 -2 M104 21 l1 -2" />
-      <path class="bright-cut" d="M100 25 L102 21" />
+      <path class="engraving" d="M100 18 L103 21 L100 25 L97 21 Z" />
+      <path class="bright-cut" d="M100 25 L103 21" />
+    </g>
+
+    <g :clip-path="`url(#${shield})`">
+      <use :href="`#${scroll}`" transform="translate(-3 0)" />
+      <use :href="`#${scroll}`" transform="translate(203 0) scale(-1 1)" />
     </g>
     <circle cx="100" cy="92" r="69.6" class="seat" :stroke="`url(#${socket})`" />
     <circle cx="100" cy="92" r="65.7" class="gasket" />
-
-    <use :href="`#${scroll}`" />
-    <use :href="`#${scroll}`" transform="translate(200 0) scale(-1 1)" />
 
     <!-- La plaque cache les attaches inférieures et porte le fleuron central. -->
     <path class="casting" :fill="`url(#${bronze})`"
@@ -123,13 +131,12 @@ const rivet = `lc-mount-rivet-${uid}`;
 <style scoped>
 .casting, .lobe, .engraving, .bright-cut { stroke-linejoin: round; }
 .casting { stroke: #241610; stroke-width: 1.35; }
-.lobe { stroke: #3d271c; stroke-width: 0.85; }
-.bevel, .seat, .gasket, .etched-ring, .engraving, .bright-cut { fill: none; }
+.lobe { stroke: #3d271c; stroke-width: 1.1; }
+.bevel, .seat, .gasket, .engraving, .bright-cut { fill: none; }
 .bevel { stroke-width: 2; }
-.etched-ring { stroke: #321d15; stroke-width: 1.4; stroke-dasharray: 0.9 2.3; }
 .seat { stroke-width: 5.4; }
 .gasket { stroke: #180f0d; stroke-width: 1.4; }
-.engraving { stroke: #301c14; stroke-width: 0.85; stroke-linecap: round; }
-.bright-cut { stroke: #f1bf82; stroke-width: 0.73; stroke-opacity: 0.66; stroke-linecap: round; }
-.rivet-seat { fill: #2d1811; stroke: #ac794d; stroke-width: 0.65; }
+.engraving { stroke: #301c14; stroke-width: 1.1; stroke-linecap: round; }
+.bright-cut { stroke: #f1bf82; stroke-width: 1.05; stroke-opacity: 0.55; stroke-linecap: round; }
+.rivet-seat { fill: #2d1811; stroke: #ac794d; stroke-width: 1; }
 </style>
