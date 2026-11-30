@@ -261,7 +261,7 @@ const showGameOfflineMessage = computed(() => {
             v-if="canSeeAdminLink"
             to="/admin"
             class="admin-link"
-            :title="t('admin.title')"
+            :title="cardSets ? 'Administration' : t('admin.title')"
           >
             <svg
               viewBox="0 0 24 24"
@@ -405,7 +405,7 @@ const showGameOfflineMessage = computed(() => {
 
     <!-- Activity Logs Panel -->
     <ClientOnly>
-      <ActivityLogsPanel v-if="activityLogsEnabled" />
+      <ActivityLogsPanel v-if="activityLogsEnabled && !route.path.startsWith('/admin')" />
       <template #fallback>
         <div v-if="!cardSets && activityLogsEnabled" style="display: none;"></div>
       </template>
