@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { cardByUid } from "~/utils/staticCardCatalog";
+import { REGISTRY_DEFAULT_SET, registryEditions } from "~/utils/registryEditions";
 import type { Card, CardVariation } from "~/types/card";
 import { TIER_CONFIG, VARIATION_CONFIG, getCardVariation } from "~/types/card";
 import { useCardSorting, type SortOption } from "~/composables/useCardSorting";
@@ -26,14 +27,12 @@ const previewArtwork = cardSets && !config.public.setsTwitchLogin
 const route = useRoute()
 const router = useRouter()
 const setError = ref(false)
-const setOptions = [
-  { value: 'poe2', label: 'Path of Exile 2' },
-  { value: 'poe1', label: 'Path of Exile' },
-]
-const selectedSet = computed(() => route.query.set === 'poe1' ? 'poe1' : 'poe2')
+const selectedSet = computed(() =>
+  registryEditions.find(edition => edition.value === route.query.set && !edition.disabled)?.value ?? REGISTRY_DEFAULT_SET
+)
 
 function selectSet(set: string | string[]) {
-  if ((set === 'poe1' || set === 'poe2') && set !== selectedSet.value) {
+  if (set !== selectedSet.value && registryEditions.some(edition => edition.value === set && !edition.disabled)) {
     void router.push({ query: { ...route.query, set } })
   }
 }
@@ -360,13 +359,7 @@ const filteredCards = computed(() => {
   return sortCards(cards, selectedSort.value as SortOption);
 });
 
-const stats = computed(() => ({
-  total: currentAllCards.value.length,
-  t0: currentAllCards.value.filter((c) => c.tier === "T0").length,
-  t1: currentAllCards.value.filter((c) => c.tier === "T1").length,
-  t2: currentAllCards.value.filter((c) => c.tier === "T2").length,
-  t3: currentAllCards.value.filter((c) => c.tier === "T3").length,
-}));
+const catalogueTotal = computed(() => currentAllCards.value.length);
 
 // ---------------------------------------------------------------------------
 // Registre : sceau de progression, onglets de rareté
@@ -390,6 +383,12 @@ const tierProgress = computed(() => {
 const sealSegments = computed(() =>
   tierProgress.value.map((row) => ({ key: row.key, total: row.total, owned: row.owned }))
 );
+
+const rarityBreakdown = computed(() => tierProgress.value.map((row) => {
+  const count = loggedIn.value ? row.owned : row.total;
+  const target = loggedIn.value ? row.total : catalogueTotal.value;
+  return { ...row, progress: target > 0 ? count / target : 0 };
+}));
 
 const tierTabs = computed(() => {
   const countFor = (row: { owned: number; total: number }) =>
@@ -438,7 +437,7 @@ const vaultHeadStuck = useStuck(vaultHead);
                 class="vault-sheet__edition"
                 label="Édition du Registre"
                 size="sm"
-                :options="setOptions"
+                :options="registryEditions"
                 :model-value="selectedSet"
                 @update:model-value="selectSet"
               />
@@ -452,6 +451,27 @@ const vaultHeadStuck = useStuck(vaultHead);
                 :show-owned="loggedIn"
                 :caption="loggedIn ? t('catalogue.vault.sealOwned') : t('catalogue.vault.sealGuest')"
               />
+
+              <section v-if="catalogueTotal" class="vault-sheet__section vault-rarity">
+                <h2 class="vault-kicker">
+                  {{ loggedIn ? "Collection par rareté" : t("collection.vault.byTier") }}
+                </h2>
+                <ul class="vault-rarity__rows" role="list">
+                  <li v-for="row in rarityBreakdown" :key="row.tier" class="vault-rarity__row"
+                    :class="`vault-tier--${row.key}`">
+                    <span class="vault-rarity__tier">{{ row.tier }}</span>
+                    <span class="vault-rarity__count">
+                      <template v-if="loggedIn">
+                        <strong>{{ row.owned }}</strong><span aria-hidden="true"> / </span><span class="sr-only"> sur </span>{{ row.total }}
+                      </template>
+                      <strong v-else>{{ row.total }}</strong>
+                    </span>
+                    <span class="vault-rarity__track" aria-hidden="true">
+                      <span :style="{ width: `${row.progress * 100}%` }"></span>
+                    </span>
+                  </li>
+                </ul>
+              </section>
 
               <section v-if="!loggedIn && !previewArtwork" class="vault-sheet__section vault-sheet__guest">
                 <p>{{ t("catalogue.vault.guest") }}</p>
@@ -568,5 +588,70 @@ const vaultHeadStuck = useStuck(vaultHead);
 .vault-sheet__edition :deep(.runic-select__trigger:focus-visible) {
   outline: 2px solid var(--bronze-glow);
   outline-offset: 2px;
+}
+
+.vault-rarity__rows {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vault-rarity__row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: baseline;
+  gap: 0.25rem 0.65rem;
+  padding: 0.3rem 0.55rem 0.55rem;
+  background: linear-gradient(100deg, rgba(var(--tier), 0.1), transparent 68%);
+  border: 1px solid rgba(var(--tier), 0.16);
+  border-radius: var(--mat-radius-sm);
+}
+
+.vault-rarity__tier {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  color: rgb(var(--tier));
+  font: 700 0.75rem "Cinzel", serif;
+  letter-spacing: 0.07em;
+}
+
+.vault-rarity__tier::before {
+  content: "";
+  width: 0.35rem;
+  height: 0.35rem;
+  transform: rotate(45deg);
+  background: linear-gradient(135deg, #f4e6d2, rgb(var(--tier)) 65%);
+  box-shadow: 0 0 6px rgba(var(--tier), 0.45);
+}
+
+.vault-rarity__count {
+  grid-column: 3;
+  font: 500 0.9rem "Crimson Text", serif;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-dim);
+}
+
+.vault-rarity__count strong {
+  color: var(--text-strong);
+  font-weight: 700;
+}
+
+.vault-rarity__track {
+  grid-column: 1 / -1;
+  height: 4px;
+  overflow: hidden;
+  background: rgba(0, 0, 0, 0.55);
+  border-radius: 1px;
+  box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.75), 0 1px 0 rgba(var(--tier), 0.18);
+}
+
+.vault-rarity__track > span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, rgba(var(--tier), 0.56), rgb(var(--tier)));
+  box-shadow: inset 0 1px 0 rgba(255, 233, 203, 0.23);
 }
 </style>

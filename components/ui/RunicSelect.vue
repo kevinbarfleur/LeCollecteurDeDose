@@ -5,6 +5,7 @@ interface Option {
   value: string;
   label: string;
   description?: string;
+  disabled?: boolean;
   count?: number;
   standardCount?: number;
   foilCount?: number;
@@ -85,8 +86,12 @@ const visibleOptions = computed(() => {
 
 const optionId = (index: number) => `${listboxId}-opt-${index}`;
 const activeDescendant = computed(() =>
-  isOpen.value && activeIndex.value >= 0 ? optionId(activeIndex.value) : undefined
+  isOpen.value && activeIndex.value >= 0 && !visibleOptions.value[activeIndex.value]?.disabled
+    ? optionId(activeIndex.value) : undefined
 );
+const selectableIndexes = computed(() => visibleOptions.value.flatMap((option, index) =>
+  option.disabled ? [] : [index]
+));
 
 const ROW = { sm: 36, md: 42, lg: 48 } as const;
 const listMaxHeight = computed(() => props.maxVisibleItems * ROW[props.size] + 8);
@@ -121,8 +126,8 @@ function open() {
   searchQuery.value = "";
   positionPanel();
   isOpen.value = true;
-  const firstSelected = visibleOptions.value.findIndex((o) => isSelected(o.value));
-  activeIndex.value = firstSelected >= 0 ? firstSelected : 0;
+  const firstSelected = selectableIndexes.value.find(index => isSelected(visibleOptions.value[index].value));
+  activeIndex.value = firstSelected ?? selectableIndexes.value[0] ?? -1;
   nextTick(() => {
     if (props.searchable) searchInputRef.value?.focus();
     scrollActiveIntoView();
@@ -140,7 +145,9 @@ function toggle() {
   isOpen.value ? close() : open();
 }
 
-function choose(value: string) {
+function choose(option: Option) {
+  if (option.disabled) return;
+  const { value } = option;
   if (props.multiple) {
     const next = isSelected(value)
       ? selectedValues.value.filter((v) => v !== value)
@@ -158,9 +165,11 @@ function clearAll() {
 }
 
 function moveActive(delta: number) {
-  const count = visibleOptions.value.length;
-  if (!count) return;
-  activeIndex.value = (activeIndex.value + delta + count) % count;
+  const indexes = selectableIndexes.value;
+  if (!indexes.length) return;
+  const current = indexes.indexOf(activeIndex.value);
+  const next = current === -1 ? (delta > 0 ? 0 : indexes.length - 1) : current + delta;
+  activeIndex.value = indexes[(next + indexes.length) % indexes.length];
   scrollActiveIntoView();
 }
 
@@ -187,25 +196,25 @@ function onKeydown(event: KeyboardEvent) {
       break;
     case "Home":
       event.preventDefault();
-      activeIndex.value = 0;
+      activeIndex.value = selectableIndexes.value[0] ?? -1;
       scrollActiveIntoView();
       break;
     case "End":
       event.preventDefault();
-      activeIndex.value = visibleOptions.value.length - 1;
+      activeIndex.value = selectableIndexes.value.at(-1) ?? -1;
       scrollActiveIntoView();
       break;
     case "Enter": {
       event.preventDefault();
       const opt = visibleOptions.value[activeIndex.value];
-      if (opt) choose(opt.value);
+      if (opt) choose(opt);
       break;
     }
     case " ":
       if (!props.searchable) {
         event.preventDefault();
         const opt = visibleOptions.value[activeIndex.value];
-        if (opt) choose(opt.value);
+        if (opt) choose(opt);
       }
       break;
     case "Escape":
@@ -222,8 +231,8 @@ function onKeydown(event: KeyboardEvent) {
         typeahead += key.toLowerCase();
         clearTimeout(typeaheadTimer);
         typeaheadTimer = setTimeout(() => (typeahead = ""), 600);
-        const index = visibleOptions.value.findIndex((o) => o.label.toLowerCase().startsWith(typeahead));
-        if (index >= 0) {
+        const index = selectableIndexes.value.find(i => visibleOptions.value[i].label.toLowerCase().startsWith(typeahead));
+        if (index !== undefined) {
           activeIndex.value = index;
           scrollActiveIntoView();
         }
@@ -232,7 +241,7 @@ function onKeydown(event: KeyboardEvent) {
 }
 
 watch(searchQuery, () => {
-  activeIndex.value = visibleOptions.value.length ? 0 : -1;
+  activeIndex.value = selectableIndexes.value[0] ?? -1;
 });
 
 function onPointerDownOutside(event: PointerEvent) {
@@ -372,8 +381,9 @@ onBeforeUnmount(() => {
               }"
               role="option"
               :aria-selected="isSelected(option.value)"
-              @pointermove="activeIndex = index"
-              @click="choose(option.value)"
+              :aria-disabled="option.disabled || undefined"
+              @pointermove="!option.disabled && (activeIndex = index)"
+              @click="choose(option)"
             >
               <span v-if="multiple" class="runic-select-panel__check" aria-hidden="true">
                 <svg v-if="isSelected(option.value)" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
@@ -702,6 +712,12 @@ onBeforeUnmount(() => {
 
 .runic-select-panel__option.is-selected {
   color: var(--bronze-glow);
+}
+
+.runic-select-panel__option[aria-disabled="true"] {
+  background: transparent;
+  color: var(--text-dim);
+  cursor: default;
 }
 
 .runic-select-panel__mark {
