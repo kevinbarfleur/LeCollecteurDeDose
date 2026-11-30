@@ -150,7 +150,7 @@
     "practice": {
       "subtitle": "Choisis une relique, applique une Vaal Orb et découvre son destin.",
       "mode": "Mode d’essai",
-      "notice": "Chaque essai préserve ta collection et ta réserve d’orbes.",
+      "notice": "Les corruptions permanentes sont en préparation pour PoE 2. Tes essais préservent tes cartes et tes orbes.",
       "normal": "Standard ×{count}",
       "foil": "Foil ×{count}",
       "demo": "Cartes de démonstration",
@@ -165,7 +165,13 @@
       "random": "Aléatoire",
       "apply": "Corrompre la carte",
       "charging": "Corruption en cours…",
-      "guide": "Utilise le bouton ou glisse l’orbe sur la carte.",
+      "guide": "Glisse l’orbe sur la carte ou lance le rituel avec le bouton.",
+      "orb": "Orbe de Vaal à appliquer",
+      "release": "Relâche l’orbe pour lancer la corruption.",
+      "synthesisChance": "Une foil a {chance} % de chances de se synthétiser en tirage aléatoire.",
+      "reuseFoil": "Rejouer la foil obtenue",
+      "trialFoil": "Offrande actuelle · foil obtenue pendant un essai",
+      "resetOffering": "Reprendre l’offrande du Coffre",
       "history": "Essais de cette visite",
       "noHistory": "Tes résultats apparaîtront ici après le premier essai."
     },
@@ -489,7 +495,7 @@
       "shareLinkText": "Revivre le miracle"
     },
     "synthesised": {
-      "label": "Synthesised",
+      "label": "Synthétisée",
       "emoji": "⚡",
       "shareTitle": "SYNTHESISED !",
       "shareText": "Ta carte foil a été corrompue en quelque chose... d'autre.",

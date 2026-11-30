@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AltarGlitch from "~/components/altar/AltarGlitch.vue";
 import AltarRunes from "~/components/altar/AltarRunes.vue";
 import AltarClosed from "~/components/altar/AltarClosed.vue";
 import type { Card, CardTier, CardVariation } from "~/types/card";
@@ -2688,22 +2689,7 @@ const endDragOrb = async () => {
 
         <!-- Synthesised Glitch Overlay (on outcome only) -->
         <Teleport to="body">
-          <div
-            v-if="isSynthesisedGlitchActive"
-            class="vaal-glitch-overlay vaal-glitch-overlay--active"
-            :class="[
-              displayCard?.tier === 'T0' ? 'vaal-glitch-overlay--t0' : '',
-              displayCard?.tier === 'T1' ? 'vaal-glitch-overlay--t1' : '',
-              displayCard?.tier === 'T2' ? 'vaal-glitch-overlay--t2' : '',
-              displayCard?.tier === 'T3' ? 'vaal-glitch-overlay--t3' : '',
-            ]"
-          >
-            <div class="vaal-glitch-overlay__red" />
-            <div class="vaal-glitch-overlay__cyan" />
-            <div class="vaal-glitch-overlay__scanlines" />
-            <div class="vaal-glitch-overlay__slices" />
-            <div class="vaal-glitch-overlay__noise" />
-          </div>
+          <AltarGlitch v-if="isSynthesisedGlitchActive" :tier="displayCard?.tier" />
         </Teleport>
 
         <!-- Preferences Modal -->

@@ -14,6 +14,7 @@ export interface VaalOutcomeContext {
   localCollection: Ref<Card[]>;
   isAnimating: Ref<boolean>;
   altarRef?: Ref<HTMLElement | null>; // Reference to altar for positioning duplicates
+  effectRoot?: Ref<HTMLElement | null>; // Optional portal owned by the current altar
   onCardUpdate?: (card: Card) => void;
   onCardDestroyed?: (cardUid: string) => void;
   onCardDuplicated?: (originalCard: Card, newCard: Card) => void;
@@ -51,6 +52,7 @@ export function useVaalOutcomes(context: VaalOutcomeContext) {
     localCollection,
     isAnimating,
     altarRef,
+    effectRoot,
     onCardUpdate,
     onCardDestroyed,
     onCardDuplicated,
@@ -59,6 +61,10 @@ export function useVaalOutcomes(context: VaalOutcomeContext) {
     onCardLostFoil,
     onSyncRequired,
   } = context;
+
+  const mountEffect = (element: HTMLElement) => {
+    (effectRoot ? effectRoot.value : document.body)?.appendChild(element);
+  };
 
   // ==========================================
   // NOTHING - Brief flash effect
@@ -568,7 +574,7 @@ export function useVaalOutcomes(context: VaalOutcomeContext) {
       margin: 0;
       box-shadow: ${glowShadow};
     `;
-    document.body.appendChild(clone);
+    mountEffect(clone);
     
     // Initialize clone with GSAP (hidden and scaled)
     gsap.set(clone, {
@@ -782,7 +788,7 @@ export function useVaalOutcomes(context: VaalOutcomeContext) {
       background: radial-gradient(ellipse at center, rgba(0, 20, 40, 0) 0%, rgba(0, 10, 20, 0.95) 100%);
       opacity: 0;
     `;
-    document.body.appendChild(overlay);
+    mountEffect(overlay);
 
     // Create glitch lines container
     const glitchContainer = document.createElement('div');
@@ -819,7 +825,7 @@ export function useVaalOutcomes(context: VaalOutcomeContext) {
       `;
       glitchContainer.appendChild(line);
     }
-    document.body.appendChild(glitchContainer);
+    mountEffect(glitchContainer);
 
     // Phase 1: Screen darkens with ominous buildup
     const darkTimeline = gsap.timeline();
@@ -959,7 +965,7 @@ export function useVaalOutcomes(context: VaalOutcomeContext) {
       background: radial-gradient(ellipse at center, rgba(0, 255, 220, 0.9) 0%, rgba(0, 150, 200, 0.7) 50%, transparent 100%);
       opacity: 0;
     `;
-    document.body.appendChild(flash);
+    mountEffect(flash);
 
     const transformTimeline = gsap.timeline();
 
