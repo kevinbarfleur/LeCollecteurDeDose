@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { TIER_COLORS } from "~/constants/colors";
 import type { CardTier } from "~/types/card";
+import { VAAL_SYNTHESIS_CHARGE_MS } from "~/utils/vaalScreenGlitch";
 
 const props = defineProps<{
   foil: boolean;
@@ -114,6 +115,7 @@ let impactTime = 0;
 let splitting = false;
 let levitating = false;
 let lift = 0;
+let chargeStarted = 0;
 let fogBrush: HTMLCanvasElement | undefined;
 let fogTint = "96, 194, 190";
 let fogAccent = "156, 231, 212";
@@ -350,7 +352,8 @@ function draw(now: number) {
   const elapsed = last ? Math.min((now - last) / 1000, .05) : 1 / 60;
   last = now;
   const red = Number(props.corrupting);
-  const targetLift = props.synthesised ? 1 : props.synthesising ? .37 : 0;
+  const chargeProgress = Math.min(1, (now - chargeStarted) / VAAL_SYNTHESIS_CHARGE_MS);
+  const targetLift = props.synthesised ? 1 : props.synthesising ? .18 + chargeProgress ** 1.5 * .49 : 0;
   const foil = props.foil ? (1 - red) * (1 - targetLift) : 0;
   if (!reduced) age += elapsed;
   foilArrival *= reduced ? 0 : Math.exp(-elapsed * 2.15);
@@ -478,6 +481,10 @@ watch(() => props.foil, value => {
 watch([() => props.synthesised, () => props.synthesising, () => props.tier], () => {
   if (props.synthesised || props.synthesising) prepareFog();
 }, { flush: "post" });
+
+watch(() => props.synthesising, charging => {
+  if (charging) chargeStarted = performance.now();
+});
 
 watch([onScreen, motion, () => props.foil, () => props.corrupting, () => props.synthesised, () => props.synthesising, foilTint], () => {
   if (!frame || !onScreen.value || motion.value === "reduce") schedule();
