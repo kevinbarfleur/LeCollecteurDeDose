@@ -18,7 +18,7 @@ import html2canvas from "html2canvas";
 import { useReplayRecorder } from "~/composables/useReplayRecorder";
 import { useAltarEffects } from "~/composables/useAltarEffects";
 import { useAltarAura } from "~/composables/useAltarAura";
-import { useVaalOutcomes } from "~/composables/useVaalOutcomes";
+import { useVaalOutcomes, type OutcomeResult } from "~/composables/useVaalOutcomes";
 import {
   useCardGrouping,
   type CardGroupWithVariations,
@@ -39,6 +39,7 @@ import type { VaalOutcomeType } from "~/types/diagnostic";
 const props = defineProps<{ referenceCards?: Card[]; vaalStudy?: boolean }>();
 const reference = import.meta.dev && Boolean(props.referenceCards?.length);
 const vaalStudy = reference && props.vaalStudy;
+const showVerdicts = !reference || vaalStudy;
 const { t } = useI18n();
 
 // ==========================================
@@ -376,6 +377,8 @@ const isCardFlipped = ref(false);
 const isCardOnAltar = ref(false);
 const isAltarActive = ref(false); // Visual state - fades out smoothly
 const isAnimating = ref(false);
+const isResolvingCorruption = ref(false);
+const verdict = shallowRef<{ outcome: AnyVaalOutcome | "unconfirmed"; cardName: string; resultName?: string }>();
 const isTransformingCard = ref(false); // Flag to prevent fly-in animation during transform
 const isSynthesisedGlitchActive = ref(false); // Global glitch effect during synthesised outcome
 const isCardSwitching = ref(false); // Flag to prevent variation animation during card switch
@@ -487,6 +490,12 @@ const altarClasses = computed(() => ({
 
 // Watch for card selection changes
 watch(selectedCardId, async (newId, oldId) => {
+  // The transformation animates the existing element and sets its new variant itself.
+  if (isTransformingCard.value) {
+    isTransformingCard.value = false;
+    clearSnapshots();
+    return;
+  }
   if (isBlockingInteractions.value) {
     // Prevent card changes during critical operations
     return;
@@ -499,18 +508,6 @@ watch(selectedCardId, async (newId, oldId) => {
     const group = groupedCards.value.find((g) => g.cardId === newId);
     if (group && group.variations.length > 0) {
       selectedVariation.value = group.variations[0].variation;
-    }
-
-    // If this is a transformation, the card is already on altar - just update visually
-    if (isTransformingCard.value) {
-      isTransformingCard.value = false;
-      isCardSwitching.value = false;
-      // Card is already in place, just clear snapshots for new appearance
-      cardSnapshot.value = null;
-      imageSnapshot.value = null;
-      capturedImageDimensions.value = null;
-      capturedCardDimensions.value = null;
-      return;
     }
 
     // Clear snapshots and dimensions when changing cards
@@ -1305,10 +1302,10 @@ const cleanupAfterDestruction = async (destroyedCardUid: number, skipSync: boole
     localCollection.value.splice(cardIndex, 1);
     console.log(`[Altar] cleanupAfterDestruction: Removed card from collection, now ${localCollection.value.length} cards`);
     
-    // Update vaalOrbs locally (optimistic update)
-    const newVaalOrbsValue = Math.max(0, vaalOrbs.value - 1);
-    console.log(`[Altar] cleanupAfterDestruction: Updated vaalOrbs: ${vaalOrbs.value} -> ${newVaalOrbsValue}`);
-    vaalOrbs.value = newVaalOrbsValue;
+    // In server mode the confirmed balance has already been applied.
+    if (reference || !skipSync) {
+      vaalOrbs.value = Math.max(0, vaalOrbs.value - 1);
+    }
     
     // Log collection state AFTER destruction
     logCollectionState('DESTROYED: After modification', localCollection.value, vaalOrbs.value, {
@@ -1450,12 +1447,13 @@ const cleanupAfterDestruction = async (destroyedCardUid: number, skipSync: boole
       filter: "none",
     });
   }
+  return cardIndex !== -1;
 };
 
 const destroyCard = async (skipSync: boolean = false) => {
   if (!altarCardRef.value || !displayCard.value) {
     console.error('[Altar] destroyCard: altarCardRef or displayCard is null');
-    return;
+    return false;
   }
 
   const destroyedCard = displayCard.value;
@@ -1488,9 +1486,21 @@ const destroyCard = async (skipSync: boolean = false) => {
 
   const cardSlot = altarCardRef.value.parentElement;
   if (!cardSlot) {
-    cleanupAfterDestruction(destroyedCardUid, skipSync);
-    return;
+    return cleanupAfterDestruction(destroyedCardUid, skipSync);
   }
+
+  let fragments: HTMLElement | undefined;
+
+  const fadeToAsh = async () => {
+    if (!altarCardRef.value) return;
+    await gsap.to(altarCardRef.value, {
+      opacity: 0,
+      scale: .84,
+      filter: "brightness(.65) saturate(.35) blur(6px)",
+      duration: .55,
+      ease: "power2.in",
+    });
+  };
 
   try {
     let cardWidth: number;
@@ -1517,7 +1527,7 @@ const destroyCard = async (skipSync: boolean = false) => {
           logging: false,
           useCORS: true,
           allowTaint: false,
-          imageTimeout: 15000,
+          imageTimeout: 1800,
           onclone: (clonedDoc, element) => {
             try {
               const clonedElement = element || clonedDoc.body;
@@ -1548,9 +1558,10 @@ const destroyCard = async (skipSync: boolean = false) => {
       }
     }
     
-    if (cardCanvas && cardWidth > 0 && cardHeight > 0) {
+    if (cardCanvas && canvasHasContent(cardCanvas) && cardWidth > 0 && cardHeight > 0) {
       const cardContainer = document.createElement("div");
       cardContainer.className = "disintegration-container";
+      fragments = cardContainer;
       
       const cardRect = altarCardRef.value.getBoundingClientRect();
       const slotRect = cardSlot.getBoundingClientRect();
@@ -1563,39 +1574,37 @@ const destroyCard = async (skipSync: boolean = false) => {
         left: ${relativeLeft}px;
         width: ${cardWidth}px;
         height: ${cardHeight}px;
+        opacity: 0;
         pointer-events: none;
         z-index: 100;
         overflow: visible;
       `;
 
       cardSlot.appendChild(cardContainer);
-      gsap.set(altarCardRef.value, { opacity: 0 });
-
+      const duration = 1.2;
+      const stagger = .7;
       await createDisintegrationEffect(cardCanvas, cardContainer, {
         frameCount: 64,
         direction: "out",
-        duration: 1.2,
-        delayMultiplier: 0.7,
+        duration,
+        delayMultiplier: stagger,
         targetWidth: cardWidth,
         targetHeight: cardHeight,
       });
-      
-      await new Promise((resolve) => setTimeout(resolve, 1500));
-      cardContainer.remove();
+      gsap.set(altarCardRef.value, { opacity: 0 });
+      cardContainer.style.opacity = "1";
+      await new Promise((resolve) => setTimeout(resolve, (duration + stagger) * 1000));
     } else {
-      if (altarCardRef.value) {
-        gsap.set(altarCardRef.value, { opacity: 0 });
-        await new Promise((resolve) => setTimeout(resolve, 500));
-      }
+      await fadeToAsh();
     }
-
-    await new Promise((resolve) => setTimeout(resolve, 1200));
   } catch (error) {
-    gsap.to(altarCardRef.value, { opacity: 0, scale: 0.8, duration: 0.5 });
-    await new Promise((resolve) => setTimeout(resolve, 500));
+    fragments?.remove();
+    await fadeToAsh();
+  } finally {
+    fragments?.remove();
   }
 
-  cleanupAfterDestruction(destroyedCardUid, skipSync);
+  return cleanupAfterDestruction(destroyedCardUid, skipSync);
 };
 
 // Flip card to back (first part of Vaal ritual)
@@ -1615,8 +1624,6 @@ const handleVaalOutcome = async (
     return;
   }
 
-  if (reference && outcome !== "destroyed") vaalOrbs.value = Math.max(0, vaalOrbs.value - 1);
-
   // Capture state BEFORE action for diagnostic logging
   if (loggedIn.value && authUser.value?.displayName) {
     diagnosticStateBefore.value = createAltarState(localCollection.value, vaalOrbs.value);
@@ -1634,6 +1641,8 @@ const handleVaalOutcome = async (
 
   const shouldRecord = isRecording.value && shouldRecordOutcome(outcome);
   let resultCardId: string | undefined;
+  let resultCardName: string | undefined;
+  let result: OutcomeResult;
 
   // Execute the outcome animation first (for outcomes that produce a result)
   // Outcome options for server-side mode
@@ -1645,9 +1654,9 @@ const handleVaalOutcome = async (
   switch (outcome) {
     case "nothing":
       console.log('[Altar] handleVaalOutcome: Executing nothing outcome');
-      await executeNothing(outcomeOptions);
+      result = await executeNothing(outcomeOptions);
       // Sync: consume vaalOrb only (skip if server already did it)
-      if (!skipSync && loggedIn.value && authUser.value?.displayName && handleSyncRequired) {
+      if (result.success && !skipSync && loggedIn.value && authUser.value?.displayName) {
         console.log('[Altar] handleVaalOutcome: Calling handleSyncRequired for nothing outcome');
         const updates = new Map<number, { normalDelta: number; foilDelta: number; cardData?: Partial<Card> }>();
         await handleSyncRequired(updates, -1, 'nothing'); // Consume 1 vaalOrb
@@ -1659,14 +1668,14 @@ const handleVaalOutcome = async (
 
     case "foil":
       console.log('[Altar] handleVaalOutcome: Executing foil outcome');
-      await executeFoil(outcomeOptions);
+      result = await executeFoil(outcomeOptions);
       console.log('[Altar] handleVaalOutcome: Foil outcome completed');
       // Sync handled by executeFoil via onSyncRequired callback (or skipped if server mode)
       break;
 
     case "destroyed":
       console.log('[Altar] handleVaalOutcome: Executing destroyed outcome');
-      await destroyCard(skipSync);
+      result = { success: await destroyCard(skipSync) };
       console.log('[Altar] handleVaalOutcome: Destroyed outcome completed');
       // Sync handled by cleanupAfterDestruction (or skipped if server mode)
       break;
@@ -1675,14 +1684,12 @@ const handleVaalOutcome = async (
       console.log('[Altar] handleVaalOutcome: Executing transform outcome');
       // Transform returns the new card - capture it for the replay
       // Pass serverNewCard if provided by the Edge Function
-      const transformResult = await executeTransform(outcomeOptions);
-      if (transformResult.newCard) {
-        console.log(`[Altar] handleVaalOutcome: Transform completed, new card: ${transformResult.newCard.name}`);
-        resultCardId = transformResult.newCard.id;
-      } else if (serverNewCard) {
-        // If server provided the card, use it for resultCardId
-        resultCardId = serverNewCard.id;
-        console.log(`[Altar] handleVaalOutcome: Transform completed (server), new card: ${serverNewCard.name}`);
+      result = await executeTransform(outcomeOptions);
+      const replacement = result.newCard ?? serverNewCard;
+      if (replacement) {
+        resultCardId = replacement.id;
+        resultCardName = replacement.name;
+        console.log(`[Altar] handleVaalOutcome: Transform completed, new card: ${replacement.name}`);
       } else {
         console.error('[Altar] handleVaalOutcome: Transform failed - no new card returned');
       }
@@ -1691,7 +1698,7 @@ const handleVaalOutcome = async (
 
     case "duplicate":
       console.log('[Altar] handleVaalOutcome: Executing duplicate outcome');
-      await executeDuplicate(outcomeOptions);
+      result = await executeDuplicate(outcomeOptions);
       console.log('[Altar] handleVaalOutcome: Duplicate outcome completed');
       // Sync handled by executeDuplicate via onSyncRequired callback (or skipped if server mode)
       break;
@@ -1700,20 +1707,31 @@ const handleVaalOutcome = async (
       console.log('[Altar] handleVaalOutcome: Executing synthesised outcome');
       // Activate global glitch effect during the entire animation
       isSynthesisedGlitchActive.value = true;
-      await executeSynthesised(outcomeOptions);
-      // Deactivate glitch after animation completes
-      isSynthesisedGlitchActive.value = false;
+      try {
+        result = await executeSynthesised(outcomeOptions);
+      } finally {
+        isSynthesisedGlitchActive.value = false;
+      }
       console.log('[Altar] handleVaalOutcome: Synthesised outcome completed');
       // Sync handled by executeSynthesised via onSyncRequired callback (or skipped if server mode)
       break;
 
     case "lose_foil":
       console.log('[Altar] handleVaalOutcome: Executing lose_foil outcome');
-      await executeLoseFoil(outcomeOptions);
+      result = await executeLoseFoil(outcomeOptions);
       console.log('[Altar] handleVaalOutcome: Lose foil outcome completed');
       // Sync handled by executeLoseFoil via onSyncRequired callback (or skipped if server mode)
       break;
   }
+
+  const confirmed = skipSync ? result.success || !reference : result.success && !syncError.value;
+  verdict.value = { outcome: confirmed ? outcome : "unconfirmed", cardName: cardBeforeAnimation.name, resultName: resultCardName };
+  if (!confirmed) {
+    if (isRecording.value) cancelRecording();
+    resetAura();
+    return;
+  }
+  if (reference && outcome !== "destroyed") vaalOrbs.value = Math.max(0, vaalOrbs.value - 1);
 
   // Handle recording AFTER the outcome so we have the result info
   if (shouldRecord) {
@@ -1810,6 +1828,7 @@ const {
   dropOrbAt: physicsDropOrbAt,
   respawnFromTop: physicsRespawnFromTop,
   removeOrb: physicsRemoveOrb,
+  syncOrbCount: reconcilePhysicsOrbs,
   isPointInContainer: isPointInPhysicsContainer,
   getContainerBounds: getPhysicsContainerBounds,
   pushOrbsFrom: physicsPushOrbsFrom,
@@ -1906,6 +1925,7 @@ const isBlockingInteractions = computed(() => {
     syncProcessing ||
     collectionSyncing ||
     isAnimating.value ||
+    isResolvingCorruption.value ||
     isCardBeingDestroyed.value ||
     isCardAnimatingIn.value ||
     isCardAnimatingOut.value ||
@@ -2163,79 +2183,93 @@ const endDragOrb = async () => {
   if (isOrbOverCard.value && vaalOrbs.value > 0) {
     const card = displayCard.value;
     const cardTier = card?.tier || 'T0';
+    verdict.value = undefined;
+    isResolvingCorruption.value = true;
 
-    // Consume animation - orb shrinks and disappears with dramatic effect
-    if (floatingOrbRef.value) {
-      await new Promise<void>((resolve) => {
-        gsap.to(floatingOrbRef.value, {
-          scale: 0,
-          opacity: 0,
-          duration: 0.3,
-          ease: "power3.in",
-          onComplete: resolve,
+    try {
+      // Consume animation - orb shrinks and disappears with dramatic effect
+      if (floatingOrbRef.value) {
+        await new Promise<void>((resolve) => {
+          gsap.to(floatingOrbRef.value, {
+            scale: 0,
+            opacity: 0,
+            duration: 0.3,
+            ease: "power3.in",
+            onComplete: resolve,
+          });
         });
-      });
-    }
-
-    // Remove the dragged orb from physics world
-    if (currentDragIndex !== null) {
-      physicsRemoveOrb(currentDragIndex);
-    }
-
-    isDraggingOrb.value = false;
-    draggedOrbIndex.value = null;
-    resetHeartbeatEffects();
-
-    // ========================================================================
-    // NEW FLOW: Server-side vs Client-side outcome calculation
-    // ========================================================================
-    if (shouldUseServerOutcome.value) {
-      // PRODUCTION MODE: Use Edge Function for server-side outcome
-      console.log('[Altar] Using server-side outcome calculation');
-
-      // Start processing animation while waiting for server
-      await startVaalProcessing(cardTier);
-
-      // Call the Edge Function
-      const result = await callVaalOutcomeEdgeFunction();
-
-      if (result.success && result.outcome) {
-        // Update local state with server-validated values
-        if (typeof result.vaalOrbs === 'number') {
-          vaalOrbs.value = result.vaalOrbs;
-        }
-        if (result.atlasInfluenceConsumed) {
-          atlasInfluenceBuff.value = null;
-        }
-
-        // End processing animation
-        await endVaalProcessing(cardTier);
-
-        // Play the outcome animation with server-provided data
-        await handleVaalOutcome(result.outcome, result.newCard);
-      } else {
-        // Handle error - respawn orb and cancel processing
-        console.error('[Altar] Edge Function failed:', result.error);
-        await cancelVaalProcessing();
-
-        // Cancel recording if active
-        if (isRecording.value) {
-          cancelRecording();
-        }
-
-        // Respawn the orb
-        if (currentDragIndex !== null) {
-          physicsRespawnFromTop(currentDragIndex);
-        }
-
-        // Show error toast (you may want to add a toast notification here)
-        console.error(`[Altar] Vaal outcome failed: ${result.error}`);
       }
-    } else {
-      // MOCK/DEBUG MODE: Use client-side outcome calculation
-      console.log('[Altar] Using client-side outcome calculation (mock/debug mode)');
-      const outcome = simulateVaalOutcomeLocal();
-      await handleVaalOutcome(outcome);
+
+      // Remove the dragged orb from physics world
+      if (currentDragIndex !== null) {
+        physicsRemoveOrb(currentDragIndex, false);
+      }
+
+      isDraggingOrb.value = false;
+      draggedOrbIndex.value = null;
+      resetHeartbeatEffects();
+
+      // ========================================================================
+      // NEW FLOW: Server-side vs Client-side outcome calculation
+      // ========================================================================
+      if (shouldUseServerOutcome.value) {
+        // PRODUCTION MODE: Use Edge Function for server-side outcome
+        console.log('[Altar] Using server-side outcome calculation');
+
+        // Start processing animation while waiting for server
+        await startVaalProcessing(cardTier);
+
+        // Call the Edge Function
+        const result = await callVaalOutcomeEdgeFunction();
+
+        if (result.success && result.outcome) {
+          // Update local state with server-validated values
+          if (typeof result.vaalOrbs === 'number') {
+            vaalOrbs.value = result.vaalOrbs;
+          }
+          if (result.atlasInfluenceConsumed) {
+            atlasInfluenceBuff.value = null;
+          }
+
+          // End processing animation
+          await endVaalProcessing(cardTier);
+
+          // Play the outcome animation with server-provided data
+          await handleVaalOutcome(result.outcome, result.newCard);
+        } else {
+          // Handle error - respawn orb and cancel processing
+          console.error('[Altar] Edge Function failed:', result.error);
+          await cancelVaalProcessing();
+
+          // Cancel recording if active
+          if (isRecording.value) {
+            cancelRecording();
+          }
+
+          verdict.value = { outcome: "unconfirmed", cardName: card?.name ?? "" };
+          console.error(`[Altar] Vaal outcome failed: ${result.error}`);
+        }
+      } else {
+        // MOCK/DEBUG MODE: Use client-side outcome calculation
+        console.log('[Altar] Using client-side outcome calculation (mock/debug mode)');
+        const outcome = simulateVaalOutcomeLocal();
+        await handleVaalOutcome(outcome);
+      }
+    } catch (error) {
+      console.error("[Altar] Corruption could not finish:", error);
+      if (isRecording.value) cancelRecording();
+      if (isVaalProcessing.value) await cancelVaalProcessing();
+      if (draggedOrbIndex.value !== null) physicsRespawnFromTop(draggedOrbIndex.value);
+      verdict.value = { outcome: "unconfirmed", cardName: card?.name ?? "" };
+      isAnimating.value = false;
+      isCardBeingDestroyed.value = false;
+      isDraggingOrb.value = false;
+      draggedOrbIndex.value = null;
+      resetHeartbeatEffects();
+      resetAura();
+    } finally {
+      reconcilePhysicsOrbs(vaalOrbs.value);
+      isResolvingCorruption.value = false;
     }
   } else {
     // Cancel recording if orb not dropped on card
@@ -2423,7 +2457,7 @@ const endDragOrb = async () => {
         </aside>
 
         <!-- Altar area -->
-        <div ref="altarAreaRef" class="altar-area">
+        <div ref="altarAreaRef" class="altar-area" :class="{ 'altar-area--verdict': showVerdicts }">
           <!-- The altar platform -->
           <div
             ref="altarPlatformRef"
@@ -2510,6 +2544,22 @@ const endDragOrb = async () => {
                   </div>
                 </div>
               </div>
+            </div>
+          </div>
+          <div v-if="showVerdicts" class="altar-verdict" role="status" aria-atomic="true">
+            <div v-if="verdict" class="altar-verdict__seal" :data-outcome="verdict.outcome">
+              <OutcomeSigil :outcome="verdict.outcome" :size="32" />
+              <div>
+                <strong>{{ t(`altar.verdict.${verdict.outcome}`) }}</strong>
+                <p>
+                  {{ verdict.cardName }}<template v-if="verdict.resultName"> → {{ verdict.resultName }}</template>
+                  <template v-else-if="verdict.outcome === 'duplicate'"> · {{ t("altar.verdict.copy") }}</template>
+                </p>
+              </div>
+            </div>
+            <div v-else-if="isResolvingCorruption" class="altar-verdict__seal">
+              <OutcomeSigil outcome="nothing" :size="32" />
+              <strong>{{ t("altar.verdict.pending") }}</strong>
             </div>
           </div>
         </div>
@@ -3231,6 +3281,48 @@ const endDragOrb = async () => {
 
 .altar-platform--vaal-study .altar-card--panicking::before {
   content: none;
+}
+
+.altar-area--verdict {
+  flex-direction: column;
+}
+
+.altar-area--verdict .altar-platform {
+  flex: none;
+}
+
+.altar-verdict {
+  z-index: 2;
+  width: min(100%, 320px);
+}
+
+.altar-verdict__seal {
+  display: flex;
+  align-items: center;
+  gap: .7rem;
+  margin-top: .8rem;
+  padding: .65rem .85rem;
+  border: 1px solid #594232;
+  border-radius: 4px;
+  background: linear-gradient(155deg, #211713, #100d0e 72%);
+  box-shadow: 0 6px 16px #0007;
+}
+
+.altar-verdict__seal[data-outcome="destroyed"] {
+  border-color: #783c2f;
+}
+
+.altar-verdict__seal strong {
+  display: block;
+  color: var(--text-strong, #f3e2c9);
+  font-family: Cinzel, serif;
+  font-size: .86rem;
+}
+
+.altar-verdict__seal p {
+  color: var(--text-muted, #c1ad99);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
 }
 
 @keyframes cardHeartbeat {

@@ -199,6 +199,18 @@
       "synthesised": "◈ Synthétisée"
     },
     "empty": "Dépose une carte sur l'autel… ou retourne pleurer ton absence de loot.",
+    "verdict": {
+      "pending": "Corruption en cours…",
+      "unconfirmed": "Résultat non confirmé",
+      "nothing": "Aucun changement",
+      "foil": "Carte devenue foil",
+      "destroyed": "Carte détruite",
+      "transform": "Carte transformée",
+      "duplicate": "Carte dupliquée",
+      "synthesised": "Carte synthétisée",
+      "lose_foil": "Foil perdu",
+      "copy": "+1 exemplaire"
+    },
     "vaalOrbs": {
       "title": "Vaal Orbs",
       "subtitle": "Glisse une Vaal Orb et laisse la corruption te rire au nez.",

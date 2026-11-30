@@ -9,7 +9,7 @@ import { mkdir, mkdtemp, rename, rm, rmdir, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { altarAnimationGroups, vaalSealComparisons } from "../../utils/altarAnimationCases.js";
+import { altarAnimationGroups, altarOutcomeClips, vaalSealComparisons } from "../../utils/altarAnimationCases.js";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.ALTAR_STUDY_PLAYWRIGHT || "playwright-core");
@@ -17,7 +17,8 @@ const vaalStudy = process.argv.includes("--vaal");
 const comparison = vaalStudy || process.argv.includes("--compare");
 const localReference = "http://127.0.0.1:43196/atelier-animations-autel" + (vaalStudy ? "?etude=sceau-vaal" : "");
 const cache = resolve("node_modules", ".cache", "altar-reference-loops");
-const cases = (comparison ? vaalSealComparisons : altarAnimationGroups.flatMap(group => group.clips)).map(clip => clip.id);
+const closeUps = vaalStudy ? [...vaalSealComparisons, ...altarOutcomeClips] : vaalSealComparisons;
+const cases = [...new Set((comparison ? closeUps : altarAnimationGroups.flatMap(group => group.clips)).map(clip => clip.id))];
 const requested = process.argv.slice(2).filter(arg => !["--vaal", "--compare"].includes(arg));
 const ids = requested.length ? requested : cases;
 assert(ids.every(id => cases.includes(id)), "Unknown clip ID");
@@ -92,7 +93,7 @@ try {
       }
       if (trigger) await trigger.click({ trial: true });
 
-      const crop = await page.evaluate(closeUp => {
+      const crop = await page.evaluate(({ closeUp, includeVerdict }) => {
         if (closeUp) {
           const plate = document.querySelector(".altar-platform").getBoundingClientRect();
           const center = plate.left + plate.width / 2;
@@ -101,7 +102,7 @@ try {
           return {
             x, y,
             width: Math.min(innerWidth, Math.ceil(center + 310)) - x,
-            height: Math.min(innerHeight, Math.ceil(plate.bottom + 56)) - y,
+            height: Math.min(innerHeight, Math.ceil(plate.bottom + (includeVerdict ? 108 : 56))) - y,
           };
         }
         const a = document.querySelector(".altar-area").getBoundingClientRect();
@@ -111,7 +112,7 @@ try {
         const width = Math.min(innerWidth, Math.ceil(b.right + 12)) - x;
         const height = Math.min(innerHeight, Math.ceil(Math.max(a.bottom, b.bottom) + 20)) - y;
         return { x, y, width, height };
-      }, comparison);
+      }, { closeUp: comparison, includeVerdict: vaalStudy && Boolean(outcome) });
       assert(crop.width >= 590 && crop.height > 280, "Reference altar must be fully visible");
       const orbs = page.locator(".vaal-orb--physics");
       const slot = altar.locator(".altar-card-slot");
@@ -180,7 +181,12 @@ try {
           await delay(550);
         } else {
           await page.mouse.up();
-          await delay(outcome?.[2] ?? 500);
+          if (vaalStudy && outcome) {
+            await page.locator(`.altar-verdict [data-outcome="${outcome[0]}"]`).waitFor();
+            await delay(1100);
+          } else {
+            await delay(outcome?.[2] ?? 500);
+          }
           if (outcome?.[0] === "destroyed") {
             assert.equal(await altar.locator(".altar-card").count(), 0, "Destruction must finish");
           } else if (outcome) {

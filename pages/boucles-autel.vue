@@ -98,10 +98,10 @@ onBeforeUnmount(() => {
             <RunicBox v-for="clip in group.clips" :key="clip.id" :id="clip.id" padding="sm" class="altar-motion__clip">
               <div class="altar-motion__caption">
                 <h3>{{ clip.title }}</h3>
-                <a :href="'/atelier-autel-media/' + clip.id + '.mp4'" :aria-label="'Agrandir ' + clip.title"
+                <a :href="'/atelier-autel-media/' + (group.prefix ?? '') + clip.id + '.mp4'" :aria-label="'Agrandir ' + clip.title"
                   target="_blank" rel="noopener">Agrandir</a>
               </div>
-              <video :src="'/atelier-autel-media/' + clip.id + '.mp4'" :aria-label="clip.title"
+              <video :src="'/atelier-autel-media/' + (group.prefix ?? '') + clip.id + '.mp4'" :aria-label="clip.title"
                 muted loop playsinline preload="metadata" />
             </RunicBox>
           </div>

@@ -1,3 +1,14 @@
+export const altarOutcomeClips = [
+  { id: "rien", title: "Rien ne se passe" },
+  { id: "foil", title: "La carte devient foil" },
+  { id: "transformation", title: "Transformation en une autre carte" },
+  { id: "duplication", title: "Duplication" },
+  { id: "destruction", title: "Désagrégation d’une standard" },
+  { id: "destruction-foil", title: "Désagrégation d’une foil" },
+  { id: "synthese", title: "Synthèse d’une foil" },
+  { id: "ternissement", title: "Perte de la finition foil" },
+];
+
 export const altarAnimationGroups = [
   {
     title: "Offrande",
@@ -18,16 +29,8 @@ export const altarAnimationGroups = [
   },
   {
     title: "Issues de corruption",
-    clips: [
-      { id: "rien", title: "Rien ne se passe" },
-      { id: "foil", title: "La carte devient foil" },
-      { id: "transformation", title: "Transformation en une autre carte" },
-      { id: "duplication", title: "Duplication" },
-      { id: "destruction", title: "Désagrégation d’une standard" },
-      { id: "destruction-foil", title: "Désagrégation d’une foil" },
-      { id: "synthese", title: "Synthèse d’une foil" },
-      { id: "ternissement", title: "Perte de la finition foil" },
-    ],
+    prefix: "vaal-",
+    clips: altarOutcomeClips,
   },
 ];
 

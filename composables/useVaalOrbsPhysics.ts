@@ -318,14 +318,14 @@ export function useVaalOrbsPhysics(options: UseVaalOrbsPhysicsOptions) {
    * Remove an orb from the physics world (when consumed by Vaal outcome)
    * Will spawn a new orb from reserve if available
    */
-  function removeOrb(index: number) {
+  function removeOrb(index: number, replenish = true) {
     if (!engine || index < 0 || index >= orbs.length) return
 
     removeOrbWithoutRespawn(index)
 
     // If we have orbs in reserve (overflow), spawn one to replace
     // Check if total count > current visible count
-    if (orbCount.value > orbs.length) {
+    if (replenish && orbCount.value > orbs.length) {
       // Small delay for visual effect
       setTimeout(() => {
         if (engine && orbs.length < maxVisibleOrbs && orbCount.value > orbs.length) {

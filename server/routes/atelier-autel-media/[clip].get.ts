@@ -1,11 +1,12 @@
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
-import { altarAnimationGroups, vaalSealComparisons } from '~/utils/altarAnimationCases.js'
+import { altarAnimationGroups, altarOutcomeClips, vaalSealComparisons } from '~/utils/altarAnimationCases.js'
 
 export default defineEventHandler(async event => {
   const clip = getRouterParam(event, 'clip')
   const available = altarAnimationGroups.some(group => group.clips.some(entry => clip === entry.id + '.mp4'))
     || vaalSealComparisons.some(entry => clip === 'reference-' + entry.id + '.mp4' || clip === 'vaal-' + entry.id + '.mp4')
+    || altarOutcomeClips.some(entry => clip === 'vaal-' + entry.id + '.mp4')
   if (!import.meta.dev || !clip || !available) throw createError({ statusCode: 404 })
 
   const directory = resolve(process.cwd(), 'node_modules', '.cache', 'altar-reference-loops')
