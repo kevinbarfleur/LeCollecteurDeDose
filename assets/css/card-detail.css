@@ -1,0 +1,593 @@
+/* ==========================================================================
+   Vue détaillée des cartes · la carte elle-même devient une carte détaillée
+   Active avec <html data-detail="classique|pleine"> ; sinon, la fiche d'origine.
+   Ouverte, la carte grandit un peu et prend la forme d'une carte à jouer
+   classique (bandeau de titre, fenêtre d'illustration, ligne de type, boîte de
+   texte, pied), sans quitter son dessin : la nébuleuse et la relique de
+   l'aperçu restent dessous, ses reflets foil et ses particules de synthèse
+   restent par-dessus.
+   - classique : un cadre sombre en métal du rang, la relique dans sa fenêtre ;
+   - pleine : sans bord, l'illustration court sous des plaques translucides.
+   Les animations sont dans utils/cardOpening.js.
+   ========================================================================== */
+
+/* ---------- La scène de la carte flottante ---------- */
+/* plein écran pour la fiche d'origine (même perspective qu'avant) ;
+   à la taille de la carte pour les propositions */
+.floating-stage {
+  position: fixed;
+  inset: 0;
+  perspective: 1000px;
+  pointer-events: none;
+}
+
+.floating-stage--detail {
+  isolation: isolate;
+  perspective: 1400px;
+}
+
+/* la fiche d'origine et sa croix laissent place à la carte détaillée
+   (sélecteurs renforcés face aux styles du composant) */
+.floating-stage.floating-stage--detail .game-card .game-card__close,
+.floating-stage.floating-stage--detail .game-card .card-view.card-view--detail {
+  display: none;
+}
+
+/* la croix, au-dessus de la carte */
+.detail-close {
+  position: absolute;
+  top: -46px;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid rgba(122, 94, 62, 0.55);
+  border-radius: 50%;
+  background: linear-gradient(180deg, rgba(36, 32, 28, 0.95), rgba(14, 12, 11, 0.95));
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6);
+  color: var(--text-mute, #9a9184);
+  font-size: 0.875rem;
+  line-height: 1;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: color 0.2s ease, border-color 0.2s ease;
+}
+
+.detail-close:hover {
+  border-color: rgba(201, 122, 58, 0.8);
+  color: #fff4e2;
+}
+
+.detail-close:focus-visible {
+  outline: 2px solid var(--bronze-glow, #c97a3a);
+  outline-offset: 2px;
+}
+
+/* la relique garde ses proportions d'inventaire : deux cases prennent toute
+   la largeur de sa fenêtre, une case un peu moins de la moitié */
+html[data-cartes="plein"] .floating-stage.floating-stage--detail .game-card .game-card__image-wrapper {
+  grid-template-columns: 100%;
+  grid-template-rows: 100%;
+}
+
+html[data-cartes="plein"] .floating-stage.floating-stage--detail .game-card .game-card__image,
+html[data-cartes="plein"] .floating-stage.floating-stage--detail .game-card .game-card__art-sheen {
+  justify-self: center;
+  align-self: center;
+  width: calc(var(--art-w, 212) / 240 * 100%);
+  max-width: 92%;
+  max-height: 96%;
+  height: auto;
+  object-fit: contain;
+}
+
+/* le fond : plus profond, flouté */
+.floating-card-wrapper--classique .card-overlay,
+.floating-card-wrapper--pleine .card-overlay {
+  background: radial-gradient(ellipse 90% 85% at 50% 50%, rgba(8, 7, 6, 0.8) 0%, rgba(0, 0, 0, 0.94) 100%);
+  backdrop-filter: blur(10px);
+}
+
+/* ---------- L'atmosphère : la relique, immense et floue, dans la couleur du rang ---------- */
+.detail-atmos {
+  --atmos-rgb: 168, 168, 176;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.detail-atmos--t0 { --atmos-rgb: 236, 186, 92; }
+.detail-atmos--t1 { --atmos-rgb: 178, 146, 232; }
+.detail-atmos--t2 { --atmos-rgb: 132, 178, 218; }
+.detail-atmos--t3 { --atmos-rgb: 150, 150, 158; }
+
+.detail-atmos::before {
+  content: "";
+  position: absolute;
+  inset: -12%;
+  background: var(--card-art) center 46% / auto 74vh no-repeat;
+  filter: blur(64px) saturate(1.5) brightness(0.85);
+  opacity: 0.35;
+  animation: detail-atmos-drift 24s ease-in-out infinite alternate;
+}
+
+.detail-atmos::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 46% 52% at 50% 50%, rgba(var(--atmos-rgb), 0.16), transparent 72%),
+    radial-gradient(ellipse 90% 85% at 50% 50%, transparent 45%, rgba(0, 0, 0, 0.8) 100%);
+}
+
+@keyframes detail-atmos-drift {
+  from { transform: translate(-1.5%, 1%) scale(1); }
+  to { transform: translate(1.5%, -1%) scale(1.06); }
+}
+
+/* ---------- Foil : l'éclat à l'arrivée ---------- */
+.detail-fx {
+  --fx-rgb: 200, 200, 206;
+  --fx-hi: 236, 236, 240;
+  position: absolute;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.detail-fx--t0 { --fx-rgb: 236, 186, 92; --fx-hi: 255, 236, 180; }
+.detail-fx--t1 { --fx-rgb: 178, 146, 232; --fx-hi: 236, 222, 255; }
+.detail-fx--t2 { --fx-rgb: 132, 178, 218; --fx-hi: 218, 238, 252; }
+.detail-fx--t3 { --fx-rgb: 168, 168, 176; --fx-hi: 230, 230, 236; }
+
+/* un halo du rang derrière la carte */
+.detail-fx--halo {
+  inset: -22% -26%;
+  z-index: -1;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(var(--fx-rgb), 0.5), rgba(var(--fx-rgb), 0.16) 55%, transparent 78%);
+  filter: blur(8px);
+}
+
+/* une couronne de paillettes autour de ses bords */
+.detail-fx--sparks {
+  inset: -6% -8%;
+  z-index: 2;
+  background: rgb(var(--fx-hi));
+  mix-blend-mode: screen;
+  -webkit-mask-image: url("/textures/glitter.webp"), radial-gradient(ellipse 50% 50% at 50% 50%, transparent 74%, #000 86%, transparent 100%);
+  -webkit-mask-size: 150px, 100% 100%;
+  -webkit-mask-composite: source-in;
+  mask-image: url("/textures/glitter.webp"), radial-gradient(ellipse 50% 50% at 50% 50%, transparent 74%, #000 86%, transparent 100%);
+  mask-size: 150px, 100% 100%;
+  mask-composite: intersect;
+}
+
+/* ---------- Synthétisée ---------- */
+/* pendant qu'elle se défait et se reforme, ses trous et son éclat suivent
+   l'animation d'ouverture (--decay, --flare) et non plus son propre cycle */
+html[data-cartes="plein"] .game-card:not(.card-skin-off .game-card).game-card--synthesised.game-card--floating.game-card--phasing {
+  animation-name: synth-drift;
+}
+
+/* une fois ouverte, elle reprend son cycle au début : tout juste recomposée */
+html[data-cartes="plein"] .game-card:not(.card-skin-off .game-card).game-card--synthesised.game-card--floating {
+  animation-delay: 0s;
+}
+
+/* agrandie, elle continue de se déchirer avec son cycle */
+html[data-cartes="plein"] .floating-stage--detail:has(> .game-card--synthesised) {
+  animation-name: synth-tear-a;
+  animation-duration: var(--glitch-cycle, 12s);
+  animation-timing-function: steps(1, end);
+  animation-iteration-count: infinite;
+}
+
+html[data-cartes="plein"] .floating-stage--detail[data-glitch="b"]:has(> .game-card--synthesised) {
+  animation-name: synth-tear-b;
+}
+
+/* sauf pendant la téléportation, que l'ouverture déchire elle-même */
+html[data-cartes="plein"] .floating-stage--detail:has(> .game-card--phasing),
+html[data-cartes="plein"] .floating-stage--detail[data-glitch]:has(> .game-card--phasing) {
+  animation: none;
+}
+
+/* détaillée, ses trous épargnent le titre et la boîte de texte */
+html[data-cartes="plein"] .game-card:not(.card-skin-off .game-card).game-card--synthesised.game-card--floating.game-card--codex {
+  -webkit-mask-image:
+    url("/textures/dissolve.webp"),
+    radial-gradient(ellipse 75% 70% at 50% 48%, rgba(0, 0, 0, calc(0.55 * var(--decay))) 20%, rgba(0, 0, 0, var(--decay)) 100%),
+    linear-gradient(180deg, rgba(0, 0, 0, 0.06) 0%, rgba(0, 0, 0, 0.06) 12%, #000 15%, #000 53%, rgba(0, 0, 0, 0.06) 57%, rgba(0, 0, 0, 0.06) 97%, #000 100%),
+    url("/textures/drift-a.webp"),
+    url("/textures/drift-b.webp"),
+    url("/textures/survivors.webp");
+  mask-image:
+    url("/textures/dissolve.webp"),
+    radial-gradient(ellipse 75% 70% at 50% 48%, rgba(0, 0, 0, calc(0.55 * var(--decay))) 20%, rgba(0, 0, 0, var(--decay)) 100%),
+    linear-gradient(180deg, rgba(0, 0, 0, 0.06) 0%, rgba(0, 0, 0, 0.06) 12%, #000 15%, #000 53%, rgba(0, 0, 0, 0.06) 57%, rgba(0, 0, 0, 0.06) 97%, #000 100%),
+    url("/textures/drift-a.webp"),
+    url("/textures/drift-b.webp"),
+    url("/textures/survivors.webp");
+}
+
+html[data-cartes="plein"] .game-card:not(.card-skin-off .game-card).game-card--synthesised.game-card--floating.game-card--codex .game-card__synthesised-overlay::before {
+  -webkit-mask-image:
+    url("/textures/dissolve-rim.webp"),
+    radial-gradient(ellipse 75% 70% at 50% 48%, rgba(0, 0, 0, calc(0.1 * var(--decay))) 20%, rgba(0, 0, 0, calc(0.32 * var(--decay))) 100%),
+    linear-gradient(180deg, rgba(0, 0, 0, 0.06) 0%, rgba(0, 0, 0, 0.06) 12%, #000 15%, #000 53%, rgba(0, 0, 0, 0.06) 57%, rgba(0, 0, 0, 0.06) 97%, #000 100%),
+    url("/textures/drift-a-halo.webp"),
+    url("/textures/drift-b-halo.webp");
+  mask-image:
+    url("/textures/dissolve-rim.webp"),
+    radial-gradient(ellipse 75% 70% at 50% 48%, rgba(0, 0, 0, calc(0.1 * var(--decay))) 20%, rgba(0, 0, 0, calc(0.32 * var(--decay))) 100%),
+    linear-gradient(180deg, rgba(0, 0, 0, 0.06) 0%, rgba(0, 0, 0, 0.06) 12%, #000 15%, #000 53%, rgba(0, 0, 0, 0.06) 57%, rgba(0, 0, 0, 0.06) 97%, #000 100%),
+    url("/textures/drift-a-halo.webp"),
+    url("/textures/drift-b-halo.webp");
+}
+
+/* ==========================================================================
+   La carte détaillée (commune aux deux formes)
+   Toutes les tailles suivent la largeur de la carte (unités cqw).
+   ========================================================================== */
+.codex {
+  --plate-a: rgba(20, 18, 16, 0.94);
+  --plate-b: rgba(9, 8, 7, 0.96);
+  --edge: rgba(var(--m-rgb, 168, 168, 176), 0.5);
+  container-type: size;
+  pointer-events: none;
+  color: var(--text-body, #cfc6b6);
+}
+
+.codex > * {
+  position: absolute;
+  box-sizing: border-box;
+}
+
+.codex__body {
+  inset: 0;
+}
+
+/* la fenêtre d'illustration : un biseau, la relique et sa nébuleuse dedans */
+.codex__window {
+  top: 13%;
+  left: 5.5%;
+  right: 5.5%;
+  height: 43%;
+  border-radius: 2px;
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.9),
+    inset 0 0 0 2px var(--edge),
+    inset 0 0 0 3px rgba(0, 0, 0, 0.6),
+    inset 0 10px 22px rgba(0, 0, 0, 0.55),
+    inset 0 -12px 24px rgba(0, 0, 0, 0.6);
+}
+
+/* les plaques : titre et ligne de type */
+.codex__title,
+.codex__type {
+  left: 4.5%;
+  right: 4.5%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2cqw;
+  margin: 0;
+  padding: 0 2.6cqw 0 3.4cqw;
+  border-radius: 3px;
+  background: linear-gradient(180deg, var(--plate-a), var(--plate-b));
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.9),
+    inset 0 0 0 2px var(--edge),
+    inset 0 1px 0 2px rgba(255, 255, 255, 0.05),
+    0 2px 6px rgba(0, 0, 0, 0.6);
+}
+
+.codex__title {
+  top: 4.6%;
+  height: 7.6%;
+}
+
+.codex__name {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-family: "Cinzel", serif;
+  font-size: 4.9cqw;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  color: var(--m-name, #ece4d6);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-shadow: 0 1px 0 #000, 0 0 14px rgba(var(--m-rgb, 168, 168, 176), 0.35);
+}
+
+.codex__name-text {
+  display: inline-block;
+}
+
+/* le rang, comme une gemme sertie en bout de titre */
+.codex__rank {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 7.6cqw;
+  height: 7.6cqw;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 32%, rgba(var(--m-rgb, 168, 168, 176), 0.55), rgba(var(--m-rgb, 168, 168, 176), 0.12) 60%, #0b0a09 100%);
+  box-shadow: inset 0 0 0 1px #000, inset 0 0 0 2px var(--edge), 0 0 10px rgba(var(--m-rgb, 168, 168, 176), 0.3);
+  font-family: "Cinzel", serif;
+  font-size: 2.6cqw;
+  font-weight: 700;
+  color: var(--m-hi, #f2ece0);
+  text-shadow: 0 1px 0 #000;
+}
+
+.codex__type {
+  top: 57%;
+  height: 6.6%;
+}
+
+.codex__type-text {
+  min-width: 0;
+  overflow: hidden;
+  font-family: "Cinzel", serif;
+  font-size: 3cqw;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--text-strong, #ece4d6);
+}
+
+/* le symbole d'édition : ◆ standard, ✦ foil, ◈ synthétisée */
+.codex__set {
+  flex-shrink: 0;
+  font-size: 4cqw;
+  line-height: 1;
+  color: var(--m-mid, #8a8a91);
+  text-shadow: 0 1px 0 #000;
+}
+
+/* la boîte de texte : le rang en tête, puis la légende */
+.codex__text {
+  top: 64.8%;
+  left: 6.5%;
+  right: 6.5%;
+  bottom: 10.4%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2.2cqw;
+  padding: 3cqw 5cqw;
+  overflow: hidden;
+  border-radius: 2px;
+  background: linear-gradient(180deg, rgba(12, 11, 10, 0.86), rgba(7, 6, 6, 0.9));
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.9), inset 0 0 0 2px rgba(var(--m-rgb, 168, 168, 176), 0.2), inset 0 0 24px rgba(0, 0, 0, 0.6);
+  text-align: center;
+}
+
+.codex__rules {
+  margin: 0;
+  padding-bottom: 2cqw;
+  border-bottom: 1px solid rgba(var(--m-rgb, 168, 168, 176), 0.22);
+  font-family: "Cinzel", serif;
+  font-size: 2.5cqw;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--m-mid, #8a8a91);
+}
+
+.codex__flavour {
+  margin: 0;
+  font-family: "Crimson Text", serif;
+  font-size: 3.7cqw;
+  font-style: italic;
+  line-height: 1.4;
+  color: #d8cfbf;
+  white-space: pre-line;
+  display: -webkit-box;
+  -webkit-line-clamp: 5;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.codex__flavour--empty {
+  color: var(--text-mute, #9a9184);
+}
+
+/* le pied : numéro, lien, poids */
+.codex__foot {
+  left: 13%;
+  right: 13%;
+  bottom: 3.2%;
+  height: 5.6%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: "Cinzel", serif;
+  font-size: 2.3cqw;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-mute, #9a9184);
+}
+
+.codex__wiki {
+  pointer-events: auto;
+  color: var(--m-hi, #f2ece0);
+  text-decoration: none;
+  border-bottom: 1px solid rgba(var(--m-rgb, 168, 168, 176), 0.4);
+}
+
+.codex__wiki:hover {
+  color: #fff7e8;
+  border-bottom-color: rgba(var(--m-rgb, 168, 168, 176), 0.9);
+}
+
+.codex__wiki:focus-visible {
+  outline: 2px solid rgba(var(--m-rgb, 168, 168, 176), 0.8);
+  outline-offset: 2px;
+}
+
+/* ---------- Classique : un cadre sombre en métal du rang ---------- */
+/* le corps de la carte, percé de la fenêtre d'illustration */
+.codex--classique .codex__body {
+  background:
+    radial-gradient(ellipse 90% 40% at 50% 0%, rgba(var(--m-rgb, 168, 168, 176), 0.1), transparent 70%),
+    linear-gradient(180deg, #1a1815 0%, #100f0d 55%, #0b0a09 100%);
+  -webkit-mask: linear-gradient(#000 0 0), linear-gradient(#000 0 0) 50% 22.81% / 89% 43% no-repeat;
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0), linear-gradient(#000 0 0) 50% 22.81% / 89% 43% no-repeat;
+  mask-composite: exclude;
+}
+
+/* le grain du métal et un filet gravé tout autour */
+.codex--classique .codex__body::before,
+.codex--classique .codex__body::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.codex--classique .codex__body::before {
+  background: var(--mat-panel-texture, none) 0 0 / 240px;
+  mix-blend-mode: overlay;
+  opacity: var(--mat-panel-texture-opacity, 0.14);
+}
+
+/* le filet gravé de l'aperçu (coins, fleuron), repris sur le cadre, en creux */
+.codex--classique .codex__body::after {
+  background: rgba(var(--m-rgb, 168, 168, 176), calc(var(--rule, 0.42) * 1.15));
+  -webkit-mask: url("/images/card-frame.svg") center / 100% 100% no-repeat;
+  mask: url("/images/card-frame.svg") center / 100% 100% no-repeat;
+  filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.9));
+}
+
+.codex--foil.codex--classique .codex__body::after {
+  background: linear-gradient(120deg, rgba(var(--m-rgb, 168, 168, 176), 0.55) 30%, rgba(255, 255, 255, 0.8) 50%, rgba(var(--m-rgb, 168, 168, 176), 0.55) 70%) 0 0 / 300% 300%;
+  animation: codex-filet-shine 5s ease-in-out infinite;
+}
+
+.codex--synth.codex--classique .codex__body::after {
+  background: linear-gradient(160deg, rgba(var(--synth-chromatic-a, 255, 0, 100), 0.7), rgba(var(--synth-accent, 0, 200, 255), 0.6) 50%, rgba(var(--synth-chromatic-b, 0, 255, 200), 0.7));
+  -webkit-mask: url("/images/card-frame.svg") center / 100% 100% no-repeat, url("/textures/speckle.webp") 0 0 / 64px;
+  -webkit-mask-composite: source-in;
+  mask: url("/images/card-frame.svg") center / 100% 100% no-repeat, url("/textures/speckle.webp") 0 0 / 64px;
+  mask-composite: intersect;
+}
+
+@keyframes codex-filet-shine {
+  0%, 100% { background-position: 100% 0; }
+  50% { background-position: 0% 0; }
+}
+
+/* ---------- Sans bord : l'illustration court sous des plaques translucides ---------- */
+.codex--pleine {
+  --plate-a: rgba(10, 9, 8, 0.62);
+  --plate-b: rgba(6, 5, 5, 0.74);
+}
+
+.codex--pleine .codex__body {
+  background: linear-gradient(180deg, rgba(4, 4, 5, 0.35) 0%, transparent 14%, transparent 50%, rgba(4, 4, 5, 0.6) 62%, rgba(4, 4, 5, 0.85) 100%);
+}
+
+.codex--pleine .codex__window {
+  display: none;
+}
+
+.codex--pleine .codex__title,
+.codex--pleine .codex__type,
+.codex--pleine .codex__text {
+  backdrop-filter: blur(6px) saturate(1.2);
+}
+
+.codex--pleine .codex__text {
+  background: linear-gradient(180deg, rgba(8, 7, 7, 0.55), rgba(5, 5, 5, 0.72));
+}
+
+/* ---------- Ce que chaque type ajoute ---------- */
+/* foil : les filets s'irisent, le symbole scintille, le nom s'allume à l'arrivée */
+.codex--foil {
+  --edge: rgba(var(--m-rgb, 168, 168, 176), 0.75);
+}
+
+.codex--foil .codex__set {
+  color: var(--m-hi, #f2ece0);
+  text-shadow: 0 0 6px rgba(var(--m-rgb, 168, 168, 176), 0.9), 0 0 14px rgba(var(--m-rgb, 168, 168, 176), 0.6);
+  animation: codex-twinkle 2.6s ease-in-out infinite;
+}
+
+.codex--shine .codex__name-text {
+  animation: codex-name-shine 1.8s ease-out 1;
+}
+
+@keyframes codex-twinkle {
+  0%, 100% { opacity: 0.75; transform: scale(1) rotate(0deg); }
+  50% { opacity: 1; transform: scale(1.18) rotate(20deg); }
+}
+
+@keyframes codex-name-shine {
+  0% { text-shadow: 0 1px 0 #000, 0 0 14px rgba(var(--m-rgb, 168, 168, 176), 0.35); }
+  30% { text-shadow: 0 1px 0 #000, 0 0 8px rgba(var(--m-rgb, 168, 168, 176), 1), 0 0 26px rgba(var(--m-rgb, 168, 168, 176), 0.85); color: var(--m-hi, #fff); }
+  100% { text-shadow: 0 1px 0 #000, 0 0 14px rgba(var(--m-rgb, 168, 168, 176), 0.35); }
+}
+
+/* synthétisée : les filets ne sont plus que des grains, le nom glitche en
+   boucle comme sur l'aperçu, le texte arrive en se déchirant */
+.codex--synth {
+  --edge: rgba(var(--synth-accent, 0, 200, 255), 0.6);
+}
+
+.codex--synth .codex__name {
+  color: rgb(var(--synth-text, 190, 230, 255));
+  text-shadow: 0 1px 0 #000, 0 0 14px rgba(var(--synth-accent, 0, 200, 255), 0.4);
+}
+
+.codex--synth .codex__name-text {
+  -webkit-mask: url("/textures/speckle.webp") 0 0 / 48px;
+  mask: url("/textures/speckle.webp") 0 0 / 48px;
+  animation: synth-name-loop 4s steps(1) infinite;
+}
+
+.codex--synth .codex__set {
+  color: rgb(var(--synth-text, 190, 230, 255));
+  text-shadow: 1px 0 rgba(var(--synth-chromatic-a, 255, 0, 100), 0.8), -1px 0 rgba(var(--synth-chromatic-b, 0, 255, 200), 0.8);
+}
+
+.codex--synth .codex__rules {
+  color: rgb(var(--synth-text, 190, 230, 255));
+  border-bottom-color: rgba(var(--synth-accent, 0, 200, 255), 0.3);
+}
+
+.codex--glitch-in .codex__part {
+  animation: codex-glitch-in 0.9s steps(1, end) both;
+}
+
+@keyframes codex-glitch-in {
+  0% { translate: -5px 0; clip-path: inset(0 0 45% 0); filter: drop-shadow(3px 0 0 rgba(var(--synth-chromatic-a, 255, 0, 100), 0.8)) drop-shadow(-3px 0 0 rgba(var(--synth-chromatic-b, 0, 255, 200), 0.8)); }
+  10% { translate: 4px 0; clip-path: inset(40% 0 0 0); }
+  20% { translate: -2px 0; clip-path: inset(15% 0 30% 0); }
+  32% { translate: 2px 0; clip-path: none; filter: drop-shadow(1.5px 0 0 rgba(var(--synth-chromatic-a, 255, 0, 100), 0.6)) drop-shadow(-1.5px 0 0 rgba(var(--synth-chromatic-b, 0, 255, 200), 0.6)); }
+  46% { translate: -1px 0; }
+  62% { translate: 0 0; filter: none; }
+  100% { translate: 0 0; clip-path: none; filter: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .detail-atmos::before,
+  .codex--foil .codex__set,
+  .codex--foil.codex--classique .codex__body::after,
+  .codex--synth .codex__name-text,
+  .codex--glitch-in .codex__part,
+  .codex--shine .codex__name-text {
+    animation: none;
+  }
+}

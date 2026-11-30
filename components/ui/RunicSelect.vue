@@ -30,464 +30,380 @@ const props = withDefaults(defineProps<Props>(), {
   multiple: false,
 });
 
-// Use translated default placeholder if none provided
-const displayPlaceholder = computed(
-  () => props.placeholder ?? t("common.select")
-);
-
 const emit = defineEmits<{
   "update:modelValue": [value: string | string[]];
 }>();
 
+const uid = useId();
+const listboxId = `runic-select-${uid}`;
+
 const isOpen = ref(false);
-const selectRef = ref<HTMLElement | null>(null);
-const triggerRef = ref<HTMLElement | null>(null);
-const dropdownRef = ref<HTMLElement | null>(null);
+const rootRef = ref<HTMLElement | null>(null);
+const triggerRef = ref<HTMLButtonElement | null>(null);
+const panelRef = ref<HTMLElement | null>(null);
+const listRef = ref<HTMLElement | null>(null);
 const searchInputRef = ref<HTMLInputElement | null>(null);
 const searchQuery = ref("");
+const activeIndex = ref(-1);
+const panelStyle = ref<Record<string, string>>({});
+const openAbove = ref(false);
 
-// Dropdown positioning
-const dropdownPosition = ref({ top: 0, left: 0, width: 0 });
+const displayPlaceholder = computed(() => props.placeholder ?? t("common.select"));
 
-// Selected values as array (works for both single and multiple)
 const selectedValues = computed<string[]>(() => {
-  if (props.multiple) {
-    return Array.isArray(props.modelValue) ? props.modelValue : [];
-  }
+  if (props.multiple) return Array.isArray(props.modelValue) ? props.modelValue : [];
   return props.modelValue ? [props.modelValue as string] : [];
 });
 
-// Display text for trigger
-const displayText = computed(() => {
-  if (selectedValues.value.length === 0) {
-    return displayPlaceholder.value;
-  }
+const isSelected = (value: string) => selectedValues.value.includes(value);
 
-  if (props.multiple) {
-    if (selectedValues.value.length === 1) {
-      const opt = props.options.find(
-        (o) => o.value === selectedValues.value[0]
-      );
-      return opt?.label || selectedValues.value[0];
-    }
+const displayText = computed(() => {
+  if (selectedValues.value.length === 0) return displayPlaceholder.value;
+  if (props.multiple && selectedValues.value.length > 1) {
     return t("common.selected", { count: selectedValues.value.length });
   }
-
-  const opt = props.options.find((o) => o.value === props.modelValue);
+  const opt = props.options.find((o) => o.value === selectedValues.value[0]);
   return opt?.label || displayPlaceholder.value;
 });
 
-// Filter and sort options: selected first, then filtered by search
-const processedOptions = computed(() => {
-  let opts = [...props.options];
+const hasValue = computed(() => selectedValues.value.length > 0);
 
-  // Filter by search query
-  if (props.searchable && searchQuery.value) {
-    const query = searchQuery.value.toLowerCase();
+// Options filtrées par la recherche ; en multiple, les choix faits remontent en tête
+const visibleOptions = computed(() => {
+  let opts = [...props.options];
+  const query = searchQuery.value.trim().toLowerCase();
+  if (props.searchable && query) {
     opts = opts.filter(
-      (opt) =>
-        opt.label.toLowerCase().includes(query) ||
-        opt.value.toLowerCase().includes(query)
+      (o) => o.label.toLowerCase().includes(query) || o.value.toLowerCase().includes(query)
     );
   }
-
-  // Sort: selected options first (pinned at top)
   if (props.multiple) {
-    opts.sort((a, b) => {
-      const aSelected = selectedValues.value.includes(a.value);
-      const bSelected = selectedValues.value.includes(b.value);
-
-      if (aSelected && !bSelected) return -1;
-      if (!aSelected && bSelected) return 1;
-      return 0;
-    });
+    opts.sort((a, b) => Number(isSelected(b.value)) - Number(isSelected(a.value)));
   }
-
   return opts;
 });
 
-// Check if an option is selected
-const isSelected = (value: string) => selectedValues.value.includes(value);
+const optionId = (index: number) => `${listboxId}-opt-${index}`;
+const activeDescendant = computed(() =>
+  isOpen.value && activeIndex.value >= 0 ? optionId(activeIndex.value) : undefined
+);
 
-// Calculate item height for max-height calculation
-const itemHeight = computed(() => {
-  switch (props.size) {
-    case "sm":
-      return 48;
-    case "lg":
-      return 64;
-    default:
-      return 56;
-  }
-});
+const ROW = { sm: 36, md: 42, lg: 48 } as const;
+const listMaxHeight = computed(() => props.maxVisibleItems * ROW[props.size] + 8);
 
-// Account for search input height
-const searchInputHeight = computed(() => (props.searchable ? 52 : 0));
-
-const maxDropdownHeight = computed(() => {
-  return props.maxVisibleItems * itemHeight.value + 8 + searchInputHeight.value;
-});
-
-// Calculate actual dropdown height based on current options count
-const actualDropdownHeight = computed(() => {
-  const actualItemCount = processedOptions.value.length;
-  const contentHeight =
-    actualItemCount * itemHeight.value + 8 + searchInputHeight.value;
-  return Math.min(contentHeight, maxDropdownHeight.value);
-});
-
-const updateDropdownPosition = () => {
-  if (!triggerRef.value) return;
-
-  const rect = triggerRef.value.getBoundingClientRect();
-  const viewportWidth = window.innerWidth;
-  const viewportHeight = window.innerHeight;
-  const spaceBelow = viewportHeight - rect.bottom;
-  const spaceAbove = rect.top;
-
-  // Use actual dropdown height for positioning calculations
-  const dropdownHeight = actualDropdownHeight.value;
-
-  // Determine if dropdown should open above or below
-  const openAbove = spaceBelow < dropdownHeight && spaceAbove > spaceBelow;
-
-  // Use trigger width exactly - no minimum to avoid overflow
-  // Clamp to max available viewport space
-  const maxWidth = viewportWidth - 16; // 8px padding on each side
-  const dropdownWidth = Math.min(rect.width, maxWidth);
-
-  // Position at trigger's left edge
+function positionPanel() {
+  const trigger = triggerRef.value;
+  if (!trigger) return;
+  const rect = trigger.getBoundingClientRect();
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const width = Math.min(Math.max(rect.width, 260), vw - 16);
   let left = rect.left;
+  if (left + width > vw - 8) left = vw - width - 8;
+  if (left < 8) left = 8;
+  const estimated = listMaxHeight.value + (props.searchable ? 56 : 0) + (props.multiple ? 44 : 0);
+  const spaceBelow = vh - rect.bottom;
+  openAbove.value = spaceBelow < Math.min(estimated, 320) && rect.top > spaceBelow;
+  panelStyle.value = openAbove.value
+    ? { left: `${left}px`, bottom: `${vh - rect.top + 6}px`, width: `${width}px`, maxHeight: `${rect.top - 16}px` }
+    : { left: `${left}px`, top: `${rect.bottom + 6}px`, width: `${width}px`, maxHeight: `${spaceBelow - 16}px` };
+}
 
-  // Ensure dropdown stays within viewport
-  if (left + dropdownWidth > viewportWidth - 8) {
-    left = viewportWidth - dropdownWidth - 8;
-  }
-  if (left < 8) {
-    left = 8;
-  }
+function scrollActiveIntoView() {
+  nextTick(() => {
+    const el = listRef.value?.querySelector<HTMLElement>(`#${CSS.escape(optionId(activeIndex.value))}`);
+    el?.scrollIntoView({ block: "nearest" });
+  });
+}
 
-  dropdownPosition.value = {
-    top: openAbove
-      ? rect.top - Math.min(dropdownHeight, spaceAbove - 10) - 4
-      : rect.bottom + 4,
-    left,
-    width: dropdownWidth,
-  };
-};
+function open() {
+  if (isOpen.value) return;
+  searchQuery.value = "";
+  positionPanel();
+  isOpen.value = true;
+  const firstSelected = visibleOptions.value.findIndex((o) => isSelected(o.value));
+  activeIndex.value = firstSelected >= 0 ? firstSelected : 0;
+  nextTick(() => {
+    if (props.searchable) searchInputRef.value?.focus();
+    scrollActiveIntoView();
+  });
+}
 
-const toggleDropdown = () => {
-  if (!isOpen.value) {
-    updateDropdownPosition();
-    searchQuery.value = "";
-  }
-  isOpen.value = !isOpen.value;
+function close(returnFocus = true) {
+  if (!isOpen.value) return;
+  isOpen.value = false;
+  activeIndex.value = -1;
+  if (returnFocus) nextTick(() => triggerRef.value?.focus());
+}
 
-  // Focus search input when opening
-  if (isOpen.value && props.searchable) {
-    nextTick(() => {
-      searchInputRef.value?.focus();
-    });
-  }
-};
+function toggle() {
+  isOpen.value ? close() : open();
+}
 
-const selectOption = (value: string) => {
+function choose(value: string) {
   if (props.multiple) {
-    // Toggle selection for multiple mode
-    const newValues = [...selectedValues.value];
-    const index = newValues.indexOf(value);
-
-    if (index === -1) {
-      newValues.push(value);
-    } else {
-      newValues.splice(index, 1);
-    }
-
-    emit("update:modelValue", newValues);
-    // Keep dropdown open in multiple mode
+    const next = isSelected(value)
+      ? selectedValues.value.filter((v) => v !== value)
+      : [...selectedValues.value, value];
+    emit("update:modelValue", next);
   } else {
-    // Single select mode
     emit("update:modelValue", value);
-    isOpen.value = false;
+    close();
   }
-};
+}
 
-// Clear all selections (multiple mode only)
-const clearAll = () => {
-  if (props.multiple) {
-    emit("update:modelValue", []);
+function clearAll() {
+  emit("update:modelValue", props.multiple ? [] : "");
+  triggerRef.value?.focus();
+}
+
+function moveActive(delta: number) {
+  const count = visibleOptions.value.length;
+  if (!count) return;
+  activeIndex.value = (activeIndex.value + delta + count) % count;
+  scrollActiveIntoView();
+}
+
+let typeahead = "";
+let typeaheadTimer: ReturnType<typeof setTimeout> | undefined;
+
+function onKeydown(event: KeyboardEvent) {
+  const key = event.key;
+  if (!isOpen.value) {
+    if (["ArrowDown", "ArrowUp", "Enter", " "].includes(key)) {
+      event.preventDefault();
+      open();
+    }
+    return;
   }
-};
-
-// Close dropdown when clicking outside
-const handleClickOutside = (event: MouseEvent) => {
-  const target = event.target as Node;
-  if (
-    selectRef.value &&
-    !selectRef.value.contains(target) &&
-    dropdownRef.value &&
-    !dropdownRef.value.contains(target)
-  ) {
-    isOpen.value = false;
+  switch (key) {
+    case "ArrowDown":
+      event.preventDefault();
+      moveActive(1);
+      break;
+    case "ArrowUp":
+      event.preventDefault();
+      moveActive(-1);
+      break;
+    case "Home":
+      event.preventDefault();
+      activeIndex.value = 0;
+      scrollActiveIntoView();
+      break;
+    case "End":
+      event.preventDefault();
+      activeIndex.value = visibleOptions.value.length - 1;
+      scrollActiveIntoView();
+      break;
+    case "Enter": {
+      event.preventDefault();
+      const opt = visibleOptions.value[activeIndex.value];
+      if (opt) choose(opt.value);
+      break;
+    }
+    case " ":
+      if (!props.searchable) {
+        event.preventDefault();
+        const opt = visibleOptions.value[activeIndex.value];
+        if (opt) choose(opt.value);
+      }
+      break;
+    case "Escape":
+      event.preventDefault();
+      event.stopPropagation();
+      close();
+      break;
+    case "Tab":
+      close(false);
+      break;
+    default:
+      // Saisie rapide : sans champ de recherche, taper des lettres saute à l'option
+      if (!props.searchable && key.length === 1 && /\S/.test(key)) {
+        typeahead += key.toLowerCase();
+        clearTimeout(typeaheadTimer);
+        typeaheadTimer = setTimeout(() => (typeahead = ""), 600);
+        const index = visibleOptions.value.findIndex((o) => o.label.toLowerCase().startsWith(typeahead));
+        if (index >= 0) {
+          activeIndex.value = index;
+          scrollActiveIntoView();
+        }
+      }
   }
-};
+}
 
-// Update position on scroll or resize
-const handleScrollResize = () => {
-  if (isOpen.value) {
-    updateDropdownPosition();
-  }
-};
-
-onMounted(() => {
-  document.addEventListener("click", handleClickOutside);
-  window.addEventListener("scroll", handleScrollResize, true);
-  window.addEventListener("resize", handleScrollResize);
+watch(searchQuery, () => {
+  activeIndex.value = visibleOptions.value.length ? 0 : -1;
 });
 
-onUnmounted(() => {
-  document.removeEventListener("click", handleClickOutside);
-  window.removeEventListener("scroll", handleScrollResize, true);
-  window.removeEventListener("resize", handleScrollResize);
+function onPointerDownOutside(event: PointerEvent) {
+  const target = event.target as Node;
+  if (rootRef.value?.contains(target) || panelRef.value?.contains(target)) return;
+  close(false);
+}
+
+function onViewportChange() {
+  if (isOpen.value) positionPanel();
+}
+
+// Les écouteurs globaux n'existent que pendant l'ouverture
+watch(isOpen, (value) => {
+  if (!import.meta.client) return;
+  if (value) {
+    document.addEventListener("pointerdown", onPointerDownOutside, true);
+    window.addEventListener("scroll", onViewportChange, true);
+    window.addEventListener("resize", onViewportChange);
+  } else {
+    document.removeEventListener("pointerdown", onPointerDownOutside, true);
+    window.removeEventListener("scroll", onViewportChange, true);
+    window.removeEventListener("resize", onViewportChange);
+  }
+});
+
+onBeforeUnmount(() => {
+  if (!import.meta.client) return;
+  document.removeEventListener("pointerdown", onPointerDownOutside, true);
+  window.removeEventListener("scroll", onViewportChange, true);
+  window.removeEventListener("resize", onViewportChange);
+  clearTimeout(typeaheadTimer);
 });
 </script>
 
 <template>
   <div
-    ref="selectRef"
+    ref="rootRef"
     class="runic-select"
     :class="[
       `runic-select--${size}`,
       {
         'runic-select--open': isOpen,
         'runic-select--multiple': multiple,
-        'runic-select--has-selection': selectedValues.length > 0,
+        'runic-select--has-value': hasValue,
       },
     ]"
   >
-    <!-- Label -->
-    <label v-if="label" class="runic-select__label">{{ label }}</label>
+    <label v-if="label" class="runic-select__label" :for="`${listboxId}-trigger`">{{ label }}</label>
 
-    <!-- The carved groove container -->
-    <button
-      ref="triggerRef"
-      type="button"
-      class="runic-select__trigger"
-      :aria-expanded="isOpen"
-      @click="toggleDropdown"
-    >
-      <!-- Corner runes -->
-      <span class="runic-select__rune runic-select__rune--tl">◆</span>
-      <span class="runic-select__rune runic-select__rune--tr">◆</span>
-      <span class="runic-select__rune runic-select__rune--bl">◆</span>
-      <span class="runic-select__rune runic-select__rune--br">◆</span>
-
-      <!-- Selected value / count badge -->
-      <span class="runic-select__value">
-        {{ displayText }}
-      </span>
-
-      <!-- Selection count badge for multiple -->
-      <span
-        v-if="multiple && selectedValues.length > 0"
-        class="runic-select__badge"
+    <div class="runic-select__control">
+      <button
+        :id="`${listboxId}-trigger`"
+        ref="triggerRef"
+        type="button"
+        class="runic-select__trigger"
+        role="combobox"
+        aria-haspopup="listbox"
+        :aria-expanded="isOpen"
+        :aria-controls="listboxId"
+        :aria-activedescendant="searchable ? undefined : activeDescendant"
+        @click="toggle"
+        @keydown="onKeydown"
       >
-        {{ selectedValues.length }}
-      </span>
-
-      <!-- Clear button for multiple mode -->
+        <span class="runic-select__value" :class="{ 'runic-select__value--placeholder': !hasValue }">
+          {{ displayText }}
+        </span>
+        <span v-if="multiple && selectedValues.length > 0" class="runic-select__badge">
+          {{ selectedValues.length }}
+        </span>
+        <svg class="runic-select__chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M7 10l5 5 5-5" />
+        </svg>
+      </button>
       <button
         v-if="multiple && selectedValues.length > 0"
         type="button"
         class="runic-select__clear"
+        :aria-label="t('common.clearAll')"
         @click.stop="clearAll"
       >
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-        >
-          <path
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            d="M6 18L18 6M6 6l12 12"
-          />
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path stroke-linecap="round" d="M7 7l10 10M17 7L7 17" />
         </svg>
       </button>
+    </div>
 
-      <!-- Chevron -->
-      <svg
-        class="runic-select__chevron"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-      >
-        <path
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          d="M19 9l-7 7-7-7"
-        />
-      </svg>
-
-      <!-- Inner glow line -->
-      <div class="runic-select__glow"></div>
-    </button>
-
-    <!-- Dropdown options - Teleported to body for proper overflow handling -->
     <Teleport to="body">
-      <Transition name="dropdown">
+      <Transition :name="openAbove ? 'runic-drop-up' : 'runic-drop'">
         <div
           v-if="isOpen"
-          ref="dropdownRef"
-          class="runic-select__dropdown"
-          :class="[
-            `runic-select__dropdown--${size}`,
-            { 'runic-select__dropdown--searchable': searchable },
-          ]"
-          :style="{
-            position: 'fixed',
-            top: `${dropdownPosition.top}px`,
-            left: `${dropdownPosition.left}px`,
-            width: `${dropdownPosition.width}px`,
-            maxHeight: `${maxDropdownHeight}px`,
-          }"
+          ref="panelRef"
+          class="runic-select-panel"
+          :class="`runic-select-panel--${size}`"
+          :style="panelStyle"
         >
-          <!-- Search input -->
-          <div v-if="searchable" class="runic-select__search">
-            <svg
-              class="runic-select__search-icon"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-            >
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-              />
+          <i class="runic-select-panel__corner runic-select-panel__corner--tl" aria-hidden="true"></i>
+          <i class="runic-select-panel__corner runic-select-panel__corner--br" aria-hidden="true"></i>
+
+          <div v-if="searchable" class="runic-select-panel__search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <circle cx="11" cy="11" r="6.5" />
+              <path stroke-linecap="round" d="M20 20l-4.2-4.2" />
             </svg>
             <input
               ref="searchInputRef"
               v-model="searchQuery"
               type="text"
-              class="runic-select__search-input"
+              role="searchbox"
+              :aria-controls="listboxId"
+              :aria-activedescendant="activeDescendant"
               :placeholder="t('common.search')"
-              @click.stop
+              autocomplete="off"
+              @keydown="onKeydown"
             />
-            <button
-              v-if="searchQuery"
-              type="button"
-              class="runic-select__search-clear"
-              @click.stop="searchQuery = ''"
-            >
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-              >
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  d="M6 18L18 6M6 6l12 12"
-                />
-              </svg>
-            </button>
           </div>
 
-          <div class="runic-select__dropdown-inner">
-            <!-- Empty state -->
-            <div
-              v-if="processedOptions.length === 0"
-              class="runic-select__empty"
-            >
-              Aucun résultat
-            </div>
-
-            <!-- Options list -->
-            <button
-              v-for="option in processedOptions"
+          <ul
+            :id="listboxId"
+            ref="listRef"
+            class="runic-select-panel__list"
+            role="listbox"
+            :aria-multiselectable="multiple || undefined"
+            :style="{ maxHeight: `${listMaxHeight}px` }"
+          >
+            <li v-if="visibleOptions.length === 0" class="runic-select-panel__empty">
+              {{ t('common.noResults') }}
+            </li>
+            <li
+              v-for="(option, index) in visibleOptions"
+              :id="optionId(index)"
               :key="option.value"
-              type="button"
-              class="runic-select__option"
+              class="runic-select-panel__option"
               :class="{
-                'runic-select__option--selected': isSelected(option.value),
-                'runic-select__option--pinned':
-                  multiple && isSelected(option.value),
+                'is-selected': isSelected(option.value),
+                'is-active': index === activeIndex,
               }"
-              @click="selectOption(option.value)"
+              role="option"
+              :aria-selected="isSelected(option.value)"
+              @pointermove="activeIndex = index"
+              @click="choose(option.value)"
             >
-              <!-- Checkbox for multiple mode -->
-              <span v-if="multiple" class="runic-select__checkbox">
-                <svg
-                  v-if="isSelected(option.value)"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="3"
-                >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    d="M5 13l4 4L19 7"
-                  />
+              <span v-if="multiple" class="runic-select-panel__check" aria-hidden="true">
+                <svg v-if="isSelected(option.value)" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M5 12.5l4.5 4.5L19 7.5" />
                 </svg>
               </span>
+              <span v-else class="runic-select-panel__mark" aria-hidden="true">◆</span>
 
-              <!-- Selected indicator (single mode) - Left side -->
-              <span v-if="!multiple" class="runic-select__check-container">
-                <svg
-                  v-if="isSelected(option.value)"
-                  class="runic-select__check"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2.5"
-                >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    d="M5 13l4 4L19 7"
-                  />
-                </svg>
+              <span class="runic-select-panel__text">
+                <span class="runic-select-panel__label">{{ option.label }}</span>
+                <span v-if="option.description" class="runic-select-panel__desc">{{ option.description }}</span>
               </span>
 
-              <span class="runic-select__option-content">
-                <span class="runic-select__option-label">{{
-                  option.label
-                }}</span>
-                <span
-                  v-if="option.description"
-                  class="runic-select__option-desc"
-                >
-                  {{ option.description }}
-                </span>
-              </span>
-
-              <!-- Variation tags (standard/foil/synthesised counts) -->
-              <span v-if="option.standardCount || option.foilCount || option.synthesisedCount" class="runic-select__option-tags">
-                <span v-if="option.standardCount" class="runic-select__tag runic-select__tag--standard">
-                  {{ option.standardCount }}
-                </span>
-                <span v-if="option.foilCount" class="runic-select__tag runic-select__tag--foil">
-                  {{ option.foilCount }}
-                </span>
-                <span v-if="option.synthesisedCount" class="runic-select__tag runic-select__tag--synthesised">
-                  {{ option.synthesisedCount }}
-                </span>
-              </span>
-
-              <!-- Count badge (only show when > 1) -->
               <span
-                v-if="option.count !== undefined && option.count > 1"
-                class="runic-select__option-count"
+                v-if="option.standardCount || option.foilCount || option.synthesisedCount"
+                class="runic-select-panel__tags"
               >
+                <span v-if="option.standardCount" class="runic-select-panel__tag" title="Standard">{{ option.standardCount }}</span>
+                <span v-if="option.foilCount" class="runic-select-panel__tag runic-select-panel__tag--foil" title="Foil">✦ {{ option.foilCount }}</span>
+                <span v-if="option.synthesisedCount" class="runic-select-panel__tag runic-select-panel__tag--synth" title="Synthétisée">◈ {{ option.synthesisedCount }}</span>
+              </span>
+              <span v-else-if="option.count !== undefined && option.count > 1" class="runic-select-panel__count">
                 ×{{ option.count }}
               </span>
-            </button>
+            </li>
+          </ul>
+
+          <div v-if="multiple && selectedValues.length > 0" class="runic-select-panel__footer">
+            <span>{{ t('common.selected', { count: selectedValues.length }) }}</span>
+            <button type="button" @click="clearAll">{{ t('common.clearAll') }}</button>
           </div>
         </div>
       </Transition>
@@ -496,729 +412,445 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-/* ==========================================
-   RUNIC SELECT - Carved stone dropdown
-   ========================================== */
 .runic-select {
+  --s-h: 44px;
+  --s-fs: 1rem;
   position: relative;
-  display: inline-flex;
+  display: flex;
   flex-direction: column;
-  width: 100%;
-  font-family: "Crimson Text", serif;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.runic-select--sm {
+  --s-h: 36px;
+  --s-fs: 0.9375rem;
+}
+
+.runic-select--lg {
+  --s-h: 52px;
+  --s-fs: 1.0625rem;
 }
 
 .runic-select__label {
-  display: block;
-  margin-bottom: 0.5rem;
   font-family: "Cinzel", serif;
-  font-size: 0.875rem;
+  font-size: 0.75rem;
   font-weight: 600;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: rgba(140, 130, 120, 0.8);
+  color: var(--text-dim);
 }
 
-/* ==========================================
-   TRIGGER - The carved button
-   ========================================== */
+.runic-select__control {
+  position: relative;
+}
+
+/* Le déclencheur est la même rainure que les champs de saisie */
 .runic-select__trigger {
   position: relative;
+  isolation: isolate;
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.6rem;
   width: 100%;
-  cursor: pointer;
+  height: var(--s-h);
+  padding: 0 0.75rem 0 0.9rem;
+  background: var(--mat-groove);
+  border: 1px solid var(--mat-groove-border);
+  border-radius: var(--mat-radius);
+  box-shadow: var(--mat-groove-shadow);
+  color: var(--text-strong);
+  font-family: "Crimson Text", "Crimson Pro", serif;
+  font-size: var(--s-fs);
   text-align: left;
-
-  /* Deep carved groove effect */
-  background: linear-gradient(
-    180deg,
-    rgba(8, 8, 10, 0.95) 0%,
-    rgba(14, 14, 16, 0.9) 40%,
-    rgba(10, 10, 12, 0.95) 100%
-  );
-
-  border-radius: 4px;
-
-  /* Deep inset shadow */
-  box-shadow: inset 0 3px 10px rgba(0, 0, 0, 0.8),
-    inset 0 1px 3px rgba(0, 0, 0, 0.9), inset 0 -1px 1px rgba(60, 55, 50, 0.08),
-    0 1px 0 rgba(45, 40, 35, 0.3);
-
-  /* Worn stone border */
-  border: 1px solid rgba(35, 32, 28, 0.8);
-  border-top-color: rgba(25, 22, 18, 0.9);
-  border-bottom-color: rgba(55, 50, 45, 0.35);
-
-  overflow: hidden;
-  transition: all 0.3s ease;
+  cursor: pointer;
+  transition: border-color 0.2s ease, box-shadow 0.25s ease;
 }
 
-.runic-select__trigger:hover,
-.runic-select--open .runic-select__trigger {
-  border-color: rgba(175, 96, 37, 0.4);
-  box-shadow: inset 0 3px 10px rgba(0, 0, 0, 0.8),
-    inset 0 1px 3px rgba(0, 0, 0, 0.9), inset 0 -1px 1px rgba(175, 96, 37, 0.1),
-    0 0 15px rgba(175, 96, 37, 0.1), 0 1px 0 rgba(45, 40, 35, 0.3);
-}
-
-/* ==========================================
-   CORNER RUNES
-   ========================================== */
-.runic-select__rune {
+.runic-select__trigger::before {
+  content: "";
   position: absolute;
-  font-size: 0.5rem;
-  color: rgba(80, 70, 60, 0.3);
-  transition: all 0.3s ease;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--mat-texture) 0 0 / var(--mat-texture-size);
+  mix-blend-mode: var(--mat-texture-blend);
+  opacity: var(--mat-groove-texture-opacity);
   pointer-events: none;
-  z-index: 2;
 }
 
-.runic-select__rune--tl {
-  top: 4px;
-  left: 6px;
-}
-.runic-select__rune--tr {
-  top: 4px;
-  right: 6px;
-}
-.runic-select__rune--bl {
-  bottom: 4px;
-  left: 6px;
-}
-.runic-select__rune--br {
-  bottom: 4px;
-  right: 6px;
+.runic-select__trigger:hover {
+  border-color: rgba(140, 108, 72, 0.6);
 }
 
-.runic-select__trigger:hover .runic-select__rune,
-.runic-select--open .runic-select__rune {
-  color: rgba(175, 96, 37, 0.5);
+.runic-select__trigger:focus-visible,
+.runic-select--open .runic-select__trigger {
+  outline: none;
+  border-color: var(--bronze-light);
+  box-shadow: var(--mat-groove-shadow), 0 0 0 3px rgba(201, 122, 58, 0.14), 0 0 18px -6px var(--ember);
 }
 
-/* ==========================================
-   VALUE & BADGES
-   ========================================== */
 .runic-select__value {
   flex: 1;
-  color: #c8c8c8;
-  font-family: "Crimson Text", serif;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
-  white-space: nowrap;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.runic-select__value--placeholder {
+  color: var(--text-dim);
 }
 
 .runic-select__badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 20px;
-  height: 20px;
+  display: grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
   padding: 0 6px;
+  border-radius: 11px;
   font-family: "Cinzel", serif;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 700;
-  color: #0a0908;
-  background: linear-gradient(180deg, #c97a3a 0%, #a86428 100%);
-  border-radius: 10px;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+  color: #1a1209;
+  background: linear-gradient(180deg, var(--bronze-glow), var(--bronze));
 }
 
-.runic-select__clear {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  padding: 0;
-  background: rgba(80, 70, 60, 0.3);
-  border: none;
-  border-radius: 50%;
-  color: rgba(200, 200, 200, 0.7);
-  cursor: pointer;
-  transition: all 0.2s ease;
+.runic-select--multiple.runic-select--has-value .runic-select__trigger {
+  padding-right: 4.25rem;
 }
 
-.runic-select__clear:hover {
-  background: rgba(175, 96, 37, 0.4);
-  color: #fff;
+.runic-select--multiple.runic-select--has-value .runic-select__chevron {
+  position: absolute;
+  right: 0.75rem;
 }
 
-.runic-select__clear svg {
-  width: 12px;
-  height: 12px;
+.runic-select--multiple.runic-select--has-value .runic-select__badge {
+  margin-right: 0.25rem;
 }
 
 .runic-select__chevron {
+  width: 18px;
+  height: 18px;
   flex-shrink: 0;
-  width: 16px;
-  height: 16px;
-  color: rgba(90, 85, 75, 0.6);
-  transition: transform 0.3s ease, color 0.3s ease;
+  color: var(--text-mute);
+  transition: transform 0.25s ease, color 0.2s ease;
 }
 
 .runic-select--open .runic-select__chevron {
   transform: rotate(180deg);
-  color: rgba(175, 96, 37, 0.7);
+  color: var(--bronze-glow);
 }
 
-/* ==========================================
-   GLOW LINE - Bottom accent
-   ========================================== */
-.runic-select__glow {
+.runic-select__clear {
   position: absolute;
-  bottom: 0;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 0%;
-  height: 1px;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    rgba(175, 96, 37, 0.6),
-    transparent
-  );
-  transition: width 0.4s ease;
+  top: 50%;
+  right: 2.15rem;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-mute);
+  cursor: pointer;
 }
 
-.runic-select__trigger:hover .runic-select__glow,
-.runic-select--open .runic-select__glow {
-  width: 80%;
+.runic-select__clear svg {
+  width: 13px;
+  height: 13px;
 }
 
-.runic-select--has-selection .runic-select__glow {
-  width: 40%;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    rgba(175, 96, 37, 0.4),
-    transparent
-  );
+.runic-select__clear:hover {
+  color: var(--text-strong);
+  background: rgba(255, 236, 212, 0.07);
 }
+</style>
 
-/* ==========================================
-   DROPDOWN - Teleported to body
-   ========================================== */
-.runic-select__dropdown {
-  /* Position is set inline via style binding */
-  z-index: 10001; /* Above settings modal (10000) */
-
-  background: linear-gradient(
-    180deg,
-    rgba(18, 18, 22, 0.99) 0%,
-    rgba(12, 12, 15, 1) 100%
-  );
-
-  border-radius: 4px;
-  border: 1px solid rgba(60, 55, 50, 0.5);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.7), 0 6px 16px rgba(0, 0, 0, 0.5),
-    0 0 1px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(80, 75, 70, 0.15);
-
+<style>
+/* Panneau téléporté : styles globaux, préfixés */
+.runic-select-panel {
+  position: fixed;
+  z-index: var(--z-dropdown, 1000);
+  isolation: isolate;
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  box-sizing: border-box;
+  background: var(--mat-panel-face);
+  border: 1px solid var(--mat-panel-border);
+  border-radius: var(--mat-radius);
+  box-shadow:
+    inset 0 1px 0 var(--mat-panel-edge),
+    0 18px 40px -10px rgba(0, 0, 0, 0.9),
+    0 0 0 1px rgba(0, 0, 0, 0.6);
 }
 
-/* Ensure all dropdown children use border-box */
-.runic-select__dropdown *,
-.runic-select__dropdown *::before,
-.runic-select__dropdown *::after {
-  box-sizing: border-box;
-}
-
-/* ==========================================
-   SEARCH INPUT
-   ========================================== */
-.runic-select__search {
-  position: relative;
-  display: flex;
-  align-items: center;
-  padding: 8px 12px;
-  border-bottom: 1px solid rgba(60, 55, 50, 0.3);
-  background: rgba(0, 0, 0, 0.2);
-  box-sizing: border-box;
-  width: 100%;
-}
-
-.runic-select__search-icon {
-  flex-shrink: 0;
-  width: 16px;
-  height: 16px;
-  color: rgba(140, 130, 120, 0.5);
-  margin-right: 8px;
-}
-
-.runic-select__search-input {
-  flex: 1 1 0%;
-  min-width: 0;
-  background: transparent;
-  border: none;
-  outline: none;
-  font-family: "Crimson Text", serif;
-  font-size: 1.0625rem;
-  color: #c8c8c8;
-}
-
-.runic-select__search-input::placeholder {
-  color: rgba(140, 130, 120, 0.5);
-  font-style: italic;
-}
-
-.runic-select__search-clear {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  padding: 0;
-  background: rgba(80, 70, 60, 0.3);
-  border: none;
-  border-radius: 50%;
-  color: rgba(200, 200, 200, 0.6);
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.runic-select__search-clear:hover {
-  background: rgba(175, 96, 37, 0.4);
-  color: #fff;
-}
-
-.runic-select__search-clear svg {
-  width: 10px;
-  height: 10px;
-}
-
-/* ==========================================
-   DROPDOWN INNER
-   ========================================== */
-.runic-select__dropdown-inner {
-  overflow-y: auto;
-  overflow-x: hidden;
-  flex: 1;
-  min-height: 0;
-  padding: 4px;
-  text-align: left;
-}
-
-/* Custom scrollbar */
-.runic-select__dropdown-inner::-webkit-scrollbar {
-  width: 6px;
-}
-
-.runic-select__dropdown-inner::-webkit-scrollbar-track {
-  background: rgba(0, 0, 0, 0.2);
-  border-radius: 3px;
-}
-
-.runic-select__dropdown-inner::-webkit-scrollbar-thumb {
-  background: rgba(80, 70, 60, 0.4);
-  border-radius: 3px;
-}
-
-.runic-select__dropdown-inner::-webkit-scrollbar-thumb:hover {
-  background: rgba(100, 90, 80, 0.5);
-}
-
-/* ==========================================
-   EMPTY STATE
-   ========================================== */
-.runic-select__empty {
-  padding: 1rem;
-  text-align: center;
-  font-family: "Crimson Text", serif;
-  font-size: 1.0625rem;
-  font-style: italic;
-  color: rgba(140, 130, 120, 0.6);
-}
-
-/* ==========================================
-   OPTIONS
-   ========================================== */
-.runic-select__option {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  padding: 0.75rem 1rem;
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: 3px;
-  cursor: pointer;
-  text-align: left;
-  position: relative;
-  transition: all 0.2s ease;
-  overflow: hidden;
-  box-sizing: border-box;
-}
-
-/* Hover: runic borders */
-.runic-select__option:hover {
-  border-color: rgba(175, 135, 80, 0.3);
-  box-shadow: inset 0 0 0 1px rgba(175, 135, 80, 0.1),
-    0 0 8px rgba(175, 135, 80, 0.05);
-}
-
-.runic-select__option:hover::before,
-.runic-select__option:hover::after {
-  content: "◆";
+.runic-select-panel::before {
+  content: "";
   position: absolute;
-  font-size: 0.4rem;
-  color: rgba(175, 135, 80, 0.5);
+  inset: 0;
+  z-index: -1;
+  background: var(--mat-panel-texture) 0 0 / 320px;
+  mix-blend-mode: overlay;
+  opacity: var(--mat-panel-texture-opacity);
+  pointer-events: none;
 }
 
-.runic-select__option:hover::before {
-  top: 50%;
-  left: 4px;
-  transform: translateY(-50%);
-}
-
-.runic-select__option:hover::after {
-  top: 50%;
-  right: 4px;
-  transform: translateY(-50%);
-}
-
-/* Selected: subtle dashed pattern background */
-.runic-select__option--selected {
-  background: repeating-linear-gradient(
-    -45deg,
-    transparent,
-    transparent 4px,
-    rgba(175, 135, 80, 0.06) 4px,
-    rgba(175, 135, 80, 0.06) 8px
-  );
-  border-color: rgba(175, 135, 80, 0.2);
-}
-
-.runic-select__option--selected:hover {
-  background: repeating-linear-gradient(
-    -45deg,
-    transparent,
-    transparent 4px,
-    rgba(175, 135, 80, 0.08) 4px,
-    rgba(175, 135, 80, 0.08) 8px
-  );
-  border-color: rgba(175, 135, 80, 0.35);
-}
-
-/* Pinned indicator for selected options in multiple mode */
-.runic-select__option--pinned {
-  border-left: 2px solid rgba(175, 135, 80, 0.4);
-  padding-left: calc(1rem - 2px);
-}
-
-/* Checkbox for multiple mode */
-.runic-select__checkbox {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  flex-shrink: 0;
-  background: rgba(0, 0, 0, 0.3);
-  border: 1px solid rgba(80, 70, 60, 0.4);
-  border-radius: 3px;
-  transition: all 0.2s ease;
-}
-
-.runic-select__option--selected .runic-select__checkbox {
-  background: linear-gradient(180deg, #c97a3a 0%, #a86428 100%);
-  border-color: #c97a3a;
-}
-
-.runic-select__checkbox svg {
+.runic-select-panel__corner {
+  position: absolute;
   width: 12px;
   height: 12px;
-  color: #0a0908;
+  border-color: var(--mat-corner);
+  border-style: solid;
+  border-width: 0;
+  pointer-events: none;
 }
 
-.runic-select__option-content {
+.runic-select-panel__corner--tl {
+  top: 5px;
+  left: 5px;
+  border-top-width: 1px;
+  border-left-width: 1px;
+}
+
+.runic-select-panel__corner--br {
+  right: 5px;
+  bottom: 5px;
+  border-right-width: 1px;
+  border-bottom-width: 1px;
+}
+
+.runic-select-panel__search {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  flex: 1 1 0%;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 8px 8px 4px;
+  padding: 0 0.7rem;
+  height: 38px;
+  background: var(--mat-groove);
+  border: 1px solid var(--mat-groove-border);
+  border-radius: var(--mat-radius-sm);
+  box-shadow: var(--mat-groove-shadow);
+}
+
+.runic-select-panel__search svg {
+  width: 16px;
+  height: 16px;
+  color: var(--text-mute);
+  flex-shrink: 0;
+}
+
+.runic-select-panel__search input {
+  flex: 1;
   min-width: 0;
-  overflow: hidden;
+  height: 100%;
+  background: transparent;
+  border: 0;
+  outline: none;
+  color: var(--text-strong);
+  font-family: "Crimson Text", "Crimson Pro", serif;
+  font-size: 0.9375rem;
 }
 
-.runic-select__option-label {
-  display: block;
-  font-family: "Crimson Text", serif;
-  font-size: 1rem;
-  color: #c8c8c8;
-  transition: color 0.2s ease;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  width: 100%;
-  text-align: left;
-}
-
-.runic-select__option:hover .runic-select__option-label {
-  color: #e0e0e0;
-}
-
-.runic-select__option--selected .runic-select__option-label {
-  color: #c97a3a;
-}
-
-.runic-select__option-desc {
-  font-family: "Crimson Text", serif;
-  font-size: 1rem;
-  color: rgba(140, 130, 120, 0.6);
-  margin-top: 2px;
+.runic-select-panel__search input::placeholder {
+  color: var(--text-mute);
   font-style: italic;
 }
 
-.runic-select__option-count {
-  flex-shrink: 0;
-  font-family: "Cinzel", serif;
-  font-size: 0.75rem;
-  font-weight: 700;
-  color: #c9a227;
-  background: linear-gradient(
-    180deg,
-    rgba(175, 96, 37, 0.25) 0%,
-    rgba(140, 75, 25, 0.35) 100%
-  );
-  padding: 3px 8px;
-  border-radius: 4px;
-  border: 1px solid rgba(175, 96, 37, 0.5);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 200, 150, 0.1),
-    0 1px 2px rgba(0, 0, 0, 0.3);
-  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.5);
-  letter-spacing: 0.02em;
+.runic-select-panel__list {
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(120, 100, 76, 0.5) transparent;
 }
 
-.runic-select__option--selected .runic-select__option-count {
-  color: #e8c547;
-  background: linear-gradient(
-    180deg,
-    rgba(195, 115, 50, 0.35) 0%,
-    rgba(160, 85, 30, 0.45) 100%
-  );
-  border-color: rgba(195, 115, 50, 0.7);
-}
-
-.runic-select__check-container {
+.runic-select-panel__option {
   display: flex;
   align-items: center;
-  justify-content: center;
-  width: 16px;
-  height: 16px;
+  gap: 0.65rem;
+  min-height: 42px;
+  padding: 0.35rem 0.7rem;
+  border-radius: var(--mat-radius-sm);
+  font-family: "Crimson Text", "Crimson Pro", serif;
+  font-size: 1rem;
+  line-height: 1.25;
+  color: var(--text-body);
+  cursor: pointer;
+  user-select: none;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.runic-select-panel--sm .runic-select-panel__option {
+  min-height: 36px;
+  font-size: 0.9375rem;
+}
+
+.runic-select-panel--lg .runic-select-panel__option {
+  min-height: 48px;
+}
+
+.runic-select-panel__option.is-active {
+  background: linear-gradient(90deg, rgba(175, 96, 37, 0.18), rgba(175, 96, 37, 0.04));
+  color: var(--text-strong);
+}
+
+.runic-select-panel__option.is-selected {
+  color: var(--bronze-glow);
+}
+
+.runic-select-panel__mark {
+  width: 10px;
+  font-size: 0.55rem;
+  color: var(--bronze-light);
+  opacity: 0;
+  text-align: center;
   flex-shrink: 0;
 }
 
-.runic-select__check {
-  flex-shrink: 0;
-  width: 16px;
-  height: 16px;
-  color: #c97a3a;
+.runic-select-panel__option.is-selected .runic-select-panel__mark {
+  opacity: 1;
+  text-shadow: 0 0 8px var(--ember);
 }
 
-/* ==========================================
-   VARIATION TAGS
-   ========================================== */
-.runic-select__option-tags {
+.runic-select-panel__check {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  border-radius: 3px;
+  background: var(--mat-groove);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.9), inset 0 0 0 1px rgba(120, 100, 76, 0.5);
+  color: #1a1209;
+}
+
+.runic-select-panel__option.is-selected .runic-select-panel__check {
+  background: linear-gradient(180deg, var(--bronze-glow), var(--bronze));
+  box-shadow: 0 0 10px -2px var(--ember);
+}
+
+.runic-select-panel__check svg {
+  width: 13px;
+  height: 13px;
+}
+
+.runic-select-panel__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.runic-select-panel__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.runic-select-panel__desc {
+  font-size: 0.8125rem;
+  font-style: italic;
+  color: var(--text-mute);
+}
+
+.runic-select-panel__tags {
   display: flex;
   gap: 4px;
   flex-shrink: 0;
 }
 
-.runic-select__tag {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
+.runic-select-panel__tag,
+.runic-select-panel__count {
+  padding: 1px 6px;
+  border-radius: 3px;
   font-family: "Cinzel", serif;
   font-size: 0.6875rem;
-  font-weight: 600;
-  border-radius: 3px;
-  letter-spacing: 0.02em;
+  font-weight: 700;
+  color: var(--text-dim);
+  background: rgba(0, 0, 0, 0.45);
+  box-shadow: inset 0 0 0 1px rgba(120, 100, 76, 0.35);
+  font-variant-numeric: tabular-nums;
 }
 
-.runic-select__tag--standard {
-  color: rgba(180, 175, 165, 0.9);
-  background: linear-gradient(
-    180deg,
-    rgba(80, 75, 70, 0.35) 0%,
-    rgba(60, 55, 50, 0.45) 100%
-  );
-  border: 1px solid rgba(100, 95, 85, 0.4);
-  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.4);
+.runic-select-panel__tag--foil {
+  color: #e9c66a;
+  box-shadow: inset 0 0 0 1px rgba(233, 198, 106, 0.4);
 }
 
-.runic-select__tag--foil {
-  color: #e8d080;
-  background: linear-gradient(
-    180deg,
-    rgba(175, 135, 50, 0.3) 0%,
-    rgba(140, 100, 30, 0.4) 100%
-  );
-  border: 1px solid rgba(195, 155, 70, 0.5);
-  text-shadow: 0 0 4px rgba(255, 215, 100, 0.3), 0 1px 1px rgba(0, 0, 0, 0.4);
-  box-shadow: 0 0 6px rgba(255, 215, 100, 0.15);
+.runic-select-panel__tag--synth {
+  color: #5fe0d6;
+  box-shadow: inset 0 0 0 1px rgba(95, 224, 214, 0.4);
 }
 
-.runic-select__tag--synthesised {
-  color: #80e8e0;
-  background: linear-gradient(
-    180deg,
-    rgba(50, 175, 165, 0.3) 0%,
-    rgba(30, 140, 130, 0.4) 100%
-  );
-  border: 1px solid rgba(70, 195, 185, 0.5);
-  text-shadow: 0 0 4px rgba(100, 255, 245, 0.3), 0 1px 1px rgba(0, 0, 0, 0.4);
-  box-shadow: 0 0 6px rgba(100, 255, 245, 0.15);
+.runic-select-panel__empty {
+  padding: 1rem 0.75rem;
+  font-family: "Crimson Text", "Crimson Pro", serif;
+  font-style: italic;
+  color: var(--text-mute);
+  text-align: center;
 }
 
-.runic-select__option--selected .runic-select__tag--standard {
-  color: rgba(200, 195, 185, 1);
-  border-color: rgba(120, 115, 105, 0.5);
+.runic-select-panel__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.55rem 0.8rem;
+  border-top: 1px solid rgba(74, 62, 48, 0.5);
+  font-family: "Crimson Text", "Crimson Pro", serif;
+  font-size: 0.875rem;
+  color: var(--text-dim);
 }
 
-.runic-select__option--selected .runic-select__tag--foil {
-  color: #f0dc90;
-  border-color: rgba(215, 175, 90, 0.6);
-  box-shadow: 0 0 8px rgba(255, 215, 100, 0.2);
+.runic-select-panel__footer button {
+  padding: 0.2rem 0.4rem;
+  background: none;
+  border: 0;
+  font-family: "Cinzel", serif;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--bronze-light);
+  cursor: pointer;
 }
 
-.runic-select__option--selected .runic-select__tag--synthesised {
-  color: #90f0e8;
-  border-color: rgba(90, 215, 205, 0.6);
-  box-shadow: 0 0 8px rgba(100, 255, 245, 0.2);
+.runic-select-panel__footer button:hover {
+  color: var(--bronze-glow);
 }
 
-/* ==========================================
-   DROPDOWN ANIMATION
-   ========================================== */
-.dropdown-enter-active,
-.dropdown-leave-active {
-  transition: all 0.25s ease;
+.runic-drop-enter-active,
+.runic-drop-leave-active,
+.runic-drop-up-enter-active,
+.runic-drop-up-leave-active {
+  transition: opacity 0.16s ease, transform 0.18s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.dropdown-enter-from,
-.dropdown-leave-to {
+.runic-drop-enter-from,
+.runic-drop-leave-to {
   opacity: 0;
-  transform: translateY(-8px);
+  transform: translateY(-6px);
 }
 
-/* ==========================================
-   SIZES
-   ========================================== */
-
-/* Small */
-.runic-select--sm .runic-select__trigger {
-  min-height: 38px;
-  padding: 0.5rem 1.25rem;
+.runic-drop-up-enter-from,
+.runic-drop-up-leave-to {
+  opacity: 0;
+  transform: translateY(6px);
 }
 
-.runic-select--sm .runic-select__value {
-  font-size: 0.875rem;
-}
-
-.runic-select--sm .runic-select__rune {
-  font-size: 0.4rem;
-}
-
-.runic-select--sm .runic-select__option {
-  padding: 0.5rem 0.75rem;
-  gap: 6px;
-}
-
-.runic-select--sm .runic-select__option-label {
-  font-size: 0.875rem;
-}
-
-.runic-select__dropdown--sm .runic-select__search {
-  padding: 6px 10px;
-}
-
-.runic-select__dropdown--sm .runic-select__search-input {
-  font-size: 0.875rem;
-}
-
-/* Medium */
-.runic-select--md .runic-select__trigger {
-  min-height: 46px;
-  padding: 0.625rem 1.5rem;
-}
-
-.runic-select--md .runic-select__value {
-  font-size: 1rem;
-}
-
-/* Large */
-.runic-select--lg .runic-select__trigger {
-  min-height: 54px;
-  padding: 0.75rem 1.75rem;
-}
-
-.runic-select--lg .runic-select__value {
-  font-size: 1.125rem;
-}
-
-.runic-select--lg .runic-select__rune {
-  font-size: 0.5625rem;
-}
-
-.runic-select--lg .runic-select__chevron {
-  width: 20px;
-  height: 20px;
-}
-
-/* Dropdown size variants */
-.runic-select__dropdown--sm .runic-select__option {
-  padding: 0.5rem 0.875rem;
-}
-
-.runic-select__dropdown--sm .runic-select__option-label {
-  font-size: 0.875rem;
-}
-
-.runic-select__dropdown--sm .runic-select__option-desc {
-  font-size: 0.9375rem;
-}
-
-.runic-select__dropdown--lg .runic-select__option {
-  padding: 1rem 1.25rem;
-}
-
-.runic-select__dropdown--lg .runic-select__option-label {
-  font-size: 1.0625rem;
-}
-
-/* ==========================================
-   RESPONSIVE
-   ========================================== */
-@media (max-width: 640px) {
-  .runic-select--sm .runic-select__trigger {
-    min-height: 34px;
-    padding: 0.375rem 1rem;
-  }
-
-  .runic-select--md .runic-select__trigger {
-    min-height: 40px;
-    padding: 0.5rem 1rem;
-  }
-
-  .runic-select--lg .runic-select__trigger {
-    min-height: 48px;
-    padding: 0.625rem 1.25rem;
-  }
-
-  .runic-select__rune {
-    display: none;
-  }
-
-  .runic-select__dropdown {
-    max-height: 300px !important;
+@media (prefers-reduced-motion: reduce) {
+  .runic-drop-enter-active,
+  .runic-drop-leave-active,
+  .runic-drop-up-enter-active,
+  .runic-drop-up-leave-active {
+    transition: opacity 0.1s linear;
+    transform: none;
   }
 }
 </style>

@@ -72,6 +72,8 @@ export default defineNuxtConfig({
 
   app: {
     head: {
+      // dessin des cartes « Pleine illustration » (assets/css/cards-illustration.css)
+      htmlAttrs: { 'data-cartes': 'plein' },
       title: 'Le Collecteur de Dose',
       meta: [
         { charset: 'utf-8' },
@@ -87,11 +89,16 @@ export default defineNuxtConfig({
   },
 
   css: [
+    '~/assets/css/materials.css',
     '~/assets/css/main.css',
+    '~/assets/css/vault.css',
+    '~/assets/css/atmosphere.css',
     '~/assets/css/cards.css',
     '~/assets/css/foil.css',
     '~/assets/css/foil-effects.css',
     '~/assets/css/synthesised.css',
+    '~/assets/css/cards-illustration.css',
+    '~/assets/css/card-detail.css',
     '~/assets/css/altar.css'
   ],
 

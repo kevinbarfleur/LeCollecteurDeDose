@@ -2,6 +2,14 @@
 const { t } = useI18n();
 const { loggedIn, user, clear } = useUserSession();
 
+// Repli sur l'initiale quand l'avatar Twitch est absent ou ne charge pas
+const avatarFailed = ref(false);
+const showAvatarImage = computed(() => !!user.value?.avatar && !avatarFailed.value);
+const avatarInitial = computed(() =>
+  (user.value?.displayName || user.value?.login || "?").trim().charAt(0).toUpperCase()
+);
+watch(() => user.value?.avatar, () => { avatarFailed.value = false; });
+
 const handleLogout = async () => {
   await $fetch("/api/auth/logout", { method: "POST" });
   await clear();
@@ -13,10 +21,15 @@ const handleLogout = async () => {
   <div class="twitch-auth">
     <div v-if="loggedIn && user" class="twitch-auth__user">
       <img
+        v-if="showAvatarImage"
         :src="user.avatar"
-        :alt="user.displayName"
+        alt=""
         class="twitch-auth__avatar"
+        @error="avatarFailed = true"
       />
+      <span v-else class="twitch-auth__avatar twitch-auth__avatar--initial" aria-hidden="true">
+        {{ avatarInitial }}
+      </span>
       <span class="twitch-auth__name">{{ user.displayName }}</span>
       <RunicButton
         variant="danger"
@@ -54,13 +67,26 @@ const handleLogout = async () => {
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  border: 2px solid #9146ff;
+  border: 1px solid rgba(175, 96, 37, 0.6);
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.6);
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.twitch-auth__avatar--initial {
+  display: grid;
+  place-items: center;
+  font-family: "Cinzel", serif;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: #e8dcc6;
+  background: radial-gradient(circle at 50% 35%, #2a2018, #0e0c0a);
 }
 
 .twitch-auth__name {
   font-family: "Cinzel", serif;
   font-size: 0.875rem;
-  color: #c8c8c8;
+  color: #d6cfc4;
   display: none;
 }
 

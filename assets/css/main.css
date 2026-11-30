@@ -80,6 +80,66 @@
     background-clip: text;
   }
 
+  /* Barre de filtres commune (Registre, Collection) */
+  .filters-bar {
+    @apply flex flex-col gap-4;
+  }
+
+  .filters-bar__row {
+    @apply flex flex-col gap-3 sm:flex-row sm:items-center;
+  }
+
+  .filters-bar__row--secondary {
+    @apply sm:justify-between sm:flex-wrap;
+    padding-top: 1rem;
+    border-top: 1px solid rgba(60, 52, 44, 0.35);
+  }
+
+  .filters-bar__search {
+    @apply w-full sm:flex-1 sm:min-w-[220px];
+  }
+
+  .filters-bar__field {
+    @apply w-full sm:w-[240px] sm:flex-none;
+  }
+
+  .filters-bar__field--narrow {
+    @apply sm:w-[190px];
+  }
+
+  .filters-bar__field--wide {
+    @apply sm:w-[340px];
+  }
+
+  .filters-bar__extras {
+    @apply flex flex-wrap items-center gap-x-5 gap-y-2;
+  }
+
+  .filters-bar__toggle {
+    @apply flex items-center gap-3 cursor-pointer font-body text-sm;
+    color: #a89e90;
+  }
+
+  /* Sur grand écran, la barre de filtres reste visible pendant le défilement
+     (classe doublée pour passer devant le style du panneau) */
+  @media (min-width: 1024px) {
+    .filters-sticky.filters-sticky.filters-sticky {
+      position: sticky;
+      top: 92px;
+      z-index: 40;
+    }
+  }
+
+  .filters-bar__chips {
+    padding-top: 0.75rem;
+    border-top: 1px dashed rgba(90, 74, 56, 0.35);
+  }
+
+  .filters-bar__count {
+    @apply font-body italic text-sm;
+    color: #8c8274;
+  }
+
   .runic-scrollbar {
     scrollbar-width: thin;
     scrollbar-color: rgba(60, 55, 50, 0.4) transparent;

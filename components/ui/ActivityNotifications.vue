@@ -77,9 +77,7 @@ const handleDismiss = (e: Event, notificationId: string) => {
             :class="getOutcomeClass(notification.log.outcome)"
           >
             <span class="notif-entry__header-rune">◆</span>
-            <span class="notif-entry__header-emoji">{{
-              getOutcomeEmoji(notification.log.outcome)
-            }}</span>
+            <OutcomeSigil :outcome="notification.log.outcome" :size="20" class="notif-entry__header-sigil" />
             <span class="notif-entry__header-title">{{
               getOutcomeLabel(notification.log.outcome)
             }}</span>

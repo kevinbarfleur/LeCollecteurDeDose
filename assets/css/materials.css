@@ -1,0 +1,149 @@
+/* ==========================================================================
+   Matières du Collecteur
+   Deux propositions qui partagent les mêmes composants :
+   - A « Fer forgé » (par défaut) : plaques de fer brossé, filets de bronze
+   - B « Pierre runique » : dalles de pierre taillée, runes de braise
+   Activation : <html data-materiau="forge|pierre"> (voir plugins/materiau.client.ts)
+   ========================================================================== */
+
+:root,
+[data-materiau="forge"] {
+  /* Encre et texte (communs) */
+  --ink-0: #070707;
+  --ink-1: #0c0b0a;
+  --text-strong: #ece3d3;
+  --text-body: #cfc5b5;
+  --text-dim: #a89e8f;
+  --text-mute: #8a8072;
+  --text-faint: #6c6358;
+  --bronze: #af6025;
+  --bronze-light: #c97a3a;
+  --bronze-glow: #e8a764;
+  --ember: rgba(255, 122, 40, 0.55);
+  --blood: #9e2418;
+  --blood-light: #d24a36;
+
+  /* Plaque (boutons) */
+  --mat-face: linear-gradient(180deg, #2c2925 0%, #1c1a17 46%, #141210 54%, #1e1b18 100%);
+  --mat-face-hover: linear-gradient(180deg, #36322d 0%, #24211d 46%, #191714 54%, #26221e 100%);
+  --mat-texture: url("/textures/iron.webp");
+  --mat-texture-size: 256px;
+  --mat-texture-blend: overlay;
+  --mat-texture-opacity: 0.4;
+  --mat-rim: rgba(122, 94, 62, 0.75);
+  --mat-rim-hover: rgba(201, 140, 80, 0.9);
+  --mat-edge-light: rgba(255, 236, 212, 0.14);
+  --mat-edge-dark: rgba(0, 0, 0, 0.65);
+  --mat-outline: #050404;
+  --mat-text: #d8cebd;
+  --mat-text-hover: #f4ead8;
+  --mat-engrave: 0 1px 0 rgba(0, 0, 0, 0.95), 0 -1px 0 rgba(255, 236, 212, 0.07);
+
+  /* Plaque principale (action forte) */
+  --mat-primary-face: linear-gradient(180deg, #9a6a35 0%, #6e461d 22%, #4a2c0f 50%, #3a210a 54%, #5a3816 100%);
+  --mat-primary-face-hover: linear-gradient(180deg, #b07a3d 0%, #7f5223 22%, #573413 50%, #44270c 54%, #6a421a 100%);
+  --mat-primary-rim: rgba(226, 168, 100, 0.85);
+  --mat-primary-text: #fbe6c2;
+
+  /* Plaque de sang (danger) */
+  --mat-danger-face: linear-gradient(180deg, #5a1a12 0%, #3a0e09 46%, #2a0805 54%, #3e100a 100%);
+  --mat-danger-rim: rgba(210, 90, 70, 0.75);
+  --mat-danger-text: #f6d2c8;
+
+  /* Rainure (champs, listes, piste des radios) */
+  --mat-groove: linear-gradient(180deg, #060606 0%, #0b0a09 55%, #0e0d0c 100%);
+  --mat-groove-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.95), inset 0 0 0 1px rgba(0, 0, 0, 0.7), 0 1px 0 rgba(255, 236, 212, 0.06);
+  --mat-groove-border: rgba(84, 70, 54, 0.55);
+  --mat-groove-texture-opacity: 0.18;
+
+  /* Panneau (boîtes, menus déroulants) */
+  --mat-panel-face: linear-gradient(180deg, rgba(24, 22, 19, 0.97) 0%, rgba(14, 13, 12, 0.98) 100%);
+  --mat-panel-texture: url("/textures/iron.webp");
+  --mat-panel-texture-opacity: 0.14;
+  --mat-panel-border: rgba(74, 62, 48, 0.6);
+  --mat-panel-edge: rgba(255, 236, 212, 0.06);
+  --mat-corner: rgba(175, 110, 55, 0.7);
+
+
+  /* Ornement des plaques : quatre rivets de fer */
+  --mat-rivet: radial-gradient(circle, #e2c79c 0 0.8px, #8a6c47 1.4px, #2a2118 2.4px, rgba(0, 0, 0, 0) 3px);
+  --mat-ornament:
+    var(--mat-rivet) 4px 4px / 7px 7px no-repeat,
+    var(--mat-rivet) calc(100% - 4px) 4px / 7px 7px no-repeat,
+    var(--mat-rivet) 4px calc(100% - 4px) / 7px 7px no-repeat,
+    var(--mat-rivet) calc(100% - 4px) calc(100% - 4px) / 7px 7px no-repeat;
+
+  /* Ornements gravés (écoinçons, fleurons) */
+  --orn-metal: #a8743f;
+  --orn-shadow: rgba(0, 0, 0, 0.92);
+  --orn-gem-fill: #4e110c;
+  --orn-gem-edge: #c98a4e;
+  --orn-gem-glow: rgba(220, 70, 40, 0.8);
+  --orn-opacity: 0.9;
+  /* Filet gravé à l'intérieur des panneaux */
+  --mat-frame-groove: rgba(0, 0, 0, 0.55);
+  --mat-frame-light: rgba(255, 236, 212, 0.045);
+
+  --mat-radius: 4px;
+  --mat-radius-sm: 3px;
+  --z-dropdown: 1000;
+}
+
+[data-materiau="pierre"] {
+  --mat-face: linear-gradient(180deg, #5a534b 0%, #45403a 38%, #36322d 100%);
+  --mat-face-hover: linear-gradient(180deg, #675f56 0%, #514b44 38%, #403b35 100%);
+  --mat-texture: url("/textures/stone.webp");
+  --mat-texture-size: 384px;
+  --mat-texture-blend: soft-light;
+  --mat-texture-opacity: 0.9;
+  --mat-rim: rgba(16, 14, 12, 0.9);
+  --mat-rim-hover: rgba(232, 150, 80, 0.75);
+  --mat-edge-light: rgba(255, 244, 228, 0.22);
+  --mat-edge-dark: rgba(0, 0, 0, 0.75);
+  --mat-outline: #0b0a09;
+  --mat-text: #e6dccb;
+  --mat-text-hover: #ffd9a8;
+  --mat-engrave: 0 -1px 0 rgba(0, 0, 0, 0.85), 0 1px 0 rgba(255, 244, 228, 0.12);
+
+  --mat-primary-face: linear-gradient(180deg, #3a2c22 0%, #2a1f17 50%, #201711 100%);
+  --mat-primary-face-hover: linear-gradient(180deg, #463427 0%, #33251b 50%, #271c14 100%);
+  --mat-primary-rim: rgba(255, 140, 60, 0.7);
+  --mat-primary-text: #ffbe7a;
+
+  --mat-danger-face: linear-gradient(180deg, #4a1d17 0%, #34120e 50%, #280c09 100%);
+  --mat-danger-rim: rgba(230, 90, 60, 0.7);
+  --mat-danger-text: #ffc8b8;
+
+  --mat-groove: linear-gradient(180deg, #0d0c0b 0%, #151311 100%);
+  --mat-groove-shadow: inset 0 3px 7px rgba(0, 0, 0, 0.95), inset 0 -1px 0 rgba(255, 244, 228, 0.05), 0 1px 0 rgba(255, 244, 228, 0.1);
+  --mat-groove-border: rgba(20, 18, 16, 0.95);
+  --mat-groove-texture-opacity: 0.3;
+
+  --mat-panel-face: linear-gradient(180deg, rgba(36, 33, 29, 0.97) 0%, rgba(22, 20, 18, 0.98) 100%);
+  --mat-panel-texture: url("/textures/stone.webp");
+  --mat-panel-texture-opacity: 0.35;
+  --mat-panel-border: rgba(10, 9, 8, 0.95);
+  --mat-panel-edge: rgba(255, 244, 228, 0.09);
+  --mat-corner: rgba(232, 140, 70, 0.6);
+
+
+  /* Ornement des plaques : coins ciselés dans la pierre */
+  --mat-ornament:
+    linear-gradient(135deg, rgba(0, 0, 0, 0.75) 0 5px, rgba(255, 244, 228, 0.18) 5px 6px, transparent 6px) 0 0 / 14px 14px no-repeat,
+    linear-gradient(225deg, rgba(0, 0, 0, 0.75) 0 5px, rgba(255, 244, 228, 0.1) 5px 6px, transparent 6px) 100% 0 / 14px 14px no-repeat,
+    linear-gradient(45deg, rgba(0, 0, 0, 0.75) 0 5px, rgba(255, 244, 228, 0.06) 5px 6px, transparent 6px) 0 100% / 14px 14px no-repeat,
+    linear-gradient(315deg, rgba(0, 0, 0, 0.75) 0 5px, transparent 5px) 100% 100% / 14px 14px no-repeat;
+
+  /* Ornements taillés dans la pierre : relief clair, braise dans la gemme */
+  --orn-metal: rgba(222, 204, 178, 0.6);
+  --orn-shadow: rgba(0, 0, 0, 0.9);
+  --orn-gem-fill: #5a1a0c;
+  --orn-gem-edge: rgba(240, 160, 90, 0.85);
+  --orn-gem-glow: rgba(255, 120, 40, 0.75);
+  --orn-opacity: 0.85;
+  --mat-frame-groove: rgba(0, 0, 0, 0.7);
+  --mat-frame-light: rgba(255, 244, 228, 0.07);
+
+  --mat-radius: 2px;
+  --mat-radius-sm: 2px;
+}

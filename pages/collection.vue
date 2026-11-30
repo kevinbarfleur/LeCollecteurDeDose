@@ -17,6 +17,7 @@ useHead({ title: t("meta.collection.title") });
 const { loggedIn, user: authUser } = useUserSession();
 const { isSupabaseData, isInitializing } = useDataSource();
 const { fetchUserCollection, fetchUserCards } = useApi();
+const playerOrbs = usePlayerOrbs();
 
 // Booster history modal state
 const isHistoryModalOpen = ref(false);
@@ -62,6 +63,10 @@ const user = computed(() => ({
     "https://static-cdn.jtvnw.net/jtv_user_pictures/default-profile_image-300x300.png",
 }));
 
+// Repli sur l'initiale si l'avatar ne charge pas
+const profileAvatarFailed = ref(false);
+const profileInitial = computed(() => (user.value.name || "?").trim().charAt(0).toUpperCase());
+
 // Fetch real data when using API
 const apiCollection = ref<Card[]>([]);
 const isLoadingCollection = ref(false);
@@ -83,6 +88,10 @@ watch([isSupabaseData, isInitializing, () => authUser.value?.displayName, logged
         fetchUserCollection(displayName),
         fetchUserCards(displayName),
       ]);
+
+      if (typeof userCollectionData?.vaalOrbs === "number") {
+        playerOrbs.value = userCollectionData.vaalOrbs;
+      }
 
       if (userCollectionData || userCardsData) {
         apiCollection.value = mergeUserDataToCards(
@@ -151,6 +160,37 @@ const selectedVariation = usePersistedFilter<CardVariation | "all">(
 );
 const selectedSort = usePersistedFilter("collection_sort", "rarity-asc");
 
+// Filtres actifs affichés en puces (la rareté a déjà ses onglets)
+const activeChips = computed(() => {
+  const chips: { key: string; label: string }[] = [];
+  if (searchQuery.value) chips.push({ key: "search", label: `« ${searchQuery.value} »` });
+  if (selectedVariation.value !== "all") {
+    const opt = variationOptions.value.find((o) => o.value === selectedVariation.value);
+    chips.push({ key: "variation", label: opt?.label || String(selectedVariation.value) });
+  }
+  for (const category of selectedCategories.value) {
+    const opt = categoryOptions.value.find((o) => o.value === category);
+    chips.push({ key: `category:${category}`, label: opt?.label || category });
+  }
+  return chips;
+});
+
+function removeChip(key: string) {
+  if (key === "search") searchQuery.value = "";
+  else if (key === "variation") selectedVariation.value = "all";
+  else if (key.startsWith("category:")) {
+    const category = key.slice("category:".length);
+    selectedCategories.value = selectedCategories.value.filter((c) => c !== category);
+  }
+}
+
+function clearFilters() {
+  searchQuery.value = "";
+  selectedVariation.value = "all";
+  selectedCategories.value = [];
+  selectedTier.value = "all";
+}
+
 // Use shared sorting composable
 const {
   sortCards,
@@ -190,9 +230,9 @@ const tierOptions = computed(() => [
 
 const variationOptions = computed(() => [
   { value: "all", label: t("collection.filters.variations.all") },
-  { value: "synthesised", label: `⚡ ${t("collection.filters.variations.synthesised")}` },
-  { value: "foil", label: `✨ ${t("collection.filters.variations.foil")}` },
-  { value: "standard", label: `📦 ${t("collection.filters.variations.standard")}` },
+  { value: "synthesised", label: `◈ ${t("collection.filters.variations.synthesised")}` },
+  { value: "foil", label: `✦ ${t("collection.filters.variations.foil")}` },
+  { value: "standard", label: t("collection.filters.variations.standard") },
 ]);
 
 const filteredGroupedCards = computed(() => {
@@ -265,11 +305,127 @@ const filteredIndividualCards = computed(() => {
   // Apply sorting
   return sortCards(cards, selectedSort.value as SortOption);
 });
+
+// ---------------------------------------------------------------------------
+// Le Coffre : progression par rareté, onglets, dernières reliques arrachées
+// ---------------------------------------------------------------------------
+const TIERS = ["T0", "T1", "T2", "T3"] as const;
+
+const { loadCatalogue } = useCatalogueCache();
+const catalogueCards = ref<Card[]>([]);
+
+watch(
+  [isInitializing, loggedIn, () => authUser.value?.id],
+  async ([initializing, isLoggedIn, userId]) => {
+    if (import.meta.server || initializing || !isLoggedIn) return;
+    try {
+      catalogueCards.value = (await loadCatalogue(false, userId as string | undefined)) || [];
+    } catch {
+      catalogueCards.value = [];
+    }
+  },
+  { immediate: true }
+);
+
+const tierProgress = computed(() =>
+  TIERS.map((tier) => {
+    const owned = groupedCards.value.filter((g) => g.tier === tier).length;
+    const total = catalogueCards.value.filter((c) => c.tier === tier).length;
+    return {
+      tier,
+      key: tier.toLowerCase(),
+      owned,
+      total,
+      percent: total ? Math.min(100, Math.round((owned / total) * 100)) : 0,
+    };
+  })
+);
+
+const sealSegments = computed(() =>
+  tierProgress.value.map((row) => ({ key: row.key, total: row.total, owned: row.owned }))
+);
+
+const completion = computed(() => {
+  const total = catalogueCards.value.length;
+  const owned = groupedCards.value.length;
+  return {
+    owned,
+    total,
+    percent: total ? Math.round((owned / total) * 1000) / 10 : 0,
+  };
+});
+
+const tierTabs = computed(() => {
+  const countFor = (tier: string) =>
+    showDuplicates.value
+      ? collection.value.filter((c) => c.tier === tier).length
+      : groupedCards.value.filter((g) => g.tier === tier).length;
+  return [
+    {
+      value: "all",
+      label: t("collection.vault.tabAll"),
+      count: showDuplicates.value ? stats.value.total : stats.value.unique,
+    },
+    ...TIERS.map((tier) => ({
+      value: tier,
+      label: tier,
+      color: tier.toLowerCase(),
+      count: countFor(tier),
+    })),
+  ];
+});
+
+function selectTier(tier: CardTier) {
+  selectedTier.value = selectedTier.value === tier ? "all" : tier;
+}
+
+const sortedHistory = computed(() =>
+  [...boosterHistory.value].sort(
+    (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
+  )
+);
+
+const recentCards = computed(() =>
+  sortedHistory.value.flatMap((entry) => entry.content).filter((c) => c && c.name).slice(0, 6)
+);
+
+const lastDropAgo = computed(() => {
+  const last = sortedHistory.value[0];
+  if (!last) return "";
+  const minutes = Math.max(1, Math.round((Date.now() - new Date(last.timestamp).getTime()) / 60000));
+  if (minutes < 60) return t("collection.vault.ago.minutes", { n: minutes });
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return t("collection.vault.ago.hours", { n: hours });
+  return t("collection.vault.ago.days", { n: Math.round(hours / 24) });
+});
+
+const resultCount = computed(() =>
+  showDuplicates.value ? filteredIndividualCards.value.length : filteredGroupedCards.value.length
+);
+
+// Fond plein derrière les onglets uniquement quand la barre est collée
+const vaultHead = ref<HTMLElement | null>(null);
+const vaultHeadStuck = useStuck(vaultHead);
+
+// Repli sur l'initiale si l'avatar a échoué avant l'hydratation
+const profileAvatar = ref<HTMLImageElement | null>(null);
+onMounted(() => {
+  const img = profileAvatar.value;
+  if (img && img.complete && img.naturalWidth === 0) profileAvatarFailed.value = true;
+});
+
+// Ouvre le Registre directement sur les reliques manquantes
+function openMissing() {
+  if (import.meta.client) {
+    sessionStorage.setItem("filter_catalogue_ownership", JSON.stringify("missing"));
+  }
+  navigateTo("/catalogue");
+}
 </script>
 
 <template>
   <NuxtLayout>
-    <div class="page-container">
+    <div class="page-container" :class="{ 'page-container--wide': loggedIn }">
       <div
         v-if="!loggedIn"
         class="min-h-[60vh] flex items-center justify-center"
@@ -301,172 +457,216 @@ const filteredIndividualCards = computed(() => {
         </RunicBox>
       </div>
 
-      <div v-if="loggedIn">
-        <div v-if="!isInitializing && !isLoadingCollection" class="mb-8">
-          <RunicHeader
-            :title="t('collection.title')"
-            :subtitle="t('collection.subtitle')"
-            attached
-          />
-          <RunicBox padding="md" attached>
-            <div
-              class="grid gap-6 md:grid-cols-[auto_1fr_auto] md:items-center"
-            >
+      <div v-if="loggedIn" class="vault">
+        <RunicHeader
+          :title="t('collection.vault.title')"
+          :subtitle="t('collection.subtitle')"
+          class="vault__header"
+        />
+
+        <div class="vault__layout">
+          <!-- Fiche de l'exilé : identité, bilan et progression, toujours sous la main -->
+          <aside class="vault__sidebar" :aria-label="t('collection.vault.sheet')">
+            <RunicBox padding="md" class="vault-sheet">
+              <p class="vault-kicker">{{ t("collection.vault.sheet") }}</p>
+
               <div class="collection-profile">
                 <div class="collection-profile__avatar-wrapper">
                   <div class="collection-profile__avatar-ring"></div>
                   <img
+                    v-if="!profileAvatarFailed"
+                    ref="profileAvatar"
                     :src="user.avatar"
-                    :alt="user.name"
+                    alt=""
                     class="collection-profile__avatar"
-                  />
-                </div>
-                <div class="flex flex-col gap-1">
-                  <h1
-                    class="font-display text-2xl font-semibold text-white/90 tracking-wide m-0"
-                  >
-                    {{ user.name }}
-                  </h1>
-                  <div
-                    class="flex items-center gap-2 font-body text-sm text-poe-text-muted italic"
-                  >
-                    <span class="text-[0.5rem] text-accent opacity-70">◆</span>
-                    <span>{{ t("collection.profile.role") }}</span>
-                    <span class="text-[0.5rem] text-accent opacity-70">◆</span>
-                  </div>
-                </div>
-              </div>
-
-              <div class="collection-main-stats">
-                <RunicNumber
-                  :value="stats.total"
-                  :label="t('collection.stats.cards')"
-                  color="default"
-                  size="lg"
-                />
-              </div>
-
-              <div class="collection-tiers">
-                <RunicNumber
-                  v-for="tier in ['T0', 'T1', 'T2', 'T3'] as const"
-                  :key="tier"
-                  :value="stats[tier.toLowerCase() as keyof typeof stats]"
-                  :label="tier"
-                  :color="tier.toLowerCase() as 't0' | 't1' | 't2' | 't3'"
-                  size="sm"
-                />
-              </div>
-            </div>
-          </RunicBox>
-        </div>
-
-        <!-- Filters -->
-        <RunicBox padding="md" class="mb-8">
-          <div class="flex flex-col gap-4">
-            <!-- Search, Category and Sort filters -->
-            <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
-              <div class="flex-1 max-w-full sm:max-w-xs">
-                <RunicInput
-                  v-model="searchQuery"
-                  :placeholder="t('catalogue.search.placeholder')"
-                  icon="search"
-                  size="md"
-                />
-              </div>
-
-              <div class="flex-1 max-w-full sm:max-w-xs">
-                <RunicSelect
-                  v-model="selectedCategories"
-                  :options="categoryOptions"
-                  :placeholder="t('collection.filters.categories')"
-                  size="md"
-                  :searchable="true"
-                  :multiple="true"
-                  :max-visible-items="10"
-                />
-              </div>
-
-              <div class="w-full sm:w-auto sm:min-w-[160px]">
-                <RunicSelect
-                  v-model="selectedVariation"
-                  :options="variationOptions"
-                  :placeholder="t('collection.filters.variation')"
-                  size="md"
-                />
-              </div>
-
-              <div class="w-full sm:w-auto sm:min-w-[200px]">
-                <RunicSelect
-                  v-model="selectedSort"
-                  :options="sortOptions"
-                  :placeholder="t('collection.filters.sort')"
-                  size="md"
-                />
-              </div>
-            </div>
-
-            <!-- Runic separator -->
-            <div class="runic-separator">
-              <span class="runic-separator__rune">◆</span>
-              <span class="runic-separator__line"></span>
-              <span class="runic-separator__rune-center">✦</span>
-              <span class="runic-separator__line"></span>
-              <span class="runic-separator__rune">◆</span>
-            </div>
-
-            <!-- Duplicates toggle, History button and Tier filter -->
-            <div
-              class="flex flex-col sm:flex-row gap-4 sm:items-center sm:justify-between"
-            >
-              <div class="flex items-center gap-4">
-                <div class="flex items-center gap-3">
-                  <RunicRadio
-                    v-model="showDuplicates"
-                    :toggle="true"
-                    toggle-color="default"
-                    size="sm"
+                    @error="profileAvatarFailed = true"
                   />
                   <span
-                    class="font-body text-sm text-poe-text-dim transition-colors duration-base"
-                    >{{ t("collection.filters.showDuplicates") }}</span
-                  >
+                    v-else
+                    class="collection-profile__avatar collection-profile__avatar--initial"
+                    aria-hidden="true"
+                  >{{ profileInitial }}</span>
                 </div>
-
-                <RunicButton
-                  variant="ghost"
-                  size="sm"
-                  :title="t('collection.history.title')"
-                  @click="isHistoryModalOpen = true"
-                >
-                  <span class="mr-2">📦</span>
-                  <span class="hidden sm:inline">{{ t('collection.history.button') }}</span>
-                </RunicButton>
+                <div class="collection-profile__identity">
+                  <h1 class="collection-profile__name">{{ user.name }}</h1>
+                  <p class="collection-profile__role">
+                    <span aria-hidden="true">◆</span>
+                    {{ t("collection.profile.role") }}
+                    <span aria-hidden="true">◆</span>
+                  </p>
+                </div>
               </div>
 
-              <RunicRadio
+              <dl class="vault-ledger">
+                <div class="vault-ledger__cell">
+                  <dt>{{ t("collection.vault.relics") }}</dt>
+                  <dd>{{ stats.total }}</dd>
+                </div>
+                <div class="vault-ledger__cell">
+                  <dt>{{ t("collection.vault.distinct") }}</dt>
+                  <dd>{{ stats.unique }}</dd>
+                </div>
+                <div class="vault-ledger__cell">
+                  <dt>{{ t("collection.vault.duplicates") }}</dt>
+                  <dd>{{ stats.total - stats.unique }}</dd>
+                </div>
+              </dl>
+
+              <section v-if="completion.total" class="vault-sheet__section">
+                <h2 class="vault-kicker">{{ t("collection.vault.completion") }}</h2>
+                <RegistrySeal
+                  :segments="sealSegments"
+                  :caption="t('catalogue.vault.sealOwned')"
+                  :size="190"
+                  class="vault-sheet__seal"
+                />
+              </section>
+
+              <section class="vault-sheet__section">
+                <h2 class="vault-kicker">{{ t("collection.vault.byTier") }}</h2>
+                <ul class="vault-tiers">
+                  <li v-for="row in tierProgress" :key="row.tier">
+                    <button
+                      type="button"
+                      class="vault-tier"
+                      :class="[`vault-tier--${row.key}`, { 'is-active': selectedTier === row.tier }]"
+                      :aria-pressed="selectedTier === row.tier"
+                      @click="selectTier(row.tier)"
+                    >
+                      <span class="vault-tier__gem" aria-hidden="true"></span>
+                      <span class="vault-tier__label">{{ row.tier }}</span>
+                      <span class="vault-tier__count">
+                        <strong>{{ row.owned }}</strong><template v-if="row.total"> / {{ row.total }}</template>
+                      </span>
+                      <span class="vault-tier__bar" aria-hidden="true">
+                        <span :style="{ width: `${row.percent}%` }"></span>
+                      </span>
+                    </button>
+                  </li>
+                </ul>
+              </section>
+
+              <section class="vault-sheet__section vault-sheet__section--recent">
+                <div class="vault-sheet__row">
+                  <h2 class="vault-kicker">{{ t("collection.vault.recent") }}</h2>
+                  <span v-if="lastDropAgo" class="vault-sheet__meta">{{ lastDropAgo }}</span>
+                </div>
+                <ul v-if="recentCards.length" class="vault-recent">
+                  <li
+                    v-for="(card, index) in recentCards"
+                    :key="`${card.uid}-${index}`"
+                    class="vault-recent__item"
+                    :class="`vault-recent__item--${String(card.tier).toLowerCase()}`"
+                  >
+                    <span class="vault-recent__gem" aria-hidden="true"></span>
+                    <span class="vault-recent__name">{{ card.name }}</span>
+                    <span v-if="card.foil" class="vault-recent__foil" :title="t('collection.filters.variations.foil')">✦</span>
+                  </li>
+                </ul>
+                <p v-else class="vault-sheet__empty">{{ t("collection.vault.recentEmpty") }}</p>
+              </section>
+
+              <div class="vault-sheet__actions">
+                <RunicButton variant="secondary" size="sm" @click="isHistoryModalOpen = true">
+                  {{ t("collection.history.button") }}
+                </RunicButton>
+                <RunicButton variant="ghost" size="sm" @click="openMissing">
+                  {{ t("collection.vault.missing") }}
+                </RunicButton>
+              </div>
+            </RunicBox>
+          </aside>
+
+          <!-- Le coffre lui-même : onglets de rareté, outils, reliques -->
+          <section class="vault__main" :aria-label="t('collection.vault.title')">
+            <div ref="vaultHead" class="vault__head" :class="{ 'is-stuck': vaultHeadStuck }">
+              <RunicTabs
                 v-model="selectedTier"
-                :options="tierOptions"
-                size="md"
+                :tabs="tierTabs"
+                :label="t('collection.vault.tabsLabel')"
               />
+              <div class="vault-toolbar">
+                <div class="vault-toolbar__row">
+                  <div class="vault-toolbar__search">
+                    <RunicInput
+                      v-model="searchQuery"
+                      :placeholder="t('catalogue.search.placeholder')"
+                      icon="search"
+                      size="md"
+                      clearable
+                    />
+                  </div>
+                  <div class="vault-toolbar__field">
+                    <RunicSelect
+                      v-model="selectedCategories"
+                      :options="categoryOptions"
+                      :placeholder="t('collection.filters.categories')"
+                      size="md"
+                      :searchable="true"
+                      :multiple="true"
+                      :max-visible-items="10"
+                    />
+                  </div>
+                  <div class="vault-toolbar__field vault-toolbar__field--narrow">
+                    <RunicSelect
+                      v-model="selectedVariation"
+                      :options="variationOptions"
+                      :placeholder="t('collection.filters.variation')"
+                      size="md"
+                    />
+                  </div>
+                  <div class="vault-toolbar__field">
+                    <RunicSelect
+                      v-model="selectedSort"
+                      :options="sortOptions"
+                      :placeholder="t('collection.filters.sort')"
+                      size="md"
+                    />
+                  </div>
+                </div>
+
+                <div class="vault-toolbar__row vault-toolbar__row--meta">
+                  <FilterChips
+                    v-if="activeChips.length"
+                    :chips="activeChips"
+                    @remove="removeChip"
+                    @clear="clearFilters"
+                  />
+                  <span v-else class="vault-toolbar__count">
+                    {{ t("collection.filters.resultCount", { count: resultCount }) }}
+                  </span>
+
+                  <label class="vault-toolbar__toggle">
+                    <RunicRadio
+                      v-model="showDuplicates"
+                      :toggle="true"
+                      toggle-color="default"
+                      size="sm"
+                    />
+                    <span>{{ t("collection.filters.showDuplicates") }}</span>
+                  </label>
+                </div>
+              </div>
             </div>
-          </div>
-        </RunicBox>
 
-        <CardGrid
-          v-if="!showDuplicates"
-          :grouped-cards="filteredGroupedCards"
-          :empty-message="t('collection.empty')"
-          :is-loading="isInitializing || isLoadingCollection"
-          :loading-message="t('collection.loading')"
-        />
-
-        <CardGrid
-          v-else
-          :cards="filteredIndividualCards"
-          :empty-message="t('collection.empty')"
-          :is-loading="isInitializing || isLoadingCollection"
-          :loading-message="t('collection.loading')"
-        />
+            <RunicBox padding="md" attached class="vault__body">
+              <CardGrid
+                v-if="!showDuplicates"
+                :grouped-cards="filteredGroupedCards"
+                :empty-message="t('collection.empty')"
+                :is-loading="isInitializing || isLoadingCollection"
+                :loading-message="t('collection.loading')"
+              />
+              <CardGrid
+                v-else
+                :cards="filteredIndividualCards"
+                :empty-message="t('collection.empty')"
+                :is-loading="isInitializing || isLoadingCollection"
+                :loading-message="t('collection.loading')"
+              />
+            </RunicBox>
+          </section>
+        </div>
 
         <!-- Booster History Modal -->
         <BoosterHistoryModal
@@ -484,12 +684,14 @@ const filteredIndividualCards = computed(() => {
   display: flex;
   align-items: center;
   gap: 1rem;
+  min-width: 0;
 }
 
 .collection-profile__avatar-wrapper {
   position: relative;
-  width: 72px;
-  height: 72px;
+  flex-shrink: 0;
+  width: 64px;
+  height: 64px;
 }
 
 .collection-profile__avatar-ring {
@@ -526,76 +728,63 @@ const filteredIndividualCards = computed(() => {
 
 .collection-profile__avatar {
   position: relative;
-  width: 72px;
-  height: 72px;
+  width: 64px;
+  height: 64px;
   border-radius: 50%;
   object-fit: cover;
   z-index: 1;
 }
 
-.collection-main-stats {
+.collection-profile__avatar--initial {
+  display: grid;
+  place-items: center;
+  font-family: "Cinzel", serif;
+  font-size: 1.625rem;
+  font-weight: 700;
+  color: #e8dcc6;
+  background: radial-gradient(circle at 50% 35%, #2a2018, #0e0c0a);
+}
+
+.collection-profile__identity {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.collection-profile__name {
+  margin: 0;
+  overflow: hidden;
+  font-family: "Cinzel", serif;
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: var(--text-strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.collection-profile__role {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 1.5rem;
-  padding: 1rem 0;
-  position: relative;
-  z-index: 1;
+  gap: 0.45rem;
+  margin: 0;
+  font-family: "Crimson Text", "Crimson Pro", serif;
+  font-size: 0.9375rem;
+  font-style: italic;
+  color: var(--text-dim);
 }
 
-@media (min-width: 768px) {
-  .collection-main-stats {
-    padding: 0 2rem;
-    gap: 2rem;
-    border-left: 1px solid rgba(50, 48, 45, 0.25);
-    border-right: 1px solid rgba(50, 48, 45, 0.25);
-  }
-}
-
-.collection-tiers {
-  display: flex;
-  gap: 0.5rem;
-  justify-content: center;
-  position: relative;
-  z-index: 1;
-}
-
-@media (min-width: 768px) {
-  .collection-tiers {
-    justify-content: flex-end;
-  }
-}
-
-.runic-separator {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.25rem 0;
-}
-
-.runic-separator__rune {
+.collection-profile__role span {
   font-size: 0.5rem;
-  color: var(--color-accent);
-  opacity: 0.5;
+  font-style: normal;
+  color: var(--bronze-light);
+  opacity: 0.75;
 }
 
-.runic-separator__rune-center {
-  font-size: 0.625rem;
-  color: var(--color-accent);
-  opacity: 0.7;
-  text-shadow: 0 0 8px var(--color-accent);
+@media (prefers-reduced-motion: reduce) {
+  .collection-profile__avatar-ring {
+    animation: none;
+  }
 }
-
-.runic-separator__line {
-  flex: 1;
-  height: 1px;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    rgba(175, 135, 80, 0.15) 30%,
-    rgba(175, 135, 80, 0.15) 70%,
-    transparent
-  );
-}
-
 </style>

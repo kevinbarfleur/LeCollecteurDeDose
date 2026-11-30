@@ -3,6 +3,7 @@ import type { Card, CardTier, CardVariation } from "~/types/card";
 import { TIER_CONFIG, isCardSynthesised, getCardVariation } from "~/types/card";
 import { useFoilEffect } from "~/composables/useFoilEffect";
 import gsap from "gsap";
+import { cardDetailTargets, playCardOpen, playCardClose } from "~/utils/cardOpening.js";
 
 const { t } = useI18n();
 
@@ -68,8 +69,121 @@ const MIN_ZOOM = 1;
 const MAX_ZOOM = 2.5;
 const ZOOM_STEP = 0.15;
 
+// Vue détaillée : « actuel » (la fiche d'origine) ou une proposition où la carte
+// elle-même devient une carte détaillée, « classique » (cadre et fenêtre
+// d'illustration) ou « pleine » (sans bord, l'illustration sous le texte)
+type DetailLayout = "actuel" | "classique" | "pleine";
+const detailLayout = ref<DetailLayout>("actuel");
+const floatingStageRef = ref<HTMLElement | null>(null);
+const codexViewRef = ref<HTMLElement | null>(null);
+const detailAtmosRef = ref<HTMLElement | null>(null);
+const detailHaloRef = ref<HTMLElement | null>(null);
+const detailSparksRef = ref<HTMLElement | null>(null);
+
+const chosenDetailLayout = (): DetailLayout => {
+  const value = import.meta.client ? document.documentElement.dataset.detail : undefined;
+  return value === "classique" || value === "pleine" ? value : "actuel";
+};
+
+const prefersReducedMotion = () =>
+  import.meta.client && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+const detailElements = () => {
+  const stage = floatingStageRef.value;
+  const card = floatingCardRef.value;
+  const overlay = overlayRef.value;
+  const codex = codexViewRef.value;
+  if (!stage || !card || !overlay || !codex) return null;
+  const preview = card.querySelector(".card-view--preview");
+  return {
+    stage,
+    card,
+    overlay,
+    codex,
+    atmos: detailAtmosRef.value,
+    halo: detailHaloRef.value,
+    sparks: detailSparksRef.value,
+    body: codex.querySelector(".codex__body"),
+    parts: codex.querySelectorAll(".codex__part"),
+    relic: preview?.querySelector(".game-card__image-wrapper"),
+    caption: preview?.querySelector(".game-card__info"),
+    // la carte classique a son propre cadre : le filet de l'aperçu s'efface
+    ornament: detailLayout.value === "classique" ? preview?.querySelector(".game-card__ornament") : null,
+  };
+};
+
+// états posés par l'animation d'ouverture (téléportation, glitch, éclat) :
+// tenus par Vue, qui réécrit les classes à chaque rendu
+const detailFlags = reactive<Record<string, boolean>>({
+  "game-card--phasing": false,
+  "codex--glitch-in": false,
+  "codex--shine": false,
+});
+const setDetailFlag = (name: string, on: boolean) => {
+  detailFlags[name] = on;
+};
+
+// les reflets de la foil suivent la carte pendant qu'elle pivote
+const setFloatingPointer = (x: number, y: number, fromCenter: number) => {
+  floatingPointerX.value = x;
+  floatingPointerY.value = y;
+  floatingPointerFromCenter.value = fromCenter;
+};
+
+const openCardDetail = async (layout: DetailLayout) => {
+  if (!cardRef.value) return;
+  if (currentTimeline) currentTimeline.kill();
+
+  const rect = cardRef.value.getBoundingClientRect();
+  originalRect.value = rect;
+  detailLayout.value = layout;
+  animationState.value = "animating";
+
+  await nextTick();
+  const els = detailElements();
+  if (!els) return;
+
+  const to = cardDetailTargets(window.innerWidth, window.innerHeight, props.centerOffset || 0);
+  currentTimeline = playCardOpen(gsap, els, {
+    from: rect,
+    to,
+    kind: cardKind.value,
+    layout,
+    reduced: prefersReducedMotion(),
+    setPointer: setFloatingPointer,
+    setFlag: setDetailFlag,
+  });
+  currentTimeline.eventCallback("onComplete", () => {
+    animationState.value = "expanded";
+  });
+};
+
+const closeCardDetail = () => {
+  const els = detailElements();
+  const rect = originalRect.value;
+  if (!els || !rect) {
+    resetToIdle();
+    return;
+  }
+  if (currentTimeline) currentTimeline.kill();
+  animationState.value = "animating";
+  zoomLevel.value = 1;
+  currentTimeline = playCardClose(gsap, els, {
+    from: rect,
+    kind: cardKind.value,
+    layout: detailLayout.value,
+    reduced: prefersReducedMotion(),
+    setPointer: setFloatingPointer,
+    setFlag: setDetailFlag,
+  });
+  currentTimeline.eventCallback("onComplete", () => resetToIdle());
+};
+
 const openCard = async () => {
   if (!isOwned.value || !cardRef.value) return;
+
+  const layout = chosenDetailLayout();
+  if (layout !== "actuel") return openCardDetail(layout);
 
   if (currentTimeline) {
     currentTimeline.kill();
@@ -167,6 +281,8 @@ const openCard = async () => {
 
 const closeCard = async () => {
   if (animationState.value !== "expanded") return;
+
+  if (detailLayout.value !== "actuel" && isOwned.value) return closeCardDetail();
 
   if (currentTimeline) {
     currentTimeline.kill();
@@ -362,6 +478,8 @@ const resetToIdle = () => {
   if (detailViewRef.value) {
     gsap.set(detailViewRef.value, { clearProps: "all" });
   }
+  detailLayout.value = "actuel";
+  for (const name of Object.keys(detailFlags)) detailFlags[name] = false;
 };
 
 // Handle mouse wheel zoom
@@ -558,6 +676,19 @@ const isFoil = computed(() => {
 const isSynthesised = computed(() => {
   return isCardSynthesised(props.card);
 });
+
+// le type de carte, qui décide de sa façon de s'ouvrir
+const cardKind = computed(() => (isSynthesised.value ? "synth" : isFoil.value ? "foil" : "standard"));
+
+const TIER_NAMES: Record<string, string> = {
+  T0: "Relique mythique",
+  T1: "Relique légendaire",
+  T2: "Relique rare",
+  T3: "Relique courante",
+};
+const KIND_NAMES = { standard: "Standard", foil: "Foil", synth: "Synthétisée" } as const;
+// le symbole d'édition, en bout de ligne de type
+const KIND_SYMBOLS = { standard: "◆", foil: "✦", synth: "◈" } as const;
 
 // Get card variation for backwards compatibility
 const cardVariation = computed<CardVariation>(() =>
@@ -773,14 +904,35 @@ const artwork = computed(() => {
 })
 const hasImageUrl = computed(() => Boolean(artwork.value))
 const isGif = computed(() => artwork.value.toLowerCase().endsWith(".gif"))
-watch(artwork, () => { imageStatus.value = "loading" })
+const artWidth = ref(0)
+const showImage = computed(() => imageStatus.value === "loaded")
+watch(artwork, () => {
+  imageStatus.value = "loading"
+  artWidth.value = 0
+})
+function onArtworkLoad(event: Event) {
+  artWidth.value = (event.currentTarget as HTMLImageElement).naturalWidth
+  imageStatus.value = "loaded"
+}
 const showPlaceholder = computed(() => imageStatus.value === "error" || !hasImageUrl.value)
 
 const isFloating = computed(() => animationState.value !== "idle");
 
+// empreinte stable de la carte : déphasage, durée et partition de ses glitchs
+const cardHash = computed(() => props.card.id.split("").reduce((acc, ch) => acc + ch.charCodeAt(0), 0));
+const glitchVariant = computed(() => ((cardHash.value % 5) % 2 === 0 ? "a" : "b"));
+
 const tierStyles = computed(() => ({
   "--tier-color": tierConfig.value?.color ?? "#2a2a2d",
   "--tier-glow": tierConfig.value?.glowColor ?? "#3a3a3d",
+  // L'illustration elle-même : la nébuleuse et les reflets en tirent leur forme
+  "--card-art": artwork.value ? `url("${artwork.value}")` : "none",
+  // décalage propre à chaque carte, pour que les nébuleuses ne bougent pas en chœur
+  "--card-phase": `${-(cardHash.value % 160) / 10}s`,
+  // largeur naturelle de la relique (212 px pour deux cases d'inventaire)
+  "--art-w": artWidth.value || 212,
+  // synthétisées : chaque carte a son propre rythme de désagrégation (10 à 14 s)
+  "--glitch-cycle": `${10 + (cardHash.value % 5)}s`,
 }));
 
 // Card classes including foil/synthesised state
@@ -805,8 +957,22 @@ defineExpose({
 <template>
   <div class="game-card-container">
     <Teleport to="body">
-      <div v-if="showOverlay" class="floating-card-wrapper">
+      <div
+        v-if="showOverlay"
+        class="floating-card-wrapper"
+        :class="detailLayout !== 'actuel' && `floating-card-wrapper--${detailLayout}`"
+      >
         <div ref="overlayRef" class="card-overlay" @click="handleClose" />
+
+        <!-- l'atmosphère de la vue détaillée, tirée de la relique -->
+        <div
+          v-if="detailLayout !== 'actuel'"
+          ref="detailAtmosRef"
+          class="detail-atmos"
+          :class="[`detail-atmos--${detailLayout}`, `detail-atmos--${card.tier.toLowerCase()}`]"
+          :style="{ '--card-art': tierStyles['--card-art'] }"
+          aria-hidden="true"
+        />
 
         <!-- Variation selector header (when multiple variations) -->
         <div
@@ -826,6 +992,21 @@ defineExpose({
           />
         </div>
 
+        <div
+          ref="floatingStageRef"
+          class="floating-stage"
+          :class="{ 'floating-stage--detail': detailLayout !== 'actuel' }"
+          :style="{ '--glitch-cycle': tierStyles['--glitch-cycle'] }"
+          :data-glitch="isSynthesised ? glitchVariant : undefined"
+        >
+        <!-- l'éclat de la foil à l'arrivée : halo du rang, couronne de paillettes -->
+        <span
+          v-if="detailLayout !== 'actuel' && cardKind === 'foil'"
+          ref="detailHaloRef"
+          class="detail-fx detail-fx--halo"
+          :class="`detail-fx--${card.tier.toLowerCase()}`"
+          aria-hidden="true"
+        />
         <article
           ref="floatingCardRef"
           class="game-card game-card--floating"
@@ -836,10 +1017,13 @@ defineExpose({
               'game-card--zoomed': zoomLevel > 1,
               'game-card--foil': isFoil,
               'game-card--synthesised': isSynthesised,
+              'game-card--phasing': detailFlags['game-card--phasing'],
+              'game-card--codex': detailLayout !== 'actuel',
             },
           ]"
           :style="{ ...tierStyles, ...floatingFoilStyles, ...glitchStyles }"
           :data-foil-effect="isFoil ? selectedFoilEffect : undefined"
+          :data-glitch="isSynthesised ? glitchVariant : undefined"
           @mousemove="onFloatingMouseMove"
           @mouseenter="onFloatingMouseEnter"
           @mouseleave="onFloatingMouseLeave"
@@ -847,6 +1031,7 @@ defineExpose({
         >
           <!-- Foil overlay for floating card -->
           <div v-if="isFoil" class="game-card__foil-overlay"></div>
+        <div v-if="isFoil || isSynthesised" class="game-card__holo" aria-hidden="true"><span class="game-card__glitter"></span></div>
 
           <!-- Synthesised glitch overlay for floating card -->
           <div v-if="isSynthesised" class="game-card__synthesised-overlay"></div>
@@ -876,6 +1061,7 @@ defineExpose({
             <div v-if="isOwned" ref="previewViewRef" class="card-view card-view--preview">
               <div class="game-card__frame">
                 <div class="game-card__bg"></div>
+                <span class="game-card__ornament" aria-hidden="true"></span>
               </div>
 
               <div class="game-card__image-wrapper">
@@ -885,12 +1071,19 @@ defineExpose({
                   :src="artwork"
                   loading="lazy"
                   decoding="async"
-                  @load="imageStatus = 'loaded'"
+                  @load="onArtworkLoad"
                   @error="imageStatus = 'error'"
                   :alt="card.name"
                   class="game-card__image"
                   :class="{ 'game-card__image--gif': isGif }"
                 />
+                <img
+            v-if="(isFoil || isSynthesised) && showImage"
+            :src="artwork"
+            alt=""
+            aria-hidden="true"
+            class="game-card__art-sheen"
+          />
                 <div
                   v-if="showPlaceholder"
                   class="game-card__image-placeholder"
@@ -969,7 +1162,7 @@ defineExpose({
                   :src="artwork"
                   loading="lazy"
                   decoding="async"
-                  @load="imageStatus = 'loaded'"
+                  @load="onArtworkLoad"
                   @error="imageStatus = 'error'"
                   :alt="card.name"
                   class="detail__image"
@@ -1047,6 +1240,53 @@ defineExpose({
               </div>
             </div>
 
+            <!-- Vue détaillée (propositions) : la carte elle-même devenue carte détaillée.
+                 La nébuleuse et la relique de l'aperçu restent dessous ; la relique
+                 monte dans la fenêtre d'illustration, le reste se pose autour. -->
+            <div
+              v-if="isOwned && detailLayout !== 'actuel'"
+              ref="codexViewRef"
+              class="card-view card-view--codex codex"
+              :class="[
+                `codex--${detailLayout}`,
+                `codex--${cardKind}`,
+                {
+                  'codex--glitch-in': detailFlags['codex--glitch-in'],
+                  'codex--shine': detailFlags['codex--shine'],
+                },
+              ]"
+            >
+              <span class="codex__body" aria-hidden="true"></span>
+              <span class="codex__window codex__part" aria-hidden="true"></span>
+              <header class="codex__title codex__part">
+                <h2 class="codex__name"><span class="codex__name-text">{{ card.name }}</span></h2>
+                <span class="codex__rank" :title="TIER_NAMES[card.tier]">{{ card.tier }}</span>
+              </header>
+              <p class="codex__type codex__part">
+                <span class="codex__type-text">{{ card.itemClass }} — {{ card.rarity }}</span>
+                <span class="codex__set" :title="KIND_NAMES[cardKind]">{{ KIND_SYMBOLS[cardKind] }}</span>
+              </p>
+              <div class="codex__text codex__part">
+                <p class="codex__rules">
+                  {{ TIER_NAMES[card.tier] }}<template v-if="cardKind !== 'standard'"> · {{ KIND_NAMES[cardKind] }}</template>
+                </p>
+                <p v-if="card.flavourText" class="codex__flavour">{{ card.flavourText }}</p>
+                <p v-else class="codex__flavour codex__flavour--empty">Aucune légende n'accompagne cette relique.</p>
+              </div>
+              <footer class="codex__foot codex__part">
+                <span>N° {{ card.uid }}</span>
+                <a
+                  v-if="card.wikiUrl"
+                  :href="card.wikiUrl"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="codex__wiki"
+                  @click.stop
+                >Wiki ↗</a>
+                <span v-if="card.gameData?.weight">◆ {{ card.gameData.weight }}</span>
+              </footer>
+            </div>
+
             <!-- Limited card detail view (no image, reorganized structure) -->
             <div v-else-if="isLimited" ref="detailViewRef" class="card-view card-view--detail card-view--limited">
               <!-- Wrapper to compensate for rotationY: 180 inversion -->
@@ -1072,6 +1312,21 @@ defineExpose({
             </div>
           </div>
         </article>
+        <button
+          v-if="detailLayout !== 'actuel' && animationState === 'expanded'"
+          type="button"
+          class="detail-close"
+          aria-label="Fermer"
+          @click.stop="handleClose"
+        >✕</button>
+        <span
+          v-if="detailLayout !== 'actuel' && cardKind === 'foil'"
+          ref="detailSparksRef"
+          class="detail-fx detail-fx--sparks"
+          aria-hidden="true"
+        />
+        </div>
+
       </div>
     </Teleport>
 
@@ -1085,7 +1340,7 @@ defineExpose({
         tabindex="0"
         :aria-label="isLimited ? t('common.clickToReveal') : t('common.unknownCard')"
         class="game-card game-card--back game-card--preview"
-        :class="{ 'game-card--limited': isLimited }"
+        :class="[`game-card--back-${card.tier.toLowerCase()}`, { 'game-card--limited': isLimited }]"
         @mouseenter="onMouseEnter"
         @mouseleave="onMouseLeave"
         @mousemove="onMouseMove"
@@ -1117,7 +1372,12 @@ defineExpose({
 
 
     <!-- Front card (owned) - Custom tilt like detail view -->
-    <div v-if="isOwned && !isFloating" class="card-tilt-container">
+    <div
+      v-if="isOwned && !isFloating"
+      class="card-tilt-container"
+      :style="{ '--card-phase': tierStyles['--card-phase'], '--glitch-cycle': tierStyles['--glitch-cycle'] }"
+      :data-glitch="isSynthesised ? glitchVariant : undefined"
+    >
       <article
         ref="cardRef"
         role="button"
@@ -1127,6 +1387,7 @@ defineExpose({
         :class="cardClasses"
         :style="{ ...tierStyles, ...foilStyles, ...glitchStyles }"
         :data-foil-effect="isFoil ? selectedFoilEffect : undefined"
+        :data-glitch="isSynthesised ? glitchVariant : undefined"
         @mouseenter="onMouseEnter"
         @mouseleave="onMouseLeave"
         @mousemove="onMouseMove"
@@ -1136,6 +1397,7 @@ defineExpose({
       >
         <div class="game-card__frame">
           <div class="game-card__bg"></div>
+          <span class="game-card__ornament" aria-hidden="true"></span>
         </div>
 
         <!-- Runic corners -->
@@ -1146,6 +1408,7 @@ defineExpose({
 
         <!-- Foil overlay effect -->
         <div v-if="isFoil" class="game-card__foil-overlay"></div>
+        <div v-if="isFoil || isSynthesised" class="game-card__holo" aria-hidden="true"><span class="game-card__glitter"></span></div>
 
         <!-- Synthesised glitch overlay effect -->
         <div v-if="isSynthesised" class="game-card__synthesised-overlay"></div>
@@ -1163,11 +1426,18 @@ defineExpose({
             :src="artwork"
             loading="lazy"
             decoding="async"
-            @load="imageStatus = 'loaded'"
+            @load="onArtworkLoad"
             @error="imageStatus = 'error'"
             :alt="card.name"
             class="game-card__image"
             :class="{ 'game-card__image--gif': isGif }"
+          />
+          <img
+            v-if="isSynthesised && showImage"
+            :src="artwork"
+            alt=""
+            aria-hidden="true"
+            class="game-card__art-sheen"
           />
           <div v-if="showPlaceholder" class="game-card__image-placeholder">
             <svg
@@ -2019,6 +2289,31 @@ defineExpose({
   font-size: 12px;
   color: rgba(80, 65, 55, 0.4);
   z-index: 2;
+}
+
+/* Dos teinté par la rareté : dans le Registre, on repère les Légendaires
+   manquantes sans retourner les cartes */
+.game-card--back-t0 { --back-tier: 216, 169, 58; }
+.game-card--back-t1 { --back-tier: 160, 127, 208; }
+.game-card--back-t2 { --back-tier: 111, 159, 196; }
+.game-card--back-t3 { --back-tier: 140, 140, 146; }
+
+.game-card--back[class*="game-card--back-t"] .card-back__border {
+  border-color: rgba(var(--back-tier), 0.42);
+  box-shadow: inset 0 0 18px rgba(var(--back-tier), 0.08);
+}
+
+.game-card--back[class*="game-card--back-t"] .card-back__border::before {
+  border-color: rgba(var(--back-tier), 0.18);
+}
+
+.game-card--back[class*="game-card--back-t"] .card-back__rune {
+  color: rgba(var(--back-tier), 0.6);
+}
+
+.game-card--back-t0 .card-back__rune,
+.game-card--back-t1 .card-back__rune {
+  text-shadow: 0 0 6px rgba(var(--back-tier), 0.6);
 }
 
 .card-back__rune--tl {

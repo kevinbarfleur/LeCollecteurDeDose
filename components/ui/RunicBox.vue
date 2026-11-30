@@ -1,17 +1,36 @@
 <script setup lang="ts">
+import { ornamentWear } from "~/utils/wear";
+
 interface Props {
   padding?: 'none' | 'sm' | 'md' | 'lg';
   maxWidth?: string;
   centered?: boolean;
   attached?: boolean;
+  /** Usure du temps et de la corruption (fissures, taches, ornements abîmés) */
+  wear?: boolean;
+  /** Graine de l'usure : par défaut, chaque panneau a la sienne */
+  seed?: string;
 }
 
-withDefaults(defineProps<Props>(), {
+const CORNERS = ["tl", "tr", "bl", "br"] as const;
+
+const props = withDefaults(defineProps<Props>(), {
   padding: 'md',
   maxWidth: undefined,
   centered: false,
   attached: false,
+  wear: true,
+  seed: undefined,
 });
+
+const autoSeed = useId();
+const boxSeed = computed(() => props.seed || `box-${autoSeed}`);
+const cornerSeed = (corner: string) => (props.wear ? `${boxSeed.value}-${corner}` : undefined);
+
+// Les gemmes qui rougeoient laissent filer une veine de corruption dans le panneau
+const corruptedCorners = computed(() =>
+  props.wear ? CORNERS.filter((corner) => ornamentWear(`${boxSeed.value}-${corner}`).gem === "lit") : []
+);
 </script>
 
 <template>
@@ -24,11 +43,23 @@ withDefaults(defineProps<Props>(), {
     ]"
     :style="maxWidth ? { maxWidth } : {}"
   >
-    <div class="runic-box__corner runic-box__corner--tl"></div>
-    <div class="runic-box__corner runic-box__corner--tr"></div>
-    <div class="runic-box__corner runic-box__corner--bl"></div>
-    <div class="runic-box__corner runic-box__corner--br"></div>
-    
+    <template v-if="padding !== 'none'">
+      <RunicWear
+        v-if="wear"
+        :seed="boxSeed"
+        :corrupted="corruptedCorners"
+      />
+      <span v-else class="runic-box__frame" aria-hidden="true"></span>
+      <RunicOrnament
+        v-for="corner in CORNERS"
+        :key="corner"
+        :position="corner"
+        :seed="cornerSeed(corner)"
+        class="runic-box__corner"
+        :class="`runic-box__corner--${corner}`"
+      />
+    </template>
+
     <div class="runic-box__content">
       <slot />
     </div>
@@ -36,82 +67,89 @@ withDefaults(defineProps<Props>(), {
 </template>
 
 <style scoped>
+/* Panneau : une dalle de la matière choisie, filet clair en haut,
+   coins runiques en L (signature du Collecteur) */
 .runic-box {
   position: relative;
+  isolation: isolate;
   width: 100%;
-  background: linear-gradient(180deg, rgba(12, 12, 14, 0.95) 0%, rgba(18, 18, 20, 0.9) 30%, rgba(15, 15, 17, 0.95) 70%, rgba(10, 10, 12, 0.98) 100%);
-  border-radius: 6px;
-  box-shadow: inset 0 4px 12px rgba(0, 0, 0, 0.7), inset 0 1px 3px rgba(0, 0, 0, 0.8), inset 0 -2px 4px rgba(50, 45, 40, 0.08), 0 2px 8px rgba(0, 0, 0, 0.4), 0 1px 0 rgba(50, 45, 40, 0.25);
-  border: 1px solid rgba(40, 38, 35, 0.7);
-  border-top-color: rgba(30, 28, 25, 0.8);
-  border-bottom-color: rgba(60, 55, 50, 0.3);
+  background: var(--mat-panel-face);
+  border: 1px solid var(--mat-panel-border);
+  border-radius: calc(var(--mat-radius) + 2px);
+  box-shadow:
+    inset 0 1px 0 var(--mat-panel-edge),
+    inset 0 0 40px rgba(0, 0, 0, 0.35),
+    0 14px 34px -18px rgba(0, 0, 0, 0.9);
 }
 
 .runic-box::before {
   content: "";
   position: absolute;
   inset: 0;
-  background: radial-gradient(ellipse at 30% 20%, rgba(60, 55, 50, 0.03) 0%, transparent 50%), radial-gradient(ellipse at 70% 80%, rgba(40, 35, 30, 0.04) 0%, transparent 40%);
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--mat-panel-texture) 0 0 / 360px;
+  mix-blend-mode: overlay;
+  opacity: var(--mat-panel-texture-opacity);
   pointer-events: none;
-  border-radius: 5px;
-}
-
-.runic-box--padding-none { padding: 0; }
-.runic-box--padding-sm { padding: 0.75rem 1rem; }
-.runic-box--padding-md { padding: 1rem 1.25rem; }
-.runic-box--padding-lg { padding: 1.5rem 1.75rem; }
-
-@media (min-width: 640px) {
-  .runic-box--padding-sm { padding: 1rem 1.5rem; }
-  .runic-box--padding-md { padding: 1.5rem 2rem; }
-  .runic-box--padding-lg { padding: 2.5rem 3rem; }
-}
-
-.runic-box--centered { 
-  text-align: center;
-}
-
-.runic-box--centered .runic-box__content {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
 }
 
 .runic-box--attached {
-  border-radius: 0 0 6px 6px;
-  border-top: none;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+.runic-box--centered {
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.runic-box--padding-none { padding: 0; }
+.runic-box--padding-sm { padding: 0.75rem; }
+.runic-box--padding-md { padding: 1rem; }
+.runic-box--padding-lg { padding: 1.5rem; }
+
+@media (min-width: 640px) {
+  .runic-box--padding-md { padding: 1.5rem 1.75rem; }
+  .runic-box--padding-lg { padding: 2rem 2.25rem; }
+}
+
+/* Filet gravé : un creux sombre doublé d'un liseré de lumière */
+.runic-box__frame {
+  position: absolute;
+  inset: 6px;
+  border: 1px solid var(--mat-frame-groove);
+  border-radius: var(--mat-radius-sm);
+  box-shadow: 0 1px 0 var(--mat-frame-light), inset 0 1px 0 var(--mat-frame-light);
+  pointer-events: none;
+}
+
+/* Écoinçons de rinceaux, posés sur le filet */
+.runic-box__corner {
+  position: absolute;
+  --orn-size: 50px;
+  opacity: var(--orn-opacity);
+  pointer-events: none;
+}
+
+.runic-box__corner--tl { top: 3.5px; left: 3.5px; }
+.runic-box__corner--tr { top: 3.5px; right: 3.5px; }
+.runic-box__corner--bl { bottom: 3.5px; left: 3.5px; }
+.runic-box__corner--br { bottom: 3.5px; right: 3.5px; }
+
+/* Panneau compact : écoinçons plus petits */
+.runic-box--padding-sm .runic-box__corner {
+  --orn-size: 42px;
 }
 
 .runic-box__content {
   position: relative;
-  z-index: 1;
 }
 
-.runic-box__corner {
-  position: absolute;
-  width: 20px;
-  height: 20px;
-  pointer-events: none;
-  z-index: 2;
-}
-
-.runic-box__corner::before,
-.runic-box__corner::after {
-  content: "";
-  position: absolute;
-  background: linear-gradient(to right, rgba(80, 70, 55, 0.15), rgba(80, 70, 55, 0.4), rgba(80, 70, 55, 0.15));
-}
-
-.runic-box__corner--tl { top: 8px; left: 8px; }
-.runic-box__corner--tr { top: 8px; right: 8px; transform: rotate(90deg); }
-.runic-box__corner--bl { bottom: 8px; left: 8px; transform: rotate(-90deg); }
-.runic-box__corner--br { bottom: 8px; right: 8px; transform: rotate(180deg); }
-
-.runic-box__corner::before { width: 20px; height: 1px; top: 0; left: 0; }
-.runic-box__corner::after { width: 1px; height: 20px; top: 0; left: 0; }
-
-@media (max-width: 640px) {
-  .runic-box--padding-md { padding: 1.25rem 1.5rem; }
-  .runic-box--padding-lg { padding: 2rem 2rem; }
+/* Petit écran : écoinçons resserrés pour laisser respirer le contenu */
+@media (max-width: 639px) {
+  .runic-box__corner {
+    --orn-size: 36px;
+  }
 }
 </style>

@@ -271,433 +271,278 @@ const handleClick = (event: MouseEvent) => {
 </template>
 
 <style scoped>
-/*
- * RunicButton Styling
- * 
- * Layout (using Tailwind): inline-flex, items-center, justify-center, gap
- * Visual effects (custom CSS): gradients, shadows, borders, rune styling
- */
+/* ==========================================================================
+   RunicButton : une plaque de matière (fer forgé ou pierre taillée selon
+   data-materiau). Biseau clair en haut, ombre en bas, filet métallique,
+   texte gravé. Au survol, le filet chauffe et une braise court sous la plaque.
+   ========================================================================== */
 .runic-button {
-  @apply relative inline-flex flex-row flex-nowrap items-center justify-center gap-4;
-  @apply font-display font-semibold tracking-widest uppercase;
-  @apply no-underline whitespace-nowrap cursor-pointer;
-  @apply rounded-sm transition-all duration-300;
+  --b-h: 44px;
+  --b-px: 22px;
+  --b-fs: 0.8125rem;
+  --b-rim: var(--mat-rim);
+  --b-face: var(--mat-face);
+  --b-face-hover: var(--mat-face-hover);
+  --b-text: var(--mat-text);
+  --b-text-hover: var(--mat-text-hover);
+
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65em;
+  min-height: var(--b-h);
+  padding: 0 var(--b-px);
+  font-family: "Cinzel", serif;
+  font-weight: 700;
+  font-size: var(--b-fs);
+  letter-spacing: 0.12em;
+  line-height: 1;
+  text-transform: uppercase;
+  text-decoration: none;
+  white-space: nowrap;
+  color: var(--b-text);
+  text-shadow: var(--mat-engrave);
+  background: var(--mat-ornament), var(--b-face);
+  border: 1px solid var(--mat-outline);
+  border-radius: var(--mat-radius);
+  box-shadow:
+    inset 0 0 0 1px var(--b-rim),
+    inset 0 2px 0 var(--mat-edge-light),
+    inset 0 -2px 0 var(--mat-edge-dark),
+    0 2px 0 rgba(0, 0, 0, 0.55),
+    0 8px 18px -8px rgba(0, 0, 0, 0.85);
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    color 0.2s ease,
+    box-shadow 0.25s ease,
+    filter 0.25s ease,
+    transform 0.1s ease;
 }
 
+/* Texture de la matière, sous le texte */
 .runic-button::before {
   content: "";
   position: absolute;
-  inset: 3px;
-  border: 1px solid rgba(80, 65, 50, 0.25);
-  border-radius: 1px;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--mat-texture) 0 0 / var(--mat-texture-size);
+  mix-blend-mode: var(--mat-texture-blend);
+  opacity: var(--mat-texture-opacity);
   pointer-events: none;
-  transition: border-color 0.3s ease;
 }
 
-/* ==========================================
-   SIZES
-   ========================================== */
-.runic-button--xs {
-  padding: 0.375rem 0.75rem;
-  font-size: 0.75rem;
-  gap: 0.375rem;
+/* Braise qui court sous la plaque au survol */
+.runic-button::after {
+  content: "";
+  position: absolute;
+  left: 12%;
+  right: 12%;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, var(--bronze-glow), transparent);
+  box-shadow: 0 0 12px 1px var(--ember);
+  opacity: 0;
+  transform: scaleX(0.6);
+  transition: opacity 0.25s ease, transform 0.35s ease;
+  pointer-events: none;
 }
 
-.runic-button--xs::before {
-  inset: 2px;
+.runic-button:hover:not(.runic-button--disabled) {
+  color: var(--b-text-hover);
+  background: var(--mat-ornament), var(--b-face-hover);
+  box-shadow:
+    inset 0 0 0 1px var(--mat-rim-hover),
+    inset 0 2px 0 var(--mat-edge-light),
+    inset 0 -2px 0 var(--mat-edge-dark),
+    0 2px 0 rgba(0, 0, 0, 0.55),
+    0 10px 22px -8px rgba(0, 0, 0, 0.9),
+    0 0 18px -8px var(--ember);
 }
 
-/* Hide runes for xs size - too small */
-.runic-button--xs .runic-button__rune {
-  display: none;
+.runic-button:hover:not(.runic-button--disabled)::after {
+  opacity: 0.9;
+  transform: scaleX(1);
 }
 
-.runic-button--sm {
-  padding: 0.625rem 1.25rem;
-  font-size: 0.875rem;
-  gap: 0.75rem;
+.runic-button:active:not(.runic-button--disabled) {
+  transform: translateY(1px);
+  box-shadow:
+    inset 0 0 0 1px var(--b-rim),
+    inset 0 3px 8px rgba(0, 0, 0, 0.75),
+    0 1px 0 rgba(0, 0, 0, 0.55);
 }
 
-.runic-button--md {
-  padding: 0.875rem 2rem;
-  font-size: 0.9375rem;
-  gap: 1rem;
+.runic-button:focus-visible {
+  outline: 2px solid var(--bronze-glow);
+  outline-offset: 3px;
 }
 
-.runic-button--lg {
-  padding: 1rem 2.5rem;
-  font-size: 1.0625rem;
-  gap: 1.25rem;
-}
-
-/* ==========================================
-   PRIMARY VARIANT
-   ========================================== */
+/* ---------- Variantes ---------- */
 .runic-button--primary {
-  color: #c9a227;
-  background: linear-gradient(
-    180deg,
-    rgba(30, 25, 20, 0.95) 0%,
-    rgba(15, 12, 10, 0.98) 100%
-  );
-  border: 1px solid rgba(100, 80, 60, 0.4);
-  box-shadow: inset 0 1px 0 rgba(100, 80, 60, 0.2), 0 2px 8px rgba(0, 0, 0, 0.4);
+  --b-face: var(--mat-primary-face);
+  --b-face-hover: var(--mat-primary-face-hover);
+  --b-rim: var(--mat-primary-rim);
+  --b-text: var(--mat-primary-text);
+  --b-text-hover: #fff3dc;
 }
 
-.runic-button--primary:hover {
-  color: #e0c060;
-  border-color: rgba(150, 120, 80, 0.5);
-  box-shadow: inset 0 1px 0 rgba(150, 120, 80, 0.3),
-    0 4px 15px rgba(0, 0, 0, 0.5), 0 0 20px rgba(201, 162, 39, 0.1);
+.runic-button--primary:hover:not(.runic-button--disabled) {
+  box-shadow:
+    inset 0 0 0 1px var(--bronze-glow),
+    inset 0 2px 0 rgba(255, 230, 190, 0.3),
+    inset 0 -2px 0 var(--mat-edge-dark),
+    0 2px 0 rgba(0, 0, 0, 0.55),
+    0 10px 24px -8px rgba(0, 0, 0, 0.9),
+    0 0 26px -6px var(--ember);
 }
 
-.runic-button--primary::before {
-  border-color: rgba(80, 65, 50, 0.25);
+.runic-button--danger {
+  --b-face: var(--mat-danger-face);
+  --b-face-hover: var(--mat-danger-face);
+  --b-rim: var(--mat-danger-rim);
+  --b-text: var(--mat-danger-text);
+  --b-text-hover: #fff0ea;
 }
 
-.runic-button--primary:hover::before {
-  border-color: rgba(120, 95, 70, 0.35);
+.runic-button--danger:hover:not(.runic-button--disabled) {
+  filter: brightness(1.15);
 }
 
-/* ==========================================
-   SECONDARY VARIANT
-   ========================================== */
-.runic-button--secondary {
-  color: #7a6a5a;
-  background: linear-gradient(
-    180deg,
-    rgba(20, 18, 15, 0.9) 0%,
-    rgba(12, 10, 8, 0.95) 100%
-  );
-  border: 1px solid rgba(70, 60, 50, 0.3);
-  box-shadow: inset 0 1px 0 rgba(70, 60, 50, 0.15), 0 2px 6px rgba(0, 0, 0, 0.3);
+/* Twitch et YouTube : la plaque reste dans la palette, la marque vit dans l'icône */
+.runic-button--twitch .runic-button__icon {
+  color: #a970ff;
 }
 
-.runic-button--secondary:hover {
-  color: #a09080;
-  border-color: rgba(100, 85, 70, 0.4);
-  box-shadow: inset 0 1px 0 rgba(100, 85, 70, 0.2),
-    0 4px 15px rgba(0, 0, 0, 0.4);
+.runic-button--youtube .runic-button__icon {
+  color: #ff4e45;
 }
 
-.runic-button--secondary::before {
-  border-color: rgba(60, 50, 40, 0.2);
-}
-
-.runic-button--secondary:hover::before {
-  border-color: rgba(80, 70, 55, 0.3);
-}
-
-/* ==========================================
-   GHOST VARIANT
-   ========================================== */
+/* Fantôme : pas de plaque, seulement le texte et la braise */
 .runic-button--ghost {
-  color: #5a5a5a;
+  --b-text: var(--text-dim);
+  --b-text-hover: var(--bronze-glow);
   background: transparent;
-  border: 1px solid rgba(60, 55, 50, 0.25);
+  border-color: transparent;
   box-shadow: none;
 }
 
-.runic-button--ghost:hover {
-  color: #8a8078;
-  border-color: rgba(80, 70, 60, 0.4);
-  background: rgba(30, 25, 20, 0.3);
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
-}
-
 .runic-button--ghost::before {
-  border-color: transparent;
+  display: none;
 }
 
-.runic-button--ghost:hover::before {
-  border-color: rgba(60, 50, 40, 0.15);
+.runic-button--ghost:hover:not(.runic-button--disabled) {
+  background: rgba(175, 96, 37, 0.07);
+  box-shadow: none;
 }
 
-/* ==========================================
-   TWITCH VARIANT (Amethyst)
-   ========================================== */
-.runic-button--twitch {
-  color: #9146ff;
-  background: linear-gradient(
-    180deg,
-    rgba(25, 20, 35, 0.95) 0%,
-    rgba(15, 12, 20, 0.98) 100%
-  );
-  border: 1px solid rgba(145, 70, 255, 0.3);
-  box-shadow: inset 0 1px 0 rgba(145, 70, 255, 0.15),
-    0 2px 8px rgba(0, 0, 0, 0.4);
+.runic-button--ghost:active:not(.runic-button--disabled) {
+  box-shadow: none;
 }
 
-.runic-button--twitch:hover {
-  color: #bf94ff;
-  border-color: rgba(145, 70, 255, 0.5);
-  box-shadow: inset 0 1px 0 rgba(145, 70, 255, 0.25),
-    0 4px 15px rgba(0, 0, 0, 0.5), 0 0 25px rgba(145, 70, 255, 0.15);
+/* ---------- Tailles ---------- */
+/* Les petites plaques n'ont pas la place pour les ornements */
+.runic-button--xs,
+.runic-button--sm,
+.runic-button--icon-only {
+  background: var(--b-face);
 }
 
-.runic-button--twitch::before {
-  border-color: rgba(145, 70, 255, 0.15);
+.runic-button--xs:hover:not(.runic-button--disabled),
+.runic-button--sm:hover:not(.runic-button--disabled),
+.runic-button--icon-only:hover:not(.runic-button--disabled) {
+  background: var(--b-face-hover);
 }
 
-.runic-button--twitch:hover::before {
-  border-color: rgba(145, 70, 255, 0.3);
+.runic-button--xs {
+  --b-h: 28px;
+  --b-px: 10px;
+  --b-fs: 0.6875rem;
+  letter-spacing: 0.08em;
 }
 
-/* ==========================================
-   YOUTUBE VARIANT (Ruby)
-   ========================================== */
-.runic-button--youtube {
-  color: #ff4444;
-  background: linear-gradient(
-    180deg,
-    rgba(35, 18, 18, 0.95) 0%,
-    rgba(20, 10, 10, 0.98) 100%
-  );
-  border: 1px solid rgba(255, 68, 68, 0.3);
-  box-shadow: inset 0 1px 0 rgba(255, 68, 68, 0.15),
-    0 2px 8px rgba(0, 0, 0, 0.4);
+.runic-button--sm {
+  --b-h: 36px;
+  --b-px: 14px;
+  --b-fs: 0.75rem;
 }
 
-.runic-button--youtube:hover {
-  color: #ff6b6b;
-  border-color: rgba(255, 68, 68, 0.5);
-  box-shadow: inset 0 1px 0 rgba(255, 68, 68, 0.25),
-    0 4px 15px rgba(0, 0, 0, 0.5), 0 0 25px rgba(255, 68, 68, 0.15);
+.runic-button--md {
+  --b-h: 44px;
+  --b-px: 22px;
+  --b-fs: 0.8125rem;
 }
 
-.runic-button--youtube::before {
-  border-color: rgba(255, 68, 68, 0.15);
+.runic-button--lg {
+  --b-h: 54px;
+  --b-px: 32px;
+  --b-fs: 0.9375rem;
+  letter-spacing: 0.14em;
 }
 
-.runic-button--youtube:hover::before {
-  border-color: rgba(255, 68, 68, 0.3);
+/* ---------- Contenu ---------- */
+.runic-button__text {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
 }
 
-/* ==========================================
-   DANGER VARIANT (for logout/destructive actions)
-   ========================================== */
-.runic-button--danger {
-  color: #ef4444;
-  background: linear-gradient(
-    180deg,
-    rgba(35, 15, 15, 0.95) 0%,
-    rgba(20, 8, 8, 0.98) 100%
-  );
-  border: 1px solid rgba(239, 68, 68, 0.25);
-  box-shadow: inset 0 1px 0 rgba(239, 68, 68, 0.1), 0 2px 8px rgba(0, 0, 0, 0.4);
-}
-
-.runic-button--danger:hover {
-  color: #f87171;
-  border-color: rgba(239, 68, 68, 0.5);
-  box-shadow: inset 0 1px 0 rgba(239, 68, 68, 0.2),
-    0 4px 15px rgba(0, 0, 0, 0.5), 0 0 25px rgba(239, 68, 68, 0.15);
-}
-
-.runic-button--danger::before {
-  border-color: rgba(239, 68, 68, 0.12);
-}
-
-.runic-button--danger:hover::before {
-  border-color: rgba(239, 68, 68, 0.25);
-}
-
-/* ==========================================
-   RUNES
-   ========================================== */
-.runic-button__rune {
-  font-size: 0.625em;
-  opacity: 0.5;
-  transition: all 0.3s ease;
-}
-
-.runic-button:hover .runic-button__rune {
-  opacity: 1;
-}
-
-.runic-button--primary:hover .runic-button__rune {
-  color: #c9a227;
-}
-
-.runic-button--secondary:hover .runic-button__rune {
-  color: #8a7a6a;
-}
-
-.runic-button--ghost:hover .runic-button__rune {
-  color: #6a6058;
-}
-
-.runic-button--twitch:hover .runic-button__rune {
-  color: #9146ff;
-}
-
-.runic-button--youtube:hover .runic-button__rune {
-  color: #ff4444;
-}
-
-.runic-button--danger:hover .runic-button__rune {
-  color: #ef4444;
-}
-
-/* ==========================================
-   ICON
-   ========================================== */
 .runic-button__icon {
-  display: inline-block;
+  width: 1.15em;
+  height: 1.15em;
   flex-shrink: 0;
-  width: 16px;
-  height: 16px;
-  vertical-align: middle;
-  transition: transform 0.3s ease;
-}
-
-.runic-button--xs .runic-button__icon {
-  width: 12px;
-  height: 12px;
-}
-
-.runic-button--sm .runic-button__icon {
-  width: 14px;
-  height: 14px;
+  filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.8));
 }
 
 .runic-button--lg .runic-button__icon {
-  width: 18px;
-  height: 18px;
+  width: 1.25em;
+  height: 1.25em;
 }
 
-.runic-button--has-icon {
-  gap: 0.5rem;
+.runic-button__rune {
+  font-size: 0.55em;
+  color: var(--bronze-light);
+  opacity: 0.55;
+  text-shadow: none;
+  transition: opacity 0.25s ease, text-shadow 0.25s ease, transform 0.25s ease;
 }
 
-.runic-button--has-icon.runic-button--xs {
-  gap: 0.25rem;
+.runic-button:hover:not(.runic-button--disabled) .runic-button__rune {
+  opacity: 1;
+  text-shadow: 0 0 8px var(--ember);
 }
 
-.runic-button--has-icon.runic-button--sm {
-  gap: 0.375rem;
+.runic-button:hover:not(.runic-button--disabled) .runic-button__rune--left {
+  transform: translateX(-2px);
 }
 
-.runic-button--has-icon.runic-button--lg {
-  gap: 0.75rem;
+.runic-button:hover:not(.runic-button--disabled) .runic-button__rune--right {
+  transform: translateX(2px);
 }
 
-/* Icon-only button: square aspect ratio with centered icon */
 .runic-button--icon-only {
-  gap: 0;
-  aspect-ratio: 1;
+  width: var(--b-h);
+  padding: 0;
 }
 
-.runic-button--icon-only.runic-button--xs {
-  padding: 0.375rem;
-}
-
-.runic-button--icon-only.runic-button--sm {
-  padding: 0.5rem;
-}
-
-.runic-button--icon-only.runic-button--md {
-  padding: 0.625rem;
-}
-
-.runic-button--icon-only.runic-button--lg {
-  padding: 0.75rem;
-}
-
-.runic-button:hover .runic-button__icon {
-  transform: scale(1.1);
-}
-
-.runic-button__icon--record {
-  color: #e53935;
-}
-
-.runic-button--recording .runic-button__icon--record {
-  animation: pulse-record 1s ease-in-out infinite;
-}
-
-@keyframes pulse-record {
-  0%,
-  100% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 0.6;
-    transform: scale(0.9);
-  }
-}
-
-/* ==========================================
-   TEXT
-   ========================================== */
-.runic-button__text {
-  position: relative;
-  display: inline-block;
-  vertical-align: middle;
-}
-
-/* ==========================================
-   DISABLED STATE
-   ========================================== */
-.runic-button--disabled {
-  opacity: 0.5;
+/* ---------- Désactivé ---------- */
+.runic-button--disabled,
+.runic-button:disabled {
+  opacity: 0.42;
   cursor: not-allowed;
-  pointer-events: none;
+  filter: grayscale(0.5);
 }
 
-/* ==========================================
-   RESPONSIVE - Mobile optimizations
-   ========================================== */
-@media (max-width: 640px) {
-  .runic-button--xs {
-    padding: 0.3125rem 0.625rem;
-    font-size: 0.6875rem;
-    gap: 0.25rem;
-  }
-
-  .runic-button--sm {
-    padding: 0.5rem 0.875rem;
-    font-size: 0.8125rem;
-    gap: 0.5rem;
-  }
-
-  .runic-button--md {
-    padding: 0.625rem 1.25rem;
-    font-size: 0.875rem;
-    gap: 0.75rem;
-  }
-
-  .runic-button--lg {
-    padding: 0.75rem 1.5rem;
-    font-size: 0.9375rem;
-    gap: 0.875rem;
-  }
-
-  .runic-button--xs .runic-button__icon {
-    width: 10px;
-    height: 10px;
-  }
-
-  .runic-button--sm .runic-button__icon {
-    width: 12px;
-    height: 12px;
-  }
-
-  .runic-button--md .runic-button__icon,
-  .runic-button__icon {
-    width: 14px;
-    height: 14px;
-  }
-
-  .runic-button--lg .runic-button__icon {
-    width: 16px;
-    height: 16px;
-  }
-
-  /* Hide runes on mobile for cleaner look */
+@media (prefers-reduced-motion: reduce) {
+  .runic-button,
+  .runic-button::after,
   .runic-button__rune {
-    display: none;
+    transition: none;
   }
 }
 </style>
