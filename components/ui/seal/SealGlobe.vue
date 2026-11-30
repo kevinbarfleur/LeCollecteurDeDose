@@ -24,6 +24,7 @@ const TOP = CENTER - RADIUS;
 const BOTTOM = CENTER + RADIUS;
 const HEIGHT = 2 * RADIUS;
 const motion = usePreferredReducedMotion();
+const mounted = useMounted();
 
 // Ambre, améthyste, encre bleue et étain. La lumière change de teinte
 // entre la surface et le fond pour donner de l'épaisseur à chaque strate.
@@ -124,7 +125,7 @@ const layers = computed(() => {
         </linearGradient>
         <path :id="layer.shapeId" :d="layer.shape">
           <animate
-            v-if="layer.meniscus && motion !== 'reduce'"
+            v-if="mounted && layer.meniscus && motion !== 'reduce'"
             attributeName="d"
             :values="layer.wave"
             dur="7.8s"
