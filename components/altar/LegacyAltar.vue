@@ -11,6 +11,8 @@ import {
   rollFoilVaalOutcome,
   getShareModalContent,
   getForcedOutcomeOptions,
+  FOIL_VAAL_OUTCOMES,
+  VAAL_OUTCOMES,
 } from "~/types/vaalOutcome";
 import { useVaalProcessingAnimation } from "~/composables/useVaalProcessingAnimation";
 import gsap from "gsap";
@@ -38,25 +40,41 @@ import { logAltarAction, createAltarState } from "~/services/diagnosticLogger.se
 import { getUserBuffs, consumeUserBuff } from "~/services/supabase-collection.service";
 import type { VaalOutcomeType } from "~/types/diagnostic";
 
-const props = defineProps<{ referenceCards?: Card[]; vaalStudy?: boolean; carvedSocket?: boolean }>();
+const props = defineProps<{
+  referenceCards?: Card[];
+  vaalStudy?: boolean;
+  carvedSocket?: boolean;
+  seasonPractice?: boolean;
+  seasonCards?: Card[];
+  seasonCatalogue?: Card[];
+  seasonDemo?: boolean;
+  seasonLoading?: boolean;
+  seasonFailed?: boolean;
+  seasonCanForce?: boolean;
+}>();
+const emit = defineEmits<{ restart: []; retry: [] }>();
 const reference = import.meta.dev && Boolean(props.referenceCards?.length);
-const vaalStudy = reference && props.vaalStudy;
+const season = Boolean(props.seasonPractice);
+const practice = reference || season;
+const vaalStudy = season || (reference && props.vaalStudy);
 const carvedSocket = vaalStudy && props.carvedSocket;
 const showVerdicts = !reference || vaalStudy;
+const canForceOutcome = computed(() => reference || (season && props.seasonCanForce));
 const { t } = useI18n();
+const { setsTwitchLogin } = useRuntimeConfig().public;
 
 // ==========================================
 // ALTAR OPEN/CLOSED STATE (Real-time from Supabase)
 // ==========================================
-const { altarOpen, isLoading: isLoadingSettings, activityLogsEnabled } = reference
+const { altarOpen, isLoading: isLoadingSettings, activityLogsEnabled } = practice
   ? { altarOpen: ref(true), isLoading: ref(false), activityLogsEnabled: ref(false) }
   : useAppSettings();
 
 useHead({ title: t("meta.altar.title") });
 
 const { loggedIn: sessionLoggedIn, user: sessionUser } = useUserSession();
-const loggedIn = computed(() => reference || sessionLoggedIn.value);
-const authUser = computed(() => reference ? null : sessionUser.value);
+const loggedIn = computed(() => practice || sessionLoggedIn.value);
+const authUser = computed(() => practice ? null : sessionUser.value);
 const { isSupabaseData, isInitializing } = useDataSource();
 const { fetchUserCollection } = useApi();
 const { syncCollectionToApi, updateCardCounts, isSyncing: isCollectionSyncing } = useCollectionSync();
@@ -73,17 +91,18 @@ const user = computed(() => ({
 // ==========================================
 
 // Vaal Orbs - loaded from API (starts at 0, updated after API load)
-const vaalOrbs = ref(reference ? 8 : 0);
+const vaalOrbs = ref(practice ? 8 : 0);
 
 // Le compteur de la barre de navigation suit la réserve de l'Autel
 const playerOrbs = usePlayerOrbs();
 watch(vaalOrbs, (value) => {
-  playerOrbs.value = value;
+  if (!practice) playerOrbs.value = value;
 });
 
 // Local session copy of the collection - persists during the session
-const localCollection = ref<Card[]>(reference ? (props.referenceCards ?? []).map(card => ({ ...card })) : []);
-const isLoadingCollection = ref(false);
+const localCollection = ref<Card[]>((props.seasonCards ?? props.referenceCards ?? []).map(card => ({ ...card })));
+const loadingLegacyCollection = ref(false);
+const isLoadingCollection = computed(() => season ? Boolean(props.seasonLoading) : loadingLegacyCollection.value);
 const isReloadingCollection = ref(false);
 
 // Diagnostic logging: store state before action
@@ -95,7 +114,7 @@ const atlasInfluenceBuff = ref<{ foilBoost: number } | null>(null);
 
 // Load collection from API or test data
 const loadCollection = async () => {
-  if (reference) return;
+  if (practice) return;
   if (!loggedIn.value || !authUser.value?.displayName) {
     // Not logged in, can't load collection
     localCollection.value = [];
@@ -103,7 +122,7 @@ const loadCollection = async () => {
     return;
   }
 
-  isLoadingCollection.value = true;
+  loadingLegacyCollection.value = true;
   try {
     // Parallelize collection and buffs loading for better performance
     const username = authUser.value.displayName;
@@ -172,7 +191,7 @@ const loadCollection = async () => {
     vaalOrbs.value = 0;
     atlasInfluenceBuff.value = null;
   } finally {
-    isLoadingCollection.value = false;
+    loadingLegacyCollection.value = false;
   }
 };
 
@@ -180,6 +199,7 @@ const loadCollection = async () => {
 // Use a debounced approach to avoid multiple rapid calls
 let loadCollectionTimeout: ReturnType<typeof setTimeout> | null = null
 watch([isSupabaseData, isInitializing, () => authUser.value?.displayName, loggedIn], async ([isSupabase, initializing, displayName, isLoggedIn]) => {
+  if (practice) return;
   // Don't reload while initializing
   if (initializing) {
     return;
@@ -201,7 +221,7 @@ watch([isSupabaseData, isInitializing, () => authUser.value?.displayName, logged
 
 // Initialize collection on mount
 onMounted(async () => {
-  if (reference) return;
+  if (practice) return;
   // Wait for initialization to complete
   if (isInitializing.value) {
     await new Promise<void>((resolve) => {
@@ -226,6 +246,7 @@ onMounted(async () => {
 });
 
 onBeforeUnmount(() => {
+  if (loadCollectionTimeout) clearTimeout(loadCollectionTimeout);
   if (isRecording.value) {
     cancelRecording();
   }
@@ -312,7 +333,9 @@ const selectedCardId = ref<string>("");
 const selectedVariation = ref<CardVariation>("standard");
 
 // Tier tabs UI state
-const selectedTier = ref<CardTier>('T0');
+const selectedTier = ref<CardTier>(
+  season ? groupedCards.value[0]?.tier ?? "T0" : "T0"
+);
 const selectedCardInTier = ref<string>('');
 
 // Tier tab options for RunicRadio (with counts in label)
@@ -711,6 +734,11 @@ const isCardBeingDestroyed = ref(false);
 
 // Admin/Debug settings (shared via composable)
 const { forcedOutcome } = useAltarDebug();
+const seasonRequested = ref<AnyVaalOutcome | "random">("random");
+const requestedOutcome = computed({
+  get: () => season ? seasonRequested.value : forcedOutcome.value,
+  set: value => { if (season) seasonRequested.value = value; else forcedOutcome.value = value; },
+});
 
 // Replay Recording
 const {
@@ -833,7 +861,7 @@ watch(
 );
 
 const startAutoRecording = () => {
-  if (reference) return;
+  if (practice) return;
   // Check if any recording is enabled
   const anyRecordingEnabled =
     recordOnNothing.value ||
@@ -877,7 +905,14 @@ const shareModalContent = computed(() =>
 );
 
 // Use centralized outcome options
-const forcedOutcomeOptions = computed(() => getForcedOutcomeOptions(t));
+const forcedOutcomeOptions = computed(() => {
+  const options = getForcedOutcomeOptions(t);
+  if (!season) return options;
+  const valid = isCurrentCardFoil.value ? FOIL_VAAL_OUTCOMES : VAAL_OUTCOMES;
+  return options.filter(option => option.value === "random" || Object.hasOwn(valid, option.value));
+});
+
+watch(isCurrentCardFoil, () => { seasonRequested.value = "random"; });
 
 // Simulate Vaal outcome (client-side, used in mock/debug mode)
 const simulateVaalOutcomeLocal = (): AnyVaalOutcome => {
@@ -885,7 +920,7 @@ const simulateVaalOutcomeLocal = (): AnyVaalOutcome => {
   const cardIsFoil = card ? isCardFoil(card) : false;
 
   // If a forced outcome is set, use it (if applicable to card type)
-  if (forcedOutcome.value !== "random") {
+  if (import.meta.dev && !season && (reference || !isSupabaseData.value) && forcedOutcome.value !== "random") {
     const forced = forcedOutcome.value;
     // Check if forced outcome is valid for card type
     const foilOutcomes: FoilVaalOutcome[] = ['synthesised', 'lose_foil', 'destroyed'];
@@ -962,10 +997,7 @@ const callVaalOutcomeEdgeFunction = async (): Promise<VaalOutcomeResponse> => {
 
 // Determine if we should use server-side or client-side outcome calculation
 const shouldUseServerOutcome = computed(() => {
-  // Use client-side in mock mode or when forced outcome is set (debug)
-  if (reference || !isSupabaseData.value) return false;
-  if (forcedOutcome.value !== "random") return false;
-  return true;
+  return !practice && isSupabaseData.value;
 });
 
 // Use shared disintegration effect composable
@@ -1314,7 +1346,7 @@ const cleanupAfterDestruction = async (destroyedCardUid: number, skipSync: boole
     console.log(`[Altar] cleanupAfterDestruction: Removed card from collection, now ${localCollection.value.length} cards`);
     
     // In server mode the confirmed balance has already been applied.
-    if (reference || !skipSync) {
+    if (practice || !skipSync) {
       vaalOrbs.value = Math.max(0, vaalOrbs.value - 1);
     }
     
@@ -1635,7 +1667,7 @@ const handleVaalOutcome = async (
   serverNewCard?: import('~/types/vaalOutcome').VaalOutcomeNewCard
 ) => {
   // Determine if we should skip sync (server already applied changes)
-  const skipSync = reference || shouldUseServerOutcome.value;
+  const skipSync = practice || shouldUseServerOutcome.value;
   // IMPORTANT: Capture card data BEFORE animation starts
   // After animation, displayCard may have changed (foil, transform, etc.)
   const cardBeforeAnimation = displayCard.value;
@@ -1669,6 +1701,7 @@ const handleVaalOutcome = async (
   const outcomeOptions = {
     skipSync,
     serverNewCard,
+    transformPool: props.seasonCatalogue,
     animateSynthesised: vaalStudy ? playVaalScreenGlitch : undefined,
   };
 
@@ -1745,14 +1778,14 @@ const handleVaalOutcome = async (
       break;
   }
 
-  const confirmed = skipSync ? result.success || !reference : result.success && !syncError.value;
+  const confirmed = skipSync ? result.success || !practice : result.success && !syncError.value;
   verdict.value = { outcome: confirmed ? outcome : "unconfirmed", cardName: cardBeforeAnimation.name, resultName: resultCardName };
   if (!confirmed) {
     if (isRecording.value) cancelRecording();
     resetAura();
     return;
   }
-  if (reference && outcome !== "destroyed") vaalOrbs.value = Math.max(0, vaalOrbs.value - 1);
+  if (practice && outcome !== "destroyed") vaalOrbs.value = Math.max(0, vaalOrbs.value - 1);
 
   // Handle recording AFTER the outcome so we have the result info
   if (shouldRecord) {
@@ -1769,7 +1802,7 @@ const handleVaalOutcome = async (
   } else {
     // No replay recorded - but still log the activity for the real-time feed
     // Use captured card data from BEFORE the animation
-    if (!reference) logActivityOnly(capturedCardData, outcome, resultCardId);
+    if (!practice) logActivityOnly(capturedCardData, outcome, resultCardId);
 
     // Cancel any in-progress recording if outcome wasn't selected for recording
     if (isRecording.value) {
@@ -1944,6 +1977,7 @@ const isBlockingInteractions = computed(() => {
   
   return (
     isLoadingCollection.value ||
+    Boolean(props.seasonFailed) ||
     isReloadingCollection.value ||
     syncProcessing ||
     collectionSyncing ||
@@ -2275,7 +2309,13 @@ const endDragOrb = async () => {
       } else {
         // MOCK/DEBUG MODE: Use client-side outcome calculation
         console.log('[Altar] Using client-side outcome calculation (mock/debug mode)');
-        const outcome = simulateVaalOutcomeLocal();
+        const requested = seasonRequested.value;
+        const variants = card && isCardFoil(card) ? FOIL_VAAL_OUTCOMES : VAAL_OUTCOMES;
+        const outcome = season && canForceOutcome.value && Object.hasOwn(variants, requested)
+          ? (await $fetch<{ outcome: AnyVaalOutcome }>("/api/sets/altar-outcome", {
+              method: "POST", body: { outcome: requested, foil: Boolean(card && isCardFoil(card)) },
+            })).outcome
+          : simulateVaalOutcomeLocal();
         await handleVaalOutcome(outcome);
       }
     } catch (error) {
@@ -2417,6 +2457,9 @@ const endDragOrb = async () => {
         <p v-if="reference" class="altar-reference">
           Référence du revamp · cartes et orbes de démonstration
         </p>
+        <p v-else-if="season" class="altar-reference">
+          <strong>{{ t("altar.practice.mode") }}</strong> · {{ t("altar.practice.notice") }}
+        </p>
         <div class="altar-workbench">
         <aside
           class="altar-offering"
@@ -2425,7 +2468,15 @@ const endDragOrb = async () => {
         >
           <RunicBox padding="md">
             <p class="vault-kicker altar-offering__kicker">{{ t("altar.offering.title") }}</p>
-            <div class="selector-container">
+            <p v-if="seasonLoading" role="status">{{ t("collection.loading") }}</p>
+            <div v-else-if="seasonFailed" role="alert">
+              <p>{{ t("collection.vault.seasonLoadError") }}</p>
+              <RunicButton size="sm" variant="secondary" @click="emit('retry')">
+                {{ t("collection.vault.retry") }}
+              </RunicButton>
+            </div>
+            <p v-else-if="season && seasonDemo" class="altar-reference">{{ t("altar.practice.demo") }}</p>
+            <div v-if="!seasonLoading && !seasonFailed" class="selector-container">
               <!-- Tier Tabs using RunicRadio -->
               <div class="tier-selector">
                 <RunicRadio
@@ -2475,6 +2526,10 @@ const endDragOrb = async () => {
                 </div>
               </div>
             </div>
+            <RunicButton v-if="season && setsTwitchLogin && !sessionLoggedIn && !seasonLoading"
+              href="/auth/twitch/start" :external="false" variant="twitch" icon="twitch" size="sm">
+              {{ t("altar.practice.signIn") }}
+            </RunicButton>
             <p class="altar-offering__hint">{{ t("altar.offering.hint") }}</p>
           </RunicBox>
         </aside>
@@ -2651,6 +2706,7 @@ const endDragOrb = async () => {
                     icon-src="/images/vaal-risitas.png"
                   />
                   <RunicButton
+                    v-if="!practice || canForceOutcome"
                     variant="ghost"
                     size="sm"
                     icon="settings"
@@ -2672,6 +2728,7 @@ const endDragOrb = async () => {
           <RunicBox padding="md" class="vaal-orbs-box" attached>
             <!-- Sync Status Banner -->
             <SyncStatusBanner
+              v-if="!season"
               :is-syncing="isSyncProcessing || isCollectionSyncing"
               :is-loading="isLoadingCollection || isReloadingCollection"
               :has-error="!!syncError"
@@ -2740,21 +2797,22 @@ const endDragOrb = async () => {
               <!-- Empty state -->
               <div v-if="vaalOrbs === 0" class="vaal-orbs-empty">
                 <span class="vaal-orbs-empty__icon">◇</span>
-                <span class="vaal-orbs-empty__text">{{
-                  t("altar.vaalOrbs.empty")
-                }}</span>
+                <RunicButton v-if="season" variant="ghost" size="sm" @click="emit('restart')">
+                  {{ t("altar.practice.restart") }}
+                </RunicButton>
+                <span v-else class="vaal-orbs-empty__text">{{ t("altar.vaalOrbs.empty") }}</span>
               </div>
             </div>
           </RunicBox>
 
           <!-- Les derniers sacrifices des autres exilés -->
-          <RunicBox v-if="activityLogsEnabled" padding="md" class="altar-chronicle">
+          <RunicBox v-if="activityLogsEnabled || season" padding="md" class="altar-chronicle">
             <div class="altar-chronicle__head">
               <p class="vault-kicker">{{ t("altar.chronicle.title") }}</p>
-              <span class="altar-chronicle__live">{{ t("home.chronicle.live") }}</span>
+              <span v-if="activityLogsEnabled" class="altar-chronicle__live">{{ t("home.chronicle.live") }}</span>
             </div>
             <ClientOnly>
-              <HomeSacrificeChronicle :limit="4" compact />
+              <HomeSacrificeChronicle :limit="4" compact :empty-text="season ? t('home.chronicle.seasonEmpty') : undefined" />
             </ClientOnly>
           </RunicBox>
         </div>
@@ -2828,10 +2886,10 @@ const endDragOrb = async () => {
                 </div>
 
                 <div class="prefs-modal__content">
-                  <div v-if="reference" class="prefs-section">
+                  <div v-if="canForceOutcome" class="prefs-section">
                     <label class="altar-reference__control">
                       {{ t("altar.preferences.forceOutcome") }}
-                      <select v-model="forcedOutcome">
+                      <select v-model="requestedOutcome">
                         <option v-for="outcome in forcedOutcomeOptions" :key="outcome.value" :value="outcome.value">
                           {{ outcome.label }}
                         </option>

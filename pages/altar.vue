@@ -9,8 +9,6 @@ useHead({ title: t("meta.altar.title") });
 </script>
 
 <template>
-  <NuxtLayout v-if="cardSets">
-    <SeasonAltar />
-  </NuxtLayout>
+  <SeasonAltar v-if="cardSets" />
   <LegacyAltar v-else />
 </template>

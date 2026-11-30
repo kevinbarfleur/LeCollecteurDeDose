@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useDataSource } from "~/composables/useDataSourceStore";
 const { t } = useI18n();
-const { cardSets, setsTwitchLogin } = useRuntimeConfig().public;
+const { cardSets } = useRuntimeConfig().public;
 const route = useRoute();
 const { user, loggedIn } = useUserSession();
 const { checkIsAdmin, isSupabaseData } = useDataSource();
@@ -14,10 +14,6 @@ const navItems = computed(() => [
   { path: "/altar", label: t("nav.altar"), icon: "altar" },
   { path: "/ladder", label: t("nav.ladder"), icon: "trophy" },
   { path: "/about", label: t("nav.about"), icon: "info" },
-  ...(cardSets && !setsTwitchLogin ? [
-    { path: "/atelier-detail", label: "Atelier du détail", icon: "cards" },
-    { path: "/charte", label: "Charte", icon: "info" },
-  ] : []),
 ]);
 
 const isActive = (path: string) => route.path === path || route.path.startsWith(`${path}/`);

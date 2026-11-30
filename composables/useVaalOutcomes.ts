@@ -39,6 +39,8 @@ export interface OutcomeOptions {
   skipSync?: boolean;
   /** For transform: server-provided new card (skips random selection) */
   serverNewCard?: VaalOutcomeNewCard;
+  /** Catalogue used for transformations in practice mode. */
+  transformPool?: readonly Card[];
   /** Optional local choreography for the same synthesis outcome. */
   animateSynthesised?: (card: HTMLElement, reveal: () => void) => Promise<void>;
 }
@@ -67,6 +69,14 @@ export function useVaalOutcomes(context: VaalOutcomeContext) {
   const mountEffect = (element: HTMLElement) => {
     (effectRoot ? effectRoot.value : document.body)?.appendChild(element);
   };
+
+  function unusedCopyUid(uid: number) {
+    const base = Math.floor(uid);
+    const used = new Set(localCollection.value.filter(card => Math.floor(card.uid) === base).map(card => card.uid));
+    let copy = 0;
+    while (used.has(base + copy / 0x100000)) copy++;
+    return base + copy / 0x100000;
+  }
 
   // ==========================================
   // NOTHING - Brief flash effect
@@ -273,7 +283,7 @@ export function useVaalOutcomes(context: VaalOutcomeContext) {
       } as Card;
     } else {
       // Client-side mode: Get all cards of the same tier (excluding current card)
-      const sameTierCards = allCards.filter(
+      const sameTierCards = (options?.transformPool ?? allCards).filter(
         (c) => c.tier === currentTier && c.id !== currentCard.id
       );
 
@@ -300,7 +310,7 @@ export function useVaalOutcomes(context: VaalOutcomeContext) {
     // Use the base UID from the template (don't modify it for API sync)
     const newCard: Card = {
       ...newCardTemplate,
-      uid: newCardTemplate.uid, // Use base UID for API compatibility
+      uid: options?.transformPool ? unusedCopyUid(newCardTemplate.uid) : newCardTemplate.uid,
       foil: isCardFoil(currentCard),
     };
     
@@ -512,16 +522,13 @@ export function useVaalOutcomes(context: VaalOutcomeContext) {
     });
 
     const baseUid = Math.floor(originalCard.uid);
-    // Generate a unique decimal suffix (0.0001 to 0.9999) to ensure local uniqueness
-    // Use a counter-based approach to avoid collisions
     const existingMatchingCards = localCollection.value.filter(c => Math.floor(c.uid) === baseUid);
     console.log(`[VaalOutcomes] executeDuplicate: Found ${existingMatchingCards.length} existing cards with base UID ${baseUid}`);
-    const decimalSuffix = (existingMatchingCards.length + 1) * 0.0001; // 0.0001, 0.0002, 0.0003, etc.
     const duplicateCard: Card = {
       ...originalCard,
-      uid: baseUid + decimalSuffix, // Add small decimal for local uniqueness
+      uid: unusedCopyUid(baseUid),
     };
-    console.log(`[VaalOutcomes] executeDuplicate: Created duplicate with UID ${duplicateCard.uid} (base: ${baseUid}, suffix: ${decimalSuffix})`);
+    console.log(`[VaalOutcomes] executeDuplicate: Created duplicate with UID ${duplicateCard.uid} (base: ${baseUid})`);
     
     // Get card position and dimensions
     const cardRect = cardElement.getBoundingClientRect();

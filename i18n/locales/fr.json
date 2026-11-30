@@ -150,6 +150,7 @@
     "practice": {
       "subtitle": "Choisis une relique, applique une Vaal Orb et découvre son destin.",
       "mode": "Mode d’essai",
+      "restart": "Recommencer les essais",
       "notice": "Les corruptions permanentes sont en préparation pour PoE 2. Tes essais préservent tes cartes et tes orbes.",
       "normal": "Standard ×{count}",
       "foil": "Foil ×{count}",
