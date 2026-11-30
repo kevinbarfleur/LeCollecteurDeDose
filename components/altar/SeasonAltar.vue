@@ -6,7 +6,7 @@ import { useAltarEffects } from "~/composables/useAltarEffects";
 import { useDisintegrationEffect } from "~/composables/useDisintegrationEffect";
 import { useVaalOutcomes } from "~/composables/useVaalOutcomes";
 import AltarGlitch from "~/components/altar/AltarGlitch.vue";
-import AltarDais from "~/components/altar/AltarDais.vue";
+import AltarRunes from "~/components/altar/AltarRunes.vue";
 import { cardByUid, seasonCards } from "~/utils/staticCardCatalog";
 import type { Card } from "~/types/card";
 import { FOIL_VAAL_OUTCOMES, VAAL_OUTCOMES, rollFoilVaalOutcome, rollVaalOutcome, type AnyVaalOutcome } from "~/types/vaalOutcome";
@@ -79,7 +79,6 @@ const effectAnimating = ref(false);
 const phase = ref<"charge" | "reveal" | null>(null);
 const animatingOutcome = ref<AnyVaalOutcome | null>(null);
 let run = 0;
-let foilTimeline: gsap.core.Timeline | null = null;
 
 const effects = useVaalOutcomes({
   cardRef: cardFace,
@@ -95,7 +94,7 @@ const { createDisintegrationEffect } = useDisintegrationEffect();
 type OrbDrag = { id: number; startX: number; startY: number; x: number; y: number; moved: boolean };
 const drag = shallowRef<OrbDrag | null>(null);
 const dragging = computed(() => Boolean(drag.value?.moved));
-const { updateHeartbeat, heartbeatStyles, heartbeatIntensity, isOrbOverCard, resetEffects } = useAltarEffects({
+const { updateHeartbeat, heartbeatStyles, isOrbOverCard, resetEffects } = useAltarEffects({
   cardRef: cardSlot,
   isActive: dragging,
 });
@@ -110,15 +109,11 @@ useAltarAura({
 });
 
 const displayedCard = computed(() => charging.value ? animatedCard.value : last.value ? last.value.result : offering.value);
-const arrival = computed(() => offering.value ? `${offering.value.uid}-${Boolean(offering.value.foil)}` : undefined);
-const cardKey = computed(() => charging.value ? 'ritual' : last.value ? `result-${last.value.id}` : arrival.value);
 const canApply = computed(() => Boolean(offering.value) && !charging.value);
 const delay = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 
 function clearAttempt() {
   run++;
-  foilTimeline?.kill();
-  foilTimeline = null;
   drag.value = null;
   resetEffects();
   phase.value = null;
@@ -214,29 +209,6 @@ onMounted(() => {
   }, { immediate: true });
 });
 
-
-function gildOffrande(element: HTMLElement, card: Card, current: number) {
-  return new Promise<void>(resolve => {
-    foilTimeline = gsap.timeline({ onComplete: resolve, onInterrupt: resolve });
-    foilTimeline.set(element, { transformPerspective: 750, transformOrigin: "50% 53%" });
-    foilTimeline.to(element, {
-      y: -12, scale: 1.035, rotateY: -22, rotateX: 7, filter: "brightness(1.22) saturate(1.12)",
-      duration: 0.52, ease: "power2.inOut",
-    });
-    foilTimeline.to(element, {
-      y: -18, rotateY: 19, rotateX: -4, scale: 1.075, filter: "brightness(1.56) saturate(1.22)",
-      boxShadow: "0 0 43px rgba(241, 181, 92, .52)", duration: 0.59, ease: "sine.inOut",
-    });
-    foilTimeline.call(() => {
-      if (current === run) animatedCard.value = card;
-    }, [], 0.76);
-    foilTimeline.to(element, {
-      y: 0, scale: 1, rotateY: 0, rotateX: 0, filter: "brightness(1)", boxShadow: "none",
-      duration: 0.68, ease: "power3.out",
-    });
-  });
-}
-
 async function applyOrb() {
   const input = offering.value;
   if (!input || charging.value) return;
@@ -274,7 +246,7 @@ async function applyOrb() {
     animatingOutcome.value = outcome;
     charging.value = true;
     phase.value = "charge";
-    await delay(665);
+    await delay(430);
     if (current !== run) return;
     phase.value = "reveal";
     const opts = { skipSync: true };
@@ -284,7 +256,7 @@ async function applyOrb() {
         await effects.executeTransform({ ...opts, serverNewCard: {
           uid: result.uid, id: result.id, name: result.name, tier: result.tier, game_data: result.gameData,
         } });
-      } else if (outcome === "foil" && result && cardFace.value) await gildOffrande(cardFace.value, result, current);
+      } else if (outcome === "foil") await effects.executeFoil(opts);
       else if (outcome === "synthesised") await effects.executeSynthesised(opts);
       else if (outcome === "lose_foil") await effects.executeLoseFoil(opts);
       else if (outcome === "duplicate") await effects.executeDuplicate(opts);
@@ -293,7 +265,6 @@ async function applyOrb() {
       console.warn("Altar visual effect interrupted", error);
     }
     if (current !== run) return;
-    foilTimeline = null;
   }
 
   const attempt = { id: ++attemptNumber, input, outcome, result };
@@ -390,25 +361,22 @@ function clickOrb(event: MouseEvent) {
       <section class="altar-practice__stage"
         :class="{ 'is-charging': phase === 'charge', 'is-armed': isOrbOverCard, 'is-dragging': dragging, 'is-animating': charging }"
         :data-outcome="last?.outcome" :data-ritual="animatingOutcome ?? undefined"
-        :style="{ '--rite-proximity': dragging ? heartbeatIntensity : 0 }"
         :aria-label="t('altar.practice.stage')">
         <RunicWear seed="season-altar-stage" :frame="false" :intensity="0.65" />
         <RunicOrnament position="tl" seed="altar-stage-tl" class="altar-practice__corner altar-practice__corner--left" />
         <RunicOrnament position="tr" seed="altar-stage-tr" class="altar-practice__corner altar-practice__corner--right" />
         <h2 class="vault-kicker altar-practice__stage-title">{{ t("altar.practice.stage") }}</h2>
         <div ref="arena" class="altar-practice__arena">
-          <div class="altar-practice__platform">
-            <AltarDais :phase="phase" :outcome="animatingOutcome" :arrival="!last && !charging ? arrival : undefined" />
+          <div class="altar-platform altar-practice__platform"
+            :class="{ 'altar-platform--active altar-platform--vaal': isOrbOverCard }">
+            <AltarRunes />
+            <span class="altar-practice__pulse" aria-hidden="true"></span>
             <div ref="cardSlot" class="altar-practice__card"
               :class="{ 'altar-card--panicking': dragging && motion !== 'reduce' }"
               :style="dragging ? heartbeatStyles : undefined">
-              <div v-if="displayedCard" :key="cardKey" class="altar-practice__entrant"
-                :class="{ 'is-arriving': !charging && !last, 'is-resolved': Boolean(last) }">
-                <div ref="cardFace" class="altar-practice__face"
-                  :class="{ 'earthquake-active': isOrbOverCard && motion !== 'reduce' }">
-                  <GameCard :card="displayedCard" owned />
-                  <span v-if="phase === 'reveal'" class="altar-practice__refraction" aria-hidden="true" />
-                </div>
+              <div v-if="displayedCard" :key="last?.id ?? 0" ref="cardFace" class="altar-practice__face"
+                :class="{ 'earthquake-active': isOrbOverCard && motion !== 'reduce' }">
+                <GameCard :card="displayedCard" owned />
               </div>
               <div v-else class="altar-practice__vacancy">
                 <OutcomeSigil :outcome="last?.outcome ?? 'nothing'" :size="54" />
@@ -646,9 +614,7 @@ function clickOrb(event: MouseEvent) {
   border: 1px solid rgba(150, 99, 60, 0.46);
   border-radius: 6px;
   background:
-    radial-gradient(ellipse 60% 62% at 50% 54%, rgba(var(--rite-light), 0.21), transparent 85%),
-    linear-gradient(180deg, #0c090adf, #16101495 62%, #0b090a),
-    url('/textures/stone.webp') center / 440px,
+    radial-gradient(ellipse 62% 64% at 50% 47%, rgba(var(--rite-light), 0.25), transparent 88%),
     var(--mat-panel-face);
   box-shadow: inset 0 0 42px #070606, 0 20px 30px -24px #000;
 }
@@ -685,129 +651,32 @@ function clickOrb(event: MouseEvent) {
 .altar-practice__stage-title { position: relative; }
 
 .altar-practice__platform {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: min(100%, 440px);
-  height: clamp(304px, 52vw, 450px);
-  margin: 0.5rem 0 1rem;
+  width: min(100%, 380px);
+  height: clamp(290px, 51vw, 392px);
+  margin: 0.65rem 0;
+  --altar-rune-color: rgba(var(--rite-light), 0.76);
+  --altar-accent: rgb(var(--rite-light));
+  background: radial-gradient(ellipse at center, rgba(var(--rite-light), 0.16), transparent 76%), #100c0b;
+  box-shadow: inset 0 0 36px #090605, 0 10px 34px -17px #000;
 }
 
-.altar-practice__arena :deep(.altar-aura--active) { opacity: 0.53; }
-
-.altar-practice__stage[data-ritual="foil"] { --rite-light: 245, 188, 110; }
-.altar-practice__stage[data-ritual="transform"] { --rite-light: 160, 138, 231; }
-.altar-practice__stage[data-ritual="duplicate"] { --rite-light: 132, 210, 175; }
-.altar-practice__stage[data-ritual="synthesised"] { --rite-light: 103, 224, 218; }
-.altar-practice__stage[data-ritual="lose_foil"] { --rite-light: 189, 183, 210; }
-.altar-practice__stage[data-ritual="destroyed"] { --rite-light: 255, 105, 58; }
-.altar-practice__stage[data-ritual="nothing"] { --rite-light: 163, 148, 124; }
-.altar-practice__stage.is-charging { --rite-light: 234, 99, 62; }
-
-.altar-practice__stage.is-dragging {
-  --rite-light: 244, 86, 52;
-  border-color: color-mix(in srgb, #63483a, #db5031 calc(var(--rite-proximity) * 100%));
-}
-
-.altar-practice__platform::after {
-  content: "";
+.altar-practice__pulse {
   position: absolute;
+  z-index: 2;
   inset: 4%;
-  z-index: 1;
-  pointer-events: none;
+  border: 1px solid rgba(var(--rite-light), 0.85);
   border-radius: 50%;
-  background: radial-gradient(ellipse at center, rgba(217, 57, 33, 0.37), transparent 68%);
-  opacity: var(--rite-proximity, 0);
-  transform: scale(calc(1.08 - 0.25 * var(--rite-proximity, 0)));
-  transition: opacity 140ms ease, transform 140ms ease;
-}
-
-.altar-practice__refraction {
-  position: absolute;
-  inset: 1px;
-  border-radius: 8px;
-  overflow: hidden;
-  pointer-events: none;
-  z-index: 7;
-}
-
-.altar-practice__refraction::before,
-.altar-practice__refraction::after {
-  content: "";
-  position: absolute;
-  inset: 0;
+  box-shadow: inset 0 0 35px rgba(var(--rite-light), 0.3), 0 0 21px rgba(var(--rite-light), 0.52);
   opacity: 0;
+  pointer-events: none;
 }
 
-[data-ritual="foil"] .altar-practice__refraction::before {
-  inset: -40%;
-  background: linear-gradient(116deg, transparent 31%, #ec935517 43%, #ffe6a872 47%, #fffbe8ae 49%, #a4e5f380 51%, #b186d759 54%, transparent 63%);
-  mix-blend-mode: screen;
-  animation: foil-caustic 1.38s 210ms cubic-bezier(.24,.69,.31,1) both;
+.is-charging .altar-practice__pulse { animation: altar-pulse 430ms ease-out; }
+@keyframes altar-pulse {
+  0% { opacity: 0; transform: scale(0.54); }
+  55% { opacity: 0.95; }
+  100% { opacity: 0; transform: scale(1.05); }
 }
-
-[data-ritual="foil"] .altar-practice__refraction::after {
-  border: 1px solid #fff1b7;
-  box-shadow: inset 0 0 36px #ffda7952, inset 0 0 8px #fff4c2b0;
-  animation: foil-etch 1.14s 750ms ease-out;
-}
-
-[data-ritual="transform"] .altar-practice__refraction::before {
-  background: conic-gradient(from 31deg, transparent, #a099ff62, transparent 82deg, #e7c5ff61, transparent 203deg, #826ae891, transparent);
-  mix-blend-mode: screen;
-  animation: ritual-lens 1.02s ease-out;
-}
-
-[data-ritual="duplicate"] .altar-practice__refraction::before {
-  background: linear-gradient(90deg, transparent 20%, #b8fbe87a 44%, #e3ffeeac 50%, #bbefd566 56%, transparent 80%);
-  animation: foil-etch 820ms 330ms ease-out both;
-}
-
-[data-ritual="synthesised"] .altar-practice__refraction::before {
-  background: repeating-linear-gradient(0deg, #93ffed22 0 1px, transparent 2px 7px, #a3a3ff3c 8px 9px, transparent 10px 13px);
-  mask-image: url("/textures/drift-a.webp");
-  animation: ritual-desync 1.25s steps(8, end) 2;
-}
-
-[data-ritual="lose_foil"] .altar-practice__refraction::before {
-  background: linear-gradient(180deg, transparent 15%, #eeeafd7c 48%, transparent 78%);
-  animation: ritual-drain 950ms ease-in both;
-}
-
-[data-ritual="destroyed"] .altar-practice__refraction::before {
-  background: radial-gradient(ellipse, transparent 36%, #ff451673 80%);
-  animation: foil-etch 1.3s ease-out both;
-}
-
-@keyframes foil-caustic {
-  0% { opacity: 0; transform: translate(-47%, 15%); }
-  27% { opacity: .88; }
-  73% { opacity: .65; }
-  100% { opacity: 0; transform: translate(51%, -11%); }
-}
-
-@keyframes foil-etch {
-  0%, 100% { opacity: 0; }
-  35% { opacity: .73; }
-}
-
-@keyframes ritual-lens {
-  from { opacity: .1; transform: rotate(-28deg) scale(.85); }
-  58% { opacity: .73; }
-  to { opacity: 0; transform: rotate(68deg) scale(1.24); }
-}
-
-@keyframes ritual-desync {
-  0%, 100% { opacity: 0; transform: translateY(-8%); }
-  40% { opacity: .78; transform: translate(6%, 3%); }
-  71% { opacity: .34; transform: translate(-5%, -4%); }
-}
-
-@keyframes ritual-drain {
-  0% { opacity: .63; transform: translateY(-40%); }
-  100% { opacity: 0; transform: translateY(66%); }
-}
-
 
 .altar-practice__card {
   position: relative;
@@ -815,19 +684,10 @@ function clickOrb(event: MouseEvent) {
   width: min(67%, 215px);
 }
 .is-animating .altar-practice__card, .is-dragging .altar-practice__card { pointer-events: none; }
-.altar-practice__entrant, .altar-practice__face { position: relative; border-radius: 8px; }
-.altar-practice__entrant.is-arriving { animation: altar-arrival 740ms cubic-bezier(.19,.73,.25,1) both; }
-.altar-practice__entrant.is-resolved { animation: altar-settle 370ms ease-out; }
-
-@keyframes altar-arrival {
-  from { opacity: 0; transform: perspective(650px) translateY(-28px) rotateX(18deg) scale(.93); }
-  54% { opacity: 1; transform: perspective(650px) translateY(3px) rotateX(-3deg) scale(1.015); }
+.altar-practice__face { animation: altar-reveal 350ms ease-out; }
+@keyframes altar-reveal {
+  from { opacity: 0.55; transform: translateY(6px); }
   to { opacity: 1; transform: none; }
-}
-
-@keyframes altar-settle {
-  from { opacity: .65; }
-  to { opacity: 1; }
 }
 
 .altar-practice__vacancy {
@@ -879,6 +739,6 @@ function clickOrb(event: MouseEvent) {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .altar-practice__entrant.is-arriving, .altar-practice__entrant.is-resolved, .altar-practice__refraction::before, .altar-practice__refraction::after { animation: none; }
+  .altar-practice__face, .is-charging .altar-practice__pulse { animation: none; }
 }
 </style>
