@@ -25,6 +25,7 @@ export interface CardGameData {
 
 export interface Card {
   uid: number
+  instanceId?: string
   id: string
   name: string
   itemClass: string

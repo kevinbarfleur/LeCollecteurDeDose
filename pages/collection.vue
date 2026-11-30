@@ -8,9 +8,11 @@ import {
 import { useCardSorting, type SortOption } from "~/composables/useCardSorting";
 import { mergeUserDataToCards } from "~/utils/dataTransform";
 import { allCards } from "~/data/mockCards";
+import { cardByUid } from "~/utils/staticCardCatalog";
 
 const { t } = useI18n();
 const route = useRoute();
+const { cardSets, setsTwitchLogin } = useRuntimeConfig().public;
 
 useHead({ title: t("meta.collection.title") });
 
@@ -49,7 +51,7 @@ const transformBoosterHistory = (
 watch(
   () => route.query.modal,
   (modal) => {
-    if (modal === "history" && loggedIn.value) {
+    if (!cardSets && modal === "history" && loggedIn.value) {
       isHistoryModalOpen.value = true;
     }
   },
@@ -69,10 +71,54 @@ const profileInitial = computed(() => (user.value.name || "?").trim().charAt(0).
 
 // Fetch real data when using API
 const apiCollection = ref<Card[]>([]);
-const isLoadingCollection = ref(false);
+const isLoadingCollection = ref(cardSets && loggedIn.value);
+const collectionError = ref(false);
+const catalogueCards = ref<Card[]>([]);
+const fetchSeason = useRequestFetch();
+const retrySeason = ref(0);
+
+if (cardSets && import.meta.client) {
+  watch([() => authUser.value?.id, retrySeason], async ([userId], _, onCleanup) => {
+    let current = true;
+    onCleanup(() => { current = false; });
+    apiCollection.value = [];
+    catalogueCards.value = [];
+    collectionError.value = false;
+    isLoadingCollection.value = Boolean(userId);
+    if (!userId) return;
+
+    try {
+      const result = await fetchSeason('/api/sets/catalog');
+      if (!current) return;
+      const catalogue: Card[] = [];
+      const owned: Card[] = [];
+      for (const row of result.cards) {
+        const descriptor = cardByUid.get(row.uid);
+        if (!descriptor) throw new Error('Unknown card in season');
+        const card = { ...descriptor, tier: row.tier };
+        catalogue.push(card);
+        for (let i = 0; i < row.normal; i++) {
+          owned.push({ ...card, foil: false, instanceId: `${row.uid}-normal-${i}` });
+        }
+        for (let i = 0; i < row.foil; i++) {
+          owned.push({ ...card, foil: true, instanceId: `${row.uid}-foil-${i}` });
+        }
+      }
+      catalogueCards.value = catalogue;
+      apiCollection.value = owned;
+    } catch {
+      if (current) collectionError.value = true;
+    } finally {
+      if (current) isLoadingCollection.value = false;
+    }
+  }, { immediate: true });
+}
+
+const loadingCards = computed(() => isLoadingCollection.value || (!cardSets && isInitializing.value));
 
 // Watch for data source changes and fetch accordingly
 watch([isSupabaseData, isInitializing, () => authUser.value?.displayName, loggedIn], async ([isSupabase, initializing, displayName, isLoggedIn]) => {
+  if (cardSets) return;
   // Don't do anything while initializing
   if (initializing) {
     apiCollection.value = [];
@@ -312,12 +358,11 @@ const filteredIndividualCards = computed(() => {
 const TIERS = ["T0", "T1", "T2", "T3"] as const;
 
 const { loadCatalogue } = useCatalogueCache();
-const catalogueCards = ref<Card[]>([]);
 
 watch(
   [isInitializing, loggedIn, () => authUser.value?.id],
   async ([initializing, isLoggedIn, userId]) => {
-    if (import.meta.server || initializing || !isLoggedIn) return;
+    if (cardSets || import.meta.server || initializing || !isLoggedIn) return;
     try {
       catalogueCards.value = (await loadCatalogue(false, userId as string | undefined)) || [];
     } catch {
@@ -374,10 +419,6 @@ const tierTabs = computed(() => {
     })),
   ];
 });
-
-function selectTier(tier: CardTier) {
-  selectedTier.value = selectedTier.value === tier ? "all" : tier;
-}
 
 const sortedHistory = computed(() =>
   [...boosterHistory.value].sort(
@@ -445,7 +486,8 @@ function openMissing() {
             {{ t("collection.auth.description") }}
           </p>
           <RunicButton
-            href="/auth/twitch"
+            v-if="!cardSets || setsTwitchLogin"
+            :href="cardSets ? '/auth/twitch/start' : '/auth/twitch'"
             :external="false"
             variant="twitch"
             icon="twitch"
@@ -526,13 +568,7 @@ function openMissing() {
                 <h2 class="vault-kicker">{{ t("collection.vault.byTier") }}</h2>
                 <ul class="vault-tiers">
                   <li v-for="row in tierProgress" :key="row.tier">
-                    <button
-                      type="button"
-                      class="vault-tier"
-                      :class="[`vault-tier--${row.key}`, { 'is-active': selectedTier === row.tier }]"
-                      :aria-pressed="selectedTier === row.tier"
-                      @click="selectTier(row.tier)"
-                    >
+                    <div class="vault-tier" :class="`vault-tier--${row.key}`">
                       <span class="vault-tier__gem" aria-hidden="true"></span>
                       <span class="vault-tier__label">{{ row.tier }}</span>
                       <span class="vault-tier__count">
@@ -541,12 +577,12 @@ function openMissing() {
                       <span class="vault-tier__bar" aria-hidden="true">
                         <span :style="{ width: `${row.percent}%` }"></span>
                       </span>
-                    </button>
+                    </div>
                   </li>
                 </ul>
               </section>
 
-              <section class="vault-sheet__section vault-sheet__section--recent">
+              <section v-if="!cardSets" class="vault-sheet__section vault-sheet__section--recent">
                 <div class="vault-sheet__row">
                   <h2 class="vault-kicker">{{ t("collection.vault.recent") }}</h2>
                   <span v-if="lastDropAgo" class="vault-sheet__meta">{{ lastDropAgo }}</span>
@@ -567,7 +603,7 @@ function openMissing() {
               </section>
 
               <div class="vault-sheet__actions">
-                <RunicButton variant="secondary" size="sm" @click="isHistoryModalOpen = true">
+                <RunicButton v-if="!cardSets" variant="secondary" size="sm" @click="isHistoryModalOpen = true">
                   {{ t("collection.history.button") }}
                 </RunicButton>
                 <RunicButton variant="ghost" size="sm" @click="openMissing">
@@ -650,18 +686,24 @@ function openMissing() {
             </div>
 
             <RunicBox padding="md" attached class="vault__body">
+              <div v-if="collectionError" role="alert" class="p-6 text-center">
+                <p class="mb-4">{{ t('collection.vault.seasonLoadError') }}</p>
+                <RunicButton variant="secondary" size="sm" @click="retrySeason++">
+                  {{ t('collection.vault.retry') }}
+                </RunicButton>
+              </div>
               <CardGrid
-                v-if="!showDuplicates"
+                v-else-if="!showDuplicates"
                 :grouped-cards="filteredGroupedCards"
                 :empty-message="t('collection.empty')"
-                :is-loading="isInitializing || isLoadingCollection"
+                :is-loading="loadingCards"
                 :loading-message="t('collection.loading')"
               />
               <CardGrid
                 v-else
                 :cards="filteredIndividualCards"
                 :empty-message="t('collection.empty')"
-                :is-loading="isInitializing || isLoadingCollection"
+                :is-loading="loadingCards"
                 :loading-message="t('collection.loading')"
               />
             </RunicBox>
@@ -670,6 +712,7 @@ function openMissing() {
 
         <!-- Booster History Modal -->
         <BoosterHistoryModal
+          v-if="!cardSets"
           v-model="isHistoryModalOpen"
           :boosters="boosterHistory"
           :is-loading="isLoadingCollection"

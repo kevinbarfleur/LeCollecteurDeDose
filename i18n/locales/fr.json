@@ -65,6 +65,7 @@
       "open": {
         "title": "Ouvre tes boosters",
         "text": "Chaque relique rejoint ton coffre, doublons compris. Rien ne se perd, tout se collectionne.",
+        "seasonText": "Tape !booster dans le chat des Doseurs pour ouvrir tes boosters du jour et retrouver les cartes dans ton coffre.",
         "link": "Ouvrir le Coffre"
       },
       "corrupt": {
@@ -148,7 +149,8 @@
     "closed": {
       "title": "L'Autel est Scellé",
       "description": "Les forces obscures sommeillent… Patiente, exile. L'Autel rouvrira lors de la prochaine session rituelle.",
-      "hint": "Rejoins le stream pour participer aux prochaines corruptions."
+      "hint": "Rejoins le stream pour participer aux prochaines corruptions.",
+      "seasonDescription": "Les corruptions à la Vaal Orb sont en préparation pour la saison Path of Exile 2."
     },
     "auth": {
       "title": "Prouve ton existence",
@@ -262,6 +264,8 @@
       "byTier": "Par rareté",
       "recent": "Dernières arrachées",
       "recentEmpty": "Aucun booster ouvert. Le stream t'attend, exile.",
+      "seasonLoadError": "Ton coffre n’a pas pu être chargé. Réessaie dans un instant.",
+      "retry": "Réessayer",
       "missing": "Ce qu'il te manque",
       "tabAll": "Tout le coffre",
       "tabsLabel": "Onglets du coffre",
@@ -327,7 +331,9 @@
     "errorText": "Le Panthéon n'a pas répondu. La pierre est capricieuse ; réessaie dans un instant.",
     "waitingTitle": "Le Panthéon attend ses premiers noms",
     "waitingText": "Aucun exilé n'a encore gravé son nom ici. Les boosters tombent pendant les lives : ta première relique fera de toi une légende… ou une statistique.",
-    "waitingCta": "Rejoindre le stream"
+    "waitingCta": "Rejoindre le stream",
+    "seasonTitle": "Le classement de saison est en préparation",
+    "seasonText": "Retrouve les reliques de Path of Exile 2 dans le Registre et suis ta progression dans ton coffre."
   },
   "about": {
     "title": "Le Collecteur",

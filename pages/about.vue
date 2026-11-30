@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import poeUniques from "~/data/poe_uniques.json";
+import { seasonCards } from "~/utils/staticCardCatalog";
 
 const { t } = useI18n();
+const { cardSets } = useRuntimeConfig().public;
 
 useHead({
   title: t("meta.about.title"),
@@ -10,7 +12,7 @@ useHead({
 // Les quatre rangs du Registre, tels que les décrit le livret de règles
 const tiers = (() => {
   const counts: Record<string, number> = {};
-  for (const card of poeUniques as Array<{ tier: string }>) counts[card.tier] = (counts[card.tier] || 0) + 1;
+  for (const card of (cardSets ? seasonCards : poeUniques)) counts[card.tier] = (counts[card.tier] || 0) + 1;
   return ["T0", "T1", "T2", "T3"].map((tier) => ({
     tier,
     key: tier.toLowerCase(),

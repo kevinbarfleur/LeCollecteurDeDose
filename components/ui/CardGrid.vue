@@ -65,7 +65,7 @@ const geometry = shallowRef({ columns: 2, cardHeight: 196, gap: 16, padding: 16,
 const openedCard = ref<string>();
 const focusedCard = ref<string>();
 
-const cardKey = (card: Card) => `${card.id}-${card.uid}`;
+const cardKey = (card: Card) => card.instanceId ?? `${card.id}-${card.uid}`;
 const pinnedRows = computed(() => {
   const keys = new Set([openedCard.value, focusedCard.value].filter(Boolean));
   const rows = new Set<number>();

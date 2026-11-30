@@ -37,7 +37,7 @@ export interface LadderFilters {
 }
 
 export function useLadder() {
-  const supabase = useSupabaseClient()
+  const supabase = useRuntimeConfig().public.cardSets ? null : useSupabaseClient()
 
   const rawPlayers = ref<LadderPlayer[]>([])
   const globalStats = ref<LadderGlobalStats | null>(null)
@@ -60,6 +60,7 @@ export function useLadder() {
    * Fetch ladder data from Supabase
    */
   async function fetchLadder() {
+    if (!supabase) return
     isLoading.value = true
     error.value = null
 

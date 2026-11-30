@@ -7,6 +7,7 @@ definePageMeta({
 });
 
 const { t } = useI18n();
+const { cardSets } = useRuntimeConfig().public;
 useHead({ title: t("meta.ladder.title") });
 
 const { user: authUser } = useUserSession();
@@ -88,7 +89,7 @@ const failedAvatars = ref(new Set<string>());
       <RunicHeader :title="t('ladder.title')" :subtitle="t('ladder.subtitle')" />
 
       <!-- Les chiffres du Panthéon, et ta place si tu y es -->
-      <div class="ladder-summary" :class="{ 'ladder-summary--with-me': me }">
+      <div v-if="!cardSets" class="ladder-summary" :class="{ 'ladder-summary--with-me': me }">
         <dl class="vault-ledger ladder-summary__ledger">
           <div v-for="cell in statsCells" :key="cell.label" class="vault-ledger__cell">
             <dt>{{ cell.label }}</dt>
@@ -127,8 +128,8 @@ const failedAvatars = ref(new Set<string>());
             <span>{{ ["II", "I", "III"][n - 1] }}</span>
           </span>
         </div>
-        <h2 class="ladder-state__title">{{ t("ladder.waitingTitle") }}</h2>
-        <p class="ladder-state__text">{{ t("ladder.waitingText") }}</p>
+        <h2 class="ladder-state__title">{{ t(cardSets ? "ladder.seasonTitle" : "ladder.waitingTitle") }}</h2>
+        <p class="ladder-state__text">{{ t(cardSets ? "ladder.seasonText" : "ladder.waitingText") }}</p>
         <div class="ladder-state__actions">
           <RunicButton href="https://www.twitch.tv/les_doseurs" variant="twitch" icon="twitch" size="sm">
             {{ t("ladder.waitingCta") }}

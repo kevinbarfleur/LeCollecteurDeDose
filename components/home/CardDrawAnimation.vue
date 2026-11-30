@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import gsap from "gsap";
-import { legacyCards as poeUniques } from "~/utils/staticCardCatalog";
+import { legacyCards, seasonCards } from "~/utils/staticCardCatalog";
+
+const heroCards = useRuntimeConfig().public.cardSets ? seasonCards : legacyCards;
 import type { Card } from "~/types/card";
 
 // Configuration
@@ -31,7 +33,7 @@ const createRealisticDeck = (
   count: number,
   rotationMultiplier: number = 2.5
 ): CardWithRotation[] => {
-  const allCards = [...poeUniques] as Card[];
+  const allCards = heroCards;
 
   const t0Cards = allCards.filter((c) => c.tier === "T0");
   const t1Cards = allCards.filter((c) => c.tier === "T1");

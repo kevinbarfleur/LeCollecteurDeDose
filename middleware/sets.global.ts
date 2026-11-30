@@ -2,7 +2,7 @@ import { REGISTRY_DEFAULT_SET, registryEditions } from '~/utils/registryEditions
 
 export default defineNuxtRouteMiddleware(to => {
   const { cardSets, setsTwitchLogin } = useRuntimeConfig().public
-  if (!cardSets || to.path.startsWith('/auth/')) return
+  if (!cardSets) return
   if (to.path === '/catalogue') {
     if (registryEditions.some(edition => edition.disabled && edition.value === to.query.set)) {
       return navigateTo({
@@ -13,6 +13,9 @@ export default defineNuxtRouteMiddleware(to => {
     }
     return
   }
-  if (!setsTwitchLogin && ['/atelier-detail', '/charte'].includes(to.path)) return
-  return navigateTo('/catalogue', { replace: true })
+  const section = to.path.split('/')[1]
+  if (section === 'admin' || section === 'replay' ||
+      (setsTwitchLogin && ['atelier-detail', 'charte'].includes(section))) {
+    return abortNavigation(createError({ statusCode: 404, statusMessage: 'Page not found' }))
+  }
 })

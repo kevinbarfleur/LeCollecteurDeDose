@@ -207,29 +207,12 @@
   border: 1px solid transparent;
   border-radius: var(--mat-radius);
   text-align: left;
-  cursor: pointer;
-  transition: background 0.2s ease, border-color 0.2s ease;
 }
 
 .vault-tier--t0 { --tier: 216, 169, 58; }
 .vault-tier--t1 { --tier: 160, 127, 208; }
 .vault-tier--t2 { --tier: 111, 159, 196; }
 .vault-tier--t3 { --tier: 154, 154, 160; }
-
-.vault-tier:hover {
-  background: rgba(255, 236, 212, 0.03);
-  border-color: rgba(90, 74, 56, 0.35);
-}
-
-.vault-tier.is-active {
-  background: rgba(var(--tier), 0.08);
-  border-color: rgba(var(--tier), 0.45);
-}
-
-.vault-tier:focus-visible {
-  outline: 2px solid var(--bronze-glow);
-  outline-offset: 1px;
-}
 
 .vault-tier__gem {
   grid-area: gem;

@@ -1,4 +1,5 @@
 export default defineNuxtRouteMiddleware((to) => {
+  if (to.path === '/ladder' && useRuntimeConfig().public.cardSets) return
   const { loggedIn } = useUserSession()
 
   // Protected pages that require authentication

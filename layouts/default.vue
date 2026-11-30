@@ -2,25 +2,22 @@
 import { useDataSource } from "~/composables/useDataSourceStore";
 const { t } = useI18n();
 const { cardSets, setsTwitchLogin } = useRuntimeConfig().public;
-const brandPath = cardSets ? "/catalogue" : "/";
 const route = useRoute();
 const { user, loggedIn } = useUserSession();
 const { checkIsAdmin, isSupabaseData } = useDataSource();
 const activityLogsEnabled = cardSets ? ref(false) : useAppSettings().activityLogsEnabled;
 const shouldShowOfflineMessage = cardSets ? ref(false) : useApiStatus().shouldShowOfflineMessage;
 
-const navItems = computed(() => cardSets ? [
-  { path: "/catalogue", label: t("nav.catalogue"), icon: "cards" },
-  ...(!setsTwitchLogin ? [
-    { path: "/atelier-detail", label: "Atelier du détail", icon: "cards" },
-    { path: "/charte", label: "Charte", icon: "info" },
-  ] : []),
-] : [
+const navItems = computed(() => [
   { path: "/catalogue", label: t("nav.catalogue"), icon: "cards" },
   { path: "/collection", label: t("nav.collection"), short: t("nav.collectionShort"), icon: "user" },
   { path: "/altar", label: t("nav.altar"), icon: "altar" },
   { path: "/ladder", label: t("nav.ladder"), icon: "trophy" },
   { path: "/about", label: t("nav.about"), icon: "info" },
+  ...(cardSets && !setsTwitchLogin ? [
+    { path: "/atelier-detail", label: "Atelier du détail", icon: "cards" },
+    { path: "/charte", label: "Charte", icon: "info" },
+  ] : []),
 ]);
 
 const isActive = (path: string) => route.path === path || route.path.startsWith(`${path}/`);
@@ -219,7 +216,7 @@ const showGameOfflineMessage = computed(() => {
       <RunicWear seed="app-header" :frame="false" :intensity="0.5" class="app-header__wear" />
 
       <nav class="app-header__bar" :aria-label="t('nav.label')">
-        <NuxtLink :to="brandPath" class="app-header__brand" :aria-label="t('nav.home')">
+        <NuxtLink to="/" class="app-header__brand" :aria-label="t('nav.home')">
           <img src="/images/logo.png" alt="" class="app-header__brand-logo" />
           <span class="app-header__brand-text">
             <span class="app-header__brand-name">Le Collecteur</span>
@@ -351,7 +348,7 @@ const showGameOfflineMessage = computed(() => {
 
       <div class="app-footer__inner">
         <div class="app-footer__grid">
-          <NuxtLink :to="brandPath" class="app-footer__brand">
+          <NuxtLink to="/" class="app-footer__brand">
             <img src="/images/logo.png" alt="" class="app-footer__brand-logo" />
             <span class="app-footer__brand-text">
               <span class="app-footer__brand-name">Le Collecteur <em>{{ t("app.tagline") }}</em></span>
@@ -378,7 +375,7 @@ const showGameOfflineMessage = computed(() => {
             <a href="https://www.youtube.com/@LesDoseurs" target="_blank" rel="noopener noreferrer" class="app-footer__link">
               {{ t("footer.youtube") }} <span aria-hidden="true">↗</span>
             </a>
-            <NuxtLink v-if="!cardSets" to="/about" class="app-footer__link">{{ t("nav.about") }}</NuxtLink>
+            <NuxtLink to="/about" class="app-footer__link">{{ t("nav.about") }}</NuxtLink>
           </nav>
         </div>
 

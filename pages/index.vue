@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import poeUniques from "~/data/poe_uniques.json";
+import { seasonCards } from "~/utils/staticCardCatalog";
 
 const { t } = useI18n();
 
 useHead({ title: t("meta.home.title") });
 
-const { activityLogsEnabled } = useAppSettings();
+const { cardSets } = useRuntimeConfig().public;
+const activityLogsEnabled = cardSets ? ref(false) : useAppSettings().activityLogsEnabled;
 
 const isVisible = ref(false);
 onMounted(() => {
@@ -17,7 +19,7 @@ onMounted(() => {
 // Le Registre en chiffres, pour donner envie d'y entrer
 const TIERS = ["T0", "T1", "T2", "T3"] as const;
 const registry = computed(() => {
-  const list = poeUniques as Array<{ tier: string }>;
+  const list = cardSets ? seasonCards : poeUniques;
   const byTier = TIERS.map((tier) => ({
     key: tier.toLowerCase(),
     tier,
@@ -37,13 +39,13 @@ const steps = computed(() => [
   {
     numeral: "II",
     title: t("home.path.open.title"),
-    text: t("home.path.open.text"),
+    text: t(cardSets ? "home.path.open.seasonText" : "home.path.open.text"),
     link: { to: "/collection", label: t("home.path.open.link") },
   },
   {
     numeral: "III",
-    title: t("home.path.corrupt.title"),
-    text: t("home.path.corrupt.text"),
+    title: t(cardSets ? "altar.title" : "home.path.corrupt.title"),
+    text: t(cardSets ? "altar.closed.seasonDescription" : "home.path.corrupt.text"),
     link: { to: "/altar", label: t("home.path.corrupt.link") },
   },
 ]);
