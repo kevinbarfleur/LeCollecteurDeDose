@@ -1,6 +1,7 @@
 /**
  * Captures the real local reference altar and encodes the loops consumed by /boucles-autel.
  * Requires Chromium, playwright-core and ffmpeg. Pass clip IDs to recapture individual loops.
+ * Use --compare for close-ups of the reference, or --vaal for the same shots on the study.
  */
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -8,20 +9,22 @@ import { mkdir, mkdtemp, rename, rm, rmdir, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { altarAnimationGroups } from "../../utils/altarAnimationCases.js";
+import { altarAnimationGroups, vaalSealComparisons } from "../../utils/altarAnimationCases.js";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.ALTAR_STUDY_PLAYWRIGHT || "playwright-core");
-const localReference = "http://127.0.0.1:43196/atelier-animations-autel";
+const vaalStudy = process.argv.includes("--vaal");
+const comparison = vaalStudy || process.argv.includes("--compare");
+const localReference = "http://127.0.0.1:43196/atelier-animations-autel" + (vaalStudy ? "?etude=sceau-vaal" : "");
 const cache = resolve("node_modules", ".cache", "altar-reference-loops");
-const cases = altarAnimationGroups.flatMap(group => group.clips.map(clip => clip.id));
-const requested = process.argv.slice(2);
+const cases = (comparison ? vaalSealComparisons : altarAnimationGroups.flatMap(group => group.clips)).map(clip => clip.id);
+const requested = process.argv.slice(2).filter(arg => !["--vaal", "--compare"].includes(arg));
 const ids = requested.length ? requested : cases;
 assert(ids.every(id => cases.includes(id)), "Unknown clip ID");
 
 const outcomes = {
   rien: ["nothing", false, 1700, "Starting nothing outcome"],
-  foil: ["foil", false, 1800, "Foil outcome completed"],
+  foil: ["foil", false, 2900, "Foil outcome completed"],
   transformation: ["transform", false, 2300, "Transform completed"],
   duplication: ["duplicate", false, 4600, "Duplicate outcome completed"],
   destruction: ["destroyed", false, 4800, "Destruction complete"],
@@ -55,7 +58,7 @@ try {
       const cardChoice = page.locator(".selector-field--card [role=combobox]");
       const option = name => page.getByRole("option", { name });
       const altar = page.locator(".altar-platform");
-      const wasEmpty = id === "apparition";
+      const wasEmpty = id === "apparition" || id === "gravures";
 
       if (!wasEmpty) {
         await cardChoice.click();
@@ -89,7 +92,18 @@ try {
       }
       if (trigger) await trigger.click({ trial: true });
 
-      const crop = await page.evaluate(() => {
+      const crop = await page.evaluate(closeUp => {
+        if (closeUp) {
+          const plate = document.querySelector(".altar-platform").getBoundingClientRect();
+          const center = plate.left + plate.width / 2;
+          const x = Math.max(0, Math.floor(center - 290));
+          const y = Math.max(85, Math.floor(plate.top - 44));
+          return {
+            x, y,
+            width: Math.min(innerWidth, Math.ceil(center + 310)) - x,
+            height: Math.min(innerHeight, Math.ceil(plate.bottom + 56)) - y,
+          };
+        }
         const a = document.querySelector(".altar-area").getBoundingClientRect();
         const b = document.querySelector(".vaal-orbs-section").getBoundingClientRect();
         const x = Math.max(0, Math.floor(a.left - 12));
@@ -97,8 +111,8 @@ try {
         const width = Math.min(innerWidth, Math.ceil(b.right + 12)) - x;
         const height = Math.min(innerHeight, Math.ceil(Math.max(a.bottom, b.bottom) + 20)) - y;
         return { x, y, width, height };
-      });
-      assert(crop.width > 600 && crop.height > 280, "Reference altar must be fully visible");
+      }, comparison);
+      assert(crop.width >= 590 && crop.height > 280, "Reference altar must be fully visible");
       const orbs = page.locator(".vaal-orb--physics");
       const slot = altar.locator(".altar-card-slot");
 
@@ -138,10 +152,12 @@ try {
         await cdp.send("Page.startScreencast", { format: "jpeg", quality: 88, everyNthFrame: 1 });
         await delay(230);
 
-        if (id === "apparition" || id === "changement-carte" || id === "changement-variante") {
+        if (id === "gravures") {
+          await delay(1450);
+        } else if (id === "apparition" || id === "changement-carte" || id === "changement-variante") {
           await trigger.evaluate(element => element.click());
           await altar.locator(".altar-card:not(.altar-card--animating)").waitFor();
-          await delay(420);
+          await delay(id === "changement-variante" ? 1450 : 420);
         } else if (id === "retrait") {
           await trigger.evaluate(element => element.click());
           await altar.locator(".altar-card").waitFor({ state: "hidden" });
@@ -188,16 +204,19 @@ try {
         lines.push("file '" + fileFor(frames.length - 1).replaceAll("\\", "/") + "'");
         const concat = join(clipDirectory, "frames.txt");
         await writeFile(concat, lines.join("\n"));
-        const temporary = join(cache, id + ".encoding.mp4");
-        const vf = `crop=${crop.width}:${crop.height}:${crop.x}:${crop.y}:exact=1,scale=940:570:force_original_aspect_ratio=decrease,pad=940:570:(ow-iw)/2:(oh-ih)/2:color=0x0a090a,setsar=1,fps=30,format=yuv420p`;
+        const prefix = vaalStudy ? "vaal-" : comparison ? "reference-" : "";
+        const name = prefix + id;
+        const temporary = join(cache, name + ".encoding.mp4");
+        const size = comparison ? "720:600" : "940:570";
+        const vf = `crop=${crop.width}:${crop.height}:${crop.x}:${crop.y}:exact=1,scale=${size}:force_original_aspect_ratio=decrease,pad=${size}:(ow-iw)/2:(oh-ih)/2:color=0x0a090a,setsar=1,fps=30,format=yuv420p`;
         const ffmpeg = spawnSync("ffmpeg", [
           "-hide_banner", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", concat,
           "-vf", vf, "-c:v", "libx264", "-crf", "21", "-movflags", "+faststart", temporary,
         ], { encoding: "utf8", windowsHide: true });
         if (ffmpeg.error || ffmpeg.status !== 0) throw new Error(ffmpeg.error?.message || ffmpeg.stderr);
-        const target = join(cache, id + ".mp4");
+        const target = join(cache, name + ".mp4");
         await rename(temporary, target);
-        console.log(id + " · " + frames.length + " images");
+        console.log(name + " · " + frames.length + " images");
       } finally {
         await cdp.detach().catch(() => {});
         for (let i = 0; i < frames.length; i++) await rm(join(clipDirectory, String(i).padStart(4, "0") + ".jpg"), { force: true });

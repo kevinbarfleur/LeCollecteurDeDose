@@ -4,6 +4,8 @@ import { legacyCards } from "~/utils/staticCardCatalog";
 
 if (!import.meta.dev) throw createError({ statusCode: 404 });
 
+const route = useRoute();
+const vaalStudy = computed(() => route.query.etude === "sceau-vaal");
 const picks = ["Headhunter", "The Brass Dome", "Carcass Jack", "The Light of Meaning", "Vivinsect"];
 const cards = picks.flatMap(name => {
   const base = legacyCards.find(card => card.name === name);
@@ -13,5 +15,5 @@ const cards = picks.flatMap(name => {
 </script>
 
 <template>
-  <LegacyAltar :reference-cards="cards" />
+  <LegacyAltar :key="String(vaalStudy)" :reference-cards="cards" :vaal-study="vaalStudy" />
 </template>

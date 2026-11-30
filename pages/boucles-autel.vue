@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { altarAnimationGroups } from "~/utils/altarAnimationCases.js";
+import { altarAnimationGroups, vaalSealComparisons } from "~/utils/altarAnimationCases.js";
 
 if (!import.meta.dev) throw createError({ statusCode: 404 });
 useHead({ title: "Atelier des animations · Autel" });
@@ -8,6 +8,10 @@ const field = ref<HTMLElement | null>(null);
 const motion = usePreferredReducedMotion();
 const playing = ref(false);
 const userControl = ref(false);
+const comparisons = [
+  { label: "Référence validée", prefix: "reference-" },
+  { label: "Étude Vaal", prefix: "vaal-" },
+];
 const visible = new Set<HTMLVideoElement>();
 let observer: IntersectionObserver | undefined;
 
@@ -63,9 +67,31 @@ onBeforeUnmount(() => {
         <RunicButton size="sm" variant="ghost" to="/atelier-animations-autel">
           Ouvrir l’Autel jouable
         </RunicButton>
+        <RunicButton size="sm" variant="secondary" to="/atelier-animations-autel?etude=sceau-vaal">
+          Essayer l’étude Vaal
+        </RunicButton>
       </nav>
 
       <div ref="field">
+        <section id="etude-vaal" class="altar-motion__group" aria-labelledby="etude-vaal-heading">
+          <h2 id="etude-vaal-heading">Étude Vaal · Gravures et halos</h2>
+          <div class="altar-motion__comparisons">
+            <RunicBox v-for="clip in vaalSealComparisons" :key="clip.id" :id="'comparaison-' + clip.id" padding="sm" class="altar-motion__clip">
+              <h3>{{ clip.title }}</h3>
+              <div class="altar-motion__pair">
+                <div v-for="version in comparisons" :key="version.label">
+                  <div class="altar-motion__caption">
+                    <span>{{ version.label }}</span>
+                    <a :href="'/atelier-autel-media/' + version.prefix + clip.id + '.mp4'"
+                      :aria-label="'Agrandir ' + clip.title + ' · ' + version.label" target="_blank" rel="noopener">Agrandir</a>
+                  </div>
+                  <video :src="'/atelier-autel-media/' + version.prefix + clip.id + '.mp4'"
+                    :aria-label="clip.title + ' · ' + version.label" muted loop playsinline preload="metadata" />
+                </div>
+              </div>
+            </RunicBox>
+          </div>
+        </section>
         <section v-for="(group, index) in altarAnimationGroups" :key="group.title" class="altar-motion__group" :aria-labelledby="'altar-motion-' + index">
           <h2 :id="'altar-motion-' + index">{{ group.title }}</h2>
           <div class="altar-motion__grid">
@@ -114,6 +140,25 @@ onBeforeUnmount(() => {
   gap: 0.9rem;
 }
 
+.altar-motion__comparisons,
+.altar-motion__pair {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.altar-motion__comparisons {
+  max-width: 1040px;
+}
+
+.altar-motion__pair {
+  grid-template-columns: repeat(auto-fit, minmax(min(335px, 100%), 1fr));
+  margin-top: 0.65rem;
+}
+
+.altar-motion__pair .altar-motion__caption {
+  color: var(--text-muted, #b9a997);
+}
+
 .altar-motion__caption {
   display: flex;
   align-items: baseline;
@@ -141,5 +186,9 @@ onBeforeUnmount(() => {
   border: 1px solid #59402e;
   border-radius: 3px;
   object-fit: contain;
+}
+
+.altar-motion__pair video {
+  aspect-ratio: 720 / 600;
 }
 </style>

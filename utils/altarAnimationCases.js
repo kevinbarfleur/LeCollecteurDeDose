@@ -30,3 +30,11 @@ export const altarAnimationGroups = [
     ],
   },
 ];
+
+export const vaalSealComparisons = [
+  { id: "gravures", title: "Gravures au repos" },
+  { id: "changement-variante", title: "Poser une carte foil" },
+  { id: "foil", title: "Une carte devient foil" },
+  { id: "approche", title: "Approcher une orbe de Vaal" },
+  { id: "annulation", title: "Éloigner l’orbe" },
+];

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import AltarGlitch from "~/components/altar/AltarGlitch.vue";
 import AltarRunes from "~/components/altar/AltarRunes.vue";
+import AltarVaalSeal from "~/components/altar/AltarVaalSeal.vue";
 import AltarClosed from "~/components/altar/AltarClosed.vue";
 import type { Card, CardTier, CardVariation } from "~/types/card";
 import { TIER_CONFIG, isCardFoil, isCardSynthesised } from "~/types/card";
@@ -35,8 +36,9 @@ import { logAltarAction, createAltarState } from "~/services/diagnosticLogger.se
 import { getUserBuffs, consumeUserBuff } from "~/services/supabase-collection.service";
 import type { VaalOutcomeType } from "~/types/diagnostic";
 
-const props = defineProps<{ referenceCards?: Card[] }>();
+const props = defineProps<{ referenceCards?: Card[]; vaalStudy?: boolean }>();
 const reference = import.meta.dev && Boolean(props.referenceCards?.length);
+const vaalStudy = reference && props.vaalStudy;
 const { t } = useI18n();
 
 // ==========================================
@@ -1967,8 +1969,13 @@ watch(isDraggingOrb, (isDragging) => {
   }
 });
 
-// Altar Aura Effect - outer glow, rays, and particles
-const { auraContainer, resetAura } = useAltarAura({
+const orbAngle = ref(0);
+const sealProximity = computed(() => {
+  if (!isDraggingOrb.value || !isAltarActive.value) return 0;
+  return isOrbOverCard.value ? 1 : Math.max(0, (heartbeatIntensity.value - .3) / .7) ** 1.5;
+});
+
+const legacyAura = vaalStudy ? null : useAltarAura({
   containerRef: altarPlatformRef,
   isActive: isAltarActive,
   isVaalMode: isOrbOverCard,
@@ -1976,6 +1983,7 @@ const { auraContainer, resetAura } = useAltarAura({
   isFoil: computed(() => isFoilReady.value),
   isSynthesised: computed(() => isCurrentCardSynthesised.value),
 });
+const resetAura = () => legacyAura?.resetAura();
 
 // Set orb ref
 const setOrbRef = (el: HTMLElement | null, index: number) => {
@@ -2130,6 +2138,11 @@ const onDragOrb = (event: MouseEvent | TouchEvent) => {
     }
 
     isOrbOverCard.value = isOver;
+    if (vaalStudy) {
+      const dx = orbCenterX - (cardRect.left + cardRect.width / 2);
+      const dy = orbCenterY - (cardRect.top + cardRect.height / 2);
+      if (Math.hypot(dx, dy) > 24) orbAngle.value = Math.atan2(dy, dx);
+    }
   }
 
   // Update heartbeat intensity based on proximity (use orb center)
@@ -2425,9 +2438,16 @@ const endDragOrb = async () => {
           <div
             ref="altarPlatformRef"
             class="altar-platform"
-            :class="altarClasses"
+            :class="vaalStudy ? 'altar-platform--vaal-study' : altarClasses"
           >
-            <AltarRunes />
+            <AltarVaalSeal
+              v-if="vaalStudy"
+              :foil="isAltarActive && isFoilReady && !isCurrentCardSynthesised"
+              :synthesised="isCurrentCardSynthesised"
+              :proximity="sealProximity"
+              :orb-angle="orbAngle"
+            />
+            <AltarRunes v-else />
 
             <!-- Card slot -->
             <div
@@ -3193,6 +3213,16 @@ const endDragOrb = async () => {
   animation: cardHeartbeatPanic var(--heartbeat-speed) ease-in-out infinite;
 }
 
+.altar-platform--vaal-study {
+  background: transparent;
+  box-shadow: none;
+}
+
+.altar-platform--vaal-study .altar-card-slot--highlight {
+  border-color: #ac4e33;
+  box-shadow: inset 0 4px 15px #0009, 0 0 12px #d74e352f;
+}
+
 .altar-card--panicking::before {
   content: "";
   position: absolute;
@@ -3207,6 +3237,10 @@ const endDragOrb = async () => {
   pointer-events: none;
   z-index: -1;
   animation: heartbeatGlow var(--heartbeat-speed) ease-in-out infinite;
+}
+
+.altar-platform--vaal-study .altar-card--panicking::before {
+  content: none;
 }
 
 @keyframes cardHeartbeat {
