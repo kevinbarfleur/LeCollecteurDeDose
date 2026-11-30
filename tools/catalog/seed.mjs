@@ -2,6 +2,7 @@ import { readFile, stat } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
 import pg from 'pg'
+import { installAdminSchema } from './admin-schema.mjs'
 
 const root = new URL('../../', import.meta.url)
 const cards = JSON.parse(await readFile(new URL('catalog-data/cards.json', root), 'utf8'))
@@ -59,6 +60,7 @@ try {
       GRANT EXECUTE ON FUNCTION collector.corrupt_card(text,uuid,integer,boolean) TO ${siteRole};
     `)
   }
+  await installAdminSchema(db, { siteRole: process.env.COLLECTEUR_SITE_ROLE, botRole: process.env.COLLECTEUR_BOT_ROLE })
   await db.query('COMMIT')
   console.log('Validated and seeded', rules.length, 'cards.')
 } catch (error) {

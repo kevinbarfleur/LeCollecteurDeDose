@@ -7,7 +7,11 @@ const { t } = useI18n();
 useHead({ title: t("meta.home.title") });
 
 const { cardSets, setsLiveAltar } = useRuntimeConfig().public;
-const showChronicle = cardSets ? true : useAppSettings().activityLogsEnabled;
+const seasonPresentation = cardSets ? useFetch('/api/sets/settings') : null;
+const seasonStats = cardSets ? useFetch('/api/sets/stats') : null;
+const showChronicle = cardSets
+  ? computed(() => seasonPresentation?.data.value?.activityVisible !== false)
+  : useAppSettings().activityLogsEnabled;
 const seasonChronicle = cardSets && setsLiveAltar ? useFetch("/api/sets/chronicle", { server: false }) : null;
 const chatEvents = cardSets && setsLiveAltar ? useFetch("/api/sets/chat-events", { server: false }) : null;
 
@@ -25,10 +29,10 @@ const registry = computed(() => {
   const byTier = TIERS.map((tier) => ({
     key: tier.toLowerCase(),
     tier,
-    total: list.filter((card) => card.tier === tier).length,
+    total: seasonStats?.data.value?.[tier] ?? list.filter((card) => card.tier === tier).length,
     owned: 0,
   }));
-  return { total: list.length, byTier, rarest: byTier[0].total };
+  return { total: byTier.reduce((total, rank) => total + rank.total, 0), byTier, rarest: byTier[0].total };
 });
 
 const steps = computed(() => [
@@ -133,7 +137,7 @@ const steps = computed(() => [
         </RunicBox>
       </div>
 
-      <RunicBox v-if="cardSets && setsLiveAltar" padding="lg" class="threshold-chronicle">
+      <RunicBox v-if="cardSets && setsLiveAltar && showChronicle" padding="lg" class="threshold-chronicle">
         <h2 class="vault-kicker threshold-path__kicker">{{ t("home.chatEvents.title") }}</h2>
         <p v-if="!chatEvents?.data.value?.length">{{ t("home.chatEvents.empty") }}</p>
         <ul v-else class="threshold-chat-events">

@@ -6,7 +6,10 @@ export async function claimDailyChatBoosters(db, names, tags, message) {
   const prefix = '@' + tags.username + ' 📦 '
   if (!rows.length) return prefix + 'Tu as déjà récupéré tes 10 boosters. Prochain lot à minuit (heure de Paris).'
   if (rows.length === 5) {
-    const cards = rows.map(row => (names.get(row.uid) ?? row.uid) + (row.foil ? ' ✨' : ''))
+    const custom = await db.query("SELECT uid,data->>'name' AS name FROM collector.card_descriptors WHERE uid=ANY($1)", [rows.map(row => row.uid)])
+      .catch(error => { if (error.code === '42P01') return { rows: [] }; throw error })
+    const overrides = new Map(custom.rows.map(row => [row.uid, row.name]))
+    const cards = rows.map(row => (overrides.get(row.uid) ?? names.get(row.uid) ?? row.uid) + (row.foil ? ' ✨' : ''))
     return prefix + '1 booster ouvert : ' + cards.join(', ')
   }
   const shiny = rows.filter(row => row.foil).length

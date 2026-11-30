@@ -1,0 +1,21 @@
+import { isSeasonAdmin } from '~/server/utils/seasonAdmin'
+
+let cached: { until: number; maintenance: boolean } | undefined
+
+export default defineEventHandler(async event => {
+  if (!useRuntimeConfig(event).public.cardSets) return
+  const path = getRequestURL(event).pathname
+  const gameplay = path === '/api/sets/corrupt'
+  const page = path === '/' || /^\/(?:catalogue|collection|altar|ladder|rituel)(?:\/|$)/.test(path)
+  if (!gameplay && !page) return
+  if (!cached || cached.until < Date.now()) {
+    const settings = await seasonSettings().catch(() => null)
+    cached = { maintenance: settings?.maintenance ?? false, until: Date.now() + 5000 }
+  }
+  if (!cached.maintenance) return
+  const { user } = await getUserSession(event)
+  if (isSeasonAdmin(user?.id)) return
+  setResponseHeader(event, 'Cache-Control', 'private, no-store')
+  if (gameplay) throw createError({ statusCode: 503, statusMessage: 'Maintenance de la saison' })
+  return sendRedirect(event, '/maintenance', 302)
+})

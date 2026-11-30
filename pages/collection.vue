@@ -8,7 +8,7 @@ import {
 import { useCardSorting, type SortOption } from "~/composables/useCardSorting";
 import { mergeUserDataToCards } from "~/utils/dataTransform";
 import { allCards } from "~/data/mockCards";
-import { cardByUid } from "~/utils/staticCardCatalog";
+import { resolveSeasonCard } from "~/utils/staticCardCatalog";
 
 const { t } = useI18n();
 const route = useRoute();
@@ -96,9 +96,8 @@ if (cardSets) {
       const catalogue: Card[] = [];
       const owned: Card[] = [];
       for (const row of result.cards) {
-        const descriptor = cardByUid.get(row.uid);
-        if (!descriptor) throw new Error('Unknown card in season');
-        const card = { ...descriptor, tier: row.tier };
+        const card = resolveSeasonCard(row);
+        if (!card) throw new Error('Unknown card in season');
         catalogue.push(card);
         for (let i = 0; i < row.normal; i++) {
           owned.push({ ...card, foil: false, instanceId: `${row.uid}-normal-${i}` });

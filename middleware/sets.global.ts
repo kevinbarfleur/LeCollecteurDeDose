@@ -14,7 +14,10 @@ export default defineNuxtRouteMiddleware(to => {
     return
   }
   const section = to.path.split('/')[1]
-  if (section === 'admin' || section === 'replay' ||
+  if (section === 'admin' && to.path !== '/admin') return navigateTo({
+    path: '/admin', query: { tab: 'system' },
+  }, { replace: true })
+  if (section === 'replay' ||
       (setsTwitchLogin && ['atelier-detail', 'charte'].includes(section))) {
     return abortNavigation(createError({ statusCode: 404, statusMessage: 'Page not found' }))
   }

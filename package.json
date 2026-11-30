@@ -9,6 +9,7 @@
     "preview": "node --import ./tools/preview-loopback.mjs ./node_modules/nuxt/bin/nuxt.mjs preview",
     "postinstall": "nuxt prepare",
     "db:sets": "node --env-file-if-exists=.env.neon.local tools/catalog/seed.mjs",
+    "db:admin": "node --env-file-if-exists=.env.neon.local tools/catalog/migrate-admin.mjs",
     "bot:sets": "node --env-file-if-exists=.env --env-file-if-exists=.env.neon.local twitch-bot/sets.mjs",
     "dev:sets": "nuxt dev --dotenv .env.neon.local --host 127.0.0.1",
     "preview:sets": "npm run preview -- --dotenv .env.neon.local --port 43189"

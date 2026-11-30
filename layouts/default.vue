@@ -5,7 +5,10 @@ const { cardSets, setsTwitchLogin } = useRuntimeConfig().public;
 const route = useRoute();
 const { user, loggedIn } = useUserSession();
 const { checkIsAdmin, isSupabaseData } = useDataSource();
-const activityLogsEnabled = cardSets ? ref(false) : useAppSettings().activityLogsEnabled;
+const seasonPresentation = cardSets ? useFetch('/api/sets/settings') : null;
+const activityLogsEnabled = cardSets
+  ? computed(() => seasonPresentation?.data.value?.activityVisible !== false)
+  : useAppSettings().activityLogsEnabled;
 const shouldShowOfflineMessage = cardSets ? ref(false) : useApiStatus().shouldShowOfflineMessage;
 
 const navItems = computed(() => [
@@ -38,16 +41,20 @@ const showLegalModal = ref(false);
 
 // Check if current user is an admin (uses Twitch user ID from Supabase)
 const isAdmin = ref(false);
+const fetchAdminAccess = useRequestFetch();
 
 // Watch for user changes and check admin status
 watch(
   () => user.value?.id,
-  async (twitchUserId) => {
-    if (!cardSets && twitchUserId && loggedIn.value) {
-      isAdmin.value = await checkIsAdmin(twitchUserId);
-    } else {
-      isAdmin.value = false;
-    }
+  async (twitchUserId, _, onCleanup) => {
+    let current = true;
+    onCleanup(() => { current = false; });
+    isAdmin.value = false;
+    if (!twitchUserId || !loggedIn.value) return;
+    const allowed = cardSets
+      ? (await fetchAdminAccess('/api/sets/admin/access').catch(() => null))?.allowed ?? false
+      : await checkIsAdmin(twitchUserId);
+    if (current) isAdmin.value = allowed;
   },
   { immediate: true }
 );
@@ -398,7 +405,7 @@ const showGameOfflineMessage = computed(() => {
 
     <!-- Activity Logs Panel -->
     <ClientOnly>
-      <ActivityLogsPanel v-if="cardSets || activityLogsEnabled" />
+      <ActivityLogsPanel v-if="activityLogsEnabled" />
       <template #fallback>
         <div v-if="!cardSets && activityLogsEnabled" style="display: none;"></div>
       </template>

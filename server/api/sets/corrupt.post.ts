@@ -1,10 +1,11 @@
-import { cardByUid } from '~/utils/staticCardCatalog'
+import { resolveSeasonCard } from '~/utils/staticCardCatalog'
+import type { Card, CardTier } from '~/types/card'
 import type { AnyVaalOutcome } from '~/types/vaalOutcome'
 
 export default defineEventHandler(async event => {
   setResponseHeader(event, 'Cache-Control', 'private, no-store')
   const { cardSets, setsTwitchLogin, setsLiveAltar } = useRuntimeConfig(event).public
-  if (!cardSets || !setsTwitchLogin || !setsLiveAltar) {
+  if (!cardSets || !setsTwitchLogin || !setsLiveAltar || !(await seasonSettings()).altar_open) {
     throw createError({ statusCode: 403, statusMessage: 'Season altar is closed' })
   }
   const { user } = await requireUserSession(event)
@@ -12,7 +13,7 @@ export default defineEventHandler(async event => {
     throw createError({ statusCode: 403, statusMessage: 'Invalid altar session' })
   }
   const body = await readBody<{ uid?: unknown, foil?: unknown, requestId?: unknown }>(event)
-  if (typeof body?.uid !== 'number' || !Number.isSafeInteger(body.uid) || !cardByUid.has(body.uid) ||
+  if (typeof body?.uid !== 'number' || !Number.isSafeInteger(body.uid) || body.uid < 1 || body.uid > 2147483647 ||
     typeof body.foil !== 'boolean' || typeof body.requestId !== 'string' ||
     !/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(body.requestId)) {
     throw createError({ statusCode: 400, statusMessage: 'Invalid corruption request' })
@@ -30,7 +31,10 @@ export default defineEventHandler(async event => {
     throw error
   })
   const { outcome, result_uid } = result.rows[0]!
-  const replacement = result_uid ? cardByUid.get(result_uid) : undefined
+  const replacement = result_uid ? await db.query<{ uid: number, tier: CardTier, descriptor: Card | null }>(
+    'SELECT c.uid,c.tier,d.data AS descriptor FROM collector.cards c LEFT JOIN collector.card_descriptors d USING(uid) WHERE c.uid=$1',
+    [result_uid],
+  ).then(({ rows }) => rows[0] && resolveSeasonCard(rows[0])) : undefined
   const balance = await db.query<{ vaal_orbs: number }>('SELECT vaal_orbs FROM collector.players WHERE twitch_id=$1', [user.id])
   return {
     outcome,

@@ -7,6 +7,7 @@ import { startDailyRewards } from './daily-reward.mjs'
 import { claimDailyChatBoosters } from './chat-boosters.mjs'
 import { claimChatVaals } from './chat-vaals.mjs'
 import { startSeasonEvents } from './season-events.mjs'
+import { createSeasonAdminRuntime } from './season-admin-runtime.mjs'
 
 const rewardId = process.env.TWITCH_DAILY_REWARD_ID
 const rehearsalAccount = process.env.SEASON_CHAT_TEST_TWITCH_ID
@@ -25,6 +26,8 @@ const chatVaals = process.env.VAAL_CHAT_ENABLED === 'true'
 const cards = JSON.parse(await readFile(new URL('../catalog-data/cards.json', import.meta.url), 'utf8'))
 const names = new Map(cards.map(card => [card.uid, card.name]))
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 3, idleTimeoutMillis: 10000 })
+const admin = createSeasonAdminRuntime(pool)
+const eventsConfigured = process.env.SEASON_CHAT_EVENTS_ENABLED === 'true'
 const client = new tmi.Client({
   identity: { username: process.env.TWITCH_BOT_USERNAME, password: process.env.TWITCH_BOT_OAUTH_TOKEN },
   channels: [process.env.TWITCH_CHANNEL_NAME],
@@ -39,9 +42,11 @@ client.on('notice', (channel, code) => {
 })
 client.on('message', async (channel, tags, message, self) => {
   if (self || (rehearsalAccount && tags['user-id'] !== rehearsalAccount)) return
-  const isVaalClaim = chatVaals && /^!vaals(?:\s|$)/i.test(message.trim())
-  if (!isVaalClaim && (!chatBoosters || message.trim().toLowerCase() !== '!booster')) return
+  const isVaalClaim = /^!vaals(?:\s|$)/i.test(message.trim())
+  if (!isVaalClaim && message.trim().toLowerCase() !== '!booster') return
   try {
+    const settings = await admin.settings()
+    if (settings?.maintenance || !(isVaalClaim ? settings?.chat_vaals ?? chatVaals : settings?.chat_boosters ?? chatBoosters)) return
     const reply = isVaalClaim
       ? await claimChatVaals(pool, tags, message)
       : await claimDailyChatBoosters(pool, names, tags, message)
@@ -54,13 +59,33 @@ client.on('message', async (channel, tags, message, self) => {
 await client.connect()
 console.info('Free booster chat command enabled:', chatBoosters)
 if (rehearsalAccount) console.info('Private rehearsal enabled: only the configured Twitch account may claim packs or orbs')
-if (!rehearsalAccount && process.env.SEASON_CHAT_EVENTS_ENABLED === 'true') {
-  await startSeasonEvents({
-    client, pool, cards, channel: process.env.TWITCH_CHANNEL_NAME, botLogin: process.env.TWITCH_BOT_USERNAME,
-    token: process.env.TWITCH_BOT_OAUTH_TOKEN, chattersToken: process.env.TWITCH_CHATTERS_TOKEN,
-    admins: new Set((process.env.SEASON_EVENT_ADMIN_TWITCH_IDS ?? '').split(/[\s,]+/).filter(Boolean)),
-  }).catch(error => console.warn('Season events are unavailable:', error.code ?? error.name))
+let eventEngine
+async function syncAdmin() {
+  try {
+    const settings = await admin.settings(true)
+    const connected = client.readyState() === 'OPEN'
+    const automatic = (settings?.chat_events ?? eventsConfigured) && !settings?.maintenance
+    if (!rehearsalAccount && connected && !eventEngine && (eventsConfigured || automatic)) {
+      eventEngine = await startSeasonEvents({
+        client, pool, cards, channel: process.env.TWITCH_CHANNEL_NAME, botLogin: process.env.TWITCH_BOT_USERNAME,
+        token: process.env.TWITCH_BOT_OAUTH_TOKEN, chattersToken: process.env.TWITCH_CHATTERS_TOKEN,
+        admins: new Set((process.env.SEASON_EVENT_ADMIN_TWITCH_IDS ?? '').split(/[\s,]+/).filter(Boolean)),
+        automatic,
+      })
+    }
+    eventEngine?.configure({ automatic, paused: Boolean(settings?.maintenance) })
+    if (!settings) return
+    const events = Boolean(connected && eventEngine && !settings.maintenance)
+    await admin.report({ connected, rehearsal: Boolean(rehearsalAccount), events,
+      boosters: settings.chat_boosters ?? chatBoosters, vaals: settings.chat_vaals ?? chatVaals })
+    if (!rehearsalAccount) await admin.drain(events ? eventEngine.runQueuedEvent : undefined)
+  } catch (error) {
+    console.warn('Season administration sync unavailable:', error.code ?? error.name)
+  } finally {
+    setTimeout(() => void syncAdmin(), eventEngine ? 30_000 : 6 * 60_000)
+  }
 }
+void syncAdmin()
 if (rewardId && !rehearsalAccount) {
   await startDailyRewards({
     pool, rewardId, channelId: process.env.TWITCH_CHANNEL_ID, token: process.env.TWITCH_USER_TOKEN,

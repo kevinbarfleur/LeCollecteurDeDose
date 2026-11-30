@@ -8,9 +8,9 @@ const { data, error } = await useFetch(() => `/api/sets/ritual/${encodeURICompon
 const revision = ref(0);
 const ritual = computed(() => {
   if (!data.value) return null;
-  const original = seasonCards.find(card => card.id === data.value?.card_id);
+  const original = data.value.original ?? seasonCards.find(card => card.id === data.value?.card_id);
   if (!original) return null;
-  const result = seasonCards.find(card => card.id === data.value?.result_card_id);
+  const result = data.value.replacement ?? seasonCards.find(card => card.id === data.value?.result_card_id);
   return {
     cards: [{ ...original, foil: data.value.foil }],
     replay: {

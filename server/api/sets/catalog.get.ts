@@ -1,5 +1,6 @@
 import { setCards } from '~/utils/staticCardCatalog'
 import { REGISTRY_DEFAULT_SET, registryEditions } from '~/utils/registryEditions'
+import type { Card, CardTier } from '~/types/card'
 
 export default defineEventHandler(async event => {
   const config = useRuntimeConfig(event)
@@ -22,25 +23,26 @@ export default defineEventHandler(async event => {
     }
     const cards = setCards
       .filter(card => card.setId === setId || card.setId === 'community')
-      .map(({ uid, tier }) => ({ uid, tier, foil: 0, normal: 0 }))
+      .map(({ uid, tier }) => ({ uid, tier, foil: 0, normal: 0, synthesised: 0, descriptor: null as Card | null }))
     return { setId, cards }
   }
   const pool = seasonDb()
   const playerId = config.public.setsTwitchLogin ? (await getUserSession(event)).user?.id : undefined
   const live = config.public.setsLiveAltar && Boolean(playerId)
-  const result = await pool.query(`
-    SELECT c.uid, c.tier,
+  const result = await pool.query<{ uid: number, tier: CardTier, foil: number, normal: number, synthesised: number | null, descriptor: Card | null }>(`
+    SELECT c.uid, c.tier, d.data AS descriptor,
       COALESCE(sum(i.quantity) FILTER (WHERE i.foil),0)::integer AS foil,
       COALESCE(sum(i.quantity) FILTER (WHERE NOT i.foil),0)::integer AS normal,
       ${live ? '(SELECT quantity FROM collector.synthesised_inventory WHERE uid=c.uid AND player_id=$2)' : '0'} AS synthesised
     FROM collector.cards c
+    LEFT JOIN collector.card_descriptors d USING(uid)
     LEFT JOIN collector.inventory i ON i.uid=c.uid AND i.player_id=$2
     WHERE c.set_id=$1 OR c.set_id IN (SELECT id FROM collector.sets WHERE shared)
-    GROUP BY c.uid ORDER BY c.uid`, [setId, playerId ?? null])
+    GROUP BY c.uid,d.data ORDER BY c.uid`, [setId, playerId ?? null])
   const balance = live ? await pool.query('SELECT vaal_orbs FROM collector.players WHERE twitch_id=$1', [playerId]) : undefined
   return {
     setId,
     vaalOrbs: balance?.rows[0]?.vaal_orbs ?? 0,
-    cards: result.rows.map(({ uid, tier, foil, normal, synthesised }) => ({ uid, tier, foil, normal, synthesised: synthesised ?? 0 })),
+    cards: result.rows.map(({ uid, tier, foil, normal, synthesised, descriptor }) => ({ uid, tier, foil, normal, synthesised: synthesised ?? 0, descriptor })),
   }
 })

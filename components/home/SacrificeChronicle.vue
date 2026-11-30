@@ -13,7 +13,7 @@ const props = withDefaults(
     limit?: number;
     compact?: boolean;
     /** Liste déjà filtrée (panneau d'activité) ; sinon, le flux en direct */
-    logs?: readonly ActivityLog[] | null;
+    logs?: readonly (ActivityLog & { card_name?: string | null; result_card_name?: string | null })[] | null;
     /** Ouvre les replays dans un nouvel onglet */
     external?: boolean;
     emptyText?: string;
@@ -57,9 +57,9 @@ const entries = computed(() =>
       who: log.username,
       avatar: log.user_avatar,
       initial: (log.username || "?").charAt(0).toUpperCase(),
-      card: nameOf(log.card_id),
+      card: ("card_name" in log && typeof log.card_name === "string" ? log.card_name : nameOf(log.card_id)),
       tier: (log.card_tier || "T3").toLowerCase(),
-      result: log.result_card_id ? nameOf(log.result_card_id) : null,
+      result: "result_card_name" in log && typeof log.result_card_name === "string" ? log.result_card_name : log.result_card_id ? nameOf(log.result_card_id) : null,
       outcome,
       verb: te(`home.chronicle.verbs.${outcome}`)
         ? t(`home.chronicle.verbs.${outcome}`)

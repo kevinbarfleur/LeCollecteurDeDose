@@ -1,6 +1,6 @@
 # Sets de cartes et environnement Neon
 
-Au 29 novembre 2026, la branche de développement Neon `dev-card-sets` du projet `le-collecteur-de-dose` contient le schéma `collector`. Le set actif est `poe2`. Le bot local gère le nouveau lot quotidien de boosters en points de chaîne. Le déploiement historique porte encore l’autel, les classements, les anciennes récompenses et l’administration.
+Au 29 novembre 2026, la branche de développement Neon `dev-card-sets` du projet `le-collecteur-de-dose` contient le schéma `collector`. Le set actif est `poe2`. Le bot local gère le nouveau lot quotidien de boosters en points de chaîne. autel les’autel, les classements, les anciennes récompenses et l’administration.
 
 ## Données et illustrations
 
@@ -84,3 +84,15 @@ Les sept skills officiels se trouvent dans `.agents/skills/`. Le fichier `skills
 
 
 La CLI a authentifié le MCP via OAuth et une négociation avec le serveur a retourné sa liste d’outils. Sur ce PC, la CLI Codex 0.145 a rencontré une erreur de validation d’émetteur. L’autorisation a réussi avec la version 0.172 exécutée ponctuellement via npm.
+
+## Administration de saison
+
+Le panneau est accessible à /admin avec la session Twitch du propriétaire. La variable serveur SEASON_ADMIN_TWITCH_IDS peut contenir les identifiants Twitch des administrateurs supplémentaires. La restriction de préouverture du site s’applique également à ce panneau.
+
+Le Registre permet de retoucher les fiches et les règles de tirage actives. Les nouvelles cartes créées dans le panneau sont des easter eggs partagés. Une carte retirée du tirage reste dans les collections existantes. Les images du catalogue importé restent dans le dépôt. Les illustrations ajoutées dans le panneau sont servies par une URL immuable calculée à partir du fichier.
+
+L’onglet Joueurs retrouve les comptes par identifiant Twitch ou pseudo enregistré. Les ouvertures administrateur utilisent le quota du jour. Le renouvellement des quotas conserve l’historique des demandes. La restauration d’une collection réintègre les quantités sauvegardées sans supprimer les cartes reçues depuis.
+
+Appliquer la migration d’administration avant de publier le site. Utiliser une URL PostgreSQL directe et définir COLLECTEUR_SITE_ROLE et COLLECTEUR_BOT_ROLE avec les rôles déjà en service. Dans un environnement de test, la commande npm run db:admin -- --dry-run vérifie la migration et l’annule. La commande npm run db:admin l’applique.
+
+Le bot de saison relève les réglages et la file de scénarios par sa connexion sortante à PostgreSQL. Relancer le bot avec le code à jour pour obtenir son état dans l’interface. Les demandes expirent en deux minutes, et le mode de répétition privée conserve les événements désactivés.

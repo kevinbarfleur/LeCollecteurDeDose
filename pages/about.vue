@@ -10,16 +10,17 @@ useHead({
 });
 
 // Les quatre rangs du Registre, tels que les décrit le livret de règles
-const tiers = (() => {
+const seasonStats = cardSets ? useFetch('/api/sets/stats') : null;
+const tiers = computed(() => {
   const counts: Record<string, number> = {};
   for (const card of (cardSets ? seasonCards : poeUniques)) counts[card.tier] = (counts[card.tier] || 0) + 1;
   return ["T0", "T1", "T2", "T3"].map((tier) => ({
     tier,
     key: tier.toLowerCase(),
     name: t(`about.codex.tiers.${tier.toLowerCase()}`),
-    count: counts[tier] || 0,
+    count: seasonStats?.data.value?.[tier as "T0" | "T1" | "T2" | "T3"] ?? counts[tier] ?? 0,
   }));
-})();
+});
 
 const articles = ["boosters", "duplicates", "completion", "foils", "march"].map((key, i) => ({
   key,

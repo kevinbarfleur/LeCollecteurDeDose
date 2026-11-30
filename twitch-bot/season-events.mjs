@@ -25,7 +25,7 @@ async function helix(path, token, clientId, params) {
   return await response.json()
 }
 
-export async function startSeasonEvents({ client, pool, cards, channel, botLogin, token, chattersToken, admins }) {
+export async function startSeasonEvents({ client, pool, cards, channel, botLogin, token, chattersToken, admins, automatic = true }) {
   const login = channelLogin(channel)
   const accessToken = token.replace(/^oauth:/, '')
   const chatToken = chattersToken?.replace(/^oauth:/, '') ?? accessToken
@@ -41,6 +41,7 @@ export async function startSeasonEvents({ client, pool, cards, channel, botLogin
   let listening = true
   let silent = { loaded: 0, users: [] }
   let current
+  let paused = false
 
   function eligibleIdentity(id, name) {
     return /^\d+$/.test(id ?? '') && /^[a-z0-9_]{1,25}$/.test(name ?? '') && !knownBots.has(name)
@@ -86,7 +87,7 @@ export async function startSeasonEvents({ client, pool, cards, channel, botLogin
   }
 
   async function resolveEvent(event, early) {
-    if (event.busy || event.done || !listening) return
+    if (event.busy || event.done || !listening || paused) return
     event.busy = true
     try {
       const result = await applySeasonEvent(pool, catalog, {
@@ -117,7 +118,7 @@ export async function startSeasonEvents({ client, pool, cards, channel, botLogin
   function schedule() {
     setTimeout(async () => {
       try {
-        if (!listening || !await streamState() || !listening) return
+        if (!automatic || paused || !listening || !await streamState() || !listening) return
         const event = { id: 'automatic:' + randomUUID(), start: Date.now(), source: 'automatic', scenario: randomScenario() }
         current = event
         setTimeout(() => void closeWindow(event), WINDOW)
@@ -178,4 +179,17 @@ export async function startSeasonEvents({ client, pool, cards, channel, botLogin
         .catch(error => console.warn('Season speech event not applied:', error.code ?? error.name))
     }, Math.min(2000, event.start + WINDOW - Date.now()))
   })
+
+  return {
+    configure(settings) {
+      automatic = settings.automatic
+      paused = settings.paused
+      if (!automatic || paused) current = undefined
+    },
+    async runQueuedEvent({ id, scenario, target }) {
+      if (!listening || paused) throw Error('Twitch chat unavailable')
+      await streamState().catch(() => false)
+      return await resolveEvent({ id, scenario, target, source: 'manual', start: Date.now() }, false)
+    },
+  }
 }

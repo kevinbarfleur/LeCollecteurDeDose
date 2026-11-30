@@ -1,9 +1,11 @@
 import { createClient } from '@supabase/supabase-js'
 import type { H3Event } from 'h3'
 import type { Database } from '~/types/database'
+import { isSeasonAdmin } from '~/server/utils/seasonAdmin'
 
 export async function isSeasonAltarAdmin(event: H3Event, twitchId: string) {
   if (!/^\d+$/.test(twitchId)) return false
+  if (isSeasonAdmin(twitchId)) return true
   const config = useRuntimeConfig(event)
   const configuredAdmins = process.env.ALTAR_ADMIN_TWITCH_IDS
   if (configuredAdmins !== undefined) {

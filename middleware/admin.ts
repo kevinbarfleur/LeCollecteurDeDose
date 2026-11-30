@@ -1,26 +1,13 @@
-/**
- * Middleware to protect admin routes
- * 
- * Checks if user is logged in AND is an active admin in Supabase
- */
-export default defineNuxtRouteMiddleware(async (to) => {
-  // Only apply to admin routes
-  if (!to.path.startsWith('/admin')) return
-
+export default defineNuxtRouteMiddleware(async () => {
   const { loggedIn, user } = useUserSession()
+  if (!loggedIn.value || !user.value?.id) return navigateTo('/')
+
+  if (useRuntimeConfig().public.cardSets) {
+    const access = await useRequestFetch()('/api/sets/admin/access').catch(() => null)
+    if (!access?.allowed) return abortNavigation(createError({ statusCode: 403, statusMessage: 'Administration réservée' }))
+    return
+  }
+
   const { checkIsAdmin } = useDataSource()
-
-  // Not logged in -> redirect to home
-  if (!loggedIn.value || !user.value) {
-    return navigateTo('/')
-  }
-
-  // Check if user is admin
-  const isAdmin = await checkIsAdmin(user.value.id)
-  
-  if (!isAdmin) {
-    // Not admin -> redirect to home
-    return navigateTo('/')
-  }
+  if (!await checkIsAdmin(user.value.id)) return navigateTo('/')
 })
-

@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import LegacyAltar from "~/components/altar/LegacyAltar.vue";
-import { cardByUid, seasonCards } from "~/utils/staticCardCatalog";
+import { cardByUid, resolveSeasonCard, seasonCards } from "~/utils/staticCardCatalog";
 import type { Card, CardTier } from "~/types/card";
 
 const { setsTwitchLogin, setsLiveAltar } = useRuntimeConfig().public;
 const { user } = useUserSession();
+const { data: settings } = useFetch('/api/sets/settings');
 const fetchSeason = useRequestFetch();
 const twitchId = computed(() => setsTwitchLogin ? user.value?.id : undefined);
 const samples = [1214720421, 632870568, 1843623271].flatMap(uid => {
@@ -20,7 +21,7 @@ const failed = ref(false);
 const canForce = ref(false);
 const live = ref(false);
 const balance = ref(0);
-const canPlayLive = computed(() => Boolean(setsLiveAltar && twitchId.value));
+const canPlayLive = computed(() => Boolean(setsLiveAltar && twitchId.value && settings.value?.altarOpen));
 const revision = ref(0);
 const retry = ref(0);
 
@@ -43,14 +44,13 @@ onMounted(() => {
       .then(({ canForce: granted }) => { if (current) canForce.value = granted; })
       .catch(() => {});
     try {
-      const result = await fetchSeason<{ vaalOrbs?: number; cards: Array<{ uid: number; tier: CardTier; normal: number; foil: number }> }>("/api/sets/catalog");
+      const result = await fetchSeason<{ vaalOrbs?: number; cards: Array<{ uid: number; tier: CardTier; normal: number; foil: number; descriptor: Card | null }> }>("/api/sets/catalog");
       if (!current) return;
       const available: Card[] = [];
       const owned: Card[] = [];
       for (const row of result.cards) {
-        const descriptor = cardByUid.get(row.uid);
-        if (!descriptor) throw new Error("Unknown card in season");
-        const card = { ...descriptor, tier: row.tier };
+        const card = resolveSeasonCard(row);
+        if (!card) throw new Error("Unknown card in season");
         available.push(card);
         const total = row.normal + row.foil;
         for (let copy = 0; copy < total; copy++) {

@@ -27,12 +27,14 @@ const isCurrentUser = (player: LadderPlayer) => {
 };
 
 // Reliques par rang dans le Registre (pour les cadrans et les barres)
-const tierTotals = (() => {
+const seasonStats = cardSets ? useFetch('/api/sets/stats') : null;
+const tierTotals = computed<Record<string, number>>(() => {
+  if (seasonStats?.data.value) return seasonStats.data.value;
   const totals: Record<string, number> = { T0: 0, T1: 0, T2: 0, T3: 0 };
   for (const card of (cardSets ? seasonCards : poeUniques)) totals[card.tier] = (totals[card.tier] || 0) + 1;
   return totals;
-})();
-const registryTotal = computed(() => globalStats.value?.totalUniqueCards || Object.values(tierTotals).reduce((a, b) => a + b, 0));
+});
+const registryTotal = computed(() => globalStats.value?.totalUniqueCards || Object.values(tierTotals.value).reduce((a, b) => a + b, 0));
 
 // Tri : un onglet par manière de briller
 const sortTabs = computed(() => [

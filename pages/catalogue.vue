@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { cardByUid } from "~/utils/staticCardCatalog";
+import { resolveSeasonCard } from "~/utils/staticCardCatalog";
 import { REGISTRY_DEFAULT_SET, registryEditions } from "~/utils/registryEditions";
 import type { Card, CardVariation } from "~/types/card";
 import { TIER_CONFIG, VARIATION_CONFIG, getCardVariation } from "~/types/card";
@@ -50,9 +50,8 @@ if (cardSets) {
       const result = await fetchSeason('/api/sets/catalog', { query: { set } })
       if (!current) return
       for (const rule of result.cards) {
-        const descriptor = cardByUid.get(rule.uid)
-        if (!descriptor) throw new Error('Unknown card in season')
-        const card = { ...descriptor, tier: rule.tier }
+        const card = resolveSeasonCard(rule)
+        if (!card) throw new Error('Unknown card in season')
         const owned = rule.normal + rule.foil + (rule.synthesised ?? 0) > 0
         apiAllCards.value.push(userId ? sanitizeCardForCatalogue(card, owned) : card)
         if (owned) apiUserCollection.value.push({ ...card, foil: rule.foil > 0, synthesised: rule.synthesised > 0 })
