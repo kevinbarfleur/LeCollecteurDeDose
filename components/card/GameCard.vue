@@ -4,7 +4,7 @@ import { TIER_CONFIG, isCardSynthesised, getCardVariation } from "~/types/card";
 import { useFoilEffect } from "~/composables/useFoilEffect";
 import { DEFAULT_DETAIL_LAYOUT, isDetailLayout, type DetailLayoutChoice } from "~/composables/useDetailLayout";
 import gsap from "gsap";
-import { cardDetailTargets, playCardOpen, playCardClose } from "~/utils/cardOpening.js";
+import { cardDetailTargets, playCardOpen, playCardClose, RELIC_DETAIL } from "~/utils/cardOpening.js";
 
 const { t } = useI18n();
 
@@ -23,6 +23,8 @@ const props = defineProps<{
   showFlavour?: boolean;
   owned?: boolean;
   previewOnly?: boolean; // When true, disables click to open detail view
+  viewOnly?: boolean;
+  embeddedDetail?: boolean;
   // Variation selector props (optional - for stack multi-variation support)
   variationOptions?: VariationOption[];
   selectedVariation?: string;
@@ -74,17 +76,17 @@ const ZOOM_STEP = 0.15;
 // Vue détaillée : « actuel » (la fiche d'origine) ou une proposition où la carte
 // elle-même devient une carte détaillée, « classique » (cadre et fenêtre
 // d'illustration) ou « pleine » (sans bord, l'illustration sous le texte)
-const detailLayout = ref<DetailLayoutChoice>("actuel");
+const detailLayout = ref<DetailLayoutChoice>(props.embeddedDetail ? chosenDetailLayout() : "actuel");
 const floatingStageRef = ref<HTMLElement | null>(null);
 const codexViewRef = ref<HTMLElement | null>(null);
 const detailAtmosRef = ref<HTMLElement | null>(null);
 const detailHaloRef = ref<HTMLElement | null>(null);
 const detailSparksRef = ref<HTMLElement | null>(null);
 
-const chosenDetailLayout = (): DetailLayoutChoice => {
+function chosenDetailLayout(): DetailLayoutChoice {
   const value = import.meta.client ? document.documentElement.dataset.detail : undefined;
   return isDetailLayout(value) ? value : DEFAULT_DETAIL_LAYOUT;
-};
+}
 
 const prefersReducedMotion = () =>
   import.meta.client && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -485,9 +487,9 @@ const resetToIdle = () => {
 
 // Handle mouse wheel zoom
 const onFloatingWheel = (e: WheelEvent) => {
-  if (animationState.value !== "expanded") return;
-
+  if (props.embeddedDetail) return;
   e.preventDefault();
+  if (animationState.value !== "expanded") return;
 
   const delta = e.deltaY > 0 ? -ZOOM_STEP : ZOOM_STEP;
   const newZoom = Math.max(
@@ -613,6 +615,7 @@ const openLimitedCard = async () => {
 };
 
 const handleClick = () => {
+  if (props.viewOnly) return;
   // Handle limited card revelation with animation
   if (isLimited.value && !isOwned.value) {
     if (animationState.value === "idle") {
@@ -824,7 +827,7 @@ const floatingPointerFromLeft = ref(0.5);
 const floatingPointerFromTop = ref(0.5);
 
 const onFloatingMouseMove = (e: MouseEvent) => {
-  if (animationState.value !== "expanded" || !floatingCardRef.value) return;
+  if ((!props.embeddedDetail && animationState.value !== "expanded") || !floatingCardRef.value) return;
 
   const card = floatingCardRef.value;
   const rect = card.getBoundingClientRect();
@@ -966,18 +969,19 @@ defineExpose({
 
 <template>
   <div class="game-card-container" :style="synthEdgeStyle">
-    <Teleport to="body">
+    <Teleport to="body" :disabled="embeddedDetail">
       <div
-        v-if="showOverlay"
-        class="floating-card-wrapper"
+        v-if="embeddedDetail || showOverlay"
+        :class="embeddedDetail ? 'embedded-card-wrapper' : [
+          'floating-card-wrapper', detailLayout !== 'actuel' && `floating-card-wrapper--${detailLayout}`,
+        ]"
         :style="synthEdgeStyle"
-        :class="detailLayout !== 'actuel' && `floating-card-wrapper--${detailLayout}`"
       >
-        <div ref="overlayRef" class="card-overlay" @click="handleClose" />
+        <div v-if="!embeddedDetail" ref="overlayRef" class="card-overlay" @click="handleClose" />
 
         <!-- l'atmosphère de la vue détaillée, tirée de la relique -->
         <div
-          v-if="detailLayout !== 'actuel'"
+          v-if="!embeddedDetail && detailLayout !== 'actuel'"
           ref="detailAtmosRef"
           class="detail-atmos"
           :class="[`detail-atmos--${detailLayout}`, `detail-atmos--${card.tier.toLowerCase()}`]"
@@ -1006,13 +1010,13 @@ defineExpose({
         <div
           ref="floatingStageRef"
           class="floating-stage"
-          :class="{ 'floating-stage--detail': detailLayout !== 'actuel' }"
+          :class="{ 'floating-stage--detail': detailLayout !== 'actuel', 'card-tilt-container': embeddedDetail }"
           :style="{ '--glitch-cycle': tierStyles['--glitch-cycle'] }"
           :data-glitch="isSynthesised ? glitchVariant : undefined"
         >
         <!-- l'éclat de la foil à l'arrivée : halo du rang, couronne de paillettes -->
         <span
-          v-if="detailLayout !== 'actuel' && cardKind === 'foil'"
+          v-if="!embeddedDetail && detailLayout !== 'actuel' && cardKind === 'foil'"
           ref="detailHaloRef"
           class="detail-fx detail-fx--halo"
           :class="`detail-fx--${card.tier.toLowerCase()}`"
@@ -1038,7 +1042,7 @@ defineExpose({
           @mousemove="onFloatingMouseMove"
           @mouseenter="onFloatingMouseEnter"
           @mouseleave="onFloatingMouseLeave"
-          @wheel.prevent="onFloatingWheel"
+          @wheel="onFloatingWheel"
         >
           <!-- Foil overlay for floating card -->
           <div v-if="isFoil" class="game-card__foil-overlay"></div>
@@ -1049,13 +1053,13 @@ defineExpose({
 
           <div class="game-card__tilt-wrapper">
             <!-- Preview view for owned cards -->
-            <div v-if="isOwned" ref="previewViewRef" class="card-view card-view--preview">
+            <div v-if="isOwned && (!embeddedDetail || detailLayout !== 'actuel')" ref="previewViewRef" class="card-view card-view--preview">
               <div class="game-card__frame">
                 <div class="game-card__bg"></div>
-                <span class="game-card__ornament" aria-hidden="true"></span>
+                <span v-if="!embeddedDetail || detailLayout !== 'classique'" class="game-card__ornament" aria-hidden="true"></span>
               </div>
 
-              <div class="game-card__image-wrapper">
+              <div class="game-card__image-wrapper" :style="embeddedDetail ? RELIC_DETAIL : undefined">
                 <img
                   v-if="!showPlaceholder"
                   :key="artwork"
@@ -1094,7 +1098,7 @@ defineExpose({
                   </svg>
                 </div>
               </div>
-              <div class="game-card__info">
+              <div v-if="!embeddedDetail" class="game-card__info">
                 <h3 class="game-card__name">
                   <span class="game-card__name-text">{{ card.name }}</span>
                 </h3>
@@ -1126,7 +1130,7 @@ defineExpose({
             </div>
 
             <!-- Detail view for owned cards -->
-            <div v-if="isOwned" ref="detailViewRef" class="card-view card-view--detail">
+            <div v-if="isOwned && (!embeddedDetail || detailLayout === 'actuel')" ref="detailViewRef" class="card-view card-view--detail">
               <div
                 class="detail__title-bar detail__stagger"
                 style="--stagger: 0"
@@ -1214,7 +1218,7 @@ defineExpose({
                 class="detail__bottom-info detail__stagger"
                 style="--stagger: 6"
               >
-                <span class="detail__collector-number">#{{ card.uid }}</span>
+                <span v-if="card.uid" class="detail__collector-number">#{{ card.uid }}</span>
                 <a
                   v-if="card.wikiUrl"
                   :href="card.wikiUrl"
@@ -1265,7 +1269,7 @@ defineExpose({
                 <p v-else class="codex__flavour codex__flavour--empty">Aucune légende n'accompagne cette relique.</p>
               </div>
               <footer class="codex__foot codex__part">
-                <span>N° {{ card.uid }}</span>
+                <span v-if="card.uid">N° {{ card.uid }}</span>
                 <a
                   v-if="card.wikiUrl"
                   :href="card.wikiUrl"
@@ -1312,7 +1316,7 @@ defineExpose({
           @click.stop="handleClose"
         >✕</button>
         <span
-          v-if="detailLayout !== 'actuel' && cardKind === 'foil'"
+          v-if="!embeddedDetail && detailLayout !== 'actuel' && cardKind === 'foil'"
           ref="detailSparksRef"
           class="detail-fx detail-fx--sparks"
           aria-hidden="true"
@@ -1365,16 +1369,16 @@ defineExpose({
 
     <!-- Front card (owned) - Custom tilt like detail view -->
     <div
-      v-if="isOwned && !isFloating"
+      v-if="isOwned && !isFloating && !embeddedDetail"
       class="card-tilt-container"
       :style="{ '--card-phase': tierStyles['--card-phase'], '--glitch-cycle': tierStyles['--glitch-cycle'] }"
       :data-glitch="isSynthesised ? glitchVariant : undefined"
     >
       <article
         ref="cardRef"
-        role="button"
-        tabindex="0"
-        :aria-label="`Carte ${card.name}${isFoil ? ' (Foil)' : ''}`"
+        :role="viewOnly ? undefined : 'button'"
+        :tabindex="viewOnly ? undefined : 0"
+        :aria-label="viewOnly ? undefined : `Carte ${card.name}${isFoil ? ' (Foil)' : ''}`"
         class="game-card game-card--preview"
         :class="cardClasses"
         :style="{ ...tierStyles, ...foilStyles, ...glitchStyles }"
@@ -1471,6 +1475,17 @@ defineExpose({
  */
 .game-card-container {
   position: relative;
+}
+
+.embedded-card-wrapper,
+.embedded-card-wrapper .floating-stage {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+}
+
+.embedded-card-wrapper .game-card--floating {
+  z-index: auto;
 }
 
 /* Container for custom 3D tilt - same behavior as floating card */

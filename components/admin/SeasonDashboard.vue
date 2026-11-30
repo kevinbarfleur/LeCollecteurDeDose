@@ -3,6 +3,7 @@ import type { Card, CardTier } from '~/types/card'
 import type { SeasonEventDefinition } from '~/types/seasonEvents'
 import SeasonEvents from '~/components/admin/SeasonEvents.vue'
 import SeasonAdminRoles from '~/components/admin/SeasonAdminRoles.vue'
+import SeasonCardPreviews from '~/components/admin/SeasonCardPreviews.vue'
 import type { SeasonSettings } from '~/server/utils/seasonSettings'
 
 type CardRow = Card & { setId: string; enabled: boolean; weight: number }
@@ -65,6 +66,13 @@ const visibleCards = computed(() => cards.value.slice(page.value * pageSize, (pa
 
 const draft = ref<CardRow>()
 const editor = ref<HTMLDialogElement>()
+const cardForm = ref<HTMLFormElement>()
+const cardPreviews = ref<HTMLElement>()
+
+function jumpToCardEditor(area: HTMLElement | undefined) {
+  area?.focus({ preventScroll: true })
+  area?.scrollIntoView({ block: 'start', behavior: 'instant' })
+}
 const file = shallowRef<File>()
 const localArt = ref('')
 const slug = ref('')
@@ -579,40 +587,49 @@ async function toggleMaintenance() {
         <template v-if="draft">
           <div class="admin-dialog__heading">
             <div><p class="admin-context">Registre · {{ draft.setId === 'community' ? 'Easter egg' : 'Set actif' }}</p><h2 id="admin-editor-title">{{ draft.uid ? 'Modifier la carte' : 'Ajouter un easter egg' }}</h2></div>
-            <button type="button" class="admin-close" aria-label="Fermer l’éditeur" :disabled="saving" @click="closeEditor()"><RunicIcon name="close" /></button>
+            <div class="admin-dialog__controls">
+              <button type="button" class="admin-row-action admin-dialog__jump" @click="jumpToCardEditor(cardPreviews)">Aperçus</button>
+              <button type="button" class="admin-close" aria-label="Fermer l’éditeur" :disabled="saving" @click="closeEditor()"><RunicIcon name="close" /></button>
+            </div>
           </div>
-          <form id="admin-card-form" :key="draft.uid" class="admin-dialog__body" @submit.prevent="saveCard">
-            <div v-if="failure" class="admin-feedback admin-feedback--error" role="alert">{{ failure }}</div>
-            <fieldset>
-              <legend>Fiche de la carte</legend>
-              <div class="admin-form-grid">
-                <label>Nom <input v-model="draft.name" autofocus required maxlength="140"></label>
-                <label>Type <input v-model="draft.itemClass" required maxlength="80"></label>
-                <label class="admin-span">Description <textarea v-model="draft.flavourText" rows="2" maxlength="1500" /></label>
-                <label v-if="!draft.uid" class="admin-span">Identifiant personnalisé <input v-model="slug" placeholder="Facultatif, généré à partir du nom" maxlength="70"></label>
-              </div>
-            </fieldset>
-            <fieldset>
-              <legend>Illustration</legend>
-              <div class="admin-upload">
-                <span class="admin-upload__preview"><img v-if="localArt || draft.gameData.img" :src="localArt || draft.gameData.img" alt="Aperçu de l’illustration"><span v-else>Sans image</span></span>
-                <label class="admin-file">
-                  <span>{{ draft.uid ? 'Remplacer l’illustration' : 'Choisir une illustration' }}</span>
-                  <input class="sr-only" type="file" accept="image/png,image/jpeg,image/webp,image/gif" @change="chooseArt">
-                  <span class="admin-file__selection"><span class="admin-row-action" aria-hidden="true">Choisir un fichier</span><small>{{ file?.name ?? 'Aucun fichier sélectionné' }}</small></span>
-                  <small>PNG, JPEG, WebP ou GIF · 2 Mo maximum</small>
-                </label>
-              </div>
-            </fieldset>
-            <fieldset>
-              <legend>Règles de tirage</legend>
-              <div class="admin-form-grid">
-                <label>Rareté <select v-model="draft.tier"><option v-for="tier in tiers" :key="tier">{{ tier }}</option></select></label>
-                <label>Poids de tirage <input v-model.number="draft.weight" type="number" step="0.0001" min="0.0001" max="100" required></label>
-                <label class="admin-check admin-span"><input v-model="draft.enabled" type="checkbox"> Inclure dans les prochains tirages</label>
-              </div>
-            </fieldset>
-          </form>
+          <div class="admin-dialog__body">
+            <form id="admin-card-form" ref="cardForm" :key="draft.uid" class="admin-dialog__form" tabindex="-1" aria-label="Fiche de la carte" @submit.prevent="saveCard">
+              <div v-if="failure" class="admin-feedback admin-feedback--error" role="alert">{{ failure }}</div>
+              <fieldset>
+                <legend>Fiche de la carte</legend>
+                <div class="admin-form-grid">
+                  <label>Nom <input v-model="draft.name" autofocus required maxlength="140"></label>
+                  <label>Type <input v-model="draft.itemClass" required maxlength="80"></label>
+                  <label class="admin-span">Description <textarea v-model="draft.flavourText" rows="2" maxlength="1500" /></label>
+                  <label v-if="!draft.uid" class="admin-span">Identifiant personnalisé <input v-model="slug" placeholder="Facultatif, généré à partir du nom" maxlength="70"></label>
+                </div>
+              </fieldset>
+              <fieldset>
+                <legend>Illustration</legend>
+                <div class="admin-upload">
+                  <span class="admin-upload__preview"><img v-if="localArt || draft.gameData.img" :src="localArt || draft.gameData.img" alt="Aperçu de l’illustration"><span v-else>Sans image</span></span>
+                  <label class="admin-file">
+                    <span>{{ draft.uid ? 'Remplacer l’illustration' : 'Choisir une illustration' }}</span>
+                    <input class="sr-only" type="file" accept="image/png,image/jpeg,image/webp,image/gif" @change="chooseArt">
+                    <span class="admin-file__selection"><span class="admin-row-action" aria-hidden="true">Choisir un fichier</span><small>{{ file?.name ?? 'Aucun fichier sélectionné' }}</small></span>
+                    <small>PNG, JPEG, WebP ou GIF · 2 Mo maximum</small>
+                  </label>
+                </div>
+              </fieldset>
+              <fieldset>
+                <legend>Règles de tirage</legend>
+                <div class="admin-form-grid">
+                  <label>Rareté <select v-model="draft.tier"><option v-for="tier in tiers" :key="tier">{{ tier }}</option></select></label>
+                  <label>Poids de tirage <input v-model.number="draft.weight" type="number" step="0.0001" min="0.0001" max="100" required></label>
+                  <label class="admin-check admin-span"><input v-model="draft.enabled" type="checkbox"> Inclure dans les prochains tirages</label>
+                </div>
+              </fieldset>
+            </form>
+            <section ref="cardPreviews" class="admin-dialog__previews" tabindex="-1" aria-label="Prévisualisations de la carte">
+              <button type="button" class="admin-row-action admin-dialog__jump" @click="jumpToCardEditor(cardForm)">Retour à la fiche</button>
+              <SeasonCardPreviews :key="draft.uid" :card="draft" :illustration="localArt" />
+            </section>
+          </div>
           <div class="admin-dialog__footer">
             <RunicButton size="sm" variant="secondary" :disabled="saving" @click="closeEditor()">Annuler</RunicButton>
             <button type="submit" form="admin-card-form" class="admin-submit" :disabled="saving || (!draft.uid && !file)">{{ saving ? 'Enregistrement…' : 'Enregistrer la carte' }}</button>
@@ -797,7 +814,7 @@ async function toggleMaintenance() {
   color: var(--admin-text);
   border: 1px solid #856241;
   border-radius: 8px;
-  width: min(660px, calc(100vw - 24px));
+  width: min(1210px, calc(100vw - 28px));
   max-width: none;
   max-height: calc(100dvh - 24px);
   padding: 0;
@@ -813,7 +830,28 @@ async function toggleMaintenance() {
 .admin-dialog__heading h2 { margin-top: .22rem; }
 .admin-dialog__footer { justify-content: flex-end; border-top: 1px solid var(--admin-border); }
 .admin-close { display: grid; place-items: center; border: 1px solid var(--admin-border); border-radius: 4px; aspect-ratio: 1; width: 2.35rem; color: var(--admin-text); }
-.admin-dialog__body { display: grid; align-content: start; gap: .85rem; overflow: auto; padding: .8rem 1rem 1rem; overscroll-behavior: contain; }
+.admin-dialog__body {
+  display: grid;
+  grid-template-columns: minmax(0, .86fr) minmax(0, 1.14fr);
+  align-items: start;
+  gap: clamp(.85rem, 2vw, 1.45rem);
+  overflow: auto;
+  padding: 1rem;
+  overscroll-behavior: contain;
+}
+.admin-dialog__form { display: grid; align-content: start; gap: .85rem; min-width: 0; }
+.admin-dialog__previews { position: sticky; top: 0; min-width: 0; }
+.admin-dialog__controls { display: flex; align-items: center; gap: .45rem; }
+.admin-dialog .admin-dialog__jump { display: none; }
+@media (max-width: 850px) {
+  .admin-dialog__body { grid-template-columns: minmax(0, 1fr); align-content: start; }
+  .admin-dialog__previews { position: static; }
+  .admin-dialog .admin-dialog__jump { display: inline-flex; }
+  .admin-dialog__previews .admin-dialog__jump { margin-bottom: .6rem; }
+}
+@media (max-height: 695px) {
+  .admin-dialog__previews { position: static; }
+}
 .admin-dialog fieldset { border: 1px solid var(--admin-border); min-width: 0; border-radius: 4px; padding: .6rem .75rem .75rem; }
 .admin-dialog legend { padding: 0 .35rem; font: 700 .82rem/1.3 Cinzel, serif; }
 .admin-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; }
@@ -858,7 +896,10 @@ async function toggleMaintenance() {
   .admin-metrics dd { font-size: .87rem; }
   .admin-heading { margin-bottom: .85rem; }
   .admin-heading :deep(.runic-button) { padding-inline: .5rem; }
+  .admin-dialog .admin-dialog__heading,
   .admin-dialog .admin-dialog__footer { padding: .62rem .7rem; }
+  .admin-dialog__body { padding: .7rem; }
+  .admin-dialog .admin-dialog__jump { padding-inline: .5rem; }
 }
 @media (max-width: 360px) {
   .admin-card-name__art { display: none; }

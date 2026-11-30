@@ -37,7 +37,7 @@ export function cardDetailTargets(vw, vh, offset = 0) {
 
 // la relique, de l'aperçu à la fenêtre d'illustration (en % de la carte)
 const RELIC_PREVIEW = { top: "7%", bottom: "25%", left: "5%", right: "5%" };
-const RELIC_DETAIL = { top: "14.5%", bottom: "44.5%", left: "9%", right: "9%" };
+export const RELIC_DETAIL = { top: "14.5%", bottom: "44.5%", left: "9%", right: "9%" };
 
 const box = (r) => ({ left: r.left, top: r.top, width: r.width, height: r.height });
 
