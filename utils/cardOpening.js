@@ -29,7 +29,8 @@
 /** Emplacement de la carte détaillée : un peu plus grande que l'aperçu, au centre. */
 export function cardDetailTargets(vw, vh, offset = 0) {
   const avail = vw - offset;
-  const w = Math.min(440, avail - 32, (vh * 0.88) / 1.4);
+  // La croix de fermeture dépasse de 46 px au-dessus de la carte.
+  const w = Math.min(440, avail - 32, (vh - 112) / 1.4);
   const h = w * 1.4;
   return { card: { left: (avail - w) / 2, top: (vh - h) / 2, width: w, height: h } };
 }

@@ -5,7 +5,7 @@ La discussion Claude Code « Revamp graphique application » a produit 21 commit
 ## Point de reprise
 
 - Le dessin de face « Pleine illustration » a été retenu pour les cartes. Les cartes brillantes portent leurs reflets et les synthétisées ont une animation de désagrégation. La clef suspendue de l’en-tête reprend le Labyrinthe d’Izaro.
-- La fiche ouverte est le choix encore en discussion. L’atelier présente « Classique », « Sans bord » et la fiche antérieure sur quatre rangs et trois finitions. Le catalogue conserve la fiche antérieure par défaut pour un navigateur neuf. Les choix de l’atelier sont mémorisés dans ce navigateur.
+- La fiche « Classique » est utilisée par défaut. L’atelier présente « Classique », « Sans bord » et la fiche d’origine sur quatre rangs et trois finitions. Un choix explicite dans l’atelier ou dans l’URL est mémorisé dans ce navigateur.
 - L’environnement de reprise expose le Registre PoE 1 / PoE 2. L’atelier et la charte sont accessibles en prévisualisation de saison, lorsque la connexion Twitch du site est désactivée. Les autres pages dessinées par Claude, dont le Seuil, le Coffre, l’Autel et le classement, sont dans cette branche. Leur raccordement aux services de saison reste un chantier distinct.
 
 ## Aperçu sur ce PC

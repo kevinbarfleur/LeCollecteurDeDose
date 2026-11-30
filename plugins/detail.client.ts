@@ -1,7 +1,7 @@
 /**
- * Applique la vue détaillée choisie (`?detail=` puis préférence enregistrée) sur <html>.
+ * Applique la vue demandée, enregistrée ou par défaut sur <html>.
  */
-import { applyDetailLayout, DETAIL_LAYOUTS, DETAIL_STORAGE_KEY, type DetailLayoutChoice } from '~/composables/useDetailLayout'
+import { applyDetailLayout, DEFAULT_DETAIL_LAYOUT, DETAIL_STORAGE_KEY, isDetailLayout } from '~/composables/useDetailLayout'
 
 export default defineNuxtPlugin(() => {
   const fromQuery = new URLSearchParams(window.location.search).get('detail')
@@ -11,6 +11,7 @@ export default defineNuxtPlugin(() => {
   } catch {
     stored = null
   }
-  const value = [fromQuery, stored].find((v) => DETAIL_LAYOUTS.includes(v as DetailLayoutChoice)) as DetailLayoutChoice | undefined
-  if (value) applyDetailLayout(value)
+  const preference = [fromQuery, stored].find(isDetailLayout)
+  if (preference) applyDetailLayout(preference)
+  else document.documentElement.dataset.detail = DEFAULT_DETAIL_LAYOUT
 })

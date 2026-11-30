@@ -2,6 +2,7 @@
 import type { Card, CardTier, CardVariation } from "~/types/card";
 import { TIER_CONFIG, isCardSynthesised, getCardVariation } from "~/types/card";
 import { useFoilEffect } from "~/composables/useFoilEffect";
+import { DEFAULT_DETAIL_LAYOUT, isDetailLayout, type DetailLayoutChoice } from "~/composables/useDetailLayout";
 import gsap from "gsap";
 import { cardDetailTargets, playCardOpen, playCardClose } from "~/utils/cardOpening.js";
 
@@ -73,17 +74,16 @@ const ZOOM_STEP = 0.15;
 // Vue détaillée : « actuel » (la fiche d'origine) ou une proposition où la carte
 // elle-même devient une carte détaillée, « classique » (cadre et fenêtre
 // d'illustration) ou « pleine » (sans bord, l'illustration sous le texte)
-type DetailLayout = "actuel" | "classique" | "pleine";
-const detailLayout = ref<DetailLayout>("actuel");
+const detailLayout = ref<DetailLayoutChoice>("actuel");
 const floatingStageRef = ref<HTMLElement | null>(null);
 const codexViewRef = ref<HTMLElement | null>(null);
 const detailAtmosRef = ref<HTMLElement | null>(null);
 const detailHaloRef = ref<HTMLElement | null>(null);
 const detailSparksRef = ref<HTMLElement | null>(null);
 
-const chosenDetailLayout = (): DetailLayout => {
+const chosenDetailLayout = (): DetailLayoutChoice => {
   const value = import.meta.client ? document.documentElement.dataset.detail : undefined;
-  return value === "classique" || value === "pleine" ? value : "actuel";
+  return isDetailLayout(value) ? value : DEFAULT_DETAIL_LAYOUT;
 };
 
 const prefersReducedMotion = () =>
@@ -131,7 +131,7 @@ const setFloatingPointer = (x: number, y: number, fromCenter: number) => {
   floatingPointerFromCenter.value = fromCenter;
 };
 
-const openCardDetail = async (layout: DetailLayout) => {
+const openCardDetail = async (layout: DetailLayoutChoice) => {
   if (!cardRef.value) return;
   if (currentTimeline) currentTimeline.kill();
 

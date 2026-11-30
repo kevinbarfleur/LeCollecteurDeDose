@@ -7,7 +7,7 @@
  */
 import { legacyCards } from "~/utils/staticCardCatalog";
 import type { Card } from "~/types/card";
-import { applyDetailLayout, type DetailLayoutChoice } from "~/composables/useDetailLayout";
+import { applyDetailLayout, DEFAULT_DETAIL_LAYOUT, isDetailLayout, type DetailLayoutChoice } from "~/composables/useDetailLayout";
 
 useHead({ title: "Atelier du détail · Le Collecteur de Dose" });
 
@@ -52,13 +52,12 @@ function kindOf(card: Card, kind: string): Card {
 const LAYOUTS = [
   { value: "classique", label: "Classique" },
   { value: "pleine", label: "Sans bord" },
-  { value: "actuel", label: "Fiche actuelle" },
+  { value: "actuel", label: "Fiche d’origine" },
 ];
-const layout = ref<DetailLayoutChoice>("classique");
+const layout = ref<DetailLayoutChoice>(DEFAULT_DETAIL_LAYOUT);
 onMounted(() => {
-  const current = document.documentElement.dataset.detail as DetailLayoutChoice | undefined;
-  layout.value = current === "classique" || current === "pleine" || current === "actuel" ? current : "classique";
-  applyDetailLayout(layout.value);
+  const current = document.documentElement.dataset.detail;
+  if (isDetailLayout(current)) layout.value = current;
 });
 watch(layout, (value) => applyDetailLayout(value));
 </script>
