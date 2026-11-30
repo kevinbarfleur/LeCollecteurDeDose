@@ -338,7 +338,8 @@ const steps = computed(() => [
   min-width: 0;
   container-type: inline-size;
   overflow: clip;
-  overflow-clip-margin: 18px;
+  /* Laisser de la marge au débattement des cartes pendant le retournement. */
+  overflow-clip-margin: 56px;
 }
 
 /* un halo de braise sous les cartes, comme un autel allumé */

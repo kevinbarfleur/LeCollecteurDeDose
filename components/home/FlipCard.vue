@@ -87,8 +87,11 @@ const truncatedFlavour = computed(() => {
     :style="cardStyles"
   >
     <span v-if="physical" class="flip-card__edge" aria-hidden="true"></span>
-    <!-- Back face (visible when not flipped) - NO tier border, NO foil effect -->
-    <div class="flip-card__face flip-card__face--back">
+    <!-- Même dos que les cartes non identifiées du registre. -->
+    <div v-if="cardSets" class="flip-card__face flip-card__face--back flip-card__face--registry">
+      <GameCard :card="card" :owned="false" preview-only />
+    </div>
+    <div v-else class="flip-card__face flip-card__face--back">
       <div class="card-back">
         <div class="card-back__frame"></div>
         <div class="card-back__bg"></div>
@@ -219,8 +222,16 @@ const truncatedFlavour = computed(() => {
   transform: rotateY(180deg);
 }
 
-.flip-card__face--registry :deep(.game-card--preview) {
-  border-radius: inherit;
+.flip-card__face--registry {
+  --card-width: 100%;
+  --card-height: 100%;
+  --card-border-radius: 10px;
+}
+
+.flip-card__face--registry :deep(.game-card-container),
+.flip-card__face--registry :deep(.card-tilt-container) {
+  height: 100%;
+  perspective: none;
 }
 
 .flip-card__edge {
