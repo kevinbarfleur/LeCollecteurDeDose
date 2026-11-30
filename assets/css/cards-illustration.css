@@ -509,6 +509,53 @@
   background: rgba(4, 6, 8, 0.55);
 }
 
+/* La silhouette et sa lumière partagent la même case de deux planches 8 × 6.
+   L'horloge vit au-dessus de la carte et de son glitch, y compris après Teleport. */
+@property --synth-edge-x {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 0%;
+}
+
+@property --synth-edge-y {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 0%;
+}
+
+@keyframes synth-edge-columns {
+  from { --synth-edge-x: 0%; }
+  to { --synth-edge-x: 100%; }
+}
+
+@keyframes synth-edge-rows {
+  from { --synth-edge-y: 0%; }
+  to { --synth-edge-y: 100%; }
+}
+
+[data-cartes="plein"] .game-card--synthesised {
+  --synth-edge-mask: url("/textures/dissolve.webp");
+  --synth-edge-light: url("/textures/dissolve-rim.webp");
+  --synth-edge-size: 100% 100%;
+  --synth-edge-position: center;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-cartes="plein"] .game-card-container:has(> .card-tilt-container[data-glitch]):not(.card-skin-off *),
+  [data-cartes="plein"] .floating-card-wrapper:has(> .floating-stage[data-glitch]):not(.card-skin-off *) {
+    animation: synth-edge-columns 480ms steps(8, jump-none) infinite,
+               synth-edge-rows 2880ms steps(6, jump-none) infinite;
+    animation-delay: var(--synth-edge-delay, 0s);
+  }
+
+  [data-cartes="plein"] .game-card--synthesised {
+    --synth-edge-mask: url("/textures/synth-edge.webp");
+    --synth-edge-light: url("/textures/synth-edge-light.webp");
+    --synth-edge-size: 800% 600%;
+    --synth-edge-position: var(--synth-edge-x) var(--synth-edge-y);
+  }
+}
+
 /* La carte entière se défait par endroits. Deux champs de taches dérivent
    lentement, dans deux directions : la carte ne s'efface que là où ils se
    recouvrent, si bien que les trous naissent, s'étendent, changent de forme
@@ -518,23 +565,23 @@
    masque = bord dissous − (bords ∩ zone hors nom ∩ champ A ∩ champ B ∩ grains) */
 [data-cartes="plein"] .game-card:not(.card-skin-off .game-card).game-card--synthesised {
   -webkit-mask-image:
-    url("/textures/dissolve.webp"),
+    var(--synth-edge-mask),
     radial-gradient(ellipse 75% 70% at 50% 48%, rgba(0, 0, 0, 0.55) 20%, #000 100%),
     linear-gradient(180deg, #000 0%, #000 63%, rgba(0, 0, 0, 0.08) 71%, rgba(0, 0, 0, 0.08) 93%, #000 99%),
     url("/textures/drift-a.webp"),
     url("/textures/drift-b.webp"),
     url("/textures/survivors.webp");
-  -webkit-mask-size: 100% 100%, 100% 100%, 100% 100%, 300px 300px, 230px 230px, 96px 96px;
+  -webkit-mask-size: var(--synth-edge-size), 100% 100%, 100% 100%, 300px 300px, 230px 230px, 96px 96px;
   -webkit-mask-repeat: no-repeat, no-repeat, no-repeat, repeat, repeat, repeat;
   -webkit-mask-composite: source-out, source-in, source-in, source-in, source-in;
   mask-image:
-    url("/textures/dissolve.webp"),
+    var(--synth-edge-mask),
     radial-gradient(ellipse 75% 70% at 50% 48%, rgba(0, 0, 0, 0.55) 20%, #000 100%),
     linear-gradient(180deg, #000 0%, #000 63%, rgba(0, 0, 0, 0.08) 71%, rgba(0, 0, 0, 0.08) 93%, #000 99%),
     url("/textures/drift-a.webp"),
     url("/textures/drift-b.webp"),
     url("/textures/survivors.webp");
-  mask-size: 100% 100%, 100% 100%, 100% 100%, 300px 300px, 230px 230px, 96px 96px;
+  mask-size: var(--synth-edge-size), 100% 100%, 100% 100%, 300px 300px, 230px 230px, 96px 96px;
   mask-repeat: no-repeat, no-repeat, no-repeat, repeat, repeat, repeat;
   mask-composite: subtract, intersect, intersect, intersect, intersect;
   animation: synth-drift 64s linear infinite;
@@ -648,12 +695,12 @@
 /* les deux champs dérivent en sens contraires ; les grains restent fixes */
 @keyframes synth-drift {
   from {
-    -webkit-mask-position: center, center, center, 0 0, 0 0, 0 0;
-    mask-position: center, center, center, 0 0, 0 0, 0 0;
+    -webkit-mask-position: var(--synth-edge-position), center, center, 0 0, 0 0, 0 0;
+    mask-position: var(--synth-edge-position), center, center, 0 0, 0 0, 0 0;
   }
   to {
-    -webkit-mask-position: center, center, center, 600px 300px, -460px 690px, 0 0;
-    mask-position: center, center, center, 600px 300px, -460px 690px, 0 0;
+    -webkit-mask-position: var(--synth-edge-position), center, center, 600px 300px, -460px 690px, 0 0;
+    mask-position: var(--synth-edge-position), center, center, 600px 300px, -460px 690px, 0 0;
   }
 }
 
@@ -806,14 +853,14 @@
 /* les trous se creusent avec --decay */
 html[data-cartes="plein"] .game-card:not(.card-skin-off .game-card).game-card--synthesised {
   -webkit-mask-image:
-    url("/textures/dissolve.webp"),
+    var(--synth-edge-mask),
     radial-gradient(ellipse 75% 70% at 50% 48%, rgba(0, 0, 0, calc(0.55 * var(--decay))) 20%, rgba(0, 0, 0, var(--decay)) 100%),
     linear-gradient(180deg, #000 0%, #000 63%, rgba(0, 0, 0, 0.08) 71%, rgba(0, 0, 0, 0.08) 93%, #000 99%),
     url("/textures/drift-a.webp"),
     url("/textures/drift-b.webp"),
     url("/textures/survivors.webp");
   mask-image:
-    url("/textures/dissolve.webp"),
+    var(--synth-edge-mask),
     radial-gradient(ellipse 75% 70% at 50% 48%, rgba(0, 0, 0, calc(0.55 * var(--decay))) 20%, rgba(0, 0, 0, var(--decay)) 100%),
     linear-gradient(180deg, #000 0%, #000 63%, rgba(0, 0, 0, 0.08) 71%, rgba(0, 0, 0, 0.08) 93%, #000 99%),
     url("/textures/drift-a.webp"),
@@ -901,21 +948,21 @@ html[data-cartes="plein"] .game-card:not(.card-skin-off .game-card).game-card--s
   opacity: calc(0.5 + var(--decay) * 0.4 + var(--flare) * 0.35);
   /* pourtour qui brûle (ajouté) + halo des trous, plus discret au centre */
   -webkit-mask-image:
-    url("/textures/dissolve-rim.webp"),
+    var(--synth-edge-light),
     radial-gradient(ellipse 75% 70% at 50% 48%, rgba(0, 0, 0, calc(0.1 * var(--decay))) 20%, rgba(0, 0, 0, calc(0.32 * var(--decay))) 100%),
     linear-gradient(180deg, #000 0%, #000 63%, rgba(0, 0, 0, 0.08) 71%, rgba(0, 0, 0, 0.08) 93%, #000 99%),
     url("/textures/drift-a-halo.webp"),
     url("/textures/drift-b-halo.webp");
-  -webkit-mask-size: 100% 100%, 100% 100%, 100% 100%, 300px 300px, 230px 230px;
+  -webkit-mask-size: var(--synth-edge-size), 100% 100%, 100% 100%, 300px 300px, 230px 230px;
   -webkit-mask-repeat: no-repeat, no-repeat, no-repeat, repeat, repeat;
   -webkit-mask-composite: source-over, source-in, source-in, source-in;
   mask-image:
-    url("/textures/dissolve-rim.webp"),
+    var(--synth-edge-light),
     radial-gradient(ellipse 75% 70% at 50% 48%, rgba(0, 0, 0, calc(0.1 * var(--decay))) 20%, rgba(0, 0, 0, calc(0.32 * var(--decay))) 100%),
     linear-gradient(180deg, #000 0%, #000 63%, rgba(0, 0, 0, 0.08) 71%, rgba(0, 0, 0, 0.08) 93%, #000 99%),
     url("/textures/drift-a-halo.webp"),
     url("/textures/drift-b-halo.webp");
-  mask-size: 100% 100%, 100% 100%, 100% 100%, 300px 300px, 230px 230px;
+  mask-size: var(--synth-edge-size), 100% 100%, 100% 100%, 300px 300px, 230px 230px;
   mask-repeat: no-repeat, no-repeat, no-repeat, repeat, repeat;
   mask-composite: add, intersect, intersect, intersect;
   animation: synth-rim-drift 64s linear infinite;
@@ -929,12 +976,12 @@ html[data-cartes="plein"] .game-card:not(.card-skin-off .game-card).game-card--s
 
 @keyframes synth-rim-drift {
   from {
-    -webkit-mask-position: center, center, center, 0 0, 0 0;
-    mask-position: center, center, center, 0 0, 0 0;
+    -webkit-mask-position: var(--synth-edge-position), center, center, 0 0, 0 0;
+    mask-position: var(--synth-edge-position), center, center, 0 0, 0 0;
   }
   to {
-    -webkit-mask-position: center, center, center, 600px 300px, -460px 690px;
-    mask-position: center, center, center, 600px 300px, -460px 690px;
+    -webkit-mask-position: var(--synth-edge-position), center, center, 600px 300px, -460px 690px;
+    mask-position: var(--synth-edge-position), center, center, 600px 300px, -460px 690px;
   }
 }
 

@@ -198,14 +198,14 @@ html[data-cartes="plein"] .floating-stage--detail[data-glitch]:has(> .game-card-
 /* détaillée, ses trous épargnent le titre et la boîte de texte */
 html[data-cartes="plein"] .game-card:not(.card-skin-off .game-card).game-card--synthesised.game-card--floating.game-card--codex {
   -webkit-mask-image:
-    url("/textures/dissolve.webp"),
+    var(--synth-edge-mask),
     radial-gradient(ellipse 75% 70% at 50% 48%, rgba(0, 0, 0, calc(0.55 * var(--decay))) 20%, rgba(0, 0, 0, var(--decay)) 100%),
     linear-gradient(180deg, rgba(0, 0, 0, 0.06) 0%, rgba(0, 0, 0, 0.06) 12%, #000 15%, #000 53%, rgba(0, 0, 0, 0.06) 57%, rgba(0, 0, 0, 0.06) 97%, #000 100%),
     url("/textures/drift-a.webp"),
     url("/textures/drift-b.webp"),
     url("/textures/survivors.webp");
   mask-image:
-    url("/textures/dissolve.webp"),
+    var(--synth-edge-mask),
     radial-gradient(ellipse 75% 70% at 50% 48%, rgba(0, 0, 0, calc(0.55 * var(--decay))) 20%, rgba(0, 0, 0, var(--decay)) 100%),
     linear-gradient(180deg, rgba(0, 0, 0, 0.06) 0%, rgba(0, 0, 0, 0.06) 12%, #000 15%, #000 53%, rgba(0, 0, 0, 0.06) 57%, rgba(0, 0, 0, 0.06) 97%, #000 100%),
     url("/textures/drift-a.webp"),
@@ -215,13 +215,13 @@ html[data-cartes="plein"] .game-card:not(.card-skin-off .game-card).game-card--s
 
 html[data-cartes="plein"] .game-card:not(.card-skin-off .game-card).game-card--synthesised.game-card--floating.game-card--codex .game-card__synthesised-overlay::before {
   -webkit-mask-image:
-    url("/textures/dissolve-rim.webp"),
+    var(--synth-edge-light),
     radial-gradient(ellipse 75% 70% at 50% 48%, rgba(0, 0, 0, calc(0.1 * var(--decay))) 20%, rgba(0, 0, 0, calc(0.32 * var(--decay))) 100%),
     linear-gradient(180deg, rgba(0, 0, 0, 0.06) 0%, rgba(0, 0, 0, 0.06) 12%, #000 15%, #000 53%, rgba(0, 0, 0, 0.06) 57%, rgba(0, 0, 0, 0.06) 97%, #000 100%),
     url("/textures/drift-a-halo.webp"),
     url("/textures/drift-b-halo.webp");
   mask-image:
-    url("/textures/dissolve-rim.webp"),
+    var(--synth-edge-light),
     radial-gradient(ellipse 75% 70% at 50% 48%, rgba(0, 0, 0, calc(0.1 * var(--decay))) 20%, rgba(0, 0, 0, calc(0.32 * var(--decay))) 100%),
     linear-gradient(180deg, rgba(0, 0, 0, 0.06) 0%, rgba(0, 0, 0, 0.06) 12%, #000 15%, #000 53%, rgba(0, 0, 0, 0.06) 57%, rgba(0, 0, 0, 0.06) 97%, #000 100%),
     url("/textures/drift-a-halo.webp"),

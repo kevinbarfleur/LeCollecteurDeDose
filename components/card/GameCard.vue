@@ -935,6 +935,10 @@ const tierStyles = computed(() => ({
   "--glitch-cycle": `${10 + (cardHash.value % 5)}s`,
 }));
 
+const synthEdgeStyle = computed(() =>
+  isSynthesised.value ? { "--synth-edge-delay": tierStyles.value["--card-phase"] } : undefined
+);
+
 // Card classes including foil/synthesised state
 const cardClasses = computed(() => [
   tierClass.value,
@@ -955,11 +959,12 @@ defineExpose({
 </script>
 
 <template>
-  <div class="game-card-container">
+  <div class="game-card-container" :style="synthEdgeStyle">
     <Teleport to="body">
       <div
         v-if="showOverlay"
         class="floating-card-wrapper"
+        :style="synthEdgeStyle"
         :class="detailLayout !== 'actuel' && `floating-card-wrapper--${detailLayout}`"
       >
         <div ref="overlayRef" class="card-overlay" @click="handleClose" />
