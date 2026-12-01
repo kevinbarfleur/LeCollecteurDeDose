@@ -146,7 +146,11 @@ fn scroll_bot_dashboard(view: Webview, delta: f64) -> Result<(), String> {
 }
 
 fn ensure_caption(view: &Webview) -> Result<(), String> {
-    if view.label() == CAPTION && view.url().is_ok_and(|url| local_asset(&url, "/titlebar.html")) {
+    if view.label() == CAPTION
+        && view
+            .url()
+            .is_ok_and(|url| local_asset(&url, "/titlebar.html"))
+    {
         Ok(())
     } else {
         Err("Commande réservée à la barre de fenêtre.".into())
@@ -258,7 +262,10 @@ fn resize_dashboard(window: &Window, size: PhysicalSize<u32>, scale: f64) {
 }
 
 fn quit(app: &AppHandle) {
-    if !app.state::<updates::Updates>().begin_quit(&app.state::<AtomicBool>()) {
+    if !app
+        .state::<updates::Updates>()
+        .begin_quit(&app.state::<AtomicBool>())
+    {
         return;
     }
     app.state::<Bot>().stop();
@@ -280,8 +287,37 @@ fn handle_menu(app: &AppHandle, id: &str) {
         "bot" => {
             let _ = open_bot_tab(app);
         }
+        "bot-toggle" => toggle_bot_from_tray(app),
         "quit" => quit(app),
         _ => {}
+    }
+}
+
+fn toggle_bot_from_tray(app: &AppHandle) {
+    let bot = app.state::<Bot>();
+    let (phase, running) = bot.status();
+    if phase == Phase::Stopping {
+        return;
+    }
+    if running {
+        bot.stop();
+    } else if let Err(message) = app
+        .state::<updates::Updates>()
+        .start_bot(&bot, &app.state::<AtomicBool>())
+    {
+        if let Some(tray) = app.tray_by_id("collecteur") {
+            let _ = tray.set_tooltip(Some(format!("{TITLE} · {message}")));
+        }
+    }
+}
+
+fn tray_bot_action(phase: Phase, running: bool) -> (&'static str, bool) {
+    if phase == Phase::Stopping {
+        ("Arrêt en cours…", false)
+    } else if running {
+        ("Arrêter le bot", true)
+    } else {
+        ("Démarrer le bot", true)
     }
 }
 
@@ -315,26 +351,71 @@ fn tray_status_icon(phase: Phase) -> Image<'static> {
     Image::new_owned(rgba, 16, 16)
 }
 
+fn blend_pixel(pixel: &mut [u8], color: [u8; 3], coverage: f32) {
+    let coverage = coverage.clamp(0.0, 1.0);
+    if coverage == 0.0 {
+        return;
+    }
+    let background = f32::from(pixel[3]) / 255.0 * (1.0 - coverage);
+    let alpha = coverage + background;
+    for (channel, foreground) in pixel[..3].iter_mut().zip(color) {
+        *channel = ((f32::from(foreground) * coverage + f32::from(*channel) * background) / alpha)
+            .round() as u8;
+    }
+    pixel[3] = (alpha * 255.0).round() as u8;
+}
+
+fn tray_online_icon(bear: &Image<'_>) -> Image<'static> {
+    let width = bear.width();
+    let height = bear.height();
+    let size = width.min(height) as f32;
+    let center_x = width as f32 - size * 0.20;
+    let center_y = size * 0.20;
+    let radius = size * 0.14;
+    let outline = radius + (size * 0.048).max(0.75);
+    let mut rgba = bear.rgba().to_vec();
+    for (index, pixel) in rgba.chunks_exact_mut(4).enumerate() {
+        let x = (index % width as usize) as f32 + 0.5;
+        let y = (index / width as usize) as f32 + 0.5;
+        let distance = (x - center_x).hypot(y - center_y);
+        blend_pixel(pixel, [18, 33, 25], outline + 0.5 - distance);
+        blend_pixel(pixel, [91, 225, 133], radius + 0.5 - distance);
+    }
+    Image::new_owned(rgba, width, height)
+}
+
 fn create_tray(app: &AppHandle) -> tauri::Result<()> {
-    let phase = Phase::Stopped;
+    let (phase, running) = app.state::<Bot>().status();
     let text = format!("Bot Twitch · {}", phase.label());
     let status = IconMenuItemBuilder::with_id("bot", &text)
         .icon(tray_status_icon(phase))
         .build(app)?;
-    let quit = MenuItemBuilder::with_id("quit", tray_quit_label(false)).build(app)?;
+    let (action, enabled) = tray_bot_action(phase, running);
+    let toggle = MenuItemBuilder::with_id("bot-toggle", action)
+        .enabled(enabled)
+        .build(app)?;
+    let quit = MenuItemBuilder::with_id("quit", tray_quit_label(running)).build(app)?;
     let menu = MenuBuilder::new(app)
         .item(&status)
+        .item(&toggle)
         .separator()
         .text("admin", "Ouvrir l’administration")
         .separator()
         .item(&quit)
         .build()?;
-    let icon = app
+    let bear = app
         .default_window_icon()
         .cloned()
-        .expect("bundled bear icon");
+        .expect("bundled bear icon")
+        .to_owned();
+    let online_bear = tray_online_icon(&bear);
+    let icon = if phase == Phase::Online {
+        &online_bear
+    } else {
+        &bear
+    };
     let tray = TrayIconBuilder::with_id("collecteur")
-        .icon(icon)
+        .icon(icon.clone())
         .tooltip(format!("{TITLE} · {text}"))
         .menu(&menu)
         .show_menu_on_left_click(false)
@@ -354,7 +435,7 @@ fn create_tray(app: &AppHandle) -> tauri::Result<()> {
 
     let app = app.clone();
     thread::spawn(move || {
-        let mut previous = (phase, false);
+        let mut previous = (phase, running);
         loop {
             let current = app.state::<Bot>().status();
             let (phase, running) = current;
@@ -363,6 +444,19 @@ fn create_tray(app: &AppHandle) -> tauri::Result<()> {
                 let _ = status.set_text(&text);
                 let _ = status.set_icon(Some(tray_status_icon(phase)));
                 let _ = tray.set_tooltip(Some(format!("{TITLE} · {text}")));
+                if phase == Phase::Online || previous.0 == Phase::Online {
+                    let icon = if phase == Phase::Online {
+                        &online_bear
+                    } else {
+                        &bear
+                    };
+                    let _ = tray.set_icon(Some(icon.clone()));
+                }
+            }
+            let action = tray_bot_action(phase, running);
+            if action != tray_bot_action(previous.0, previous.1) {
+                let _ = toggle.set_text(action.0);
+                let _ = toggle.set_enabled(action.1);
             }
             if running != previous.1 {
                 let _ = quit.set_text(tray_quit_label(running));
@@ -473,6 +567,41 @@ mod tests {
             tray_status_icon(Phase::Online).rgba(),
             tray_status_icon(Phase::Stopped).rgba()
         );
+    }
+
+    #[test]
+    fn tray_bot_action_tracks_the_process_and_disables_during_shutdown() {
+        assert_eq!(
+            tray_bot_action(Phase::Stopped, false),
+            ("Démarrer le bot", true)
+        );
+        assert_eq!(
+            tray_bot_action(Phase::Failed, false),
+            ("Démarrer le bot", true)
+        );
+        for phase in [Phase::Starting, Phase::Online, Phase::Reconnecting] {
+            assert_eq!(tray_bot_action(phase, true), ("Arrêter le bot", true));
+        }
+        assert_eq!(
+            tray_bot_action(Phase::Stopping, true),
+            ("Arrêt en cours…", false)
+        );
+    }
+
+    #[test]
+    fn tray_online_badge_stays_in_the_upper_right_at_small_sizes() {
+        for size in [16usize, 20, 32] {
+            let bear = Image::new_owned(vec![0; size * size * 4], size as u32, size as u32);
+            let online = tray_online_icon(&bear);
+            let pixel = |x, y| (y * size + x) * 4;
+            let center = pixel(size * 4 / 5, size / 5);
+            assert_eq!(&online.rgba()[center..center + 4], &[91, 225, 133, 255]);
+            assert_eq!(&online.rgba()[..4], &bear.rgba()[..4]);
+            assert_eq!(
+                &online.rgba()[pixel(size / 2, size / 2)..],
+                &bear.rgba()[pixel(size / 2, size / 2)..]
+            );
+        }
     }
 
     #[test]

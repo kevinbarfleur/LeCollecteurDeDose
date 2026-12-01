@@ -14,7 +14,7 @@ L’icône d’actualisation dans le bandeau met à jour les données de la vue 
 
 Les réglages sont enregistrés avec DPAPI dans `%LOCALAPPDATA%\fr.lecollecteurdedose.admin\bot.dat`. Au premier démarrage, l’application essaie les réglages sélectionnés dans la version précédente, les fichiers de configuration à côté du programme et le checkout du Collecteur sous `Documents\GitHub`. La reprise lit aussi l’identité Twitch référencée par l’ancienne configuration. Le runtime Node est inclus dans l’installeur.
 
-La croix replie la fenêtre. L’ours est alors accessible près de l’horloge, parfois dans les icônes masquées. Un clic l’affiche à nouveau. Le menu contextuel affiche le statut local du bot et l’action pour quitter l’application. Cliquer sur le statut ouvre **Bot et commandes**. Laisse le PC allumé et hors veille pendant le live. Utilise un seul bot à la fois sur la chaîne, y compris si un terminal le lance déjà.
+La croix replie la fenêtre. L’ours près de l’horloge porte un point vert quand le bot local est connecté à Twitch. Un clic gauche rouvre l’administration. Le clic droit permet de **Démarrer le bot** ou de **l’arrêter** sur place. Cliquer sur le statut ouvre **Bot et commandes**. Laisse le PC allumé et hors veille pendant le live. Utilise un seul bot à la fois sur la chaîne, y compris si un terminal le lance déjà.
 
 ## Mises à jour
 
