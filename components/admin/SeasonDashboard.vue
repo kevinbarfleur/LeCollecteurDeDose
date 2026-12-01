@@ -25,6 +25,7 @@ const navigation = [
   ] },
   { label: 'Saison', views: [
     { value: 'registry', label: 'Registre', icon: 'filter', description: 'Ajoute une carte ou modifie sa fiche et ses règles de tirage.' },
+    { value: 'altar', label: 'Autel de test', icon: 'altar', description: '' },
     { value: 'players', label: 'Joueurs', icon: 'users', description: 'Retrouve un compte Twitch pour gérer son Coffre et ses quotas.' },
     { value: 'events', label: 'Événements Twitch', icon: 'play', description: 'Choisis un scénario et suis les demandes envoyées au bot.' },
   ] },
@@ -352,7 +353,7 @@ async function toggleMaintenance() {
               <p v-if="currentView.description">{{ currentView.description }}</p>
             </div>
             <RunicButton v-if="tab === 'registry'" size="sm" aria-label="Ajouter une carte" @click="editCard()">Ajouter une carte</RunicButton>
-            <RunicButton v-if="tab === 'system'" to="/altar" size="sm" variant="secondary">Tester l’Autel</RunicButton>
+            <RunicButton v-if="tab === 'system'" :to="adminLink('altar')" size="sm" variant="secondary">Autel de test</RunicButton>
           </div>
           <div v-if="saving || message || failure" class="admin-feedback" :class="{ 'admin-feedback--error': failure }">
             <p v-if="failure" role="alert">{{ failure }}</p>
@@ -373,9 +374,9 @@ async function toggleMaintenance() {
                 <strong>Déclencher un événement <span aria-hidden="true">→</span></strong>
                 <span>Choisir un scénario et suivre son résultat.</span>
               </NuxtLink>
-              <NuxtLink class="admin-shortcut" to="/altar">
-                <strong>Tester l’Autel <span aria-hidden="true">→</span></strong>
-                <span>Essayer les issues de corruption en mode d’essai.</span>
+              <NuxtLink class="admin-shortcut" :to="adminLink('altar')">
+                <strong>Autel de test <span aria-hidden="true">→</span></strong>
+                <span>Essayer les issues de corruption sur des cartes fictives.</span>
               </NuxtLink>
             </div>
             <section class="admin-panel" aria-labelledby="admin-season-heading">

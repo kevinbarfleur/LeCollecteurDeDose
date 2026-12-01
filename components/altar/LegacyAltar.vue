@@ -4,6 +4,7 @@ import AltarRunes from "~/components/altar/AltarRunes.vue";
 import AltarVaalSeal from "~/components/altar/AltarVaalSeal.vue";
 import AltarClosed from "~/components/altar/AltarClosed.vue";
 import type { Card, CardTier, CardVariation } from "~/types/card";
+import type { AltarTestCard } from "~/types/altarTest";
 import { TIER_CONFIG, isCardFoil, isCardSynthesised } from "~/types/card";
 import type { VaalOutcome, FoilVaalOutcome, AnyVaalOutcome, VaalOutcomeRequest, VaalOutcomeResponse } from "~/types/vaalOutcome";
 import {
@@ -16,6 +17,7 @@ import {
 } from "~/types/vaalOutcome";
 import { useVaalProcessingAnimation } from "~/composables/useVaalProcessingAnimation";
 import gsap from "gsap";
+import { useResizeObserver } from "@vueuse/core";
 import html2canvas from "html2canvas";
 import { useReplayRecorder } from "~/composables/useReplayRecorder";
 import { useAltarEffects } from "~/composables/useAltarEffects";
@@ -44,6 +46,7 @@ const props = defineProps<{
   referenceCards?: Card[];
   vaalStudy?: boolean;
   carvedSocket?: boolean;
+  adminTestCards?: AltarTestCard[];
   seasonPractice?: boolean;
   seasonCards?: Card[];
   seasonCatalogue?: Card[];
@@ -58,12 +61,20 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ restart: []; retry: []; 'toggle-live': [] }>();
 const reference = import.meta.dev && Boolean(props.referenceCards?.length);
-const season = Boolean(props.seasonPractice);
+const adminTest = props.adminTestCards !== undefined;
+const season = adminTest || Boolean(props.seasonPractice);
 const practice = reference || season;
 const vaalStudy = season || (reference && props.vaalStudy);
 const carvedSocket = vaalStudy && props.carvedSocket;
 const showVerdicts = !reference || vaalStudy;
-const canForceOutcome = computed(() => reference || (season && !props.seasonLive && props.seasonCanForce));
+const isLiveAltar = computed(() => !adminTest && Boolean(props.seasonLive));
+const canToggleLive = computed(() => !adminTest && Boolean(props.seasonCanPlayLive));
+const canForceOutcome = computed(() => adminTest || reference || (season && !isLiveAltar.value && props.seasonCanForce));
+const testCardById = new Map((props.adminTestCards ?? []).map(card => [card.id, card]));
+const testEditions = new Map((props.adminTestCards ?? []).map(card => [
+  card.setId, card.setId === "poe1" ? "Path of Exile 1" : card.setId === "poe2" ? "Path of Exile 2" : card.setLabel,
+]));
+const testEdition = ref("");
 const { t } = useI18n();
 const { setsTwitchLogin } = useRuntimeConfig().public;
 
@@ -74,7 +85,7 @@ const { altarOpen, isLoading: isLoadingSettings, activityLogsEnabled } = practic
   ? { altarOpen: ref(true), isLoading: ref(false), activityLogsEnabled: ref(false) }
   : useAppSettings();
 
-useHead({ title: t("meta.altar.title") });
+useHead({ title: adminTest ? "Autel de test · Le Collecteur de Dose" : t("meta.altar.title") });
 
 const { loggedIn: sessionLoggedIn, user: sessionUser } = useUserSession();
 const loggedIn = computed(() => practice || sessionLoggedIn.value);
@@ -95,9 +106,9 @@ const user = computed(() => ({
 // ==========================================
 
 // Vaal Orbs - loaded from API (starts at 0, updated after API load)
-const vaalOrbs = ref(props.seasonLive ? props.seasonBalance ?? 0 : practice ? 8 : 0);
+const vaalOrbs = ref(isLiveAltar.value ? props.seasonBalance ?? 0 : practice ? 8 : 0);
 watch(() => props.seasonBalance, value => {
-  if (props.seasonLive) vaalOrbs.value = value ?? 0;
+  if (isLiveAltar.value) vaalOrbs.value = value ?? 0;
 });
 
 // Le compteur de la barre de navigation suit la réserve de l'Autel
@@ -107,7 +118,11 @@ watch(vaalOrbs, (value) => {
 });
 
 // Local session copy of the collection - persists during the session
-const localCollection = ref<Card[]>((props.seasonCards ?? props.referenceCards ?? []).map(card => ({ ...card })));
+const localCollection = ref<Card[]>(props.adminTestCards?.flatMap(card => [
+  { ...card, foil: false, synthesised: false, variation: undefined },
+  { ...card, uid: card.uid + 0.5, foil: true, synthesised: false, variation: undefined },
+  { ...card, uid: card.uid + 0.75, foil: false, synthesised: true, variation: undefined },
+]) ?? (props.seasonCards ?? props.referenceCards ?? []).map(card => ({ ...card })));
 const loadingLegacyCollection = ref(false);
 const isLoadingCollection = computed(() => season ? Boolean(props.seasonLoading) : loadingLegacyCollection.value);
 const isReloadingCollection = ref(false);
@@ -253,6 +268,7 @@ onMounted(async () => {
 });
 
 onBeforeUnmount(() => {
+  detachOrbDragListeners();
   if (loadCollectionTimeout) clearTimeout(loadCollectionTimeout);
   if (isRecording.value) {
     cancelRecording();
@@ -284,7 +300,7 @@ const { groupedCards } = useCardGrouping(collection, {
 
 // Card options grouped by tier (includes all variations: standard, foil, synthesised)
 const cardOptionsByTier = computed(() => {
-  const tiers: Record<CardTier, { value: string; label: string; count: number; hasFoil: boolean; hasSynthesised: boolean; standardCount: number; foilCount: number; synthesisedCount: number }[]> = {
+  const tiers: Record<CardTier, { value: string; label: string; description?: string; count: number; hasFoil: boolean; hasSynthesised: boolean; standardCount: number; foilCount: number; synthesisedCount: number }[]> = {
     T0: [],
     T1: [],
     T2: [],
@@ -292,6 +308,9 @@ const cardOptionsByTier = computed(() => {
   };
 
   groupedCards.value.forEach((group) => {
+    const testCard = testCardById.get(group.cardId);
+    if (adminTest && testEdition.value && testCard?.setId !== testEdition.value) return;
+
     // Get all variations
     const standardVariation = group.variations.find(v => v.variation === 'standard');
     const foilVariation = group.variations.find(v => v.variation === 'foil');
@@ -302,11 +321,12 @@ const cardOptionsByTier = computed(() => {
     const synthesisedCount = synthesisedVariation?.count || 0;
     const totalCount = standardCount + foilCount; // Don't count synthesised (can't be vaaled)
 
-    // Include cards that have at least one vaalable copy (standard or foil)
-    if (totalCount > 0) {
+    // Allow inspecting synthesised copies by themselves in the administrator's test.
+    if (totalCount > 0 || (adminTest && synthesisedCount > 0)) {
       tiers[group.tier].push({
         value: group.cardId,
         label: group.name,
+        description: testCard && testEditions.get(testCard.setId),
         count: totalCount,
         hasFoil: foilCount > 0,
         hasSynthesised: synthesisedCount > 0,
@@ -340,26 +360,30 @@ const selectedCardId = ref<string>("");
 const selectedVariation = ref<CardVariation>("standard");
 
 // Tier tabs UI state
-const selectedTier = ref<CardTier>(
-  season ? groupedCards.value[0]?.tier ?? "T0" : "T0"
+const selectedTier = ref<CardTier | "all">(
+  adminTest ? "all" : season ? groupedCards.value[0]?.tier ?? "T0" : "T0"
 );
 const selectedCardInTier = ref<string>('');
 
 // Tier tab options for RunicRadio (with counts in label)
 const tierTabOptions = computed(() => {
   const tiers: CardTier[] = ['T0', 'T1', 'T2', 'T3'];
-  return tiers.map(tier => {
+  const options = tiers.map(tier => {
     const count = cardOptionsByTier.value[tier].length;
     return {
       value: tier,
-      label: count > 0 ? `${tier} (${count})` : tier,
+      label: count > 0 && !adminTest ? `${tier} (${count})` : tier,
       color: tier.toLowerCase(), // t0, t1, t2, t3 for RunicRadio styling
     };
   });
+  return adminTest ? [{ value: "all", label: "Tous" }, ...options] : options;
 });
 
 // Card options for the currently selected tier
 const currentTierCardOptions = computed(() => {
+  if (selectedTier.value === "all") {
+    return Object.values(cardOptionsByTier.value).flat().sort((a, b) => a.label.localeCompare(b.label));
+  }
   return cardOptionsByTier.value[selectedTier.value];
 });
 
@@ -387,14 +411,14 @@ watch(selectedCardInTier, (cardId) => {
 
 // Watch for collection changes and clear invalid selections
 watch(
-  cardOptionsByTier,
+  currentTierCardOptions,
   (newOptions) => {
     // Don't clear selection during animation (e.g., foil transformation makes card disappear from standard options)
     if (isAnimating.value || isCardOnAltar.value) {
       return;
     }
     if (selectedCardInTier.value) {
-      const stillAvailable = newOptions[selectedTier.value].some(
+      const stillAvailable = newOptions.some(
         opt => opt.value === selectedCardInTier.value
       );
       if (!stillAvailable) {
@@ -544,7 +568,8 @@ watch(selectedCardId, async (newId, oldId) => {
     const oldCard = previous?.variations.find(v => v.variation === selectedVariation.value)?.cards[0];
     const group = groupedCards.value.find((g) => g.cardId === newId);
     if (group && group.variations.length > 0) {
-      selectedVariation.value = group.variations[0].variation;
+      selectedVariation.value = adminTest && group.variations.some(v => v.variation === "standard")
+        ? "standard" : group.variations[0].variation;
     }
 
     // Clear snapshots and dimensions when changing cards
@@ -792,6 +817,7 @@ const recordOnLoseFoil = ref(false);
 
 // Load preferences from localStorage on mount
 onMounted(() => {
+  if (adminTest) return;
   const savedNothing = localStorage.getItem("record_nothing");
   const savedFoil = localStorage.getItem("record_foil");
   const savedDestroyed = localStorage.getItem("record_destroyed");
@@ -1273,7 +1299,10 @@ const { executeNothing, executeFoil, executeTransform, executeDuplicate, execute
       // Update tier tabs to reflect the new card's tier
       // Only set if not foil (foil cards can't be vaaled again)
       if (!newCard.foil) {
-        selectedTier.value = newCard.tier as CardTier;
+        if (selectedTier.value !== "all") selectedTier.value = newCard.tier as CardTier;
+        if (adminTest && testEdition.value && testEdition.value !== testCardById.get(newCard.id)?.setId) {
+          testEdition.value = "";
+        }
         selectedCardInTier.value = newCard.id;
       } else {
         resetAllTierSelects();
@@ -1285,8 +1314,8 @@ const { executeNothing, executeFoil, executeTransform, executeDuplicate, execute
     onCardSynthesised: (card) => {
       // Card became synthesised - update variation and clear from vaalable options
       selectedVariation.value = "synthesised";
-      // Synthesised cards can't be vaaled, so reset selection
-      resetAllTierSelects();
+      // Synthesised cards can't be vaaled, so reset selection in the game.
+      if (!adminTest) resetAllTierSelects();
       nextTick(() => captureCardSnapshot());
     },
     onCardLostFoil: (card) => {
@@ -1353,7 +1382,7 @@ const cleanupAfterDestruction = async (destroyedCardUid: number, skipSync: boole
     console.log(`[Altar] cleanupAfterDestruction: Removed card from collection, now ${localCollection.value.length} cards`);
     
     // In server mode the confirmed balance has already been applied.
-    if (!props.seasonLive && (practice || !skipSync)) {
+    if (!adminTest && !isLiveAltar.value && (practice || !skipSync)) {
       vaalOrbs.value = Math.max(0, vaalOrbs.value - 1);
     }
     
@@ -1708,7 +1737,7 @@ const handleVaalOutcome = async (
   const outcomeOptions = {
     skipSync,
     serverNewCard,
-    transformPool: props.seasonCatalogue,
+    transformPool: props.adminTestCards ?? props.seasonCatalogue,
     animateSynthesised: vaalStudy ? playVaalScreenGlitch : undefined,
   };
 
@@ -1792,7 +1821,7 @@ const handleVaalOutcome = async (
     resetAura();
     return;
   }
-  if (practice && !props.seasonLive && outcome !== "destroyed") vaalOrbs.value = Math.max(0, vaalOrbs.value - 1);
+  if (!adminTest && practice && !isLiveAltar.value && outcome !== "destroyed") vaalOrbs.value = Math.max(0, vaalOrbs.value - 1);
 
   // Handle recording AFTER the outcome so we have the result info
   if (shouldRecord) {
@@ -1877,7 +1906,7 @@ const draggedOrbIndex = ref<number | null>(null);
 const altarAreaRef = ref<HTMLElement | null>(null);
 const altarPlatformRef = ref<HTMLElement | null>(null);
 const floatingOrbRef = ref<HTMLElement | null>(null);
-const orbRefs = ref<HTMLElement[]>([]);
+const draggedFallbackOrb = ref<number>();
 
 // Physics container ref for Vaal Orbs
 const orbsPhysicsContainerRef = ref<HTMLElement | null>(null);
@@ -1886,7 +1915,7 @@ const orbsPhysicsContainerRef = ref<HTMLElement | null>(null);
 const {
   positions: orbPositions,
   initPhysics,
-  destroyPhysics,
+  updateContainerSize: updatePhysicsContainerSize,
   startDrag: physicsStartDrag,
   dropOrbAt: physicsDropOrbAt,
   respawnFromTop: physicsRespawnFromTop,
@@ -1905,53 +1934,13 @@ const {
 // Track if physics is ready
 const isPhysicsReady = computed(() => orbPositions.value.length > 0);
 
-// Watch handles for cleanup
-let stopContainerWatch: (() => void) | null = null;
-let stopOrbsWatch: (() => void) | null = null;
+watch([orbsPhysicsContainerRef, () => vaalOrbs.value > 0], ([container, hasOrbs]) => {
+  if (container && hasOrbs) void initPhysics();
+}, { flush: "post" });
 
-// Initialize physics when component mounts and container is available
-onMounted(async () => {
-  // Wait for next tick to ensure DOM is rendered
-  await nextTick();
-
-  // Watch for container to be ready, then initialize
-  stopContainerWatch = watch(
-    () => orbsPhysicsContainerRef.value,
-    async (container) => {
-      if (container && vaalOrbs.value > 0) {
-        await nextTick();
-        const bounds = container.getBoundingClientRect();
-        if (bounds.width > 0 && bounds.height > 0) {
-          await initPhysics();
-          if (stopContainerWatch) {
-            stopContainerWatch();
-            stopContainerWatch = null;
-          }
-        }
-      }
-    },
-    { immediate: true }
-  );
-
-  // Also watch for vaalOrbs to become available (from API)
-  stopOrbsWatch = watch(
-    () => vaalOrbs.value,
-    async (count) => {
-      if (count > 0 && orbsPhysicsContainerRef.value && !isPhysicsReady.value) {
-        await nextTick();
-        const bounds = orbsPhysicsContainerRef.value.getBoundingClientRect();
-        if (bounds.width > 0 && bounds.height > 0) {
-          await initPhysics();
-        }
-      }
-    }
-  );
-});
-
-onUnmounted(() => {
-  if (stopContainerWatch) stopContainerWatch();
-  if (stopOrbsWatch) stopOrbsWatch();
-  destroyPhysics();
+useResizeObserver(orbsPhysicsContainerRef, () => {
+  updatePhysicsContainerSize();
+  if (vaalOrbs.value > 0 && !isPhysicsReady.value) void initPhysics();
 });
 
 // Store origin position for return animation
@@ -2064,12 +2053,6 @@ const legacyAura = vaalStudy ? null : useAltarAura({
 });
 const resetAura = () => legacyAura?.resetAura();
 
-// Set orb ref
-const setOrbRef = (el: HTMLElement | null, index: number) => {
-  if (el) {
-    orbRefs.value[index] = el;
-  }
-};
 
 // Handle mouse movement over orbs container for brush/sweep effect
 const handleOrbsContainerMouseMove = (event: MouseEvent) => {
@@ -2088,16 +2071,11 @@ const handleOrbsContainerMouseMove = (event: MouseEvent) => {
   physicsPushOrbsFrom(x, y, 28, 0.0018);
 };
 
-const startDragOrb = (event: MouseEvent | TouchEvent, index: number) => {
-  // Cannot use Vaal Orb during critical operations or on synthesised cards (final state)
-  if (
-    vaalOrbs.value <= 0 ||
-    !isCardOnAltar.value ||
-    isBlockingInteractions.value ||
-    isReturningOrb.value ||
-    isCurrentCardSynthesised.value
-  )
-    return;
+const canUseOrb = computed(() => vaalOrbs.value > 0 && isCardOnAltar.value &&
+  !isBlockingInteractions.value && !isCurrentCardSynthesised.value);
+
+const startDragOrb = (event: MouseEvent | TouchEvent, index: number | null, fallbackIndex?: number) => {
+  if (!canUseOrb.value) return;
 
   event.preventDefault();
 
@@ -2113,7 +2091,7 @@ const startDragOrb = (event: MouseEvent | TouchEvent, index: number) => {
   const clientY = "touches" in event ? event.touches[0].clientY : event.clientY;
 
   // Get the origin position from physics-positioned orb element
-  const orbElement = orbRefs.value[index];
+  const orbElement = event.currentTarget as HTMLElement | null;
   if (orbElement) {
     const rect = orbElement.getBoundingClientRect();
     originX = rect.left + rect.width / 2;
@@ -2125,8 +2103,8 @@ const startDragOrb = (event: MouseEvent | TouchEvent, index: number) => {
   }
 
   // Detach orb from physics simulation during drag
-  physicsStartDrag(index);
-
+  if (index !== null) physicsStartDrag(index);
+  draggedFallbackOrb.value = fallbackIndex;
   isDraggingOrb.value = true;
   draggedOrbIndex.value = index;
 
@@ -2233,187 +2211,209 @@ const onDragOrb = (event: MouseEvent | TouchEvent) => {
   }
 };
 
-const endDragOrb = async () => {
-  if (!isDraggingOrb.value) return;
+async function applyOrbToCard(card: Card, orbIndex: number | null) {
+  const cardTier = card.tier;
+  verdict.value = undefined;
+  isResolvingCorruption.value = true;
 
-  const currentDragIndex = draggedOrbIndex.value;
-
-  document.removeEventListener("mousemove", onDragOrb);
-  document.removeEventListener("mouseup", endDragOrb);
-  document.removeEventListener("touchmove", onDragOrb);
-  document.removeEventListener("touchend", endDragOrb);
-
-  // If orb was dropped on card, consume it and apply Vaal outcome
-  if (isOrbOverCard.value && vaalOrbs.value > 0) {
-    const card = displayCard.value;
-    const cardTier = card?.tier || 'T0';
-    verdict.value = undefined;
-    isResolvingCorruption.value = true;
-
-    try {
-      // Consume animation - orb shrinks and disappears with dramatic effect
-      if (floatingOrbRef.value) {
-        await new Promise<void>((resolve) => {
-          gsap.to(floatingOrbRef.value, {
-            scale: 0,
-            opacity: 0,
-            duration: 0.3,
-            ease: "power3.in",
-            onComplete: resolve,
-          });
-        });
-      }
-
-      // Remove the dragged orb from physics world
-      if (currentDragIndex !== null) {
-        physicsRemoveOrb(currentDragIndex, false);
-      }
-
-      isDraggingOrb.value = false;
-      draggedOrbIndex.value = null;
-      resetHeartbeatEffects();
-
-      // ========================================================================
-      // NEW FLOW: Server-side vs Client-side outcome calculation
-      // ========================================================================
-      if (props.seasonReplay) {
-        await handleVaalOutcome(props.seasonReplay.outcome, props.seasonReplay.newCard);
-      } else if (props.seasonLive && card) {
-        const result = await $fetch<{ outcome: AnyVaalOutcome; vaalOrbs: number; newCard?: import('~/types/vaalOutcome').VaalOutcomeNewCard }>('/api/sets/corrupt', {
-          method: 'POST',
-          body: { uid: Math.floor(card.uid), foil: isCardFoil(card), requestId: crypto.randomUUID() },
-          retry: 1,
-          retryStatusCodes: [502, 503, 504],
-        });
-        vaalOrbs.value = result.vaalOrbs;
-        await handleVaalOutcome(result.outcome, result.newCard);
-      } else if (shouldUseServerOutcome.value) {
-        // PRODUCTION MODE: Use Edge Function for server-side outcome
-        console.log('[Altar] Using server-side outcome calculation');
-
-        // Start processing animation while waiting for server
-        await startVaalProcessing(cardTier);
-
-        // Call the Edge Function
-        const result = await callVaalOutcomeEdgeFunction();
-
-        if (result.success && result.outcome) {
-          // Update local state with server-validated values
-          if (typeof result.vaalOrbs === 'number') {
-            vaalOrbs.value = result.vaalOrbs;
-          }
-          if (result.atlasInfluenceConsumed) {
-            atlasInfluenceBuff.value = null;
-          }
-
-          // End processing animation
-          await endVaalProcessing(cardTier);
-
-          // Play the outcome animation with server-provided data
-          await handleVaalOutcome(result.outcome, result.newCard);
-        } else {
-          // Handle error - respawn orb and cancel processing
-          console.error('[Altar] Edge Function failed:', result.error);
-          await cancelVaalProcessing();
-
-          // Cancel recording if active
-          if (isRecording.value) {
-            cancelRecording();
-          }
-
-          verdict.value = { outcome: "unconfirmed", cardName: card?.name ?? "" };
-          console.error(`[Altar] Vaal outcome failed: ${result.error}`);
-        }
-      } else {
-        // MOCK/DEBUG MODE: Use client-side outcome calculation
-        console.log('[Altar] Using client-side outcome calculation (mock/debug mode)');
-        const requested = seasonRequested.value;
-        const variants = card && isCardFoil(card) ? FOIL_VAAL_OUTCOMES : VAAL_OUTCOMES;
-        const outcome = season && canForceOutcome.value && Object.hasOwn(variants, requested)
-          ? (await $fetch<{ outcome: AnyVaalOutcome }>("/api/sets/altar-outcome", {
-              method: "POST", body: { outcome: requested, foil: Boolean(card && isCardFoil(card)) },
-            })).outcome
-          : simulateVaalOutcomeLocal();
-        await handleVaalOutcome(outcome);
-      }
-    } catch (error) {
-      console.error("[Altar] Corruption could not finish:", error);
-      if (props.seasonLive) vaalOrbs.value = 0;
-      if (isRecording.value) cancelRecording();
-      if (isVaalProcessing.value) await cancelVaalProcessing();
-      if (draggedOrbIndex.value !== null) physicsRespawnFromTop(draggedOrbIndex.value);
-      verdict.value = { outcome: "unconfirmed", cardName: card?.name ?? "" };
-      isAnimating.value = false;
-      isCardBeingDestroyed.value = false;
-      isDraggingOrb.value = false;
-      draggedOrbIndex.value = null;
-      resetHeartbeatEffects();
-      resetAura();
-    } finally {
-      reconcilePhysicsOrbs(vaalOrbs.value);
-      isResolvingCorruption.value = false;
-    }
-  } else {
-    // Cancel recording if orb not dropped on card
-    if (isRecording.value) {
-      cancelRecording();
-    }
-
-    // Check if orb was dropped inside the physics container
-    const containerBounds = getPhysicsContainerBounds();
-    const orbCenterX = currentX - clickOffsetX;
-    const orbCenterY = currentY - clickOffsetY;
-
-    // Calculate position relative to physics container
-    let dropInContainer = false;
-    let relativeX = 0;
-    let relativeY = 0;
-
-    if (containerBounds) {
-      relativeX = orbCenterX - containerBounds.left - 22; // Center to top-left (half orb size)
-      relativeY = orbCenterY - containerBounds.top - 22;
-
-      // Check if drop position is within container bounds
-      dropInContainer =
-        relativeX >= -22 &&
-        relativeX <= containerBounds.width &&
-        relativeY >= -22 &&
-        relativeY <= containerBounds.height;
-    }
-
-    // Animate floating orb fade out
-    isReturningOrb.value = true;
-    resetHeartbeatEffects();
-
+  try {
+    // Consume animation - orb shrinks and disappears with dramatic effect
     if (floatingOrbRef.value) {
       await new Promise<void>((resolve) => {
         gsap.to(floatingOrbRef.value, {
+          scale: 0,
           opacity: 0,
-          scale: 0.6,
-          duration: 0.2,
-          ease: "power2.in",
+          duration: 0.3,
+          ease: "power3.in",
           onComplete: resolve,
         });
       });
     }
 
-    // Re-add orb to physics at appropriate position
-    if (currentDragIndex !== null) {
-      if (dropInContainer) {
-        // Drop at the release position within the box
-        physicsDropOrbAt(currentDragIndex, relativeX, relativeY);
-      } else {
-        // Respawn from top of the box
-        physicsRespawnFromTop(currentDragIndex);
-      }
+    // Remove the dragged orb from physics world
+    if (orbIndex !== null) {
+      physicsRemoveOrb(orbIndex, false);
     }
 
     isDraggingOrb.value = false;
     draggedOrbIndex.value = null;
     resetHeartbeatEffects();
-    isReturningOrb.value = false;
+
+    // ========================================================================
+    // NEW FLOW: Server-side vs Client-side outcome calculation
+    // ========================================================================
+    const requested = seasonRequested.value;
+    const foil = isCardFoil(card);
+    const variants = foil ? FOIL_VAAL_OUTCOMES : VAAL_OUTCOMES;
+    const override = canForceOutcome.value && Object.hasOwn(variants, requested) ? requested as AnyVaalOutcome : undefined;
+
+    if (adminTest) {
+      await handleVaalOutcome(override ?? simulateVaalOutcomeLocal());
+    } else if (props.seasonReplay) {
+      await handleVaalOutcome(props.seasonReplay.outcome, props.seasonReplay.newCard);
+    } else if (isLiveAltar.value) {
+      const result = await $fetch<{ outcome: AnyVaalOutcome; vaalOrbs: number; newCard?: import('~/types/vaalOutcome').VaalOutcomeNewCard }>('/api/sets/corrupt', {
+        method: 'POST',
+        body: { uid: Math.floor(card.uid), foil: isCardFoil(card), requestId: crypto.randomUUID() },
+        retry: 1,
+        retryStatusCodes: [502, 503, 504],
+      });
+      vaalOrbs.value = result.vaalOrbs;
+      await handleVaalOutcome(result.outcome, result.newCard);
+    } else if (shouldUseServerOutcome.value) {
+      // PRODUCTION MODE: Use Edge Function for server-side outcome
+      console.log('[Altar] Using server-side outcome calculation');
+
+      // Start processing animation while waiting for server
+      await startVaalProcessing(cardTier);
+
+      // Call the Edge Function
+      const result = await callVaalOutcomeEdgeFunction();
+
+      if (result.success && result.outcome) {
+        // Update local state with server-validated values
+        if (typeof result.vaalOrbs === 'number') {
+          vaalOrbs.value = result.vaalOrbs;
+        }
+        if (result.atlasInfluenceConsumed) {
+          atlasInfluenceBuff.value = null;
+        }
+
+        // End processing animation
+        await endVaalProcessing(cardTier);
+
+        // Play the outcome animation with server-provided data
+        await handleVaalOutcome(result.outcome, result.newCard);
+      } else {
+        // Handle error - respawn orb and cancel processing
+        console.error('[Altar] Edge Function failed:', result.error);
+        await cancelVaalProcessing();
+
+        // Cancel recording if active
+        if (isRecording.value) {
+          cancelRecording();
+        }
+
+        verdict.value = { outcome: "unconfirmed", cardName: card.name };
+        console.error(`[Altar] Vaal outcome failed: ${result.error}`);
+      }
+    } else {
+      // MOCK/DEBUG MODE: Use client-side outcome calculation
+      console.log('[Altar] Using client-side outcome calculation (mock/debug mode)');
+      const outcome = season && override
+        ? (await $fetch<{ outcome: AnyVaalOutcome }>("/api/sets/altar-outcome", {
+            method: "POST", body: { outcome: override, foil },
+          })).outcome
+        : simulateVaalOutcomeLocal();
+      await handleVaalOutcome(outcome);
+    }
+  } catch (error) {
+    console.error("[Altar] Corruption could not finish:", error);
+    if (isLiveAltar.value) vaalOrbs.value = 0;
+    if (isRecording.value) cancelRecording();
+    if (isVaalProcessing.value) await cancelVaalProcessing();
+    if (draggedOrbIndex.value !== null) physicsRespawnFromTop(draggedOrbIndex.value);
+    verdict.value = { outcome: "unconfirmed", cardName: card.name };
+    isAnimating.value = false;
+    isCardBeingDestroyed.value = false;
+    isDraggingOrb.value = false;
+    draggedOrbIndex.value = null;
+    resetHeartbeatEffects();
+    resetAura();
+  } finally {
+    reconcilePhysicsOrbs(vaalOrbs.value);
+    isResolvingCorruption.value = false;
   }
-};
+}
+
+function detachOrbDragListeners() {
+  document.removeEventListener("mousemove", onDragOrb);
+  document.removeEventListener("mouseup", endDragOrb);
+  document.removeEventListener("touchmove", onDragOrb);
+  document.removeEventListener("touchend", endDragOrb);
+}
+
+async function applyAdminTestOrb() {
+  const card = displayCard.value;
+  if (!adminTest || !canUseOrb.value || !card) return;
+  const platformBounds = altarPlatformRef.value?.getBoundingClientRect();
+  if (platformBounds && (platformBounds.top < 100 || platformBounds.bottom > window.innerHeight - 40)) {
+    altarAreaRef.value?.scrollIntoView({ block: "center", behavior: "instant" });
+  }
+  await applyOrbToCard(card, orbPositions.value.length ? 0 : null);
+}
+
+async function endDragOrb() {
+  if (!isDraggingOrb.value) return;
+  const currentDragIndex = draggedOrbIndex.value;
+  draggedFallbackOrb.value = undefined;
+  detachOrbDragListeners();
+
+  const card = displayCard.value;
+  if (isOrbOverCard.value && vaalOrbs.value > 0 && card && !isCardSynthesised(card)) {
+    await applyOrbToCard(card, currentDragIndex);
+    return;
+  }
+
+  // Cancel recording if orb not dropped on card
+  if (isRecording.value) {
+    cancelRecording();
+  }
+
+  // Check if orb was dropped inside the physics container
+  const containerBounds = getPhysicsContainerBounds();
+  const orbCenterX = currentX - clickOffsetX;
+  const orbCenterY = currentY - clickOffsetY;
+
+  // Calculate position relative to physics container
+  let dropInContainer = false;
+  let relativeX = 0;
+  let relativeY = 0;
+
+  if (containerBounds) {
+    relativeX = orbCenterX - containerBounds.left - 22; // Center to top-left (half orb size)
+    relativeY = orbCenterY - containerBounds.top - 22;
+
+    // Check if drop position is within container bounds
+    dropInContainer =
+      relativeX >= -22 &&
+      relativeX <= containerBounds.width &&
+      relativeY >= -22 &&
+      relativeY <= containerBounds.height;
+  }
+
+  // Animate floating orb fade out
+  isReturningOrb.value = true;
+  resetHeartbeatEffects();
+
+  if (floatingOrbRef.value) {
+    await new Promise<void>((resolve) => {
+      gsap.to(floatingOrbRef.value, {
+        opacity: 0,
+        scale: 0.6,
+        duration: 0.2,
+        ease: "power2.in",
+        onComplete: resolve,
+      });
+    });
+  }
+
+  // Re-add orb to physics at appropriate position
+  if (currentDragIndex !== null) {
+    if (dropInContainer) {
+      // Drop at the release position within the box
+      physicsDropOrbAt(currentDragIndex, relativeX, relativeY);
+    } else {
+      // Respawn from top of the box
+      physicsRespawnFromTop(currentDragIndex);
+    }
+  }
+
+  isDraggingOrb.value = false;
+  draggedOrbIndex.value = null;
+  resetHeartbeatEffects();
+  isReturningOrb.value = false;
+}
 </script>
 
 <template>
@@ -2467,8 +2467,8 @@ const endDragOrb = async () => {
           :style="earthquakeHeaderStyles"
         >
           <RunicHeader
-            :title="t('altar.title')"
-            :subtitle="t('altar.subtitle')"
+            :title="adminTest ? 'Autel de test' : t('altar.title')"
+            :subtitle="adminTest ? 'Essaie un rituel sur la carte de ton choix.' : t('altar.subtitle')"
           />
         </div>
 
@@ -2476,13 +2476,17 @@ const endDragOrb = async () => {
         <p v-if="reference" class="altar-reference">
           Référence du revamp · cartes et orbes de démonstration
         </p>
+        <div v-else-if="adminTest" class="altar-reference altar-test__banner">
+          <span>Cartes et orbes fictifs · Session privée</span>
+          <NuxtLink class="altar-test__back" to="/admin">← Administration</NuxtLink>
+        </div>
         <div v-else-if="season" class="altar-reference">
-          <strong>{{ t(seasonReplay ? "altar.live.replay" : seasonLive ? "altar.live.mode" : "altar.practice.mode") }}</strong>
-          · {{ t(seasonReplay ? "altar.live.replayNotice" : seasonLive ? "altar.live.notice" : seasonCanPlayLive ? "altar.live.practiceNotice" : "altar.practice.notice") }}
-          <RunicButton v-if="seasonCanPlayLive" variant="secondary" size="sm"
+          <strong>{{ t(seasonReplay ? "altar.live.replay" : isLiveAltar ? "altar.live.mode" : "altar.practice.mode") }}</strong>
+          · {{ t(seasonReplay ? "altar.live.replayNotice" : isLiveAltar ? "altar.live.notice" : canToggleLive ? "altar.live.practiceNotice" : "altar.practice.notice") }}
+          <RunicButton v-if="canToggleLive" variant="secondary" size="sm"
             :disabled="isResolvingCorruption || isDraggingOrb || seasonLoading"
             @click="emit('toggle-live')">
-            {{ t(seasonLive ? "altar.live.try" : "altar.live.enter") }}
+            {{ t(isLiveAltar ? "altar.live.try" : "altar.live.enter") }}
           </RunicButton>
           <RunicButton v-if="seasonReplay && verdict" variant="secondary" size="sm"
             :disabled="isResolvingCorruption" @click="emit('restart')">
@@ -2505,12 +2509,20 @@ const endDragOrb = async () => {
               </RunicButton>
             </div>
             <p v-else-if="season && seasonDemo" class="altar-reference">{{ t("altar.practice.demo") }}</p>
-            <div v-if="!seasonLoading && !seasonFailed" class="selector-container">
+            <div v-if="!seasonLoading && !seasonFailed" class="selector-container" :class="{ 'selector-container--test': adminTest }">
+              <label v-if="adminTest" class="altar-reference__control altar-test__editions">
+                Édition
+                <select v-model="testEdition" :disabled="isBlockingInteractions">
+                  <option value="">Toutes les éditions</option>
+                  <option v-for="[id, label] in testEditions" :key="id" :value="id">{{ label }}</option>
+                </select>
+              </label>
               <!-- Tier Tabs using RunicRadio -->
               <div class="tier-selector">
                 <RunicRadio
                   v-model="selectedTier"
                   :options="tierTabOptions"
+                  aria-label="Rareté des cartes"
                   size="sm"
                   :disabled="isBlockingInteractions"
                 />
@@ -2523,6 +2535,7 @@ const endDragOrb = async () => {
                   <RunicSelect
                     v-model="selectedCardInTier"
                     :options="currentTierCardOptions"
+                    :label="adminTest ? 'Carte de test' : undefined"
                     :placeholder="t('altar.selector.selectCard')"
                     size="sm"
                     :searchable="true"
@@ -2535,6 +2548,7 @@ const endDragOrb = async () => {
                   <RunicSelect
                     v-model="selectedVariation"
                     :options="variationOptions"
+                    :label="adminTest ? 'Finition' : undefined"
                     :placeholder="t('altar.variations.standard')"
                     size="sm"
                     :disabled="!isVariantSelectEnabled"
@@ -2680,6 +2694,23 @@ const endDragOrb = async () => {
           :class="vaalSectionEarthquakeClasses"
           :style="earthquakeVaalStyles"
         >
+          <RunicBox v-if="adminTest" padding="md" class="altar-test__controls">
+            <label class="altar-reference__control">
+              Issue à tester
+              <select v-model="requestedOutcome" :disabled="!canUseOrb">
+                <option v-for="outcome in forcedOutcomeOptions" :key="outcome.value" :value="outcome.value">
+                  {{ outcome.label }}
+                </option>
+              </select>
+            </label>
+            <div class="altar-test__actions">
+              <RunicButton size="sm" :disabled="!canUseOrb" @click="applyAdminTestOrb">Appliquer un orbe</RunicButton>
+              <RunicButton size="sm" variant="secondary" :disabled="isBlockingInteractions" @click="emit('restart')">
+                Réinitialiser l’essai
+              </RunicButton>
+            </div>
+          </RunicBox>
+
           <!-- Header with actions -->
           <div class="vaal-header-wrapper">
             <div class="vaal-header">
@@ -2735,7 +2766,7 @@ const endDragOrb = async () => {
                     icon-src="/images/vaal-risitas.png"
                   />
                   <RunicButton
-                    v-if="!practice || canForceOutcome"
+                    v-if="!adminTest && (!practice || canForceOutcome)"
                     variant="ghost"
                     size="sm"
                     icon="settings"
@@ -2775,7 +2806,7 @@ const endDragOrb = async () => {
                 <div
                   v-for="(orb, index) in orbPositions"
                   :key="orb.id"
-                  :ref="(el) => setOrbRef(el as HTMLElement, index)"
+
                   class="vaal-orb vaal-orb--physics"
                   :class="{
                     'vaal-orb--disabled':
@@ -2807,12 +2838,11 @@ const endDragOrb = async () => {
                     :key="index"
                     class="vaal-orb vaal-orb--static"
                     :class="{
-                      'vaal-orb--disabled':
-                        !isCardOnAltar ||
-                        isBlockingInteractions ||
-                        isReturningOrb ||
-                        isCurrentCardSynthesised,
+                      'vaal-orb--disabled': !adminTest || !canUseOrb,
+                      'vaal-orb--dragging': draggedFallbackOrb === index,
                     }"
+                    @mousedown="adminTest && startDragOrb($event, null, index)"
+                    @touchstart="adminTest && startDragOrb($event, null, index)"
                   >
                     <img
                       :src="cardBackLogoUrl"
@@ -2826,17 +2856,17 @@ const endDragOrb = async () => {
               <!-- Empty state -->
               <div v-if="vaalOrbs === 0" class="vaal-orbs-empty">
                 <span class="vaal-orbs-empty__icon">◇</span>
-                <RunicButton v-if="season" variant="ghost" size="sm" @click="seasonLive ? emit('retry') : emit('restart')">
-                  {{ t(seasonLive ? "altar.live.refresh" : "altar.practice.restart") }}
+                <RunicButton v-if="season" variant="ghost" size="sm" @click="isLiveAltar ? emit('retry') : emit('restart')">
+                  {{ t(isLiveAltar ? "altar.live.refresh" : "altar.practice.restart") }}
                 </RunicButton>
-                <p v-if="seasonLive">{{ t("altar.live.claim") }}</p>
+                <p v-if="isLiveAltar">{{ t("altar.live.claim") }}</p>
                 <span v-else class="vaal-orbs-empty__text">{{ t("altar.vaalOrbs.empty") }}</span>
               </div>
             </div>
           </RunicBox>
 
           <!-- Les derniers sacrifices des autres exilés -->
-          <RunicBox v-if="activityLogsEnabled || season" padding="md" class="altar-chronicle">
+          <RunicBox v-if="!adminTest && (activityLogsEnabled || season)" padding="md" class="altar-chronicle">
             <div class="altar-chronicle__head">
               <p class="vault-kicker">{{ t("altar.chronicle.title") }}</p>
               <span v-if="activityLogsEnabled" class="altar-chronicle__live">{{ t("home.chronicle.live") }}</span>
@@ -3854,6 +3884,24 @@ const endDragOrb = async () => {
   border: 1px solid #6f523b;
   border-radius: 4px;
 }
+
+.altar-test__banner {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  column-gap: 1.15rem;
+  row-gap: .35rem;
+  flex-wrap: wrap;
+  font-style: normal;
+}
+.altar-test__back { color: var(--bronze-light, #dcb086); }
+.altar-test__back:hover { text-decoration: underline; }
+.altar-test__editions { margin-bottom: .65rem; }
+.altar-test__controls { margin-bottom: 1rem; }
+.altar-reference__control select:disabled { opacity: .58; }
+.altar-test__actions { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: .75rem; }
+.selector-container--test .tier-selector :deep(.runic-radio__option) { padding-inline: .5rem; }
+.selector-container--test .tier-selector :deep(.runic-radio__gem) { display: none; }
 
 .altar-offering__kicker {
   margin-bottom: 0.9rem;

@@ -352,7 +352,7 @@ function draw(now: number) {
   const elapsed = last ? Math.min((now - last) / 1000, .05) : 1 / 60;
   last = now;
   const red = Number(props.corrupting);
-  const chargeProgress = Math.min(1, (now - chargeStarted) / VAAL_SYNTHESIS_CHARGE_MS);
+  const chargeProgress = Math.max(0, Math.min(1, (now - chargeStarted) / VAAL_SYNTHESIS_CHARGE_MS));
   const targetLift = props.synthesised ? 1 : props.synthesising ? .18 + chargeProgress ** 1.5 * .49 : 0;
   const foil = props.foil ? (1 - red) * (1 - targetLift) : 0;
   if (!reduced) age += elapsed;

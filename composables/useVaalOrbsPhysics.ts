@@ -108,7 +108,7 @@ export function useVaalOrbsPhysics(options: UseVaalOrbsPhysicsOptions) {
       isMatterLoaded = true
     }
 
-    if (!containerRef.value) return
+    if (isInitialized || !containerRef.value) return
 
     const container = containerRef.value
     const bounds = container.getBoundingClientRect()

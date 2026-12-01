@@ -21,6 +21,7 @@ interface Props {
   maxVisibleItems?: number;
   searchable?: boolean;
   multiple?: boolean;
+  disabled?: boolean;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -29,6 +30,7 @@ const props = withDefaults(defineProps<Props>(), {
   maxVisibleItems: 8,
   searchable: false,
   multiple: false,
+  disabled: false,
 });
 
 const emit = defineEmits<{
@@ -122,7 +124,7 @@ function scrollActiveIntoView() {
 }
 
 function open() {
-  if (isOpen.value) return;
+  if (props.disabled || isOpen.value) return;
   searchQuery.value = "";
   positionPanel();
   isOpen.value = true;
@@ -146,7 +148,7 @@ function toggle() {
 }
 
 function choose(option: Option) {
-  if (option.disabled) return;
+  if (props.disabled || option.disabled) return;
   const { value } = option;
   if (props.multiple) {
     const next = isSelected(value)
@@ -240,6 +242,10 @@ function onKeydown(event: KeyboardEvent) {
   }
 }
 
+watch(() => props.disabled, disabled => {
+  if (disabled) close(false);
+});
+
 watch(searchQuery, () => {
   activeIndex.value = selectableIndexes.value[0] ?? -1;
 });
@@ -299,6 +305,7 @@ onBeforeUnmount(() => {
         type="button"
         class="runic-select__trigger"
         role="combobox"
+        :disabled="disabled"
         aria-haspopup="listbox"
         :aria-expanded="isOpen"
         :aria-controls="listboxId"
@@ -320,6 +327,7 @@ onBeforeUnmount(() => {
         v-if="multiple && selectedValues.length > 0"
         type="button"
         class="runic-select__clear"
+        :disabled="disabled"
         :aria-label="t('common.clearAll')"
         @click.stop="clearAll"
       >
