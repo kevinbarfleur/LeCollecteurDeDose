@@ -103,6 +103,7 @@ const isIntroducing = ref(false);
 
 // Cards being ejected (for renewal animation)
 const ejectingCards = ref<CardWithRotation[]>([]);
+const ejectionPosition = shallowRef<Record<string, string>>({});
 // Cards arriving from right (for renewal animation)
 const arrivingCards = ref<CardWithRotation[]>([]);
 
@@ -118,6 +119,7 @@ let ambientTween: gsap.core.Tween | null = null;
 const containerRef = ref<HTMLElement | null>(null);
 const flyingCardRef = ref<HTMLElement | null>(null);
 const leftStackRef = ref<HTMLElement | null>(null);
+const ejectionLayerRef = ref<HTMLElement | null>(null);
 const rightStackRef = ref<HTMLElement | null>(null);
 const surfaceRef = ref<HTMLElement | null>(null);
 let introTimeline: gsap.core.Timeline | null = null;
@@ -128,8 +130,7 @@ let mounted = false;
 // Delayed call for next draw (replaces setInterval for more reliable timing)
 let nextDrawCall: gsap.core.Tween | null = null;
 
-// GSAP context for grouped animations (allows clean kill)
-let renewalContext: gsap.Context | null = null;
+let renewalTimeline: gsap.core.Timeline | null = null;
 
 // Safety timeout duration (prevents infinite blocking)
 const SAFETY_TIMEOUT = 15000; // 15 seconds max for any animation sequence
@@ -148,21 +149,20 @@ const startAmbientAnimation = () => {
   animateAmbient();
 };
 
-// Get random exit point for ejection (towards left, random angle)
-const getRandomEjectPoint = () => {
-  // Random angle biased towards left (±60° around 180°)
-  const baseAngle = Math.PI; // 180° = left
-  const angleVariation = ((Math.random() - 0.5) * Math.PI) / 1.5; // ±60°
-  const angle = baseAngle + angleVariation;
-
-  // Very far distance to ensure cards exit any screen size
-  const distance = 4000;
-  const spin = (Math.random() > 0.5 ? 1 : -1) * (360 + Math.random() * 720);
-
+const getRandomEjectPoint = (stack: DOMRect, viewportHeight: number) => {
+  const radius = Math.hypot(stack.width, stack.height) / 2;
+  const centerY = stack.top + stack.height / 2;
+  const verticalMargin = Math.min(radius, viewportHeight / 2);
+  const targetY = gsap.utils.clamp(
+    verticalMargin,
+    viewportHeight - verticalMargin,
+    centerY + (Math.random() - 0.5) * Math.min(stack.height, 220),
+  );
+  // The card's diagonal and shadow must both clear the left viewport edge.
   return {
-    x: Math.cos(angle) * distance,
-    y: Math.sin(angle) * distance,
-    rotation: spin,
+    x: -stack.left - stack.width / 2 - radius - 48,
+    y: targetY - centerY,
+    rotation: (Math.random() > 0.5 ? 1 : -1) * (360 + Math.random() * 720),
   };
 };
 
@@ -301,11 +301,7 @@ onBeforeUnmount(() => {
   // Kill ambient animation
   if (ambientTween) ambientTween.kill();
 
-  // Kill renewal context (kills all animations in that group)
-  if (renewalContext) {
-    renewalContext.kill();
-    renewalContext = null;
-  }
+  renewalTimeline?.kill();
 
   // Kill flying card animations
   if (flyingCardRef.value) {
@@ -314,8 +310,8 @@ onBeforeUnmount(() => {
     if (flipCard) gsap.killTweensOf(flipCard);
   }
 
-  // Kill any remaining ejecting/arriving card animations
-  containerRef.value?.querySelectorAll(".ejecting-card, .arriving-card").forEach((el) => {
+  // Kill any remaining entrance tweens.
+  containerRef.value?.querySelectorAll(".arriving-card").forEach((el) => {
     gsap.killTweensOf(el);
   });
 });
@@ -350,26 +346,18 @@ const waitForTimeline = (
   timeline: gsap.core.Timeline,
   maxDuration: number = SAFETY_TIMEOUT
 ): Promise<void> => {
+  if (!timeline.duration()) return Promise.resolve();
   return new Promise((resolve) => {
-    let resolved = false;
-
-    const safeResolve = () => {
-      if (!resolved) {
-        resolved = true;
-        resolve();
-      }
+    const finish = () => {
+      clearTimeout(timeout);
+      resolve();
     };
-
-    // Normal completion
-    timeline.eventCallback("onComplete", safeResolve);
-
-    // Safety timeout - force resolve if animation takes too long
-    setTimeout(() => {
-      if (!resolved) {
-        timeline.kill();
-        safeResolve();
-      }
+    const timeout = setTimeout(() => {
+      timeline.kill();
+      finish();
     }, maxDuration);
+    timeline.eventCallback("onComplete", finish);
+    timeline.eventCallback("onInterrupt", finish);
   });
 };
 
@@ -380,212 +368,105 @@ const gsapDelay = (seconds: number): Promise<void> => {
   });
 };
 
-// Renewal animation - eject drawn cards, then bring new ones
+// Sweep the old pile across the viewport, then refill from the right.
 const renewDeck = async () => {
   if (isRenewing.value) return;
   isRenewing.value = true;
-
-  // Kill any scheduled draw
-  if (nextDrawCall) {
-    nextDrawCall.kill();
-    nextDrawCall = null;
-  }
-
-  // Kill any previous renewal context
-  if (renewalContext) {
-    renewalContext.kill();
-    renewalContext = null;
-  }
-
-  // Create a new GSAP context for this renewal sequence
-  renewalContext = gsap.context(() => {});
+  nextDrawCall?.kill();
+  nextDrawCall = null;
 
   try {
-    // Get stack positions
-    const { endX, startX } = getStackPositions();
+    const stack = leftStackRef.value?.getBoundingClientRect();
+    const viewport = document.documentElement;
+    if (stack && stack.width > 0 && stack.height > 0 &&
+        stack.right > 0 && stack.left < viewport.clientWidth &&
+        stack.bottom > 0 && stack.top < viewport.clientHeight) {
+      ejectionPosition.value = {
+        left: stack.left + "px",
+        top: stack.top + "px",
+        width: stack.width + "px",
+        height: stack.height + "px",
+      };
+      ejectingCards.value = drawnCards.value;
+    }
+    drawnCards.value = [];
+    await nextTick();
+    if (!mounted) return;
 
-    // ========================================
-    // PHASE 1: EJECT DRAWN CARDS
-    // ========================================
-    const cardsToEject = [...drawnCards.value];
+    const layer = ejectionLayerRef.value;
+    if (layer && stack) {
+      const wrappers = layer.querySelectorAll<HTMLElement>(".ejecting-card");
+      const timeline = renewalTimeline = gsap.timeline();
 
-    if (cardsToEject.length > 0) {
-      // Set ejecting cards FIRST, then clear drawnCards on same tick
-      // This prevents visual flash/change
-      ejectingCards.value = cardsToEject;
-      drawnCards.value = [];
-
-      await nextTick();
-
-      // Pre-calculate exit points for each card
-      const exitPoints = cardsToEject.map(() => getRandomEjectPoint());
-
-      // Collect DOM elements and set initial positions
-      // Cards are in order: index 0 = top of pile (most recently drawn)
-      const ejectElements: { wrapper: HTMLElement; flipCard: HTMLElement }[] =
-        [];
-      const totalCards = ejectingCards.value.length;
-
-      ejectingCards.value.forEach((cardData, index) => {
-        const wrapper = document.querySelector(
-          `[data-eject-id="${cardData.id}"]`
-        ) as HTMLElement;
-
-        if (wrapper) {
-          const flipCard = wrapper.querySelector(".flip-card") as HTMLElement;
-          if (flipCard) {
-            ejectElements.push({ wrapper, flipCard });
-
-            // Calculate visual offset like in getDrawnStyle
-            const visualIndex = index;
-            const offset = visualIndex * 3;
-
-            // Set wrapper position with z-index (index 0 = highest = on top)
-            gsap.set(wrapper, {
-              x: endX + offset,
-              y: -offset,
-              zIndex: 100 + (totalCards - index), // index 0 gets highest z-index
-              scale: 1,
-              force3D: true,
-            });
-
-            // Set flip card rotation - rotateY: 180 to keep face VISIBLE
-            gsap.set(flipCard, {
-              rotateZ: cardData.rotation,
-              rotateY: 180, // Keep the card face-up (visible side)
-              force3D: true,
-            });
-          }
-        }
+      wrappers.forEach((wrapper, index) => {
+        const card = ejectingCards.value[index];
+        const flipCard = wrapper.querySelector<HTMLElement>(".flip-card");
+        if (!card || !flipCard) return;
+        const offset = index * 3;
+        const exit = getRandomEjectPoint(stack, viewport.clientHeight);
+        gsap.set(wrapper, {
+          x: offset,
+          y: -offset,
+          zIndex: wrappers.length - index,
+          force3D: true,
+        });
+        gsap.set(flipCard, { rotateZ: card.rotation, rotateY: 180, force3D: true });
+        timeline.to(wrapper, {
+          x: exit.x,
+          y: exit.y,
+          duration: 0.6,
+          ease: "power2.in",
+        }, index * 0.1);
+        timeline.to(flipCard, {
+          rotateZ: exit.rotation,
+          rotateY: 180,
+          duration: 0.6,
+          ease: "power2.in",
+        }, index * 0.1);
       });
 
-      // Small delay to ensure DOM is ready
-      await gsapDelay(0.05);
-
-      // Create GSAP Timeline with stagger for ejection
-      // Eject from TOP to BOTTOM: index 0 (top) first
-      const ejectTimeline = gsap.timeline();
-
-      ejectElements.forEach(({ wrapper, flipCard }, index) => {
-        const exit = exitPoints[index];
-        // Animate wrapper position
-        ejectTimeline.to(
-          wrapper,
-          {
-            x: exit.x,
-            y: exit.y,
-            duration: 0.6,
-            ease: "power2.in",
-          },
-          index * 0.1 // Stagger: 0.1s between each card (top first)
-        );
-        // Animate flipCard rotation (keep rotateY: 180 to stay face-up)
-        ejectTimeline.to(
-          flipCard,
-          {
-            rotateZ: exit.rotation,
-            rotateY: 180, // Keep face visible throughout
-            duration: 0.6,
-            ease: "power2.in",
-          },
-          index * 0.1
-        );
-      });
-
-      // Wait for ejection to complete (with safety timeout)
-      await waitForTimeline(ejectTimeline, 8000);
-
-      // Clear ejecting cards
+      await waitForTimeline(timeline, 8000);
+      if (!mounted) return;
       ejectingCards.value = [];
     }
 
-    // Pause between phases
     await gsapDelay(0.3);
+    if (!mounted) return;
 
-    // ========================================
-    // PHASE 2: BRING NEW CARDS FROM RIGHT
-    // ========================================
-    // Create new deck with fixed rotations
     const newDeck = createRealisticDeck(CARD_COUNT);
-
-    // Use the new deck directly as arriving cards (same structure)
     arrivingCards.value = newDeck;
-
     await nextTick();
+    const stage = containerRef.value;
+    if (!mounted || !stage) return;
 
-    // Pre-calculate entry points for each card
-    const entryPoints = newDeck.map(() => getRandomEntryPoint());
-
-    // Collect DOM elements and set initial positions
-    const arriveElements: HTMLElement[] = [];
-    arrivingCards.value.forEach((cardData, index) => {
-      const el = document.querySelector(
-        `[data-arrive-id="${cardData.id}"]`
-      ) as HTMLElement;
-
-      if (el) {
-        arriveElements.push(el);
-        const entry = entryPoints[index];
-        gsap.set(el, {
-          x: entry.x,
-          y: entry.y,
-          rotation: entry.rotation,
-          scale: 1,
-          force3D: true,
-        });
-      }
+    const { startX } = getStackPositions();
+    const timeline = renewalTimeline = gsap.timeline({ delay: 0.05 });
+    stage.querySelectorAll<HTMLElement>(".arriving-card").forEach((element, index) => {
+      const card = newDeck[index];
+      if (!card) return;
+      gsap.set(element, { ...getRandomEntryPoint(), scale: 1, force3D: true });
+      timeline.to(element, {
+        x: startX,
+        y: 0,
+        rotation: card.rotation,
+        duration: 0.6,
+        ease: "expo.out",
+      }, index * 0.1);
     });
 
-    // Small delay to ensure DOM is ready
-    await gsapDelay(0.05);
-
-    // Create GSAP Timeline with stagger for arrival
-    // Cards arrive to their FINAL position with their STORED rotation
-    const arriveTimeline = gsap.timeline();
-
-    arriveElements.forEach((el, index) => {
-      // Use the rotation stored in the card (same as deck will use)
-      const cardData = arrivingCards.value[index];
-      arriveTimeline.to(
-        el,
-        {
-          x: startX,
-          y: 0,
-          rotation: cardData.rotation, // Use stored rotation
-          duration: 0.6,
-          ease: "expo.out",
-        },
-        index * 0.1 // Stagger: 0.1s between each card
-      );
-    });
-
-    // Wait for arrival to complete (with safety timeout)
-    await waitForTimeline(arriveTimeline, 8000);
-
-    // Transfer arriving cards to deck SIMULTANEOUSLY
-    // This prevents blink because both use the same rotation values
+    await waitForTimeline(timeline, 8000);
+    if (!mounted) return;
     deckCards.value = newDeck;
     arrivingCards.value = [];
-
-    // Clean up context
-    if (renewalContext) {
-      renewalContext.kill();
-      renewalContext = null;
-    }
-  } catch (error) {
-    // Force cleanup on error
+  } catch {
     ejectingCards.value = [];
     arrivingCards.value = [];
-    if (renewalContext) {
-      renewalContext.kill();
-      renewalContext = null;
-    }
+  } finally {
+    renewalTimeline?.kill();
+    renewalTimeline = null;
+    isRenewing.value = false;
   }
 
-  // Resume normal animation
-  isRenewing.value = false;
-
-  // Small delay before first draw, then schedule next
   await gsapDelay(0.5);
   drawCard();
 };
@@ -793,23 +674,6 @@ const getDrawnStyle = (index: number) => {
       </div>
     </div>
 
-    <!-- Ejecting cards (during renewal) - GSAP controls all transforms -->
-    <div
-      v-for="cardData in ejectingCards"
-      :key="cardData.id"
-      :data-eject-id="cardData.id"
-      class="ejecting-card"
-    >
-      <HomeFlipCard
-        :card="cardData.card"
-        :flipped="true"
-        :rotation="0"
-        :animated="true"
-        :pointer-x="ambientPointer.x"
-        :pointer-y="ambientPointer.y"
-      />
-    </div>
-
     <!-- Arriving cards (during renewal) - GSAP controls all transforms -->
     <div
       v-for="cardData in arrivingCards"
@@ -870,6 +734,22 @@ const getDrawnStyle = (index: number) => {
       </template>
     </div>
   </div>
+
+  <Teleport to="body">
+    <div v-if="ejectingCards.length" ref="ejectionLayerRef" class="card-draw__ejection" aria-hidden="true" inert>
+      <div v-for="cardData in ejectingCards" :key="cardData.id" :data-eject-id="cardData.id"
+        class="ejecting-card" :style="ejectionPosition">
+        <HomeFlipCard
+          :card="cardData.card"
+          :flipped="true"
+          :rotation="cardData.rotation"
+          :animated="true"
+          :pointer-x="ambientPointer.x"
+          :pointer-y="ambientPointer.y"
+        />
+      </div>
+    </div>
+  </Teleport>
 </template>
 
 <style scoped>
@@ -999,7 +879,6 @@ const getDrawnStyle = (index: number) => {
    FLYING CARD - Same size as stack cards
    ========================================== */
 .flying-card,
-.ejecting-card,
 .arriving-card {
   position: absolute;
   top: 50%;
@@ -1018,8 +897,18 @@ const getDrawnStyle = (index: number) => {
   visibility: hidden;
 }
 
+.card-draw__ejection {
+  position: fixed;
+  inset: 0;
+  z-index: 11000;
+  overflow: hidden;
+  perspective: 960px;
+  pointer-events: none;
+}
+
 .ejecting-card {
-  z-index: 90;
+  position: absolute;
+  will-change: transform;
 }
 
 .arriving-card {
