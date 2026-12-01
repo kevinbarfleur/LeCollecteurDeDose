@@ -4,12 +4,13 @@ mod bot;
 mod login;
 mod panel;
 mod settings;
+mod updates;
 
 use bot::{Bot, Phase, Snapshot};
 use settings::Credentials;
 use std::{
     path::PathBuf,
-    sync::atomic::{AtomicBool, Ordering},
+    sync::atomic::AtomicBool,
     thread,
     time::{Duration, Instant},
 };
@@ -116,9 +117,13 @@ fn save_bot_config(
 }
 
 #[tauri::command]
-fn start_bot(view: Webview, bot: State<'_, Bot>) -> Result<(), String> {
+fn start_bot(
+    view: Webview,
+    bot: State<'_, Bot>,
+    updates: State<'_, updates::Updates>,
+) -> Result<(), String> {
     ensure_panel(&view)?;
-    bot.start()
+    updates.start_bot(&bot, &view.app_handle().state::<AtomicBool>())
 }
 
 #[tauri::command]
@@ -140,15 +145,17 @@ fn scroll_bot_dashboard(view: Webview, delta: f64) -> Result<(), String> {
     Ok(())
 }
 
+fn ensure_caption(view: &Webview) -> Result<(), String> {
+    if view.label() == CAPTION && view.url().is_ok_and(|url| local_asset(&url, "/titlebar.html")) {
+        Ok(())
+    } else {
+        Err("Commande réservée à la barre de fenêtre.".into())
+    }
+}
+
 #[tauri::command]
 fn refresh_admin(view: Webview) -> Result<(), String> {
-    if view.label() != CAPTION
-        || !view
-            .url()
-            .is_ok_and(|url| local_asset(&url, "/titlebar.html"))
-    {
-        return Err("Commande réservée à la barre de fenêtre.".into());
-    }
+    ensure_caption(&view)?;
     let dashboard = view
         .app_handle()
         .get_webview(DASHBOARD)
@@ -251,7 +258,7 @@ fn resize_dashboard(window: &Window, size: PhysicalSize<u32>, scale: f64) {
 }
 
 fn quit(app: &AppHandle) {
-    if app.state::<AtomicBool>().swap(true, Ordering::Relaxed) {
+    if !app.state::<updates::Updates>().begin_quit(&app.state::<AtomicBool>()) {
         return;
     }
     app.state::<Bot>().stop();
@@ -373,6 +380,8 @@ fn main() {
             login::activate(app, args)
         }))
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(updates::Updates::default())
         .invoke_handler(tauri::generate_handler![
             bot_snapshot,
             save_bot_config,
@@ -380,6 +389,10 @@ fn main() {
             stop_bot,
             scroll_bot_dashboard,
             refresh_admin,
+            updates::check_app_update,
+            updates::app_update_status,
+            updates::install_app_update,
+            updates::cancel_app_update,
             panel::place_desktop_bot
         ])
         .on_menu_event(|app, event| handle_menu(app, event.id().as_ref()))

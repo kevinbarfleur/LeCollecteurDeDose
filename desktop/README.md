@@ -16,8 +16,16 @@ Les réglages sont enregistrés avec DPAPI dans `%LOCALAPPDATA%\fr.lecollecteurd
 
 La croix replie la fenêtre. L’ours est alors accessible près de l’horloge, parfois dans les icônes masquées. Un clic l’affiche à nouveau. Le menu contextuel affiche le statut local du bot et l’action pour quitter l’application. Cliquer sur le statut ouvre **Bot et commandes**. Laisse le PC allumé et hors veille pendant le live. Utilise un seul bot à la fois sur la chaîne, y compris si un terminal le lance déjà.
 
+## Mises à jour
+
+À partir de la version 0.4.2, l’administration recherche une version plus récente sur GitHub au démarrage, toutes les heures et lors d’une actualisation. Le bouton **Installer** apparaît dans la barre de fenêtre. L’application télécharge et vérifie l’installeur signé. Si le bot local tourne, elle attend qu’il s’arrête et propose **Annuler** pendant l’attente. Elle rouvre ensuite l’administration. Le bot se démarre depuis **Bot et commandes**.
+
 ## Compiler
 
-Sur Windows x64, utilise Node 22, Rust 1.92 ou supérieur, les outils de compilation C++ de Visual Studio avec le SDK Windows, et WebView2. Depuis le dépôt, installe d’abord les dépendances du site avec npm ci. Dans desktop, exécute npm ci, puis npm run build.
+Sur Windows x64, utilise Node 22, Rust 1.92 ou supérieur, les outils de compilation C++ de Visual Studio avec le SDK Windows, et WebView2. Depuis le dépôt, installe les dépendances avec `npm ci`, puis `npm ci --prefix desktop`. Dans `desktop`, `npm run dev` lance le développement et `npm exec -- tauri build --no-bundle -- --locked` compile l’exécutable de test.
 
 La phase de préparation vérifie l’empreinte du runtime Node officiel, produit les icônes à partir du logo du site et empaquette le bot avec ses dépendances et le catalogue. L’installeur x64 se trouve dans src-tauri/target/release/bundle/nsis. Les tests natifs se lancent avec cargo test --release --locked depuis src-tauri après la préparation.
+
+## Publier une version Windows
+
+Incrémente la version dans `desktop/package.json`, `desktop/package-lock.json`, `desktop/src-tauri/Cargo.toml`, le paquet de l’application dans `Cargo.lock` et `tauri.conf.json`. Pousse le commit sur `main`, puis crée un tag annoté `desktop-vX.Y.Z` avec les notes de version et pousse ce tag. Le workflow **Version Windows** génère et signe l’installeur, puis publie la version et le manifeste sur GitHub Releases. La clé de signature et son mot de passe sont fournis par les secrets Actions `COLLECTEUR_UPDATER_KEY` et `COLLECTEUR_UPDATER_PASSWORD`.

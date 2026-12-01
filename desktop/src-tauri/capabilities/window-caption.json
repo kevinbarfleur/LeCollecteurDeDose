@@ -5,6 +5,10 @@
   "local": true,
   "permissions": [
     "allow-refresh-admin",
+    "allow-check-app-update",
+    "allow-app-update-status",
+    "allow-install-app-update",
+    "allow-cancel-app-update",
     "core:window:allow-minimize",
     "core:window:allow-toggle-maximize",
     "core:window:allow-internal-toggle-maximize",

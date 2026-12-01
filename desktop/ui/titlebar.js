@@ -1,3 +1,5 @@
+import { checkForUpdate } from './updates.js'
+
 const { core, window: windowApi } = window.__TAURI__
 const current = windowApi.getCurrentWindow()
 const controls = document.querySelector('.window-controls')
@@ -35,4 +37,7 @@ window.addEventListener('resize', () => void updateMaximized().catch(error => co
 void updateMaximized().catch(error => console.error(error))
 document.querySelector('#refresh-admin').addEventListener('click', () => {
   void core.invoke('refresh_admin').catch(error => console.error(error))
+  void checkForUpdate()
 })
+void checkForUpdate()
+window.setInterval(checkForUpdate, 60 * 60 * 1000)

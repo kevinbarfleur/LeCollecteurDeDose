@@ -1,0 +1,56 @@
+name: Version Windows
+
+on:
+  push:
+    tags: ['desktop-v*']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: desktop-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22'
+      - name: Vérifier le tag
+        run: |
+          if ($env:GITHUB_REF_NAME -notmatch '^desktop-v\d+\.\d+\.\d+$') { throw 'Tag de version invalide.' }
+          $version = $env:GITHUB_REF_NAME.Substring(9)
+          $config = Get-Content desktop/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json
+          if ($config.version -ne $version) { throw 'Le tag doit correspondre à la version Tauri.' }
+          git merge-base --is-ancestor HEAD origin/main
+          if ($LASTEXITCODE -ne 0) { throw 'Le tag doit désigner un commit de main.' }
+      - name: Installer les dépendances
+        run: |
+          rustup toolchain install 1.92.0 --profile minimal
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          rustup override set 1.92.0
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm ci --ignore-scripts
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm ci --prefix desktop
+      - name: Compiler et signer l’installeur
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.COLLECTEUR_UPDATER_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.COLLECTEUR_UPDATER_PASSWORD }}
+        run: npm run build --prefix desktop
+      - name: Publier sur GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $directory = Join-Path $env:RUNNER_TEMP 'collecteur-release'
+          node desktop/scripts/prepare-release.mjs $env:GITHUB_REF_NAME $env:GITHUB_REPOSITORY $directory
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $version = $env:GITHUB_REF_NAME.Substring(9)
+          $files = Get-ChildItem -LiteralPath $directory -File | Select-Object -ExpandProperty FullName
+          gh release create $env:GITHUB_REF_NAME @files --repo $env:GITHUB_REPOSITORY --verify-tag --notes-from-tag --title "Admin Collecteur de Dose $version"

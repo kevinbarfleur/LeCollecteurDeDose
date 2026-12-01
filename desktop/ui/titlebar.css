@@ -54,6 +54,31 @@
 .titlebar-refresh:hover { color: #ffe4c2; border-color: #976c43; background: #36271e; }
 .titlebar-refresh:active { background: #513723; }
 
+.titlebar-update {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 9px;
+  white-space: nowrap;
+  color: #d5bf9f;
+  font-size: 12px;
+}
+
+.titlebar-update[hidden], .titlebar-update button[hidden] { display: none; }
+.titlebar-update button {
+  font: 600 12px "Segoe UI", sans-serif;
+  color: #ffe3bd;
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid #87613e;
+  border-radius: 4px;
+  background: #3c2a1b;
+  cursor: pointer;
+}
+.titlebar-update button:hover { background: #533923; border-color: #b68655; }
+.titlebar-update[data-phase="waiting"] button { color: #d5bf9f; background: #211a15; border-color: #5b422e; }
+.titlebar-update[data-phase="waiting"] button:hover { background: #36271e; }
+
 .titlebar::after {
   position: absolute;
   left: calc(50% - 2px);

@@ -7,6 +7,10 @@ fn main() {
             "stop_bot",
             "scroll_bot_dashboard",
             "refresh_admin",
+            "check_app_update",
+            "app_update_status",
+            "install_app_update",
+            "cancel_app_update",
             "place_desktop_bot",
         ]),
     ))
