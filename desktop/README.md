@@ -6,11 +6,11 @@ Clique sur **Connexion Twitch** pour ouvrir ton navigateur par défaut. Après l
 
 ## Bot local
 
-1. Clique sur **Bot Twitch** dans la barre de fenêtre.
-2. Choisis le fichier .env du bot, par exemple le fichier .env.neon.local d’une installation déjà configurée.
-3. Clique sur **Démarrer**. Le statut passe à **En ligne sur Twitch** quand le compte bot a rejoint le chat.
+1. Ouvre **Bot et commandes** dans l’administration. Le raccourci **Bot Twitch** de la barre de fenêtre ouvre le même onglet.
+2. Dans **Bot sur ce PC**, clique sur **Démarrer**. Le statut passe à **En ligne** quand le bot a rejoint le chat.
+3. Sur un PC à configurer, ouvre **Configurer le bot** et renseigne le pseudo, la chaîne, le jeton du bot Twitch et son adresse PostgreSQL.
 
-Le bot utilise les valeurs DATABASE_URL, TWITCH_BOT_USERNAME, TWITCH_BOT_OAUTH_TOKEN et TWITCH_CHANNEL_NAME. Le fichier peut aussi désigner un fichier de connexion Twitch avec TWITCH_BOT_ENV_FILE. La console mémorise uniquement le chemin du fichier choisi. Le runtime Node est inclus dans l’installeur. Les droits Twitch et le rôle de base du bot sont propres à la configuration de la machine.
+Les réglages sont enregistrés avec DPAPI dans `%LOCALAPPDATA%\fr.lecollecteurdedose.admin\bot.dat`. Au premier démarrage, l’application essaie les réglages sélectionnés dans la version précédente, les fichiers de configuration à côté du programme et le checkout du Collecteur sous `Documents\GitHub`. La reprise lit aussi l’identité Twitch référencée par l’ancienne configuration. Le runtime Node est inclus dans l’installeur.
 
 La croix replie la fenêtre. L’ours est alors accessible près de l’horloge, parfois dans les icônes masquées. Un clic l’affiche à nouveau. **Arrêter le bot** coupe le processus local et **Quitter et arrêter le bot** ferme également l’application. Laisse le PC allumé et hors veille pendant le live. Utilise un seul bot à la fois sur la chaîne, y compris si un terminal le lance déjà.
 

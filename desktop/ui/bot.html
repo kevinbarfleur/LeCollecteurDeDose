@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bot et commandes · Le Collecteur de Dose</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="console.js" type="module"></script>
+</head>
+<body>
+  <main>
+    <section id="controls" aria-labelledby="heading">
+      <header>
+        <div><h1 id="heading">Bot sur ce PC</h1><p id="channel">Lecture de la configuration…</p></div>
+        <div class="state" id="state" data-phase="stopped" role="status">
+          <span aria-hidden="true"></span><strong id="phase">Arrêté</strong>
+        </div>
+      </header>
+      <div class="actions">
+        <button type="button" id="start" class="primary" disabled>Démarrer</button>
+        <button type="button" id="stop" disabled>Arrêter</button>
+        <button type="button" id="configure" class="quiet" disabled>Configuration</button>
+      </div>
+      <section class="journal" aria-labelledby="activity">
+        <h2 id="activity">Activité récente</h2>
+        <div id="entries" tabindex="0" aria-label="Journal du bot" aria-live="polite">
+          <p class="empty">Le journal se remplit au démarrage.</p>
+        </div>
+      </section>
+    </section>
+    <form id="settings" autocomplete="off" hidden>
+      <header>
+        <div><h1>Configuration du bot</h1><p id="hint">Les réglages sont enregistrés pour ce compte Windows.</p></div>
+      </header>
+      <div class="fields">
+        <label>Pseudo du bot Twitch<input name="username" maxlength="25" spellcheck="false" autocomplete="off" placeholder="lecollecteurdedose"></label>
+        <label>Chaîne Twitch<input name="channel" maxlength="26" spellcheck="false" autocomplete="off" placeholder="les_doseurs"></label>
+        <label>Jeton du bot Twitch<input name="token" type="password" maxlength="506" autocomplete="off"></label>
+        <label>Adresse PostgreSQL du bot<input name="database" type="password" maxlength="4096" autocomplete="off"></label>
+      </div>
+      <div class="actions">
+        <button type="submit" class="primary" id="save">Enregistrer</button>
+        <button type="button" class="quiet" id="cancel">Retour</button>
+      </div>
+    </form>
+    <p class="error" id="error" role="alert" hidden></p>
+  </main>
+</body>
+</html>

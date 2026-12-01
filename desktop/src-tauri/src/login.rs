@@ -1,6 +1,6 @@
 use crate::{open_external, show_window, ADMIN, DASHBOARD};
+use std::thread;
 use tauri::{AppHandle, Manager, Url};
-use tauri_plugin_deep_link::DeepLinkExt;
 
 const SITE: &str = "le-collecteur-de-dose.vercel.app";
 
@@ -80,7 +80,7 @@ pub fn popup(app: &AppHandle, target: &Url) {
 fn finish_url(target: &Url) -> Option<Url> {
     if target.scheme() != "collecteur-admin"
         || target.host_str() != Some("session")
-        || !target.path().is_empty()
+        || !matches!(target.path(), "" | "/")
         || target.port().is_some()
         || !target.username().is_empty()
         || target.password().is_some()
@@ -93,26 +93,36 @@ fn finish_url(target: &Url) -> Option<Url> {
     Some(finish)
 }
 
-fn complete(app: &AppHandle, targets: Vec<Url>) {
-    let Some(finish) = targets.iter().find_map(finish_url) else {
-        return;
+pub fn initial_page() -> Url {
+    let args: Vec<_> = std::env::args_os().skip(1).collect();
+    let finish = match args.as_slice() {
+        [arg] => arg.to_str().and_then(callback),
+        _ => None,
     };
-    let app = app.clone();
-    let _ = app.clone().run_on_main_thread(move || {
-        let _ = show_window(&app, ADMIN);
-        if let Some(view) = app.get_webview(DASHBOARD) {
-            let _ = view.navigate(finish);
-        }
-    });
+    finish.unwrap_or_else(|| url("/admin"))
 }
 
-pub fn listen(app: &AppHandle) {
-    let handle = app.clone();
-    app.deep_link()
-        .on_open_url(move |event| complete(&handle, event.urls()));
-    if let Ok(Some(targets)) = app.deep_link().get_current() {
-        complete(app, targets);
-    }
+fn callback(arg: &str) -> Option<Url> {
+    Url::parse(arg).ok().as_ref().and_then(finish_url)
+}
+
+pub fn activate(app: &AppHandle, args: Vec<String>) {
+    let finish = match args.as_slice() {
+        [_, arg] => callback(arg),
+        _ => None,
+    };
+    // WebView2 navigation must run outside the synchronous Windows WM_COPYDATA callback.
+    let app = app.clone();
+    thread::spawn(move || {
+        let _ = app.clone().run_on_main_thread(move || {
+            if let Some(finish) = finish {
+                if let Some(view) = app.get_webview(DASHBOARD) {
+                    let _ = view.navigate(finish);
+                }
+            }
+            let _ = show_window(&app, ADMIN);
+        });
+    });
 }
 
 #[cfg(test)]
@@ -121,11 +131,13 @@ mod tests {
 
     #[test]
     fn the_return_can_only_navigate_to_the_fixed_https_callback() {
-        let accepted = Url::parse("collecteur-admin://session?ticket=ab..cd.ef.gh").unwrap();
-        assert_eq!(
-            finish_url(&accepted).unwrap().as_str(),
-            "https://le-collecteur-de-dose.vercel.app/auth/desktop/finish#ticket=ab..cd.ef.gh",
-        );
+        for path in ["", "/"] {
+            let accepted = format!("collecteur-admin://session{path}?ticket=ab..cd.ef.gh");
+            assert_eq!(
+                callback(&accepted).unwrap().as_str(),
+                "https://le-collecteur-de-dose.vercel.app/auth/desktop/finish#ticket=ab..cd.ef.gh",
+            );
+        }
         for invalid in [
             "https://session?ticket=ab..cd.ef.gh",
             "collecteur-admin://session.example.org?ticket=ab..cd.ef.gh",

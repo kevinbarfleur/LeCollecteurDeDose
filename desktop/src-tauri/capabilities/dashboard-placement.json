@@ -1,0 +1,8 @@
+{
+  "identifier": "dashboard-placement",
+  "description": "Placement du panneau local sur la page d’administration",
+  "webviews": ["dashboard"],
+  "local": false,
+  "remote": { "urls": ["https://le-collecteur-de-dose.vercel.app"] },
+  "permissions": ["allow-place-desktop-bot"]
+}

@@ -1,6 +1,6 @@
 [package]
 name = "admin-collecteur-de-dose"
-version = "0.2.0"
+version = "0.3.0"
 description = "Administration du Collecteur de Dose et pilotage du bot Twitch"
 edition = "2021"
 rust-version = "1.92"
@@ -10,12 +10,15 @@ tauri-build = { version = "=2.8.0", features = [] }
 
 [dependencies]
 tauri = { version = "=2.13.0", features = ["tray-icon", "unstable"] }
-rfd = { version = "=0.17.2", default-features = false }
-tauri-plugin-deep-link = "=2.6.3"
 tauri-plugin-opener = "=2.7.3"
-tauri-plugin-single-instance = { version = "=2.5.5", features = ["deep-link"] }
+tauri-plugin-single-instance = "=2.5.5"
+dunce = "1.0"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+tempfile = "3.27"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Cryptography"] }
 
 [profile.release]
 strip = true

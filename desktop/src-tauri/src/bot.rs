@@ -1,8 +1,8 @@
+use crate::settings::{private_node, Credentials, Settings};
 use serde::Serialize;
 use std::{
     collections::VecDeque,
-    fs,
-    io::{BufRead, BufReader, Read},
+    io::{BufRead, BufReader, Read, Write},
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
     sync::{Arc, Mutex, MutexGuard},
@@ -12,7 +12,6 @@ use std::{
 
 const LOG_LIMIT: usize = 100;
 const GRACE_PERIOD: Duration = Duration::from_secs(5);
-const CONFIG_LIMIT: u64 = 64 * 1024;
 
 #[derive(Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -49,20 +48,15 @@ pub struct LogEntry {
 #[derive(Serialize)]
 pub struct Snapshot {
     pub phase: Phase,
-    pub configuration: Option<String>,
+    pub channel: Option<String>,
     pub running: bool,
     logs: Vec<LogEntry>,
-}
-
-#[derive(Serialize, serde::Deserialize)]
-struct Configuration {
-    file: PathBuf,
 }
 
 struct State {
     child: Option<Child>,
     deadline: Option<Instant>,
-    configuration: Option<PathBuf>,
+    channel: Option<String>,
     phase: Phase,
     run: u64,
     sequence: u64,
@@ -169,24 +163,27 @@ fn lock(state: &Mutex<State>) -> MutexGuard<'_, State> {
 
 pub struct Bot {
     runtime: PathBuf,
-    preferences: PathBuf,
+    configuration: PathBuf,
     state: Arc<Mutex<State>>,
 }
 
 impl Bot {
-    pub fn new(runtime: PathBuf, preferences: PathBuf) -> Self {
-        let configuration = fs::read(&preferences)
-            .ok()
-            .and_then(|bytes| serde_json::from_slice::<Configuration>(&bytes).ok())
-            .map(|config| config.file)
-            .filter(|file| file.is_file());
+    pub fn new(
+        runtime: PathBuf,
+        configuration: PathBuf,
+        legacy: &Path,
+        candidates: Vec<PathBuf>,
+    ) -> Self {
+        let runtime = dunce::simplified(&runtime).to_path_buf();
+        let channel = Settings::initialize(&configuration, legacy, &runtime, candidates)
+            .map(|settings| settings.channel().to_owned());
         Self {
             runtime,
-            preferences,
+            configuration,
             state: Arc::new(Mutex::new(State {
                 child: None,
                 deadline: None,
-                configuration,
+                channel,
                 phase: Phase::Stopped,
                 run: 0,
                 sequence: 0,
@@ -195,14 +192,10 @@ impl Bot {
         }
     }
 
-    pub fn status(&self) -> (Phase, bool, bool) {
+    pub fn status(&self) -> Phase {
         let mut state = lock(&self.state);
         state.poll();
-        (
-            state.phase,
-            state.child.is_some(),
-            state.configuration.is_some(),
-        )
+        state.phase
     }
 
     pub fn snapshot(&self) -> Snapshot {
@@ -210,56 +203,22 @@ impl Bot {
         state.poll();
         Snapshot {
             phase: state.phase,
-            configuration: state
-                .configuration
-                .as_deref()
-                .and_then(Path::file_name)
-                .map(|name| name.to_string_lossy().into_owned()),
+            channel: state.channel.clone(),
             running: state.child.is_some(),
             logs: state.logs.iter().cloned().collect(),
         }
     }
 
-    pub fn configuration_folder(&self) -> Option<PathBuf> {
-        lock(&self.state)
-            .configuration
-            .as_deref()
-            .and_then(Path::parent)
-            .map(Path::to_path_buf)
-    }
-
-    pub fn set_configuration(&self, file: PathBuf) -> Result<(), String> {
+    pub fn save_credentials(&self, credentials: Credentials) -> Result<(), String> {
         let mut state = lock(&self.state);
         state.poll();
         if state.child.is_some() {
             return Err("Arrête le bot avant de changer sa configuration.".into());
         }
-        let file = fs::canonicalize(file).map_err(|_| "Fichier de configuration introuvable.")?;
-        let valid =
-            fs::metadata(&file).is_ok_and(|meta| meta.is_file() && meta.len() <= CONFIG_LIMIT);
-        if !valid {
-            return Err("Sélectionne un fichier .env de configuration du bot.".into());
-        }
-
-        let directory = self
-            .preferences
-            .parent()
-            .ok_or("Dossier des réglages indisponible.")?;
-        fs::create_dir_all(directory)
-            .map_err(|_| "Impossible d’ouvrir le dossier des réglages.")?;
-        let pending = self.preferences.with_extension("tmp");
-        let body = serde_json::to_vec(&Configuration { file: file.clone() })
-            .map_err(|_| "Impossible de préparer les réglages.")?;
-        fs::write(&pending, body).map_err(|_| "Impossible d’écrire les réglages.")?;
-        fs::rename(&pending, &self.preferences)
-            .map_err(|_| "Impossible d’enregistrer les réglages.")?;
-        state.configuration = Some(file);
-        state.log("info", "Configuration locale sélectionnée.");
+        let settings = Settings::update(&self.configuration, credentials)?;
+        state.channel = Some(settings.channel().to_owned());
+        state.log("info", "Configuration locale enregistrée.");
         Ok(())
-    }
-
-    pub fn note_error(&self, message: String) {
-        lock(&self.state).log("error", message);
     }
 
     pub fn start(&self) -> Result<(), String> {
@@ -272,11 +231,13 @@ impl Bot {
                 Ok(())
             };
         }
-        let config = state
-            .configuration
-            .as_ref()
-            .filter(|file| file.is_file())
-            .ok_or("Choisis un fichier de configuration du bot.")?;
+        let Some(config) = Settings::from_disk(&self.configuration) else {
+            state.channel = None;
+            return Err("Configure le bot dans Bot et commandes.".into());
+        };
+        let mut startup =
+            serde_json::to_vec(&config).map_err(|_| "Configuration locale invalide.")?;
+        startup.push(b'\n');
         let executable = self.runtime.join("node.exe");
         let entry = self.runtime.join("start-bot.mjs");
         if !executable.is_file() || !entry.is_file() {
@@ -285,22 +246,23 @@ impl Bot {
         let mut command = Command::new(executable);
         command
             .arg(entry)
-            .arg(config)
             .current_dir(&self.runtime)
-            .env_remove("NODE_OPTIONS")
-            .env_remove("NODE_PATH")
-            .env_remove("NODE_PG_FORCE_NATIVE")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
-        #[cfg(windows)]
-        {
-            use std::os::windows::process::CommandExt;
-            command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
-        }
+        private_node(&mut command);
         let mut child = command
             .spawn()
             .map_err(|_| "Impossible de démarrer le bot local.")?;
+        let sent = child
+            .stdin
+            .as_mut()
+            .is_some_and(|input| input.write_all(&startup).is_ok());
+        if !sent {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err("Impossible de transmettre la configuration au bot local.".into());
+        }
         let stdout = child.stdout.take();
         let stderr = child.stderr.take();
         state.run += 1;
@@ -351,6 +313,7 @@ impl Bot {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
 
     #[test]
     #[cfg(windows)]
@@ -371,16 +334,23 @@ mod tests {
         }
         let entry = directory.join("start-bot.mjs");
         fs::write(&entry, r#"
-          console.log('Twitch chat connected: compte_fictif joined #chaine_fictive');
+          const { createInterface } = await import('node:readline');
+          const reader = createInterface({ input: process.stdin });
+          reader.once('line', line => {
+            if (JSON.parse(line).TWITCH_CHANNEL_NAME !== 'chaine_fictive') process.exit(6);
+            console.log('Twitch chat connected: compte_fictif joined #chaine_fictive');
+          });
           process.stdin.on('end', () => { console.log('Fin propre de la fixture.'); process.exit(0); });
           process.stdin.resume();
           setTimeout(() => process.exit(4), 12_000).unref();
         "#).unwrap();
-        let file = directory.join("fixture.env");
-        fs::write(&file, "").unwrap();
+        let file = directory.join("bot.dat");
         let preferences = directory.join("settings.json");
-        let bot = Bot::new(directory.clone(), preferences.clone());
-        bot.set_configuration(file.clone()).unwrap();
+        let bot = Bot::new(directory.clone(), file.clone(), &preferences, Vec::new());
+        bot.save_credentials(serde_json::from_value(serde_json::json!({
+            "username": "compte_fictif", "channel": "chaine_fictive", "token": "secretFixture01234",
+            "database": "postgresql://test:test@127.0.0.1:1/test"
+        })).unwrap()).unwrap();
         bot.start().unwrap();
         let pid = lock(&bot.state).child.as_ref().unwrap().id();
         bot.start().unwrap();
@@ -407,7 +377,7 @@ mod tests {
                     .iter()
                     .any(|entry| entry.message == "Fin propre de la fixture.")
         });
-        for path in [binary, entry, file, preferences] {
+        for path in [binary, entry, file] {
             fs::remove_file(path).unwrap();
         }
         fs::remove_dir(directory).unwrap();

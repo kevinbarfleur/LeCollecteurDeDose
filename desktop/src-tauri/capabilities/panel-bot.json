@@ -1,0 +1,7 @@
+{
+  "identifier": "panel-bot",
+  "description": "Commandes réservées à la vue locale intégrée du bot",
+  "webviews": ["bot-panel"],
+  "local": true,
+  "permissions": ["allow-bot-snapshot", "allow-save-bot-config", "allow-start-bot", "allow-stop-bot", "allow-scroll-bot-dashboard"]
+}

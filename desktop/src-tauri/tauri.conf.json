@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Admin Collecteur de Dose",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "identifier": "fr.lecollecteurdedose.admin",
   "build": {
     "beforeBuildCommand": "npm run prepare:app",
@@ -13,7 +13,8 @@
     "windows": [],
     "security": {
       "capabilities": [
-        "console-bot",
+        "panel-bot",
+        "dashboard-placement",
         "window-caption"
       ],
       "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost; img-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'"

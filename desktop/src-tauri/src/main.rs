@@ -2,8 +2,11 @@
 
 mod bot;
 mod login;
+mod panel;
+mod settings;
 
 use bot::{Bot, Phase, Snapshot};
+use settings::Credentials;
 use std::{
     path::PathBuf,
     sync::atomic::{AtomicBool, Ordering},
@@ -17,7 +20,7 @@ use tauri::{
     webview::{Color, NewWindowResponse, WebviewBuilder},
     window::WindowBuilder,
     AppHandle, LogicalPosition, LogicalSize, Manager, PhysicalPosition, PhysicalSize, Rect, State,
-    Url, Webview, WebviewUrl, WebviewWindow, WebviewWindowBuilder, Window, WindowEvent,
+    Url, Webview, WebviewUrl, Window, WindowEvent,
 };
 use tauri_plugin_opener::OpenerExt;
 
@@ -25,22 +28,29 @@ const TITLE: &str = "Admin Collecteur de Dose";
 const ADMIN: &str = "admin";
 const DASHBOARD: &str = "dashboard";
 const CAPTION: &str = "titlebar";
-const CONSOLE: &str = "bot-console";
+const PANEL: &str = "bot-panel";
 const CAPTION_HEIGHT: f64 = 46.0;
 const WINDOW_BACKGROUND: Color = Color(17, 14, 12, 255);
 
-fn local_console(url: &Url) -> bool {
+fn local_asset(url: &Url, path: &str) -> bool {
     matches!(
         (url.scheme(), url.host_str()),
         ("tauri", Some("localhost")) | ("http" | "https", Some("tauri.localhost"))
-    )
+    ) && url.path() == path
 }
 
-fn ensure_console(window: &WebviewWindow) -> Result<(), String> {
-    if window.label() == CONSOLE && window.url().is_ok_and(|url| local_console(&url)) {
+fn ensure_panel(view: &Webview) -> Result<(), String> {
+    if view.label() == PANEL
+        && view.url().is_ok_and(|url| local_asset(&url, "/bot.html"))
+        && view
+            .app_handle()
+            .get_webview(DASHBOARD)
+            .and_then(|dashboard| dashboard.url().ok())
+            .is_some_and(|url| panel::on_bot_tab(&url))
+    {
         Ok(())
     } else {
-        Err("Commande réservée à la console locale du bot.".into())
+        Err("Commande réservée à l’onglet Bot et commandes.".into())
     }
 }
 
@@ -72,57 +82,69 @@ fn open_admin(app: &AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+fn open_bot_tab(app: &AppHandle) -> Result<(), String> {
+    show_window(app, ADMIN)?;
+    let view = app
+        .get_webview(DASHBOARD)
+        .ok_or("Administration indisponible.")?;
+    if !view.url().is_ok_and(|url| panel::on_bot_tab(&url)) {
+        view.navigate(login::url("/admin?tab=bot"))
+            .map_err(|_| "Impossible d’ouvrir Bot et commandes.")?;
+    }
+    Ok(())
+}
+
 #[tauri::command]
-fn bot_snapshot(window: WebviewWindow, bot: State<'_, Bot>) -> Result<Snapshot, String> {
-    ensure_console(&window)?;
+fn bot_snapshot(view: Webview, bot: State<'_, Bot>) -> Result<Snapshot, String> {
+    ensure_panel(&view)?;
     Ok(bot.snapshot())
 }
 
 #[tauri::command]
-async fn choose_bot_config(window: WebviewWindow) -> Result<(), String> {
-    ensure_console(&window)?;
-    tauri::async_runtime::spawn_blocking(move || {
-        let bot = window.state::<Bot>();
-        let mut picker = rfd::FileDialog::new()
-            .set_parent(&window)
-            .set_title("Choisir le fichier .env du bot Twitch");
-        if let Some(directory) = bot.configuration_folder() {
-            picker = picker.set_directory(directory);
-        }
-        let Some(file) = picker.pick_file() else {
-            return Ok(());
-        };
-        bot.set_configuration(file)
-    })
-    .await
-    .map_err(|_| "Impossible d’ouvrir le sélecteur de fichier.")?
+fn save_bot_config(
+    view: Webview,
+    bot: State<'_, Bot>,
+    credentials: Credentials,
+) -> Result<(), String> {
+    ensure_panel(&view)?;
+    bot.save_credentials(credentials)
 }
 
 #[tauri::command]
-fn start_bot(window: WebviewWindow, bot: State<'_, Bot>) -> Result<(), String> {
-    ensure_console(&window)?;
+fn start_bot(view: Webview, bot: State<'_, Bot>) -> Result<(), String> {
+    ensure_panel(&view)?;
     bot.start()
 }
 
 #[tauri::command]
-fn stop_bot(window: WebviewWindow, bot: State<'_, Bot>) -> Result<(), String> {
-    ensure_console(&window)?;
+fn stop_bot(view: Webview, bot: State<'_, Bot>) -> Result<(), String> {
+    ensure_panel(&view)?;
     bot.stop();
     Ok(())
 }
 
 #[tauri::command]
-fn show_admin(window: WebviewWindow) -> Result<(), String> {
-    ensure_console(&window)?;
-    open_admin(window.app_handle())
+fn scroll_bot_dashboard(view: Webview, delta: f64) -> Result<(), String> {
+    ensure_panel(&view)?;
+    if let Some(dashboard) = view.app_handle().get_webview(DASHBOARD) {
+        let delta = delta.clamp(-900.0, 900.0);
+        if delta.is_finite() {
+            let _ = dashboard.eval(format!("window.scrollBy(0,{delta})"));
+        }
+    }
+    Ok(())
 }
 
 #[tauri::command]
-fn show_bot_console(view: Webview) -> Result<(), String> {
-    if view.label() != CAPTION || !view.url().is_ok_and(|url| local_console(&url)) {
+fn show_bot_tab(view: Webview) -> Result<(), String> {
+    if view.label() != CAPTION
+        || !view
+            .url()
+            .is_ok_and(|url| local_asset(&url, "/titlebar.html"))
+    {
         return Err("Commande réservée à la barre de fenêtre.".into());
     }
-    show_window(view.app_handle(), CONSOLE)
+    open_bot_tab(view.app_handle())
 }
 
 fn packaged_runtime(app: &AppHandle) -> tauri::Result<PathBuf> {
@@ -154,7 +176,7 @@ fn create_windows(app: &AppHandle, visible: bool) -> tauri::Result<()> {
     admin.add_child(
         WebviewBuilder::new(CAPTION, WebviewUrl::App("titlebar.html".into()))
             .background_color(WINDOW_BACKGROUND)
-            .on_navigation(local_console)
+            .on_navigation(|url| local_asset(url, "/titlebar.html"))
             .on_new_window(|_, _| NewWindowResponse::Deny),
         LogicalPosition::new(0.0, 0.0),
         LogicalSize::new(size.width, CAPTION_HEIGHT),
@@ -162,9 +184,17 @@ fn create_windows(app: &AppHandle, visible: bool) -> tauri::Result<()> {
     let navigation = app.clone();
     let links = app.clone();
     admin.add_child(
-        WebviewBuilder::new(DASHBOARD, WebviewUrl::External(login::url("/admin")))
+        WebviewBuilder::new(DASHBOARD, WebviewUrl::External(login::initial_page()))
             .background_color(WINDOW_BACKGROUND)
-            .on_navigation(move |url| login::navigation(&navigation, url))
+            .initialization_script(
+                "Object.defineProperty(window,'__COLLECTEUR_BOT_PANEL__',{value:true});",
+            )
+            .on_navigation(move |url| {
+                if !panel::on_bot_tab(url) {
+                    panel::hide(&navigation);
+                }
+                login::navigation(&navigation, url)
+            })
             .on_new_window(move |url, _| {
                 login::popup(&links, &url);
                 NewWindowResponse::Deny
@@ -172,22 +202,18 @@ fn create_windows(app: &AppHandle, visible: bool) -> tauri::Result<()> {
         LogicalPosition::new(0.0, CAPTION_HEIGHT),
         LogicalSize::new(size.width, size.height - CAPTION_HEIGHT),
     )?;
+    let controls = admin.add_child(
+        WebviewBuilder::new(PANEL, WebviewUrl::App("bot.html".into()))
+            .background_color(Color(25, 21, 17, 255))
+            .on_navigation(|url| local_asset(url, "/bot.html"))
+            .on_new_window(|_, _| NewWindowResponse::Deny),
+        LogicalPosition::new(0.0, CAPTION_HEIGHT),
+        LogicalSize::new(1.0, 1.0),
+    )?;
+    controls.hide()?;
     if visible {
         admin.show()?;
     }
-
-    WebviewWindowBuilder::new(app, CONSOLE, WebviewUrl::App("index.html".into()))
-        .title("Bot Twitch · Admin Collecteur de Dose")
-        .decorations(false)
-        .background_color(WINDOW_BACKGROUND)
-        .inner_size(670.0, 600.0)
-        .min_inner_size(400.0, 460.0)
-        .center()
-        .visible(false)
-        .on_navigation(local_console)
-        .on_new_window(|_, _| NewWindowResponse::Deny)
-        .build()?;
-
     Ok(())
 }
 
@@ -223,21 +249,13 @@ fn quit(app: &AppHandle) {
 }
 
 fn handle_menu(app: &AppHandle, id: &str) {
-    let bot = app.state::<Bot>();
     match id {
         "admin" => {
             let _ = open_admin(app);
         }
-        "console" => {
-            let _ = show_window(app, CONSOLE);
+        "bot" => {
+            let _ = open_bot_tab(app);
         }
-        "start" => {
-            if let Err(error) = bot.start() {
-                bot.note_error(error);
-                let _ = show_window(app, CONSOLE);
-            }
-        }
-        "stop" => bot.stop(),
         "quit" => quit(app),
         _ => {}
     }
@@ -247,17 +265,11 @@ fn create_tray(app: &AppHandle) -> tauri::Result<()> {
     let status = MenuItemBuilder::with_id("status", Phase::Stopped.label())
         .enabled(false)
         .build(app)?;
-    let start = MenuItemBuilder::with_id("start", "Démarrer le bot").build(app)?;
-    let stop = MenuItemBuilder::with_id("stop", "Arrêter le bot")
-        .enabled(false)
-        .build(app)?;
     let menu = MenuBuilder::new(app)
         .item(&status)
         .separator()
         .text("admin", "Ouvrir l’administration")
-        .text("console", "Console du bot")
-        .separator()
-        .items(&[&start, &stop])
+        .text("bot", "Bot et commandes")
         .separator()
         .text("quit", "Quitter et arrêter le bot")
         .build()?;
@@ -290,11 +302,9 @@ fn create_tray(app: &AppHandle) -> tauri::Result<()> {
         loop {
             let current = app.state::<Bot>().status();
             if previous != Some(current) {
-                let (phase, running, configured) = current;
+                let phase = current;
                 let _ = status.set_text(phase.label());
                 let _ = tray.set_tooltip(Some(format!("{TITLE} · {}", phase.label())));
-                let _ = start.set_enabled(configured && !running);
-                let _ = stop.set_enabled(running && phase != Phase::Stopping);
                 previous = Some(current);
             }
             thread::sleep(Duration::from_millis(600));
@@ -305,18 +315,18 @@ fn create_tray(app: &AppHandle) -> tauri::Result<()> {
 
 fn main() {
     tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
-            let _ = show_window(app, ADMIN);
+        .plugin(tauri_plugin_single_instance::init(|app, args, _| {
+            login::activate(app, args)
         }))
         .plugin(tauri_plugin_opener::init())
-        .plugin(tauri_plugin_deep_link::init())
         .invoke_handler(tauri::generate_handler![
             bot_snapshot,
-            choose_bot_config,
+            save_bot_config,
             start_bot,
             stop_bot,
-            show_admin,
-            show_bot_console
+            scroll_bot_dashboard,
+            show_bot_tab,
+            panel::place_desktop_bot
         ])
         .on_menu_event(|app, event| handle_menu(app, event.id().as_ref()))
         .on_window_event(|window, event| match event {
@@ -341,13 +351,41 @@ fn main() {
         .setup(|app| {
             let handle = app.handle();
             let preferences = handle.path().app_config_dir()?.join("bot-settings.json");
-            app.manage(Bot::new(packaged_runtime(handle)?, preferences));
+            let configuration = handle.path().app_local_data_dir()?.join("bot.dat");
+            let mut candidates = Vec::new();
+            if let Ok(exe) = std::env::current_exe() {
+                if let Some(directory) = exe.parent() {
+                    candidates.push(directory.join(".env.neon.local"));
+                    candidates.push(directory.join(".env"));
+                }
+            }
+            if app.config().identifier == "fr.lecollecteurdedose.admin" {
+                if let Ok(documents) = handle.path().document_dir() {
+                    for folder in [
+                        "LeCollecteurDeDose-neon",
+                        "LeCollecteurDeDose-refonte",
+                        "LeCollecteurDeDose",
+                    ] {
+                        candidates.push(
+                            documents
+                                .join("GitHub")
+                                .join(folder)
+                                .join(".env.neon.local"),
+                        );
+                    }
+                }
+            }
+            app.manage(Bot::new(
+                packaged_runtime(handle)?,
+                configuration,
+                &preferences,
+                candidates,
+            ));
             app.manage(AtomicBool::new(false));
             create_windows(
                 handle,
                 !std::env::args_os().any(|argument| argument == "--tray"),
             )?;
-            login::listen(handle);
             create_tray(handle)?;
             Ok(())
         })
@@ -361,10 +399,11 @@ mod tests {
 
     #[test]
     fn native_console_and_remote_admin_have_different_origins() {
-        assert!(local_console(
-            &Url::parse("http://tauri.localhost/index.html").unwrap()
+        assert!(local_asset(
+            &Url::parse("http://tauri.localhost/bot.html").unwrap(),
+            "/bot.html"
         ));
-        assert!(!local_console(&login::url("/admin")));
+        assert!(!local_asset(&login::url("/admin"), "/bot.html"));
         assert!(login::site_url(&login::url("/admin")));
         assert!(!login::site_url(
             &Url::parse("https://id.twitch.tv/oauth2/authorize").unwrap()

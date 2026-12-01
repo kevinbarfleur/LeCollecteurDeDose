@@ -10,6 +10,7 @@ import SeasonAdminNavigation from './SeasonAdminNavigation.vue'
 import SeasonAdminOverview from './SeasonAdminOverview.vue'
 import SeasonEventQueue from './SeasonEventQueue.vue'
 import SeasonBotConnection from './SeasonBotConnection.vue'
+import SeasonDesktopBot from './SeasonDesktopBot.vue'
 
 const SeasonAltarTest = defineAsyncComponent(() => import('~/components/admin/SeasonAltarTest.vue'))
 
@@ -616,6 +617,7 @@ async function toggleMaintenance() {
           </SeasonEvents>
 
           <template v-else-if="tab === 'bot'">
+            <SeasonDesktopBot />
             <RunicBox padding="sm" :wear="false" class="admin-panel">
               <h2>Connexion Twitch</h2>
               <SeasonBotConnection :signal="bot" :online="botOnline" :check-failed="botCheckFailed" :now="now" />
