@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HomeComptoirShowcase from "~/components/home/HomeComptoirShowcase.vue";
 import poeUniques from "~/data/poe_uniques.json";
 import { seasonCards } from "~/utils/staticCardCatalog";
 
@@ -14,13 +15,6 @@ const showChronicle = cardSets
   : useAppSettings().activityLogsEnabled;
 const seasonChronicle = cardSets && setsLiveAltar ? useFetch("/api/sets/chronicle", { server: false }) : null;
 const chatEvents = cardSets && setsLiveAltar ? useFetch("/api/sets/chat-events", { server: false }) : null;
-
-const isVisible = ref(false);
-onMounted(() => {
-  setTimeout(() => {
-    isVisible.value = true;
-  }, 100);
-});
 
 // Le Registre en chiffres, pour donner envie d'y entrer
 const TIERS = ["T0", "T1", "T2", "T3"] as const;
@@ -59,123 +53,122 @@ const steps = computed(() => [
 
 <template>
   <NuxtLayout>
-    <div class="page-container page-container--wide threshold">
-      <!-- Le Seuil : qui l'on est, ce qu'on gagne, où aller -->
-      <section class="threshold-hero">
-        <div class="threshold-hero__text" :class="{ 'is-visible': isVisible }">
-          <p class="threshold-kicker">{{ t("home.kicker") }}</p>
-
-          <div class="threshold-hero__brand">
-            <div class="hero-mascot">
-              <img
-                src="/images/logo.png"
-                alt="Le Collecteur de Dose - Grizzly"
-                class="hero-mascot__image"
-              />
-              <div class="hero-mascot__glow"></div>
-            </div>
-            <h1 class="hero-title">
-              <span class="hero-title__main">{{ t("home.hero.title") }}</span>
-              <span class="hero-title__accent">{{ t("home.hero.accent") }}</span>
-            </h1>
-          </div>
-
-          <p class="hero-description">{{ t("home.hero.description") }}</p>
-          <p class="hero-description__highlight">{{ t("home.hero.highlight") }}</p>
-
+    <div class="page-container page-container--wide threshold comptoir">
+      <section class="threshold-hero" aria-labelledby="titre-comptoir">
+        <div class="threshold-hero__text is-visible">
+          <p class="threshold-kicker">{{ cardSets ? "Collection Path of Exile 2" : t("home.kicker") }}</p>
+          <h1 id="titre-comptoir" class="hero-title">
+            <span class="hero-title__main">{{ cardSets ? "Les reliques" : t("home.hero.title") }}</span>
+            <span class="hero-title__accent">{{ cardSets ? "des Doseurs." : t("home.hero.accent") }}</span>
+          </h1>
+          <RunicOrnament variant="fleuron" seed="comptoir-hero" class="comptoir-hero__fleuron" />
+          <p class="hero-description">{{ cardSets ? "Ouvre tes boosters sur Twitch, complète ton coffre et tente la corruption à l’Autel." : t("home.hero.description") }}</p>
           <div class="threshold-hero__cta">
-            <RunicButton to="/collection" variant="primary">
-              {{ t("home.cta.collection") }}
-            </RunicButton>
-            <RunicButton to="/catalogue" variant="secondary" rune-left="✧" rune-right="✧">
-              {{ t("home.cta.catalogue") }}
-            </RunicButton>
+            <RunicButton to="/collection" variant="primary">Ouvrir mon Coffre</RunicButton>
+            <RunicButton to="/catalogue" variant="secondary" rune-left="✧" rune-right="✧">Voir le Registre</RunicButton>
           </div>
+          <a class="path-step__link comptoir-hero__down" href="#comment-jouer">Comment jouer <span aria-hidden="true">↓</span></a>
         </div>
 
-        <div class="threshold-hero__stage">
+        <HomeComptoirShowcase v-if="cardSets" />
+        <div v-else class="threshold-hero__stage">
           <div class="threshold-hero__halo" aria-hidden="true"></div>
           <HomeHeroCarousel />
         </div>
       </section>
 
-      <div class="threshold-band" :class="{ 'threshold-band--solo': !showChronicle }">
-        <!-- Le chemin de l'exilé -->
-        <RunicBox padding="lg" class="threshold-path">
-          <p class="vault-kicker threshold-path__kicker">{{ t("home.path.title") }}</p>
-          <ol class="path-steps">
+      <section id="comment-jouer" class="comptoir-section" aria-labelledby="titre-parcours">
+        <RunicBox padding="lg" seed="comptoir-parcours">
+          <div class="comptoir-section__head">
+            <h2 id="titre-parcours">Comment jouer</h2>
+            <span class="comptoir-section__rule" aria-hidden="true">
+              <RunicOrnament variant="fleuron" seed="comptoir-parcours-titre" />
+            </span>
+          </div>
+          <ol v-if="cardSets" class="path-steps comptoir-route">
+            <li class="path-step">
+              <span class="path-step__numeral" aria-hidden="true">I</span>
+              <div class="path-step__body">
+                <h3 class="path-step__title">Rejoins le live</h3>
+                <p class="path-step__text">Tape <code>!booster</code> dans le chat des Doseurs pour ouvrir tes boosters du jour.</p>
+                <RunicButton size="sm" variant="ghost" href="https://www.twitch.tv/les_doseurs" external icon="twitch">Voir les Doseurs</RunicButton>
+              </div>
+            </li>
+            <li class="path-step">
+              <span class="path-step__numeral" aria-hidden="true">II</span>
+              <div class="path-step__body">
+                <h3 class="path-step__title">Retrouve tes reliques</h3>
+                <p class="path-step__text">Tes cartes et leurs variantes t’attendent dans ton Coffre.</p>
+                <RunicButton size="sm" variant="ghost" to="/collection">Ouvrir mon Coffre</RunicButton>
+              </div>
+            </li>
+            <li class="path-step">
+              <span class="path-step__numeral" aria-hidden="true">III</span>
+              <div class="path-step__body">
+                <h3 class="path-step__title">Tente la corruption</h3>
+                <p class="path-step__text">Pose une Vaal Orb sur une carte. Elle peut en ressortir transformée ou partir en cendres.</p>
+                <RunicButton size="sm" variant="ghost" to="/altar">Approcher l’Autel</RunicButton>
+              </div>
+            </li>
+          </ol>
+          <ol v-else class="path-steps comptoir-route">
             <li v-for="step in steps" :key="step.numeral" class="path-step">
               <span class="path-step__numeral" aria-hidden="true">{{ step.numeral }}</span>
               <div class="path-step__body">
-                <h2 class="path-step__title">{{ step.title }}</h2>
+                <h3 class="path-step__title">{{ step.title }}</h3>
                 <p class="path-step__text">{{ step.text }}</p>
-                <a
-                  v-if="step.link.href"
-                  :href="step.link.href"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="path-step__link"
-                >{{ step.link.label }} <span aria-hidden="true">↗</span></a>
-                <NuxtLink v-else :to="step.link.to" class="path-step__link">
-                  {{ step.link.label }} <span aria-hidden="true">→</span>
-                </NuxtLink>
+                <RunicButton size="sm" variant="ghost" :href="step.link.href" :to="step.link.to">
+                  {{ step.link.label }}
+                </RunicButton>
               </div>
             </li>
           </ol>
         </RunicBox>
+      </section>
 
-        <!-- Chronique de l'Autel, en direct -->
-        <RunicBox v-if="showChronicle" padding="lg" class="threshold-chronicle">
-          <div class="threshold-chronicle__head">
-            <p class="vault-kicker">{{ t("home.chronicle.title") }}</p>
-            <span v-if="!cardSets" class="threshold-live">{{ t("home.chronicle.live") }}</span>
+      <section v-if="showChronicle" id="activite" class="comptoir-section" aria-labelledby="titre-activite">
+        <RunicBox padding="lg" seed="comptoir-activite">
+          <div class="comptoir-section__head">
+            <h2 id="titre-activite">Activité</h2>
+            <span class="comptoir-section__rule" aria-hidden="true">
+              <RunicOrnament variant="fleuron" seed="comptoir-activite-titre" />
+            </span>
           </div>
-          <HomeSacrificeChronicle v-if="cardSets" :logs="seasonChronicle?.data.value ?? []" :empty-text="t('home.chronicle.seasonEmpty')" />
-          <ClientOnly v-else>
-            <HomeSacrificeChronicle :limit="6" />
-          </ClientOnly>
+          <div class="comptoir-feeds" :class="{ 'comptoir-feeds--single': !cardSets }">
+            <section aria-labelledby="chronique-comptoir">
+              <h3 id="chronique-comptoir" class="vault-kicker threshold-path__kicker">{{ t("home.chronicle.title") }}</h3>
+              <HomeSacrificeChronicle
+                v-if="cardSets"
+                :logs="seasonChronicle?.data.value ?? []"
+                :empty-text="t('home.chronicle.seasonEmpty')"
+              />
+              <ClientOnly v-else>
+                <HomeSacrificeChronicle :limit="6" />
+              </ClientOnly>
+            </section>
+            <section v-if="cardSets" aria-labelledby="chat-comptoir">
+              <h3 id="chat-comptoir" class="vault-kicker threshold-path__kicker">{{ t("home.chatEvents.title") }}</h3>
+              <p v-if="!chatEvents?.data.value?.length" class="path-step__text">{{ t("home.chatEvents.empty") }}</p>
+              <ul v-else class="comptoir-events">
+                <li v-for="entry in chatEvents.data.value" :key="entry.id">{{ entry.summary }}</li>
+              </ul>
+            </section>
+          </div>
         </RunicBox>
-      </div>
+      </section>
 
-      <RunicBox v-if="cardSets && setsLiveAltar && showChronicle" padding="lg" class="threshold-chronicle">
-        <h2 class="vault-kicker threshold-path__kicker">{{ t("home.chatEvents.title") }}</h2>
-        <p v-if="!chatEvents?.data.value?.length">{{ t("home.chatEvents.empty") }}</p>
-        <ul v-else class="threshold-chat-events">
-          <li v-for="entry in chatEvents.data.value" :key="entry.id">{{ entry.summary }}</li>
-        </ul>
-      </RunicBox>
-
-      <!-- Le Registre en chiffres -->
-      <RunicBox padding="lg" class="threshold-registry">
-        <RegistrySeal
-          :segments="registry.byTier"
-          :show-owned="false"
-          :caption="t('home.registry.caption')"
-          :size="184"
-        />
+      <RunicBox padding="lg" seed="comptoir-registre" class="threshold-registry comptoir-section">
+        <RegistrySeal :segments="registry.byTier" :show-owned="false" :caption="t('home.registry.caption')" :size="184" />
         <div class="threshold-registry__text">
-          <h2 class="threshold-registry__title">
-            {{ t("home.registry.title", { count: registry.total }) }}
-          </h2>
-          <p class="threshold-registry__subtitle">
-            {{ t("home.registry.subtitle", { count: registry.rarest }) }}
-          </p>
+          <h2 class="threshold-registry__title">{{ t("home.registry.title", { count: registry.total }) }}</h2>
+          <p class="threshold-registry__subtitle">{{ t("home.registry.subtitle", { count: registry.rarest }) }}</p>
           <ul class="threshold-registry__tiers">
-            <li
-              v-for="row in registry.byTier"
-              :key="row.tier"
-              class="threshold-registry__tier"
-              :class="`threshold-registry__tier--${row.key}`"
-            >
-              <span class="threshold-registry__gem" aria-hidden="true"></span>
-              {{ row.tier }}
-              <strong>{{ row.total }}</strong>
+            <li v-for="rank in registry.byTier" :key="rank.tier" class="threshold-registry__tier" :class="'threshold-registry__tier--' + rank.key">
+              <span class="threshold-registry__gem" aria-hidden="true" />{{ rank.tier }}<strong>{{ rank.total }}</strong>
             </li>
           </ul>
         </div>
-        <RunicButton to="/catalogue" variant="secondary" rune-left="✧" rune-right="✧">
-          {{ t("home.registry.cta") }}
-        </RunicButton>
+        <RunicButton to="/catalogue" variant="secondary" rune-left="✧" rune-right="✧">{{ t("home.registry.cta") }}</RunicButton>
       </RunicBox>
     </div>
   </NuxtLayout>
@@ -591,5 +584,67 @@ const steps = computed(() => [
   .threshold-live::before {
     animation: none;
   }
+}
+
+:global(#app-wrapper:has(.comptoir)) { overflow-x: clip; }
+.comptoir .threshold-hero {
+  grid-template-columns: minmax(0, .86fr) minmax(0, 1.14fr);
+  gap: clamp(24px, 5vw, 82px);
+  align-items: center;
+  padding-block: 0 clamp(35px, 5vw, 78px);
+}
+.comptoir .hero-title__main { font-size: clamp(36px, 5vw, 76px); }
+.comptoir .hero-title__accent { font-size: clamp(37px, 5vw, 76px); }
+.comptoir .hero-title { margin-bottom: 0; }
+.comptoir .hero-description { max-width: 24em; }
+.comptoir-hero__fleuron { margin: 18px 0 17px; width: 185px; color: var(--bronze); }
+.comptoir-hero__down { display: inline-flex; gap: .6rem; margin-top: 1.35rem; }
+.comptoir-section { margin-bottom: clamp(2.2rem, 5vw, 4.7rem); scroll-margin-top: 5rem; }
+.comptoir-section__head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(.85rem, 2.5vw, 2.5rem);
+  margin-bottom: clamp(1.25rem, 2.6vw, 2.1rem);
+}
+.comptoir-section__head h2 {
+  margin: 0;
+  color: var(--text-strong);
+  font: 700 clamp(1.3rem, 2.3vw, 2.1rem)/1.15 Cinzel, serif;
+  letter-spacing: .045em;
+}
+.comptoir-section__rule {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  color: var(--bronze);
+}
+.comptoir-section__rule::before {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, var(--mat-panel-border), color-mix(in srgb, currentColor 44%, transparent));
+}
+.comptoir-section__rule svg { flex: 0 1 clamp(48px, 10vw, 152px); min-width: 0; }
+.comptoir-route { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 1.15rem; }
+.comptoir-route .path-step { padding: .4rem 1rem .5rem 0; border-right: 1px solid var(--mat-panel-border); }
+.comptoir-route .path-step:last-child { border-right: none; padding-right: 0; }
+.comptoir-route .path-step::before { display: none; }
+.comptoir-route .path-step__body { display: grid; justify-items: start; gap: .32rem; }
+.comptoir-feeds { display: grid; grid-template-columns: minmax(0,1.1fr) minmax(0,1fr); gap: 1.7rem; }
+.comptoir-feeds--single { grid-template-columns: minmax(0, 1fr); }
+.comptoir-feeds > section + section { padding-left: 1.7rem; border-left: 1px solid var(--mat-panel-border); }
+.comptoir-events { list-style: none; padding: 0; margin: 0; }
+.comptoir-events li { padding: .62rem 0; color: var(--text-body); font-family: "Crimson Text", serif; }
+.comptoir-events li + li { border-top: 1px solid var(--mat-panel-border); }
+.comptoir-example { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .5rem; margin-top: .9rem; color: var(--text-muted); font-size: .79rem; }
+@media (max-width: 1000px) {
+  .comptoir .threshold-hero { grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: 1.6rem; }
+}
+@media (max-width: 880px) {
+  .comptoir .threshold-hero { grid-template-columns: minmax(0, 1fr); gap: 1.3rem; }
+  .comptoir-route, .comptoir-feeds { grid-template-columns: minmax(0,1fr); gap: 1.35rem; }
+  .comptoir-route .path-step { border-right: none; }
+  .comptoir-feeds > section + section { padding: 1rem 0 0; border-left: 0; border-top: 1px solid var(--mat-panel-border); }
 }
 </style>

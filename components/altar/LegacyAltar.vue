@@ -44,6 +44,7 @@ import type { VaalOutcomeType } from "~/types/diagnostic";
 
 const props = defineProps<{
   referenceCards?: Card[];
+  showcaseDemo?: boolean;
   vaalStudy?: boolean;
   carvedSocket?: boolean;
   adminTestCards?: AltarTestCard[];
@@ -62,6 +63,7 @@ const props = defineProps<{
 const emit = defineEmits<{ restart: []; retry: []; 'toggle-live': [] }>();
 const reference = import.meta.dev && Boolean(props.referenceCards?.length);
 const adminTest = props.adminTestCards !== undefined;
+const showcaseDemo = adminTest && props.showcaseDemo === true;
 const season = adminTest || Boolean(props.seasonPractice);
 const practice = reference || season;
 const vaalStudy = season || (reference && props.vaalStudy);
@@ -88,7 +90,7 @@ const { altarOpen, isLoading: isLoadingSettings, activityLogsEnabled } = practic
   ? { altarOpen: ref(true), isLoading: ref(false), activityLogsEnabled: ref(false) }
   : useAppSettings();
 
-useHead({ title: adminTest ? "Autel de test · Le Collecteur de Dose" : t("meta.altar.title") });
+if (!showcaseDemo) useHead({ title: adminTest ? "Autel de test · Le Collecteur de Dose" : t("meta.altar.title") });
 
 const { loggedIn: sessionLoggedIn, user: sessionUser } = useUserSession();
 const loggedIn = computed(() => practice || sessionLoggedIn.value);
@@ -276,13 +278,15 @@ onBeforeUnmount(() => {
   if (isRecording.value) {
     cancelRecording();
   }
-  const appWrapper = document.getElementById("app-wrapper");
+  const appWrapper = showcaseDemo ? null : document.getElementById("app-wrapper");
   if (appWrapper) {
     appWrapper.classList.remove("earthquake-global");
   }
-  // Clean up scroll lock classes
-  document.documentElement.classList.remove("no-scroll-during-drag");
-  document.body.classList.remove("no-scroll-during-drag");
+  if (!showcaseDemo) {
+    // Clean up scroll lock classes
+    document.documentElement.classList.remove("no-scroll-during-drag");
+    document.body.classList.remove("no-scroll-during-drag");
+  }
   
   // Remove event listener
   if (import.meta.client) {
@@ -2024,6 +2028,7 @@ const bodyEarthquakeClasses = computed(() => getEarthquakeClasses("body"));
 
 // Global earthquake on #app-wrapper (not html, to avoid breaking position:fixed)
 watch(isOrbOverCard, (isOver) => {
+  if (showcaseDemo) return;
   if (typeof document !== "undefined") {
     const appWrapper = document.getElementById("app-wrapper");
     if (appWrapper) {
@@ -2038,6 +2043,7 @@ watch(isOrbOverCard, (isOver) => {
 
 // Prevent scrollbar flicker during orb drag (earthquake effect can cause overflow)
 watch(isDraggingOrb, (isDragging) => {
+  if (showcaseDemo) return;
   if (typeof document !== "undefined") {
     if (isDragging) {
       document.documentElement.classList.add("no-scroll-during-drag");
@@ -2151,6 +2157,7 @@ const startDragOrb = (event: MouseEvent | TouchEvent, index: number | null, fall
     }
   });
 
+  if (showcaseDemo) return;
   document.addEventListener("mousemove", onDragOrb);
   document.addEventListener("mouseup", endDragOrb);
   document.addEventListener("touchmove", onDragOrb, { passive: false });
@@ -2422,6 +2429,55 @@ async function endDragOrb() {
   resetHeartbeatEffects();
   isReturningOrb.value = false;
 }
+
+// Local showcase driver. Selections, the drag, and resolution use the original altar methods.
+const mouseAt = (type: 'mousedown' | 'mousemove', x: number, y: number) =>
+  new MouseEvent(type, { clientX: x, clientY: y, cancelable: true });
+
+function showcaseState() {
+  if (!showcaseDemo) return null;
+  return {
+    busy: isBlockingInteractions.value,
+    dragging: isDraggingOrb.value,
+    hovering: sealCorrupting.value,
+    cardId: displayCard.value?.id ?? null,
+    foil: isCurrentCardFoil.value,
+    synthesised: isCurrentCardSynthesised.value,
+    verdict: verdict.value?.outcome ?? null,
+    bounds: altarCardRef.value?.getBoundingClientRect() ?? null,
+  };
+}
+
+function showcaseSelect(cardId: string) {
+  if (!showcaseDemo || isBlockingInteractions.value || !testCardById.has(cardId)) return false;
+  selectedCardId.value = cardId;
+  return true;
+}
+
+function showcasePick(x: number, y: number) {
+  if (!showcaseDemo || !canUseOrb.value) return false;
+  originX = x;
+  originY = y;
+  clickOffsetX = 0;
+  clickOffsetY = 0;
+  startDragOrb(mouseAt('mousedown', x, y), null);
+  return isDraggingOrb.value;
+}
+
+function showcaseMove(x: number, y: number) {
+  if (showcaseDemo) onDragOrb(mouseAt('mousemove', x, y));
+}
+
+async function showcaseRelease(outcome: AnyVaalOutcome) {
+  if (!showcaseDemo || !isDraggingOrb.value || !sealCorrupting.value) return false;
+  chooseTestOutcome(outcome);
+  if (requestedOutcome.value !== outcome) return false;
+  await endDragOrb();
+  return verdict.value?.outcome === outcome;
+}
+
+defineExpose({ showcaseState, showcaseSelect, showcasePick, showcaseMove, showcaseRelease });
+
 </script>
 
 <template>
@@ -2486,9 +2542,11 @@ async function endDragOrb() {
         <p v-if="reference" class="altar-reference">
           Référence du revamp · cartes et orbes de démonstration
         </p>
-        <p v-else-if="adminTest" class="altar-test__banner">
-          Cartes et orbes fictifs · Session privée
-        </p>
+        <template v-else-if="adminTest">
+          <p v-if="!showcaseDemo" class="altar-test__banner">
+            Cartes et orbes fictifs · Session privée
+          </p>
+        </template>
         <div v-else-if="season" class="altar-reference">
           <strong>{{ t(seasonReplay ? "altar.live.replay" : isLiveAltar ? "altar.live.mode" : "altar.practice.mode") }}</strong>
           · {{ t(seasonReplay ? "altar.live.replayNotice" : isLiveAltar ? "altar.live.notice" : canToggleLive ? "altar.live.practiceNotice" : "altar.practice.notice") }}
@@ -2675,7 +2733,7 @@ async function endDragOrb() {
               </div>
             </div>
           </div>
-          <div v-if="showVerdicts" class="altar-verdict" role="status" aria-atomic="true">
+          <div v-if="showVerdicts && !showcaseDemo" class="altar-verdict" role="status" aria-atomic="true">
             <div v-if="verdict" class="altar-verdict__seal" :data-outcome="verdict.outcome">
               <OutcomeSigil :outcome="verdict.outcome" :size="32" />
               <div>
@@ -2882,6 +2940,8 @@ async function endDragOrb() {
           <div
             v-if="isDraggingOrb"
             ref="floatingOrbRef"
+            :data-comptoir-orbe="showcaseDemo || undefined"
+            :aria-hidden="showcaseDemo || undefined"
             class="vaal-orb vaal-orb--floating"
             :class="{
               'vaal-orb--over-card': isOrbOverCard,
@@ -2897,7 +2957,7 @@ async function endDragOrb() {
         </Teleport>
 
         <!-- Vaal Darkness Overlay (on hover) -->
-        <Teleport to="body">
+        <Teleport v-if="!showcaseDemo" to="body">
           <div
             class="vaal-darkness-overlay"
             :class="{ 'vaal-darkness-overlay--active': isOrbOverCard }"
