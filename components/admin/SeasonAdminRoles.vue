@@ -2,7 +2,9 @@
 import type { SeasonAdminAccount } from '~/types/seasonAdmin'
 
 const emit = defineEmits<{ change: [] }>()
-const { data, status, error, refresh } = await useFetch<{ actor: string; accounts: SeasonAdminAccount[] }>('/api/sets/admin/roles')
+const { data, status, error, refresh } = useFetch<{ actor: string; accounts: SeasonAdminAccount[] }>('/api/sets/admin/roles', {
+  lazy: true, server: false, deep: false,
+})
 const twitchId = ref('')
 const draft = ref<SeasonAdminAccount>()
 const dialog = ref<HTMLDialogElement>()

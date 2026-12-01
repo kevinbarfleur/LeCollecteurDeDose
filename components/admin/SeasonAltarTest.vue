@@ -3,7 +3,9 @@ import LegacyAltar from '~/components/altar/LegacyAltar.vue'
 import type { AltarTestCard } from '~/types/altarTest'
 
 if (import.meta.server) useResponseHeader('Cache-Control').value = 'private, no-store'
-const { data, status, error, refresh } = await useFetch<{ cards: AltarTestCard[] }>('/api/sets/admin/altar')
+const { data, status, error, refresh } = useFetch<{ cards: AltarTestCard[] }>('/api/sets/admin/altar', {
+  lazy: true, server: false, deep: false,
+})
 const revision = ref(0)
 const cards = computed(() => status.value === 'success' ? data.value?.cards : undefined)
 const failed = computed(() => Boolean(error.value) || (status.value === 'success' && !cards.value?.length))

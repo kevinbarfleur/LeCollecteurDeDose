@@ -16,7 +16,7 @@ const SeasonAltarTest = defineAsyncComponent(() => import('~/components/admin/Se
 
 type CardRow = Card & { setId: string; enabled: boolean; weight: number }
 type Player = { twitch_id: string; login: string; vaal_orbs: number; remaining: number; cards: number }
-type Dashboard = { state: SeasonAdminSummary; cards: CardRow[]; scenarios: SeasonEventDefinition[] }
+type Dashboard = { state: SeasonAdminSummary; cardCount: number; scenarioTitles: Record<string, string> }
 const navigation = seasonAdminNavigation
 const views = navigation.flatMap(group => [...group.views] as typeof navigation[number]['views'][number][])
 const route = useRoute()
@@ -28,7 +28,15 @@ const fileInput = ref<HTMLInputElement>()
 const restoreDialog = ref<HTMLDialogElement>()
 const { user } = useUserSession()
 const { prelaunch } = useRuntimeConfig().public
-const { data, status, error, refresh } = await useFetch<Dashboard>('/api/sets/admin')
+const reads = { lazy: true, server: false, deep: false, dedupe: 'defer' as const }
+const sections = { ...reads, immediate: false }
+const { data, status, error, refresh } = useFetch<Dashboard>('/api/sets/admin', {
+  ...reads, query: { view: 'overview' },
+})
+const { data: registry, error: registryError, execute: fetchRegistry, clear: clearRegistry } =
+  useFetch<{ cards: CardRow[] }>('/api/sets/admin', { ...sections, query: { view: 'registry' } })
+const { data: events, error: eventsError, execute: fetchEvents, clear: clearEvents } =
+  useFetch<{ scenarios: SeasonEventDefinition[] }>('/api/sets/admin', { ...sections, query: { view: 'events' } })
 const state = computed(() => data.value?.state)
 const watchesBot = computed(() => tab.value === 'overview' || tab.value === 'bot' || tab.value === 'events')
 const liveBot = shallowRef<SeasonAdminBotSignal | null>()
@@ -55,9 +63,14 @@ async function refreshBotStatus() {
 
 watch(watchesBot, (watching) => { if (watching) void refreshBotStatus() })
 const { data: metrics, error: metricsError, execute: fetchMetrics } = useFetch<SeasonAdminMetrics>('/api/sets/admin/metrics', {
-  immediate: tab.value === 'overview', lazy: true, server: false,
+  ...sections,
 })
-watch(tab, value => { if (value === 'overview') void fetchMetrics() })
+function loadSection(selected: typeof tab.value, force = false) {
+  if (selected === 'overview') return fetchMetrics()
+  if (selected === 'registry' && (force || !registry.value)) return fetchRegistry()
+  if (selected === 'events' && (force || !events.value)) return fetchEvents()
+}
+watch(tab, selected => { void loadSection(selected) })
 const now = useState('season-admin-clock', () => Date.now())
 const calendar = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'long' })
 const today = computed(() => calendar.format(now.value))
@@ -66,11 +79,13 @@ function requestStatus(entry: SeasonAdminRequest) {
   return entry.status === 'queued' && now.value - Date.parse(entry.created_at) >= 120_000 ? 'expired' : entry.status
 }
 const pendingRequests = computed(() => (state.value?.requests ?? []).filter(entry => requestStatus(entry) === 'queued'))
-const enabledCardCount = computed(() => data.value?.cards.filter(card => card.enabled).length ?? 0)
+const enabledCardCount = computed(() => data.value?.cardCount ?? 0)
 
 async function refreshDashboard() {
-  await Promise.all([refresh(), refreshBotStatus()])
-  if (tab.value === 'overview') await fetchMetrics()
+  const selected = tab.value
+  if (selected !== 'registry') clearRegistry()
+  if (selected !== 'events') clearEvents()
+  await Promise.all([refresh(), refreshBotStatus(), loadSection(selected, true)])
 }
 
 function showMenu() { mobileMenu.value?.showModal() }
@@ -95,7 +110,7 @@ const inWindowsApp = ref(false)
 const refreshInTitlebar = ref(false)
 const pageSize = 12
 const normalize = (value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
-const cards = computed(() => (data.value?.cards ?? []).filter(card =>
+const cards = computed(() => (registry.value?.cards ?? []).filter(card =>
   (setFilter.value === 'all' || card.setId === setFilter.value)
   && (tierFilter.value === 'all' || card.tier === tierFilter.value)
   && (drawFilter.value === 'all' || card.enabled === (drawFilter.value === 'active'))
@@ -168,7 +183,7 @@ const eventAvailability = computed(() => {
   if (!eventsReady.value) return 'Le moteur d’événements est indisponible sur le bot local.'
   return 'Le bot peut traiter les demandes envoyées depuis le panneau.'
 })
-const scenarioNames = computed(() => new Map(data.value?.scenarios.map(item => [item.id, item.title])))
+const scenarioNames = computed(() => new Map(Object.entries(data.value?.scenarioTitles ?? {})))
 
 watch(tab, async () => {
   closeMenu()
@@ -211,6 +226,7 @@ onMounted(() => {
   inWindowsApp.value = bridge.__COLLECTEUR_BOT_PANEL__ === true
   refreshInTitlebar.value = bridge.__COLLECTEUR_REFRESH_IN_TITLEBAR__ === true
   if (refreshInTitlebar.value) window.addEventListener('collecteur:refresh-admin', refreshFromTitlebar)
+  void loadSection(tab.value)
   now.value = Date.now()
   stopClock = setInterval(() => { now.value = Date.now() }, 5000)
   void refreshBotStatus()
@@ -466,13 +482,15 @@ async function toggleMaintenance() {
           aria-label="Menu de l’administration" aria-haspopup="dialog" aria-controls="admin-mobile-navigation" @click="showMenu">
           <RunicIcon name="menu" size="sm" />
         </RunicButton>
-        <header v-if="tab !== 'events' || !state" class="admin-view-heading">
+        <header v-if="tab !== 'events' || !state || !events" class="admin-view-heading">
           <div>
             <h1 tabindex="-1">{{ currentView.label }}</h1>
             <p v-if="currentView.description">{{ currentView.description }}</p>
           </div>
           <span v-if="tab === 'overview'" class="admin-view-date">{{ today }}</span>
         </header>
+
+        <SeasonDesktopBot v-if="tab === 'bot' && !error" />
 
         <RunicBox v-if="error && !state" padding="sm" :wear="false" class="admin-panel" role="alert">
           <p>Les données d’administration sont indisponibles.</p>
@@ -514,7 +532,12 @@ async function toggleMaintenance() {
               </div>
             </RunicBox>
             <RunicBox padding="sm" :wear="false" class="admin-panel admin-registry">
-              <template v-if="visibleCards.length">
+              <template v-if="registryError && !registry">
+                <p role="alert">Impossible de charger le Registre.</p>
+                <RunicButton size="sm" rune-left="" rune-right="" @click="fetchRegistry()">Réessayer</RunicButton>
+              </template>
+              <p v-else-if="!registry" role="status">Chargement des cartes…</p>
+              <template v-else-if="visibleCards.length">
                 <table class="admin-table" aria-label="Cartes du Registre">
                   <thead><tr><th scope="col">Carte</th><th scope="col" class="admin-table__tier">Rang</th><th scope="col" class="admin-table__weight">Poids</th><th scope="col" class="admin-table__draw">Tirage</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead>
                   <tbody>
@@ -616,7 +639,12 @@ async function toggleMaintenance() {
             </template>
           </template>
 
-          <SeasonEvents v-else-if="tab === 'events'" :scenarios="data?.scenarios ?? []"
+          <RunicBox v-else-if="tab === 'events' && eventsError && !events" padding="sm" :wear="false" class="admin-panel">
+            <p role="alert">Impossible de charger les scénarios Twitch.</p>
+            <RunicButton size="sm" rune-left="" rune-right="" @click="fetchEvents()">Réessayer</RunicButton>
+          </RunicBox>
+          <p v-else-if="tab === 'events' && !events" role="status">Chargement des scénarios Twitch…</p>
+          <SeasonEvents v-else-if="tab === 'events'" :scenarios="events?.scenarios ?? []"
             :ready="eventsReady" :bot-title="botTitle" :availability="eventAvailability" :busy="saving"
             :save="saveEventMessages" :launch="queueEvent">
             <template #queue>
@@ -647,7 +675,6 @@ async function toggleMaintenance() {
           </SeasonEvents>
 
           <template v-else-if="tab === 'bot'">
-            <SeasonDesktopBot />
             <RunicBox padding="sm" :wear="false" class="admin-panel">
               <h2>Connexion Twitch</h2>
               <SeasonBotConnection :signal="bot" :online="botOnline" :check-failed="botCheckFailed" :now="now" />

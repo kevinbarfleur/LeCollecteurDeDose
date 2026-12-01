@@ -2,6 +2,10 @@ import { scenarios } from '~/twitch-bot/season-scenarios.mjs'
 import { scenarioDetails } from '~/twitch-bot/season-event-messages.mjs'
 import { cardByUid } from '~/utils/staticCardCatalog'
 import type { Card, CardTier } from '~/types/card'
+import type { SeasonAdminSummary } from '~/types/seasonAdmin'
+
+const definitions = scenarioDetails(scenarios)
+const scenarioTitles = Object.fromEntries(definitions.map(({ id, title }) => [id, title]))
 
 export default defineEventHandler(async event => {
   await requireSeasonAdmin(event)
@@ -19,28 +23,45 @@ export default defineEventHandler(async event => {
     if (!rows[0]?.backup) throw createError({ statusCode: 404 })
     return { backup: rows[0].backup }
   }
-  const { rows } = await db.query('SELECT collector.admin_summary() AS state')
-  const state = rows[0].state
-  if (query.view === 'overview') return { state }
-  const templates = await db.query<{ scenario: string, slot: string, variants: string[] }>(
-    'SELECT scenario,slot,variants FROM collector.admin_event_messages',
-  )
-  const messages = new Map<string, Record<string, string[]>>()
-  for (const row of templates.rows) {
-    const slots = messages.get(row.scenario) ?? {}
-    slots[row.slot] = row.variants
-    messages.set(row.scenario, slots)
+  if (query.view === 'overview') {
+    const { rows: [overview] } = await db.query<{ state: SeasonAdminSummary; cardCount: number }>(`
+      SELECT collector.admin_summary() AS state,
+        (SELECT count(*)::integer FROM collector.cards c JOIN collector.sets s ON s.id=c.set_id
+         WHERE c.enabled AND (s.shared OR c.set_id=(SELECT active_set FROM collector.season WHERE singleton))) AS "cardCount"
+    `)
+    return { ...overview, scenarioTitles }
   }
-  const cards = await db.query<{ uid: number, setId: string, tier: CardTier, weight: string, enabled: boolean, descriptor: Card | null }>(
-    'SELECT c.uid,c.set_id AS "setId",c.tier,c.weight,c.enabled,d.data AS descriptor FROM collector.cards c LEFT JOIN collector.card_descriptors d USING(uid) WHERE c.set_id=$1 OR c.set_id IN (SELECT id FROM collector.sets WHERE shared) ORDER BY c.uid',
-    [state.setId],
-  )
-  return {
-    state,
-    scenarios: scenarioDetails(scenarios).map(scenario => ({ ...scenario, messages: messages.get(scenario.id) ?? {} })),
-    cards: cards.rows.flatMap(row => {
+
+  async function readScenarios() {
+    const { rows } = await db.query<{ scenario: string, slot: string, variants: string[] }>(
+      'SELECT scenario,slot,variants FROM collector.admin_event_messages',
+    )
+    const messages = new Map<string, Record<string, string[]>>()
+    for (const row of rows) {
+      const slots = messages.get(row.scenario) ?? {}
+      slots[row.slot] = row.variants
+      messages.set(row.scenario, slots)
+    }
+    return definitions.map(scenario => ({ ...scenario, messages: messages.get(scenario.id) ?? {} }))
+  }
+
+  async function readCards(setId: string | null = null) {
+    const { rows } = await db.query<{ uid: number, setId: string, tier: CardTier, weight: string, enabled: boolean, descriptor: Card | null }>(`
+      SELECT c.uid,c.set_id AS "setId",c.tier,c.weight,c.enabled,d.data AS descriptor
+      FROM collector.cards c JOIN collector.sets s ON s.id=c.set_id
+      LEFT JOIN collector.card_descriptors d USING(uid)
+      WHERE s.shared OR c.set_id=COALESCE($1,(SELECT active_set FROM collector.season WHERE singleton))
+      ORDER BY c.uid
+    `, [setId])
+    return rows.flatMap(row => {
       const card = row.descriptor ?? cardByUid.get(row.uid)
       return card ? [{ ...row, descriptor: undefined, ...card, tier: row.tier, enabled: row.enabled, weight: Number(row.weight) }] : []
-    }),
+    })
   }
+
+  if (query.view === 'registry') return { cards: await readCards() }
+  if (query.view === 'events') return { scenarios: await readScenarios() }
+  const { rows: [{ state }] } = await db.query<{ state: SeasonAdminSummary }>('SELECT collector.admin_summary() AS state')
+  const [cards, eventScenarios] = await Promise.all([readCards(state.setId), readScenarios()])
+  return { state, cards, scenarios: eventScenarios }
 })
