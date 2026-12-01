@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { createClient } from '@supabase/supabase-js'
-import { seasonTwitch } from '~/server/utils/seasonTwitch'
+import { desktopAuthPage } from '~/server/utils/desktopAuthPage'
+import { seasonTwitch, twitchCookie } from '~/server/utils/seasonTwitch'
 
 const twitchLogin = defineOAuthTwitchEventHandler({
   config: {
@@ -49,7 +50,47 @@ const twitchLogin = defineOAuthTwitchEventHandler({
 
 export default defineEventHandler((event) => {
   if (!useRuntimeConfig(event).public.cardSets) return twitchLogin(event)
-  seasonTwitch(event)
+  const { callback } = seasonTwitch(event)
+  if (getCookie(event, twitchCookie(callback))?.split('.')[2]) {
+    return desktopAuthPage(event, 'Connexion à l’application', `
+      <p id="status" role="status">Vérification de ta connexion Twitch…</p>
+      <div class="actions">
+        <a class="primary" id="application" hidden>Revenir à l’application</a>
+      </div>
+      <noscript>Active JavaScript pour terminer la connexion.</noscript>
+    `, `
+      const result = new URLSearchParams(location.hash.slice(1));
+      const token = result.get('id_token');
+      const state = result.get('state');
+      history.replaceState(null, '', location.pathname);
+      function showFailure(message) {
+        document.querySelector('#heading').textContent = 'Connexion interrompue';
+        document.querySelector('#status').textContent = message;
+      }
+      if (!token || !state) {
+        showFailure('Relance la connexion depuis l’application pour réessayer.');
+      } else {
+        fetch('/auth/twitch', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token, state })
+        }).then(async response => {
+          if (response.status === 403) {
+            showFailure('Vérifie que ton compte Twitch a accès à l’administration, puis réessaie depuis l’application.');
+            return;
+          }
+          if (!response.ok) throw new Error();
+          const { application } = await response.json();
+          if (typeof application !== 'string' || !application.startsWith('collecteur-admin://session?ticket=')) throw new Error();
+          const link = document.querySelector('#application');
+          link.href = application;
+          link.hidden = false;
+          document.querySelector('#heading').textContent = 'Connexion Twitch réussie';
+          document.querySelector('#status').textContent = 'Tu peux maintenant revenir dans Admin Collecteur de Dose.';
+        }).catch(() => showFailure('Relance la connexion depuis l’application pour réessayer.'));
+      }
+    `)
+  }
 
   const nonce = randomBytes(18).toString('base64')
   setResponseHeader(event, 'Content-Type', 'text/html; charset=utf-8')

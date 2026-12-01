@@ -18,6 +18,11 @@ export function twitchCookie(callback: URL) {
   return callback.protocol === 'https:' ? '__Host-collector-twitch' : 'collector-twitch'
 }
 
+export async function recordSeasonTwitchAccount(user: { id: string; login: string }) {
+  await seasonDb().query('SELECT collector.record_season_twitch_account($1,$2)', [user.id, user.login])
+    .catch(error => console.warn('Twitch account directory unavailable:', error.code ?? error.name))
+}
+
 export async function verifyTwitchIdentity(token: string, clientId: string, nonce: string) {
   const { payload } = await jwtVerify(token, verifyKeys, {
     issuer: twitchIssuer,

@@ -1,4 +1,5 @@
-import { seasonTwitch, twitchCookie, verifyTwitchIdentity } from '~/server/utils/seasonTwitch'
+import { issueDesktopTicket } from '~/server/utils/desktopAuth'
+import { recordSeasonTwitchAccount, seasonTwitch, twitchCookie, verifyTwitchIdentity } from '~/server/utils/seasonTwitch'
 
 export default defineEventHandler(async (event) => {
   const { clientId, callback } = seasonTwitch(event)
@@ -8,7 +9,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 403, statusMessage: 'Invalid Twitch callback origin' })
   }
   const cookie = twitchCookie(callback)
-  const [expectedState, nonce] = getCookie(event, cookie)?.split('.') ?? []
+  const [expectedState, nonce, desktop] = getCookie(event, cookie)?.split('.') ?? []
   const body = await readBody<{ state?: unknown; token?: unknown }>(event)
   if (!expectedState || !nonce || body?.state !== expectedState ||
     typeof body.token !== 'string' || body.token.length > 8192) {
@@ -19,8 +20,12 @@ export default defineEventHandler(async (event) => {
   const user = await verifyTwitchIdentity(body.token, clientId, nonce).catch(() => {
     throw createError({ statusCode: 401, statusMessage: 'Invalid Twitch identity' })
   })
+  if (desktop) {
+    const application = await issueDesktopTicket(event, callback, desktop, user)
+    if (!application) throw createError({ statusCode: 403, statusMessage: 'Desktop administration unavailable' })
+    return { ok: true, application }
+  }
   await replaceUserSession(event, { user, loggedInAt: Date.now() })
-  await seasonDb().query('SELECT collector.record_season_twitch_account($1,$2)', [user.id, user.login])
-    .catch(error => console.warn('Twitch account directory unavailable:', error.code ?? error.name))
+  await recordSeasonTwitchAccount(user)
   return { ok: true }
 })

@@ -1,0 +1,65 @@
+:root {
+  color-scheme: dark;
+  --text: #f0e2c9;
+  --muted: #baa898;
+  --accent: #e2ae74;
+  --border: #51402e;
+  --panel: #211a15;
+  font: 14px "Segoe UI", sans-serif;
+  color: var(--text);
+  background: #14110f;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: radial-gradient(ellipse at 68% 0%, #332219 0%, transparent 58%), #14110f;
+}
+main { width: min(100% - 48px, 720px); margin: 0 auto; padding: 28px 0; }
+header { margin-bottom: 22px; }
+h1, h2, p { margin: 0; }
+h1 { margin-top: 2px; font: 600 30px Georgia, serif; }
+h2 { font-size: 14px; font-weight: 650; }
+.panel {
+  background: linear-gradient(165deg, #261e18, var(--panel) 76%);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 18px;
+  margin-bottom: 16px;
+  box-shadow: 0 10px 24px #0005;
+}
+.controls { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 15px; align-items: center; }
+.actions { display: flex; align-items: center; gap: 8px; }
+.state { display: flex; align-items: center; gap: 9px; }
+.state > span { width: 9px; height: 9px; border-radius: 50%; background: #9c8b7b; flex: none; }
+.state[data-phase="starting"] > span, .state[data-phase="stopping"] > span, .state[data-phase="reconnecting"] > span { background: #e3b270; }
+.state[data-phase="online"] > span { background: #a1cc9a; box-shadow: 0 0 10px #a1cc9a59; }
+.state[data-phase="failed"] > span { background: #f29781; }
+.configuration { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 12px; border-top: 1px solid var(--border); padding-top: 13px; }
+.configuration p { color: var(--muted); margin-top: 4px; overflow-wrap: anywhere; }
+button {
+  background: #30241b; color: var(--text); border: 1px solid #6f5136; border-radius: 5px;
+  padding: 8px 13px; min-height: 36px; font: inherit; font-weight: 600; cursor: pointer;
+}
+button:hover:enabled { background: #473226; border-color: var(--accent); }
+button:focus-visible, #entries:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+button:disabled { opacity: .43; cursor: default; }
+.primary { background: #6a4026; border-color: #a47247; }
+.primary:hover:enabled { background: #81512f; }
+.quiet { background: transparent; border-color: #584534; }
+.error { grid-column: 1 / -1; color: #ffc0ad; line-height: 1.4; }
+.journal h2 { margin-bottom: 8px; }
+#entries { height: min(37vh, 295px); min-height: 105px; overflow: auto; scrollbar-color: #6f5136 transparent; }
+.empty { padding: 11px 0; color: var(--muted); }
+.entry { display: grid; grid-template-columns: 63px minmax(0, 1fr); gap: 11px; align-items: baseline; padding: 9px 0; border-top: 1px solid #443328; line-height: 1.35; }
+.entry time { color: var(--muted); font-variant-numeric: tabular-nums; }
+.entry span { overflow-wrap: anywhere; }
+.entry[data-level="warning"] span { color: #f1bb88; }
+.entry[data-level="error"] span { color: #ffc0ad; }
+@media (max-width: 470px) {
+  main { width: calc(100% - 24px); padding-top: 17px; }
+  h1 { font-size: 24px; }
+  .controls { grid-template-columns: 1fr; }
+  .configuration { align-items: start; flex-wrap: wrap; }
+}

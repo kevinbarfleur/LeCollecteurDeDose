@@ -23,11 +23,13 @@ if (rewardId && !rehearsalAccount) required.push('TWITCH_CHANNEL_ID','TWITCH_USE
 for (const key of required) if (!process.env[key]) throw Error('Missing ' + key)
 const chatBoosters = process.env.BOOSTER_CHAT_ENABLED === undefined ? !rewardId : process.env.BOOSTER_CHAT_ENABLED === 'true'
 const chatVaals = process.env.VAAL_CHAT_ENABLED === 'true'
+const reportActivity = process.env.COLLECTEUR_BOT_ACTIVITY === '1'
 const cards = JSON.parse(await readFile(new URL('../catalog-data/cards.json', import.meta.url), 'utf8'))
 const names = new Map(cards.map(card => [card.uid, card.name]))
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 3, idleTimeoutMillis: 10000 })
 const admin = createSeasonAdminRuntime(pool)
 const eventsConfigured = process.env.SEASON_CHAT_EVENTS_ENABLED === 'true'
+let stopping = false
 const client = new tmi.Client({
   identity: { username: process.env.TWITCH_BOT_USERNAME, password: process.env.TWITCH_BOT_OAUTH_TOKEN },
   channels: [process.env.TWITCH_CHANNEL_NAME],
@@ -36,12 +38,14 @@ const client = new tmi.Client({
 client.on('join', (channel, username, self) => {
   if (self) console.info(`Twitch chat connected: ${username} joined ${channel}`)
 })
-client.on('disconnected', reason => console.warn('Twitch chat disconnected:', reason))
+client.on('disconnected', reason => {
+  if (!stopping) console.warn('Twitch chat disconnected:', reason)
+})
 client.on('notice', (channel, code) => {
   if (code?.startsWith('msg_')) console.warn('Twitch chat notice:', channel, code)
 })
 client.on('message', async (channel, tags, message, self) => {
-  if (self || (rehearsalAccount && tags['user-id'] !== rehearsalAccount)) return
+  if (stopping || self || (rehearsalAccount && tags['user-id'] !== rehearsalAccount)) return
   const isVaalClaim = /^!vaals(?:\s|$)/i.test(message.trim())
   if (!isVaalClaim && message.trim().toLowerCase() !== '!booster') return
   try {
@@ -50,7 +54,10 @@ client.on('message', async (channel, tags, message, self) => {
     const reply = isVaalClaim
       ? await claimChatVaals(pool, tags, message)
       : await claimDailyChatBoosters(pool, names, tags, message)
-    if (reply) await client.say(channel, reply)
+    if (reply) {
+      await client.say(channel, reply)
+      if (reportActivity) console.info('Commande ' + (isVaalClaim ? '!vaals' : '!booster') + ' traitée.')
+    }
   } catch (error) {
     console.error('Chat claim failed:', error.code ?? error.name)
     await client.say(channel, '@' + tags.username + ' La commande est temporairement indisponible.')
@@ -60,9 +67,11 @@ await client.connect()
 console.info('Free booster chat command enabled:', chatBoosters)
 if (rehearsalAccount) console.info('Private rehearsal enabled: only the configured Twitch account may claim packs or orbs')
 let eventEngine
+let adminTimer
 async function syncAdmin() {
   try {
     const settings = await admin.settings(true)
+    if (stopping) return
     const connected = client.readyState() === 'OPEN'
     const automatic = (settings?.chat_events ?? eventsConfigured) && !settings?.maintenance
     if (!rehearsalAccount && connected && !eventEngine && (eventsConfigured || automatic)) {
@@ -73,6 +82,10 @@ async function syncAdmin() {
         automatic,
       })
     }
+    if (stopping) {
+      eventEngine?.configure({ automatic: false, paused: true })
+      return
+    }
     eventEngine?.configure({ automatic, paused: Boolean(settings?.maintenance) })
     if (!settings) return
     const events = Boolean(connected && eventEngine && !settings.maintenance)
@@ -82,10 +95,23 @@ async function syncAdmin() {
   } catch (error) {
     console.warn('Season administration sync unavailable:', error.code ?? error.name)
   } finally {
-    setTimeout(() => void syncAdmin(), eventEngine ? 30_000 : 6 * 60_000)
+    if (!stopping) {
+      adminTimer = setTimeout(() => { adminSync = syncAdmin() }, eventEngine ? 30_000 : 6 * 60_000)
+    }
   }
 }
-void syncAdmin()
+let adminSync = syncAdmin()
+
+export async function stopSeasonBot() {
+  if (stopping) return
+  stopping = true
+  clearTimeout(adminTimer)
+  eventEngine?.configure({ automatic: false, paused: true })
+  await Promise.allSettled([client.disconnect(), adminSync])
+  await admin.report({ connected: false, rehearsal: Boolean(rehearsalAccount), events: false,
+    boosters: chatBoosters, vaals: chatVaals }).catch(() => {})
+  await pool.end()
+}
 if (rewardId && !rehearsalAccount) {
   await startDailyRewards({
     pool, rewardId, channelId: process.env.TWITCH_CHANNEL_ID, token: process.env.TWITCH_USER_TOKEN,

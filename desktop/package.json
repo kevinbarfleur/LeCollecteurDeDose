@@ -1,0 +1,14 @@
+{
+  "name": "admin-collecteur-de-dose",
+  "private": true,
+  "version": "0.2.0",
+  "type": "module",
+  "scripts": {
+    "prepare:app": "node scripts/prepare.mjs",
+    "dev": "tauri dev",
+    "build": "tauri build --bundles nsis -- --locked"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.0"
+  }
+}

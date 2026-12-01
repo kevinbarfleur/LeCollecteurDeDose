@@ -1,7 +1,9 @@
 import { randomBytes } from 'node:crypto'
+import { desktopBrowserState } from '~/server/utils/desktopAuth'
+import { desktopAuthPage } from '~/server/utils/desktopAuthPage'
 import { seasonTwitch, twitchCookie, twitchIssuer } from '~/server/utils/seasonTwitch'
 
-export default defineEventHandler((event) => {
+export default defineEventHandler(async (event) => {
   const { clientId, callback } = seasonTwitch(event)
   setResponseHeader(event, 'Cache-Control', 'no-store')
   setResponseHeader(event, 'Referrer-Policy', 'no-referrer')
@@ -11,7 +13,17 @@ export default defineEventHandler((event) => {
 
   const state = randomBytes(24).toString('base64url')
   const nonce = randomBytes(24).toString('base64url')
-  setCookie(event, twitchCookie(callback), `${state}.${nonce}`, {
+  let stateCookie = `${state}.${nonce}`
+  if (getQuery(event).desktop === '1') {
+    const desktop = await desktopBrowserState(event, callback)
+    if (!desktop) {
+      setResponseStatus(event, 400)
+      return desktopAuthPage(event, 'Connexion expirée',
+        '<p>Relance la connexion depuis l’application pour ouvrir une nouvelle session.</p>')
+    }
+    stateCookie += '.' + desktop
+  }
+  setCookie(event, twitchCookie(callback), stateCookie, {
     httpOnly: true,
     secure: callback.protocol === 'https:',
     sameSite: 'lax',

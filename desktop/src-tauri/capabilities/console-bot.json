@@ -1,0 +1,15 @@
+{
+  "identifier": "console-bot",
+  "description": "Commandes du processus Twitch réservées à la console locale embarquée",
+  "windows": [
+    "bot-console"
+  ],
+  "local": true,
+  "permissions": [
+    "allow-bot-snapshot",
+    "allow-choose-bot-config",
+    "allow-start-bot",
+    "allow-stop-bot",
+    "allow-show-admin"
+  ]
+}
