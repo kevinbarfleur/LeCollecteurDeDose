@@ -10,7 +10,17 @@ export default defineEventHandler(async (event) => {
     <p>Identifie-toi sur Twitch dans ton navigateur habituel, puis choisis « Revenir à l’application ».</p>
     <div class="actions">
       <a class="primary" id="browser" href="/auth/desktop/browser?flow=${flow}">Ouvrir mon navigateur</a>
-      <a href="/admin">Annuler</a>
+      <a href="/admin" id="cancel">Annuler</a>
     </div>
-  `, `location.assign(document.querySelector('#browser').href);`)
+    <p id="cancel-error" role="status" hidden>La connexion n’a pas pu être annulée. Réessaie.</p>
+  `, `
+    document.querySelector('#cancel').addEventListener('click', event => {
+      event.preventDefault();
+      fetch('/auth/desktop/start', { method: 'POST' }).then(response => {
+        if (!response.ok) throw new Error();
+        location.replace('/admin');
+      }).catch(() => { document.querySelector('#cancel-error').hidden = false; });
+    });
+    location.assign(document.querySelector('#browser').href);
+  `)
 })

@@ -57,6 +57,10 @@ export function requireDesktopOrigin(event: H3Event, callback: URL) {
   }
 }
 
+export function clearDesktopProof(event: H3Event, callback: URL) {
+  deleteCookie(event, cookieName(callback, 'proof'), { ...cookieOptions(callback), sameSite: 'strict' })
+}
+
 export async function beginDesktopAuth(event: H3Event, callback: URL) {
   const proof = randomBytes(32).toString('base64url')
   const flow = await seal(flowType, digest(proof), flowLifetime)
@@ -102,6 +106,6 @@ export async function redeemDesktopTicket(event: H3Event, callback: URL, ticket:
     !user || !await isSeasonAdmin(event, user.id)) return
 
   await replaceUserSession(event, { user, loggedInAt: Date.now() })
-  deleteCookie(event, cookie, { ...cookieOptions(callback), sameSite: 'strict' })
+  clearDesktopProof(event, callback)
   return user
 }
