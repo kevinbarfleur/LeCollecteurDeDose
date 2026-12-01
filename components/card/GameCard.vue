@@ -57,6 +57,7 @@ const detailViewRef = ref<HTMLElement | null>(null);
 
 const isOwned = computed(() => props.owned !== false);
 const isLimited = computed(() => props.card.isLimited === true);
+const flavourText = computed(() => props.card.flavourText?.trim());
 const cardBackLogoUrl = "/images/orb.png";
 
 // State for limited card revelation
@@ -1199,10 +1200,16 @@ defineExpose({
               </div>
 
               <div class="detail__flavour detail__stagger" style="--stagger: 4">
-                <p v-if="card.flavourText">"{{ card.flavourText }}"</p>
-                <p v-else class="detail__no-flavour">
-                  Aucune description disponible
-                </p>
+                <p v-if="flavourText">"{{ flavourText }}"</p>
+                <a
+                  v-else-if="card.wikiUrl"
+                  :href="card.wikiUrl"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="detail__wiki-link"
+                  @click.stop
+                >Fiche de l’objet ↗</a>
+                <p v-else class="detail__no-flavour">Lore indisponible.</p>
               </div>
 
               <div
@@ -1220,7 +1227,7 @@ defineExpose({
               >
                 <span v-if="card.uid" class="detail__collector-number">#{{ card.uid }}</span>
                 <a
-                  v-if="card.wikiUrl"
+                  v-if="card.wikiUrl && flavourText"
                   :href="card.wikiUrl"
                   target="_blank"
                   rel="noopener noreferrer"
@@ -1265,13 +1272,23 @@ defineExpose({
                 <p class="codex__rules">
                   {{ TIER_NAMES[card.tier] }}<template v-if="cardKind !== 'standard'"> · {{ KIND_NAMES[cardKind] }}</template>
                 </p>
-                <p v-if="card.flavourText" class="codex__flavour">{{ card.flavourText }}</p>
-                <p v-else class="codex__flavour codex__flavour--empty">Aucune légende n'accompagne cette relique.</p>
+                <p v-if="flavourText" class="codex__flavour">{{ flavourText }}</p>
+                <p v-else class="codex__flavour codex__flavour--empty">
+                  <a
+                    v-if="card.wikiUrl"
+                    :href="card.wikiUrl"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="codex__wiki"
+                    @click.stop
+                  >Fiche de l’objet ↗</a>
+                  <template v-else>Lore indisponible.</template>
+                </p>
               </div>
               <footer class="codex__foot codex__part">
                 <span v-if="card.uid">N° {{ card.uid }}</span>
                 <a
-                  v-if="card.wikiUrl"
+                  v-if="card.wikiUrl && flavourText"
                   :href="card.wikiUrl"
                   target="_blank"
                   rel="noopener noreferrer"
@@ -1293,7 +1310,7 @@ defineExpose({
 
                 <!-- Flavour text centered in the middle -->
                 <div class="detail__limited-flavour detail__stagger" style="--stagger: 1">
-                  <p v-if="card.flavourText" class="detail__limited-flavour-text">"{{ card.flavourText }}"</p>
+                  <p v-if="flavourText" class="detail__limited-flavour-text">"{{ flavourText }}"</p>
                   <p v-else class="detail__limited-flavour-empty">—</p>
                 </div>
 
@@ -2021,6 +2038,7 @@ defineExpose({
   font-size: 15px;
   line-height: 1.5;
   color: #888888;
+  white-space: pre-line;
   margin: 0;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
 }

@@ -6,6 +6,7 @@ import json
 import os
 import re
 import time
+import unicodedata
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -77,6 +78,24 @@ def key(name):
     return re.sub('[^a-z0-9]', '', name.lower())
 
 
+def lore_fingerprint(text):
+    normalized = unicodedata.normalize("NFC", text).replace("\u2019", "\u0027").casefold()
+    return digest(" ".join(normalized.split()).encode())
+
+
+def verified_lore(legacy, poe2_index):
+    local_text = {card['id']: card.get('flavourText') for card in legacy}
+    result = {}
+    for item_id, verification in read(INPUT / 'poe2-lore-reuse.json').items():
+        text = local_text.get(verification['sourceId'])
+        if not item_id.startswith('poe2:') or item_id.removeprefix('poe2:') not in poe2_index:
+            raise ValueError('Unknown PoE 2 lore target: ' + item_id)
+        if not text or lore_fingerprint(text) != verification['fingerprint']:
+            raise ValueError('Reviewed lore has changed: ' + item_id)
+        result[item_id] = text
+    return result
+
+
 def build_cards(idx1, idx2):
     community = read(INPUT / 'community.json')
     editorial = {c['uid'] for c in community}
@@ -87,6 +106,7 @@ def build_cards(idx1, idx2):
         art_by_name[key(item['name'])].add(item['img'])
     cards = []
     legacy = [c for c in read(ROOT / 'data/poe_uniques.json') if c['uid'] not in editorial]
+    poe2_lore = verified_lore(legacy, idx2)
     for original in legacy + community:
         card = {**original, **overrides.get(original['uid'], {})}
         card['setId'] = 'community' if card['uid'] in editorial else 'poe1'
@@ -114,7 +134,8 @@ def build_cards(idx1, idx2):
         tier = poe2_ranks.get(card_id, {}).get('tier', fallback)
         cards.append(dict(uid=uid, id=card_id, name=entry['name'], itemClass=entry['itemClass'],
                           baseType=entry['baseType'], rarity='Unique', tier=tier, setId='poe2',
-                          wikiUrl=entry['wikiUrl'], flavourText=None, gameData={'weight': TIER_WEIGHTS[tier]},
+                          wikiUrl=entry['wikiUrl'], flavourText=poe2_lore.get(card_id),
+                          gameData={'weight': TIER_WEIGHTS[tier]},
                           _original=[entry['img']], _foil=[]))
     for field in ('uid', 'id'):
         if len({c[field] for c in cards}) != len(cards):

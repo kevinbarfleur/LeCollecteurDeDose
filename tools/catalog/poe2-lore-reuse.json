@@ -1,0 +1,242 @@
+{
+  "poe2:Andvarius": {
+    "fingerprint": "ec73b899dde540f3017290d9d6202962f8e171aca324b2c39cc67e3df174e0fc",
+    "sourceId": "andvarius"
+  },
+  "poe2:Astramentis": {
+    "fingerprint": "4cbe6e4b9c7aae6a1d4b0b434d66bc1973609a306e0639bbf9a0b83e3e35d3b0",
+    "sourceId": "astramentis"
+  },
+  "poe2:Atziris_Acuity": {
+    "fingerprint": "c5408d02754208d26e581d62768d1e871126237fce4974e5547a0218c2fe8c18",
+    "sourceId": "atziris_acuity"
+  },
+  "poe2:Atziris_Rule": {
+    "fingerprint": "43f279fcb4b1305a9eaecd654c21dbf2bd93dce71c0357192f67c3902f882886",
+    "sourceId": "atziris_rule"
+  },
+  "poe2:Atziris_Step": {
+    "fingerprint": "7c4d8a226911e6c29019bcea8e4dc86b88504bb2ff5ba28243c57979a4c53ca8",
+    "sourceId": "atziris_step"
+  },
+  "poe2:Belly_of_the_Beast": {
+    "fingerprint": "3d599d9c3951463147d70cfe7f2824e13b5666a1760a616a31b34a237bdc2bcf",
+    "sourceId": "belly_of_the_beast"
+  },
+  "poe2:Bereks_Grip": {
+    "fingerprint": "019180e378f0dced442733230cf61e816cdae64c1b6e8b42c0cea141d542a62f",
+    "sourceId": "bereks_grip"
+  },
+  "poe2:Bereks_Pass": {
+    "fingerprint": "c238a584b20bb27889c34daa9e0295b694076a5d2bde2f5f09ec2067e48358f0",
+    "sourceId": "bereks_pass"
+  },
+  "poe2:Bereks_Respite": {
+    "fingerprint": "7e4efec364c3f4dfa0866c9252670e55a6c6e508e0a525b9cd4dcc4f47f76309",
+    "sourceId": "bereks_respite"
+  },
+  "poe2:Blackflame": {
+    "fingerprint": "9962d471183649710221197d806de06cd0f6d10a20f0996cc031b41ad4110ffd",
+    "sourceId": "blackflame"
+  },
+  "poe2:Call_of_the_Brotherhood": {
+    "fingerprint": "7cdbd46479b44938b1b2ffcc624adb76a243b539d951f0e7a3769ec688ba5c9f",
+    "sourceId": "call_of_the_brotherhood"
+  },
+  "poe2:Carnage_Heart": {
+    "fingerprint": "45169a902815cfd36c4283fbd6620466bfc6f4437f79f4002e986c2c01222950",
+    "sourceId": "carnage_heart"
+  },
+  "poe2:Choir_of_the_Storm": {
+    "fingerprint": "2bf4a3c4d4e0ed65631be7ea1b4d8c32a1d8b85c763fe11c2065873c561d9481",
+    "sourceId": "choir_of_the_storm"
+  },
+  "poe2:Cloak_of_Defiance": {
+    "fingerprint": "e3cc0eee4f69970ac54c4b31dc589d49784ef70aeba969d2426f5df34a02d71b",
+    "sourceId": "cloak_of_defiance"
+  },
+  "poe2:Cowards_Legacy": {
+    "fingerprint": "a13ca1f744f4d71a4dc3a13d29df4f53220aab253598b091e9b363c775b3a1e7",
+    "sourceId": "cowards_legacy"
+  },
+  "poe2:Darkray_Vectors": {
+    "fingerprint": "c9dfc02e897e8aec866827caf6d00e83ea7912059dfd874c42d0171319cc6720",
+    "sourceId": "darkray_vectors"
+  },
+  "poe2:Death_Rush": {
+    "fingerprint": "0795abd37393bcf203500c5278c1203c0fc444e9e34f14dd95ef8be5e2ad466e",
+    "sourceId": "death_rush"
+  },
+  "poe2:Doedres_Damning": {
+    "fingerprint": "390ec2f8b8b404ca2d3fc9f0cbfcf902f3dd79f83f293428284cfd68ec265ebc",
+    "sourceId": "doedres_damning"
+  },
+  "poe2:Dream_Fragments": {
+    "fingerprint": "1552e8c74b32a82acf5461a1af35ed9cfba492317f14f28fa3fcab8829a23266",
+    "sourceId": "dream_fragments"
+  },
+  "poe2:Eye_of_Chayula": {
+    "fingerprint": "bd22de1b331abdcb478da8668296ef649e01aa378023cff408879a3e4dbc1e54",
+    "sourceId": "eye_of_chayula"
+  },
+  "poe2:Gifts_from_Above": {
+    "fingerprint": "fc8f778b01a5549977bd9f0616d2950058778a81a3c8baa129bc8276fe807ce4",
+    "sourceId": "gifts_from_above"
+  },
+  "poe2:Hand_of_Wisdom_and_Action": {
+    "fingerprint": "77feb208e47f0a3c311e8217cfb4979a90779bbb04a30204ff606f0c522df58f",
+    "sourceId": "hand_of_wisdom_and_action"
+  },
+  "poe2:Headhunter": {
+    "fingerprint": "f985c8d019653c7b486ef0c4b5c4da9198e99c423a1dace10fd1ec4e3a01dffd",
+    "sourceId": "headhunter"
+  },
+  "poe2:Heartbound_Loop": {
+    "fingerprint": "abb25b34fdb09a5049ad5fe40413b2568df4f73d782b2abaaf615db783a488ab",
+    "sourceId": "heartbound_loop"
+  },
+  "poe2:Heatshiver": {
+    "fingerprint": "9d0c279a913cd6ff8435cc9825970f20fad2488ca36acb49723aba9dc7f5b83f",
+    "sourceId": "heatshiver"
+  },
+  "poe2:Hinekoras_Sight": {
+    "fingerprint": "5ed8f961b470777d04aaca8e987cba22bc4be771378b83297511bf45b575efd4",
+    "sourceId": "hinekoras_sight"
+  },
+  "poe2:Icefang_Orbit": {
+    "fingerprint": "82e25ee86d3cb5b5c3cfd13aaedad51563f031b58bd471812ec3d6400c9489f7",
+    "sourceId": "icefang_orbit"
+  },
+  "poe2:Kaoms_Heart": {
+    "fingerprint": "90b7f5b308dff5f2de5cd03d64c0abb9df4e6adc908f4f253efaf49631a040c6",
+    "sourceId": "kaoms_heart"
+  },
+  "poe2:Meginords_Girdle": {
+    "fingerprint": "c991cee3ec885a9a10a79eae0dcbe85045a688eacba5d074ee05f6c11846a12a",
+    "sourceId": "meginords_girdle"
+  },
+  "poe2:Mings_Heart": {
+    "fingerprint": "30694fdb09c4a4960c52578167583b188c371d004b3c9e8db6b66914f7cea218",
+    "sourceId": "mings_heart"
+  },
+  "poe2:Original_Sin": {
+    "fingerprint": "bf40067622a2dfafbb548185e0756d01ab25ebf3c6c92204e5720e47ef0ea6cf",
+    "sourceId": "original_sin"
+  },
+  "poe2:Ryslathas_Coil": {
+    "fingerprint": "a2252a93d9677633bf0a3c8de6c2d13ed7eebb0881081eaf5c6753a77937f87a",
+    "sourceId": "ryslathas_coil"
+  },
+  "poe2:Snakepit": {
+    "fingerprint": "f7a3dbdce4470f314501f08c708b95ac43057cd785724a277260c5653bffba3a",
+    "sourceId": "snakepit"
+  },
+  "poe2:Soul_Tether": {
+    "fingerprint": "de6c0fd82d656d268870bb8a7d3a2c562937852265d8a94d24ef62061eee38b6",
+    "sourceId": "soul_tether"
+  },
+  "poe2:Starkonjas_Head": {
+    "fingerprint": "beab40845c5182d07bedbe560ce7ec96b0d6586238d5d07b8ec52d1888f82638",
+    "sourceId": "starkonjas_head"
+  },
+  "poe2:Stone_of_Lazhwar": {
+    "fingerprint": "a62f8836217084f729f0e43e4ab3ca3dc58521759e11621734324858c883d1e2",
+    "sourceId": "stone_of_lazhwar"
+  },
+  "poe2:The_Adorned": {
+    "fingerprint": "73cd278d6cea315b5c25762cc0d2f676c6d7680b31608bd9c4d3c1c85103e52d",
+    "sourceId": "the_adorned"
+  },
+  "poe2:The_Anvil": {
+    "fingerprint": "981d54a154d5a222359e4ff0ee44b42a6f2b3cf08cc5e09ed48ee296b8002680",
+    "sourceId": "the_anvil"
+  },
+  "poe2:The_Blood_Thorn": {
+    "fingerprint": "deb55752e4f30bb665163e702c9fc958f75a4bb35a136cc3e49a1795e1853b3f",
+    "sourceId": "the_blood_thorn"
+  },
+  "poe2:The_Brass_Dome": {
+    "fingerprint": "1d7708f2185cb33b7369c2e27f798c63c5bac7c37587910df0a202265cd8209c",
+    "sourceId": "the_brass_dome"
+  },
+  "poe2:The_Bringer_of_Rain": {
+    "fingerprint": "3e8092430b4079e202a5a446d8776c5b661c4aba827c5f0c93d7f51bf97c351f",
+    "sourceId": "the_bringer_of_rain"
+  },
+  "poe2:The_Burden_of_Shadows": {
+    "fingerprint": "c6d78fd8a81eb0cead4b75cec34c80cabb96588827fc4e98c5b2718d013653f0",
+    "sourceId": "the_burden_of_shadows"
+  },
+  "poe2:The_Coming_Calamity": {
+    "fingerprint": "ec7539b4cdb2af84a25c438f78673280810ee2a5f584597f5f9f1b8b5b336997",
+    "sourceId": "the_coming_calamity"
+  },
+  "poe2:The_Covenant": {
+    "fingerprint": "fe56f1340564bcf84fd817ed0a22117f74792ace0e001fb5c3f73221bbd3f6fd",
+    "sourceId": "the_covenant"
+  },
+  "poe2:The_Devouring_Diadem": {
+    "fingerprint": "89972ae006b008b0b3703b9e2c82adfec8337d4c587cbfcff2fde747cd20899c",
+    "sourceId": "the_devouring_diadem"
+  },
+  "poe2:The_Infinite_Pursuit": {
+    "fingerprint": "b83ddd0b2102868d277378d0aa1e8dd2e4178a62c6e3600566c196e04b189ac5",
+    "sourceId": "the_infinite_pursuit"
+  },
+  "poe2:The_Pandemonius": {
+    "fingerprint": "b0f2a190ddf16f26a74cfd30c19a771dc0f419df979ae0f9a042ade8db6663b3",
+    "sourceId": "the_pandemonius"
+  },
+  "poe2:The_Rat_Cage": {
+    "fingerprint": "18d00745deea77fe542a3034405e3261b08dcbcf60efb21a028193b2b6aa1c01",
+    "sourceId": "the_rat_cage"
+  },
+  "poe2:The_Searing_Touch": {
+    "fingerprint": "016e6faeed9ed3e9a427461ed3025f0d258cffac2116822adc14d0cffb847ded",
+    "sourceId": "the_searing_touch"
+  },
+  "poe2:The_Surrender": {
+    "fingerprint": "e042c735283b62cfc502682c14b2d674f4295c45f79a686cd8badaa68c6c713b",
+    "sourceId": "the_surrender"
+  },
+  "poe2:The_Taming": {
+    "fingerprint": "f47c8a74a3386951640a8065cfeb0b05c048b8f412e7785cf7bea9120064097d",
+    "sourceId": "the_taming"
+  },
+  "poe2:The_Three_Dragons": {
+    "fingerprint": "9f9f7ca81adca2c8d4faede1f987e81891f357ac30ea190866163edd2012adb7",
+    "sourceId": "the_three_dragons"
+  },
+  "poe2:The_Vertex": {
+    "fingerprint": "7dc27eea79ef2165a701bd3388f273df4a9d0b57263467481d08c40943650273",
+    "sourceId": "the_vertex"
+  },
+  "poe2:Thiefs_Torment": {
+    "fingerprint": "d72be0d324c4b68711e9d513b5b58b0004e4c06f10d6cfa736d16194efee6732",
+    "sourceId": "thiefs_torment"
+  },
+  "poe2:Umbilicus_Immortalis": {
+    "fingerprint": "6aef1bdf914086ee9862b3072c4ec4da252bf79cdaf3afafa93f5decd21bed36",
+    "sourceId": "umbilicus_immortalis"
+  },
+  "poe2:Ungils_Harmony": {
+    "fingerprint": "e4960eb8f3af016ac0323bf54716aab11fe090482bf8d1b3f3616fad282883e1",
+    "sourceId": "ungils_harmony"
+  },
+  "poe2:Venopuncture": {
+    "fingerprint": "934cc72f6785413b4c3968535c9e852d7de4580d14ed0131e0f389b59569ae74",
+    "sourceId": "venopuncture"
+  },
+  "poe2:Ventors_Gamble": {
+    "fingerprint": "dc21bbb0eb7623714b450e65b46ea3525c159a094b4360baaf8655e54736e772",
+    "sourceId": "ventors_gamble"
+  },
+  "poe2:Voices": {
+    "fingerprint": "1cd9501c4924fae5cbbf8654c42d6af2ac21ec72a446a04b8116787b18b403a4",
+    "sourceId": "voices"
+  },
+  "poe2:Yoke_of_Suffering": {
+    "fingerprint": "169be6821308531aea4c9d4067d579980a172f0dea1ff5105b561f3e719e29c4",
+    "sourceId": "yoke_of_suffering"
+  }
+}
