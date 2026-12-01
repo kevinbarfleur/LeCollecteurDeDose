@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 
-const sql = await Promise.all(['003_season_admin.sql', '004_season_event_messages.sql', '005_season_admin_roles.sql', '006_season_admin_overview.sql']
+const sql = await Promise.all(['003_season_admin.sql', '004_season_event_messages.sql', '005_season_admin_roles.sql', '006_season_admin_overview.sql', '007_season_bot_chat.sql']
   .map(file => readFile(new URL('../../db/neon/' + file, import.meta.url), 'utf8')))
 
 export async function installAdminSchema(db, { siteRole, botRole } = {}) {
@@ -15,5 +15,6 @@ export async function installAdminSchema(db, { siteRole, botRole } = {}) {
     await db.query('GRANT SELECT ON collector.admin_settings,collector.card_descriptors,collector.admin_quota_bonus,collector.admin_event_messages TO ' + role)
     await db.query('GRANT SELECT,INSERT,UPDATE ON collector.admin_bot_status TO ' + role)
     await db.query('GRANT SELECT,UPDATE ON collector.admin_event_requests TO ' + role)
+    await db.query('GRANT SELECT,INSERT,DELETE ON collector.chat_command_receipts TO ' + role)
   }
 }

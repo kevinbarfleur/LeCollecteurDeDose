@@ -23,6 +23,7 @@ export type SeasonAdminBotSignal = {
   events_available: boolean
   boosters_enabled: boolean
   vaals_enabled: boolean
+  automatic_events_enabled?: boolean | null
 }
 
 export type SeasonAdminSummary = {

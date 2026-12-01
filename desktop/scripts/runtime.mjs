@@ -97,7 +97,9 @@ async function run() {
   } catch (error) {
     const missing = /^Missing ([A-Z_]+)$/.exec(error.message)
     const code = error.code ?? error.name
-    if (missing && settings.includes(missing[1])) {
+    if (code === 'BOT_ALREADY_RUNNING') {
+      console.error('Un bot est déjà actif sur cette chaîne. Arrête l’autre instance avant de réessayer.')
+    } else if (missing && settings.includes(missing[1])) {
       console.error('Réglage manquant dans la configuration : ' + missing[1])
     } else if (['EACCES', 'ENOENT'].includes(code)) {
       console.error('Configuration du bot indisponible.')

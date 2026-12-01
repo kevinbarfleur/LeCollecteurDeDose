@@ -10,7 +10,7 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
-const LOG_LIMIT: usize = 100;
+const LOG_LIMIT: usize = 500;
 const GRACE_PERIOD: Duration = Duration::from_secs(5);
 
 #[derive(Clone, Copy, PartialEq, Eq, Serialize)]
@@ -50,6 +50,7 @@ pub struct Snapshot {
     pub phase: Phase,
     pub channel: Option<String>,
     pub running: bool,
+    oldest_id: Option<u64>,
     logs: Vec<LogEntry>,
 }
 
@@ -199,13 +200,23 @@ impl Bot {
     }
 
     pub fn snapshot(&self) -> Snapshot {
+        self.snapshot_after(None)
+    }
+
+    pub fn snapshot_after(&self, after: Option<u64>) -> Snapshot {
         let mut state = lock(&self.state);
         state.poll();
         Snapshot {
             phase: state.phase,
             channel: state.channel.clone(),
             running: state.child.is_some(),
-            logs: state.logs.iter().cloned().collect(),
+            oldest_id: state.logs.front().map(|line| line.id),
+            logs: state
+                .logs
+                .iter()
+                .filter(|line| after.is_none_or(|id| line.id > id))
+                .cloned()
+                .collect(),
         }
     }
 

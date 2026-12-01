@@ -22,7 +22,16 @@
         <button type="button" id="configure" class="quiet" disabled>Configuration</button>
       </div>
       <section class="journal" aria-labelledby="activity">
-        <h2 id="activity">Activité récente</h2>
+        <div class="journal-toolbar">
+          <h2 id="activity">Journal du bot</h2>
+          <input id="log-search" type="search" placeholder="Rechercher dans le journal" aria-label="Rechercher dans le journal" autocomplete="off">
+          <select id="log-level" aria-label="Niveau des messages">
+            <option value="all">Tous les niveaux</option>
+            <option value="info">Infos</option>
+            <option value="warning">Avertissements</option>
+            <option value="error">Erreurs</option>
+          </select>
+        </div>
         <div id="entries" tabindex="0" aria-label="Journal du bot" aria-live="polite">
           <p class="empty">Le journal se remplit au démarrage.</p>
         </div>

@@ -15,12 +15,54 @@ type DesktopWindow = Window & {
 const available = ref(false)
 const slot = ref<HTMLElement>()
 const failed = ref(false)
+const minimumHeight = 370
+const maximumHeight = 780
+const height = ref(490)
+const storageKey = 'collecteur.desktop.bot-panel-height'
+let drag: { pointer: number; y: number; height: number } | undefined
 let frame = 0
 let alive = false
 let resize: ResizeObserver | undefined
 let dialogs: MutationObserver | undefined
 let invoke: DesktopWindow['__TAURI__']
 let last = ''
+
+function changeHeight(value: number) {
+  height.value = Math.max(minimumHeight, Math.min(maximumHeight, Math.round(value)))
+}
+
+function saveHeight() {
+  try { localStorage.setItem(storageKey, String(height.value)) } catch {}
+}
+
+function beginResize(event: PointerEvent) {
+  if (event.button !== 0) return
+  const handle = event.currentTarget as HTMLElement
+  handle.setPointerCapture(event.pointerId)
+  drag = { pointer: event.pointerId, y: event.clientY, height: height.value }
+  event.preventDefault()
+}
+
+function resizeWithPointer(event: PointerEvent) {
+  if (!drag || drag.pointer !== event.pointerId) return
+  changeHeight(drag.height + event.clientY - drag.y)
+}
+
+function finishResize(event: PointerEvent) {
+  if (drag?.pointer !== event.pointerId) return
+  drag = undefined
+  saveHeight()
+}
+
+function resizeWithKeyboard(event: KeyboardEvent) {
+  const steps: Record<string, number> = {
+    ArrowUp: height.value - 24, ArrowDown: height.value + 24, Home: minimumHeight, End: maximumHeight,
+  }
+  if (!Object.hasOwn(steps, event.key)) return
+  event.preventDefault()
+  changeHeight(steps[event.key]!)
+  saveHeight()
+}
 
 function send(placement: Placement | null) {
   const key = JSON.stringify(placement)
@@ -52,6 +94,10 @@ function schedule() {
 onMounted(async () => {
   const desktop = window as DesktopWindow
   if (!desktop.__COLLECTEUR_BOT_PANEL__ || !desktop.__TAURI__?.core) return
+  try {
+    const saved = Number(localStorage.getItem(storageKey))
+    if (Number.isFinite(saved) && saved > 0) changeHeight(saved)
+  } catch {}
   invoke = desktop.__TAURI__
   alive = true
   available.value = true
@@ -87,12 +133,34 @@ onBeforeUnmount(() => {
 
 <template>
   <RunicBox v-if="available" padding="sm" :wear="false" class="admin-panel">
-    <div ref="slot" class="desktop-bot-slot">
+    <div ref="slot" class="desktop-bot-slot" :style="{ height: height + 'px' }">
       <p v-if="failed" class="admin-muted" role="status">Les commandes locales sont indisponibles.</p>
     </div>
+    <div class="desktop-bot-resize" role="separator" aria-orientation="horizontal" tabindex="0"
+      aria-label="Redimensionner le journal du bot" :aria-valuemin="minimumHeight"
+      :aria-valuemax="maximumHeight" :aria-valuenow="height"
+      @pointerdown="beginResize" @pointermove="resizeWithPointer" @lostpointercapture="finishResize"
+      @keydown="resizeWithKeyboard" />
   </RunicBox>
 </template>
 
 <style scoped>
-.desktop-bot-slot { min-width: 0; height: 314px; }
+.desktop-bot-slot { min-width: 0; }
+.desktop-bot-resize {
+  display: grid;
+  justify-items: center;
+  align-items: center;
+  min-height: 21px;
+  margin-top: -6px;
+  border-top: 1px solid #85634566;
+  cursor: ns-resize;
+  touch-action: none;
+}
+.desktop-bot-resize::after {
+  content: '';
+  width: 38px;
+  height: 5px;
+  border-block: 1px solid #a87b53;
+}
+.desktop-bot-resize:is(:hover, :focus-visible) { background: #d7a77312; }
 </style>

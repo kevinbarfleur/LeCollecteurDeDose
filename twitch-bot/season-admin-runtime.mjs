@@ -15,9 +15,16 @@ export function createSeasonAdminRuntime(pool) {
     return cached
   }
 
-  async function report({ connected, rehearsal, events, boosters, vaals }) {
-    await pool.query('INSERT INTO collector.admin_bot_status(singleton,connected,rehearsal,events_available,boosters_enabled,vaals_enabled) VALUES(true,$1,$2,$3,$4,$5) ON CONFLICT(singleton) DO UPDATE SET seen_at=statement_timestamp(),connected=EXCLUDED.connected,rehearsal=EXCLUDED.rehearsal,events_available=EXCLUDED.events_available,boosters_enabled=EXCLUDED.boosters_enabled,vaals_enabled=EXCLUDED.vaals_enabled',
-      [connected, rehearsal, events, boosters, vaals])
+  async function report({ connected, rehearsal, events, boosters, vaals, automatic }) {
+    await pool.query(`
+      INSERT INTO collector.admin_bot_status
+        (singleton,connected,rehearsal,events_available,boosters_enabled,vaals_enabled,automatic_events_enabled)
+      VALUES (true,$1,$2,$3,$4,$5,$6)
+      ON CONFLICT (singleton) DO UPDATE SET seen_at=statement_timestamp(),
+        connected=EXCLUDED.connected,rehearsal=EXCLUDED.rehearsal,events_available=EXCLUDED.events_available,
+        boosters_enabled=EXCLUDED.boosters_enabled,vaals_enabled=EXCLUDED.vaals_enabled,
+        automatic_events_enabled=EXCLUDED.automatic_events_enabled
+    `, [connected, rehearsal, events, boosters, vaals, automatic])
   }
 
   async function drain(run) {

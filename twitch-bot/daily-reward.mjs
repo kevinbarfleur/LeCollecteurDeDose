@@ -1,13 +1,15 @@
 const endpoint = 'https://api.twitch.tv/helix/channel_points/custom_rewards'
 
 // Only settle a purchase after the database transaction commits. Both operations can be retried.
-export async function processDailyPurchases({ listPending, draw, settle, announce }) {
+export async function processDailyPurchases({ listPending, draw, settle, announce, canRun = () => true }) {
   const pending = await listPending()
   for (const purchase of pending) {
+    if (!canRun()) break
     const packs = await draw(purchase)
+    if (!canRun()) break
     await settle(purchase.id, packs ? 'FULFILLED' : 'CANCELED')
     try {
-      await announce(purchase.user_login, packs)
+      if (canRun()) await announce(purchase.user_login, packs)
     } catch {
       console.warn('Daily boosters: chat announcement unavailable')
     }
@@ -15,11 +17,13 @@ export async function processDailyPurchases({ listPending, draw, settle, announc
   return pending.length
 }
 
-export async function startDailyRewards({ pool, channelId, rewardId, token, announce }) {
+export function startDailyRewards({ pool, channelId, rewardId, token, announce, canRun = () => true }) {
   const accessToken = token.replace(/^oauth:/i, '').trim()
   let headers
   let validatedAt = 0
-  const requestOptions = () => ({ redirect: 'error', signal: AbortSignal.timeout(12000) })
+  const shutdown = new AbortController()
+  const active = () => !shutdown.signal.aborted && canRun()
+  const requestOptions = () => ({ redirect: 'error', signal: AbortSignal.any([shutdown.signal, AbortSignal.timeout(12000)]) })
   async function authorize() {
     const response = await fetch('https://id.twitch.tv/oauth2/validate', {
       ...requestOptions(), headers: { Authorization: 'OAuth ' + accessToken }
@@ -54,13 +58,16 @@ export async function startDailyRewards({ pool, channelId, rewardId, token, anno
       return result.rows[0].packs
     },
     settle: (id, status) => request('/redemptions', { reward_id: rewardId, id }, { status }),
-    announce
+    announce, canRun: active
   }
   // The queue persists while the PC is offline. Empty reads never wake the database.
   let delay = 15000
   let rewardVerified = false
   let queueReady = false
+  let timer
+  let pending
   async function tick() {
+    if (!active()) return
     try {
       if (Date.now() - validatedAt >= 3600000) await authorize()
       if (!rewardVerified) {
@@ -74,11 +81,17 @@ export async function startDailyRewards({ pool, channelId, rewardId, token, anno
       queueReady = true
       delay = count === 50 ? 1000 : 15000
     } catch (error) {
+      if (!active()) return
       queueReady = false
       console.error('Daily booster queue:', error.message)
       delay = Math.min(300000, Math.max(15000, delay * 2))
     }
-    setTimeout(tick, delay)
+    if (active()) timer = setTimeout(() => { pending = tick() }, delay)
   }
-  await tick()
+  pending = tick()
+  return async () => {
+    shutdown.abort()
+    clearTimeout(timer)
+    await pending
+  }
 }

@@ -95,9 +95,13 @@ fn open_bot_tab(app: &AppHandle) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn bot_snapshot(view: Webview, bot: State<'_, Bot>) -> Result<Snapshot, String> {
+fn bot_snapshot(
+    view: Webview,
+    bot: State<'_, Bot>,
+    after: Option<u64>,
+) -> Result<Snapshot, String> {
     ensure_panel(&view)?;
-    Ok(bot.snapshot())
+    Ok(bot.snapshot_after(after))
 }
 
 #[tauri::command]

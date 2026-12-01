@@ -56,6 +56,10 @@
   border-bottom: 1px solid #6a4b30;
 }
 
+.season-admin--windows .admin-shell__bar {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
 .season-admin .admin-shell__bar > .admin-shell__cornice {
   position: absolute;
   inset: auto 0 -12px;

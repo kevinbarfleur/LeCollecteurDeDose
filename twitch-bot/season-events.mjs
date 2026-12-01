@@ -97,13 +97,17 @@ export async function startSeasonEvents({ client, pool, cards, channel, botLogin
       })
       if (result) {
         event.done = true
+        if (!listening || paused) return result
         const templates = await pool.query('SELECT slot,variants FROM collector.admin_event_messages WHERE scenario=$1', [event.scenario])
           .catch(error => {
             if (error.code !== '42P01') console.warn('Event templates unavailable:', error.code ?? error.name)
             return { rows: [] }
           })
         const messages = Object.fromEntries(templates.rows.map(row => [row.slot, row.variants]))
-        for (const line of eventChatLines(result, messages)) await client.say(channel, line)
+        for (const line of eventChatLines(result, messages)) {
+          if (!listening || paused) break
+          await client.say(channel, line)
+        }
       }
       return result
     } finally {

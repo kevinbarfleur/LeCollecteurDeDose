@@ -63,7 +63,9 @@ Le bot lit la file Twitch via HTTPS sortant toutes les quinze secondes et dès s
 Appliquer `npm run db:sets` sur la branche de vérification avant de basculer l’environnement du site. Le seed inclut `db/neon/002_season_altar.sql` et met à jour les rangs revus qui ont encore leur valeur d’import. Les illustrations et les identifiants restent ceux du catalogue. Les rangs hors de `tools/catalog/poe2-ranks.json` restent provisoires.
 
 - `NUXT_PUBLIC_SETS_LIVE_ALTAR=true` active le rituel de saison, la Chronique, les reconstitutions et le classement. Le jeu commence en mode essai. Seul le mode réel consomme la réserve et modifie le Coffre.
-- `VAAL_CHAT_ENABLED=true` rétablit `!vaals`, `!vaals 1` à `!vaals 5` et `!vaals all`. La règle historique est de cinq demandes de cinq orbes par jour, à minuit en heure de Paris. Une demande rejouée garde son résultat.
+- `!vaals`, `!vaals 1` à `!vaals 5` et `!vaals all` réclament jusqu’à cinq lots de cinq orbes par jour. Le quota se renouvelle à minuit, heure de Paris. La commande est activée par défaut. `VAAL_CHAT_ENABLED=false` ou l’administration permettent de la désactiver.
+- `!vaal [pseudo]` affiche le solde d’orbes. Le chat propose aussi `!collection [pseudo]`, `!stats [pseudo]`, `!classement`, `!ping`, `!aide` et un lien vers l’Autel via `!vaalorb`.
+- Les lanceurs Windows et terminal de la saison réservent le même verrou PostgreSQL par chaîne avant de rejoindre Twitch. Un message Twitch reçu de nouveau conserve un seul tirage et une seule réponse.
 - `NUXT_PUBLIC_PRELAUNCH=false` ouvre le site aux visiteurs. Le changement d’accès se fait séparément de l’activation de l’Autel et du bot.
 - `SEASON_CHAT_TEST_TWITCH_ID` limite les réponses aux commandes `!booster` et `!vaals` à un compte pendant la répétition. Le bot suspend les achats et les scénarios automatiques dans ce mode.
 

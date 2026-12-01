@@ -10,6 +10,8 @@ const settings = document.querySelector('#settings')
 const save = document.querySelector('#save')
 const hint = document.querySelector('#hint')
 const entries = document.querySelector('#entries')
+const search = document.querySelector('#log-search')
+const level = document.querySelector('#log-level')
 const error = document.querySelector('#error')
 const time = new Intl.DateTimeFormat('fr-FR', { timeStyle: 'medium' })
 const labels = {
@@ -23,6 +25,7 @@ const labels = {
 let working = false
 let latest
 let lastEntry = 0
+let activity = []
 
 window.positionBotPanel = (width, height, trimX, trimY) => {
   const style = document.documentElement.style
@@ -41,30 +44,55 @@ function renderButtons() {
 
 function render(snapshot) {
   latest = snapshot
-  state.dataset.phase = snapshot.phase
-  phase.textContent = labels[snapshot.phase]
+  if (state.dataset.phase !== snapshot.phase) {
+    state.dataset.phase = snapshot.phase
+    phase.textContent = labels[snapshot.phase]
+  }
   channel.textContent = snapshot.channel
     ? 'Chaîne Twitch #' + snapshot.channel
     : 'Configure le bot pour le démarrer sur ce PC.'
   configure.textContent = snapshot.channel ? 'Configuration' : 'Configurer le bot'
   renderButtons()
-  if (!snapshot.logs.length || snapshot.logs.at(-1).id === lastEntry) return
+  const first = activity[0]?.id
+  const trimmed = first !== undefined && first < (snapshot.oldest_id ?? first)
+  const extra = snapshot.logs.filter(row => row.id > lastEntry)
+  if (!trimmed && !extra.length) return
+  if (trimmed) activity = activity.filter(row => row.id >= snapshot.oldest_id)
+  for (const row of extra) activity.push({ ...row, time: time.format(row.at) })
+  if (extra.length) lastEntry = extra.at(-1).id
+  renderJournal()
+}
 
-  const stickToBottom = entries.scrollHeight - entries.clientHeight - entries.scrollTop < 36
-  entries.replaceChildren(...snapshot.logs.map(({ level, at, message }) => {
+const normalize = value => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
+
+function renderJournal(filterChanged = false) {
+  const query = normalize(search.value.trim())
+  const selected = level.value
+  const filtered = Boolean(query) || selected !== 'all'
+  const stickToBottom = !filtered && (filterChanged || entries.scrollHeight - entries.clientHeight - entries.scrollTop < 36)
+  const visible = activity.filter(row => (selected === 'all' || selected === row.level) &&
+    (!query || normalize(row.time + ' ' + row.message).includes(query)))
+  if (!visible.length) {
+    const empty = document.createElement('p')
+    empty.className = 'empty'
+    empty.textContent = filtered ? 'Aucune entrée ne correspond.' : 'Le journal se remplit au démarrage.'
+    entries.replaceChildren(empty)
+    return
+  }
+  entries.replaceChildren(...visible.map(({ level, at, message, time }) => {
     const row = document.createElement('p')
     const stamp = document.createElement('time')
     const text = document.createElement('span')
     row.className = 'entry'
     row.dataset.level = level
     stamp.dateTime = new Date(at).toISOString()
-    stamp.textContent = time.format(at)
+    stamp.textContent = time
     text.textContent = message
     row.append(stamp, text)
     return row
   }))
-  lastEntry = snapshot.logs.at(-1).id
   if (stickToBottom) entries.scrollTop = entries.scrollHeight
+  else if (filterChanged) entries.scrollTop = 0
 }
 
 function showError(message) {
@@ -92,7 +120,7 @@ function showSettings(open) {
 async function refresh() {
   if (working || document.hidden) return
   try {
-    render(await invoke('bot_snapshot'))
+    render(await invoke('bot_snapshot', { after: lastEntry }))
   } catch {
     if (!document.hidden) showError('État du bot indisponible.')
   }
@@ -105,7 +133,7 @@ async function action(command, args) {
   showError('')
   try {
     await invoke(command, args)
-    render(await invoke('bot_snapshot'))
+    render(await invoke('bot_snapshot', { after: lastEntry }))
     if (command === 'save_bot_config') showSettings(false)
   } catch (reason) {
     showError(typeof reason === 'string' ? reason : 'Action impossible.')
@@ -119,6 +147,8 @@ start.addEventListener('click', () => void action('start_bot'))
 stop.addEventListener('click', () => void action('stop_bot'))
 configure.addEventListener('click', () => showSettings(true))
 document.querySelector('#cancel').addEventListener('click', () => showSettings(false))
+search.addEventListener('input', () => renderJournal(true))
+level.addEventListener('change', () => renderJournal(true))
 settings.addEventListener('submit', event => {
   event.preventDefault()
   void action('save_bot_config', { credentials: Object.fromEntries(new FormData(settings)) })

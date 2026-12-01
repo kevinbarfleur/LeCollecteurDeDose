@@ -90,7 +90,8 @@ const originOptions = computed(() => [
 ])
 const drawOptions = [{ value: 'all', label: 'Toutes' }, { value: 'active', label: 'En tirage' }, { value: 'inactive', label: 'Hors tirage' }]
 const switchOptions = [{ value: 'on', label: 'Activé' }, { value: 'off', label: 'Désactivé' }]
-const commandOptions = [{ value: 'inherit', label: 'Réglage du bot' }, ...switchOptions]
+const commandOptions = [...switchOptions, { value: 'inherit', label: 'Suivre la configuration locale' }]
+const inWindowsApp = ref(false)
 const pageSize = 12
 const normalize = (value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
 const cards = computed(() => (data.value?.cards ?? []).filter(card =>
@@ -134,10 +135,20 @@ const settingLabels: Record<string, string> = {
 const dateLabel = (value: string) => new Date(value).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'short', timeStyle: 'short' })
 const botOnline = computed(() => {
   const signal = bot.value
-  return Boolean(signal?.connected && now.value - Date.parse(signal.seen_at) < (signal.events_available ? 120_000 : 480_000))
+  const freshness = typeof signal?.automatic_events_enabled === 'boolean' ? 100_000 : signal?.events_available ? 120_000 : 480_000
+  return Boolean(signal?.connected && now.value - Date.parse(signal.seen_at) < freshness)
 })
 
 const botSettingKeys = ['chat_boosters', 'chat_vaals', 'chat_events'] as const
+const botSignalFields = {
+  chat_boosters: 'boosters_enabled',
+  chat_vaals: 'vaals_enabled',
+  chat_events: 'automatic_events_enabled',
+} as const
+function commandValue(key: typeof botSettingKeys[number]) {
+  const value = state.value?.settings[key] ?? bot.value?.[botSignalFields[key]]
+  return value == null ? '' : value ? 'on' : 'off'
+}
 const gameSettingKeys = ['altar_open', 'activity_visible'] as const
 const settingDescriptions: Record<string, string> = {
   chat_boosters: 'Récupération du quota de boosters depuis le chat.',
@@ -186,6 +197,7 @@ let desktop: MediaQueryList | undefined
 function onDesktopChange(event: MediaQueryListEvent) { if (event.matches) closeMenu() }
 
 onMounted(() => {
+  inWindowsApp.value = (window as Window & { __COLLECTEUR_BOT_PANEL__?: boolean }).__COLLECTEUR_BOT_PANEL__ === true
   now.value = Date.now()
   stopClock = setInterval(() => { now.value = Date.now() }, 5000)
   void refreshBotStatus()
@@ -388,12 +400,12 @@ async function toggleMaintenance() {
 </script>
 <template>
   <NuxtLayout :name="false">
-    <div class="season-admin" data-materiau="forge">
+    <div class="season-admin" :class="{ 'season-admin--windows': inWindowsApp }" data-materiau="forge">
       <CardEffectsFilters />
       <div class="app-atmosphere" aria-hidden="true"><span class="app-atmosphere__walls"></span></div>
 
       <header class="admin-shell__bar">
-        <NuxtLink class="admin-brand" to="/catalogue" aria-label="Retour au catalogue du Collecteur de Dose">
+        <NuxtLink v-if="!inWindowsApp" class="admin-brand" to="/catalogue" aria-label="Retour au catalogue du Collecteur de Dose">
           <img src="/images/logo.png" width="38" height="38" alt="">
           <span>Le Collecteur <small>de Dose</small></span>
         </NuxtLink>
@@ -626,9 +638,13 @@ async function toggleMaintenance() {
             <RunicBox padding="sm" :wear="false" class="admin-panel">
               <h2>Commandes et automatisation</h2>
               <div v-for="key in botSettingKeys" :key="key" class="admin-settings-row">
-                <div><h3>{{ settingLabels[key] }}</h3><p>{{ settingDescriptions[key] }}</p></div>
-                <RunicSelect :aria-label="settingLabels[key]" :options="commandOptions" size="sm"
-                  :model-value="state.settings[key] === null ? 'inherit' : state.settings[key] ? 'on' : 'off'"
+                <div>
+                  <h3>{{ settingLabels[key] }}</h3>
+                  <p>{{ settingDescriptions[key] }}</p>
+                  <small v-if="state.settings[key] === null && commandValue(key)">{{ botOnline ? 'Détecté dans le bot' : 'Dernier état signalé par le bot' }}</small>
+                </div>
+                <RunicSelect :aria-label="settingLabels[key]" :options="commandOptions" size="sm" placeholder="En attente du bot"
+                  :model-value="commandValue(key)"
                   :disabled="saving" @update:model-value="value => updateSetting(value, key)" />
               </div>
             </RunicBox>
