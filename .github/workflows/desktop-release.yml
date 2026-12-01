@@ -3,9 +3,18 @@ name: Version Windows
 on:
   push:
     tags: ['desktop-v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag Windows déjà créé
+        required: true
+        type: string
 
 permissions:
   contents: write
+
+env:
+  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
 
 concurrency:
   group: desktop-release
@@ -17,6 +26,7 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
@@ -24,8 +34,8 @@ jobs:
           node-version: '22'
       - name: Vérifier le tag
         run: |
-          if ($env:GITHUB_REF_NAME -notmatch '^desktop-v\d+\.\d+\.\d+$') { throw 'Tag de version invalide.' }
-          $version = $env:GITHUB_REF_NAME.Substring(9)
+          if ($env:RELEASE_TAG -notmatch '^desktop-v\d+\.\d+\.\d+$') { throw 'Tag de version invalide.' }
+          $version = $env:RELEASE_TAG.Substring(9)
           $config = Get-Content desktop/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json
           if ($config.version -ne $version) { throw 'Le tag doit correspondre à la version Tauri.' }
           git merge-base --is-ancestor HEAD origin/main
@@ -49,8 +59,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $directory = Join-Path $env:RUNNER_TEMP 'collecteur-release'
-          node desktop/scripts/prepare-release.mjs $env:GITHUB_REF_NAME $env:GITHUB_REPOSITORY $directory
+          node desktop/scripts/prepare-release.mjs $env:RELEASE_TAG $env:GITHUB_REPOSITORY $directory
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $version = $env:GITHUB_REF_NAME.Substring(9)
+          $version = $env:RELEASE_TAG.Substring(9)
           $files = Get-ChildItem -LiteralPath $directory -File | Select-Object -ExpandProperty FullName
-          gh release create $env:GITHUB_REF_NAME @files --repo $env:GITHUB_REPOSITORY --verify-tag --notes-from-tag --title "Admin Collecteur de Dose $version"
+          gh release create $env:RELEASE_TAG @files --verify-tag --notes-from-tag --title "Admin Collecteur de Dose $version"
