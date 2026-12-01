@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 
-const sql = await Promise.all(['003_season_admin.sql', '004_season_event_messages.sql', '005_season_admin_roles.sql']
+const sql = await Promise.all(['003_season_admin.sql', '004_season_event_messages.sql', '005_season_admin_roles.sql', '006_season_admin_overview.sql']
   .map(file => readFile(new URL('../../db/neon/' + file, import.meta.url), 'utf8')))
 
 export async function installAdminSchema(db, { siteRole, botRole } = {}) {
@@ -8,7 +8,7 @@ export async function installAdminSchema(db, { siteRole, botRole } = {}) {
   if (siteRole) {
     const role = db.escapeIdentifier(siteRole)
     await db.query('GRANT SELECT ON collector.admin_settings,collector.card_descriptors,collector.card_art,collector.admin_event_messages,collector.season_admin_accounts TO ' + role)
-    await db.query('GRANT EXECUTE ON FUNCTION collector.admin_summary(),collector.admin_player(text),collector.admin_backup(uuid),collector.admin_apply(text,uuid,text,jsonb,text,text,bytea),collector.admin_set_event_messages(text,uuid,text,text,text[]),collector.record_season_twitch_account(text,text),collector.admin_set_role(text,uuid,text,text,text,text[]) TO ' + role)
+    await db.query('GRANT EXECUTE ON FUNCTION collector.admin_summary(),collector.admin_overview(),collector.admin_player(text),collector.admin_backup(uuid),collector.admin_apply(text,uuid,text,jsonb,text,text,bytea),collector.admin_set_event_messages(text,uuid,text,text,text[]),collector.record_season_twitch_account(text,text),collector.admin_set_role(text,uuid,text,text,text,text[]) TO ' + role)
   }
   if (botRole) {
     const role = db.escapeIdentifier(botRole)

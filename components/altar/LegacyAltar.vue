@@ -75,6 +75,9 @@ const testEditions = new Map((props.adminTestCards ?? []).map(card => [
   card.setId, card.setId === "poe1" ? "Path of Exile 1" : card.setId === "poe2" ? "Path of Exile 2" : card.setLabel,
 ]));
 const testEdition = ref("");
+const testEditionOptions = [{ value: "all", label: "Toutes les éditions" },
+  ...Array.from(testEditions, ([value, label]) => ({ value, label })),
+];
 const { t } = useI18n();
 const { setsTwitchLogin } = useRuntimeConfig().public;
 
@@ -944,6 +947,11 @@ const forcedOutcomeOptions = computed(() => {
   const valid = isCurrentCardFoil.value ? FOIL_VAAL_OUTCOMES : VAAL_OUTCOMES;
   return options.filter(option => option.value === "random" || Object.hasOwn(valid, option.value));
 });
+
+function chooseTestOutcome(value: string | string[]) {
+  const option = forcedOutcomeOptions.value.find(option => option.value === value);
+  if (option) requestedOutcome.value = option.value;
+}
 
 watch(isCurrentCardFoil, () => { seasonRequested.value = "random"; });
 
@@ -2417,8 +2425,8 @@ async function endDragOrb() {
 </script>
 
 <template>
-  <NuxtLayout>
-    <div class="page-container page-container--wide">
+  <NuxtLayout :name="adminTest ? false : undefined">
+    <div :class="adminTest ? 'altar-admin-host' : 'page-container page-container--wide'">
       <!-- Auth required -->
       <div
         v-if="!loggedIn"
@@ -2457,18 +2465,20 @@ async function endDragOrb() {
       <div
         v-if="loggedIn && altarOpen"
         class="altar-page"
+        :data-vaal-screen="adminTest ? '' : undefined"
         :class="bodyEarthquakeClasses"
         :style="earthquakeBodyStyles"
       >
         <!-- Header + Card selector -->
         <div
+          v-if="!adminTest"
           class="altar-selector-section"
           :class="headerEarthquakeClasses"
           :style="earthquakeHeaderStyles"
         >
           <RunicHeader
-            :title="adminTest ? 'Autel de test' : t('altar.title')"
-            :subtitle="adminTest ? 'Essaie un rituel sur la carte de ton choix.' : t('altar.subtitle')"
+            :title="t('altar.title')"
+            :subtitle="t('altar.subtitle')"
           />
         </div>
 
@@ -2476,10 +2486,9 @@ async function endDragOrb() {
         <p v-if="reference" class="altar-reference">
           Référence du revamp · cartes et orbes de démonstration
         </p>
-        <div v-else-if="adminTest" class="altar-reference altar-test__banner">
-          <span>Cartes et orbes fictifs · Session privée</span>
-          <NuxtLink class="altar-test__back" to="/admin">← Administration</NuxtLink>
-        </div>
+        <p v-else-if="adminTest" class="altar-test__banner">
+          Cartes et orbes fictifs · Session privée
+        </p>
         <div v-else-if="season" class="altar-reference">
           <strong>{{ t(seasonReplay ? "altar.live.replay" : isLiveAltar ? "altar.live.mode" : "altar.practice.mode") }}</strong>
           · {{ t(seasonReplay ? "altar.live.replayNotice" : isLiveAltar ? "altar.live.notice" : canToggleLive ? "altar.live.practiceNotice" : "altar.practice.notice") }}
@@ -2510,13 +2519,9 @@ async function endDragOrb() {
             </div>
             <p v-else-if="season && seasonDemo" class="altar-reference">{{ t("altar.practice.demo") }}</p>
             <div v-if="!seasonLoading && !seasonFailed" class="selector-container" :class="{ 'selector-container--test': adminTest }">
-              <label v-if="adminTest" class="altar-reference__control altar-test__editions">
-                Édition
-                <select v-model="testEdition" :disabled="isBlockingInteractions">
-                  <option value="">Toutes les éditions</option>
-                  <option v-for="[id, label] in testEditions" :key="id" :value="id">{{ label }}</option>
-                </select>
-              </label>
+              <RunicSelect v-if="adminTest" class="altar-test__editions" :model-value="testEdition || 'all'"
+                :options="testEditionOptions" label="Édition" placeholder="Toutes les éditions" size="sm"
+                :disabled="isBlockingInteractions" @update:model-value="value => testEdition = value === 'all' ? '' : String(value)" />
               <!-- Tier Tabs using RunicRadio -->
               <div class="tier-selector">
                 <RunicRadio
@@ -2695,14 +2700,8 @@ async function endDragOrb() {
           :style="earthquakeVaalStyles"
         >
           <RunicBox v-if="adminTest" padding="md" class="altar-test__controls">
-            <label class="altar-reference__control">
-              Issue à tester
-              <select v-model="requestedOutcome" :disabled="!canUseOrb">
-                <option v-for="outcome in forcedOutcomeOptions" :key="outcome.value" :value="outcome.value">
-                  {{ outcome.label }}
-                </option>
-              </select>
-            </label>
+            <RunicSelect :model-value="requestedOutcome" :options="forcedOutcomeOptions" label="Issue à tester" size="sm"
+              :disabled="!canUseOrb" @update:model-value="chooseTestOutcome" />
             <div class="altar-test__actions">
               <RunicButton size="sm" :disabled="!canUseOrb" @click="applyAdminTestOrb">Appliquer un orbe</RunicButton>
               <RunicButton size="sm" variant="secondary" :disabled="isBlockingInteractions" @click="emit('restart')">
@@ -3885,17 +3884,73 @@ async function endDragOrb() {
   border-radius: 4px;
 }
 
-.altar-test__banner {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  column-gap: 1.15rem;
-  row-gap: .35rem;
-  flex-wrap: wrap;
-  font-style: normal;
+.altar-admin-host {
+  container: admin-altar / inline-size;
+  min-width: 0;
 }
-.altar-test__back { color: var(--bronze-light, #dcb086); }
-.altar-test__back:hover { text-decoration: underline; }
+
+.altar-admin-host .altar-page {
+  gap: 1rem;
+  padding-bottom: 1.5rem;
+}
+
+.altar-test__banner {
+  margin: 0;
+  color: var(--text-dim);
+}
+
+.altar-admin-host .altar-workbench {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "offering" "altar" "orbs";
+  align-items: start;
+  gap: 1rem;
+}
+
+.altar-admin-host .altar-offering {
+  grid-area: offering;
+  position: static;
+}
+
+.altar-admin-host .altar-area {
+  grid-area: altar;
+  position: relative;
+  top: auto;
+  align-self: start;
+  min-height: 0;
+  padding: .85rem 0;
+}
+
+.altar-admin-host .vaal-orbs-section {
+  grid-area: orbs;
+  max-width: none;
+  margin: 0;
+}
+
+.altar-admin-host .selector-controls {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.altar-admin-host .selector-controls > * {
+  flex: 0 0 auto;
+  width: 100%;
+  margin-bottom: 0;
+}
+
+@container admin-altar (min-width: 38rem) {
+  .altar-admin-host .altar-workbench {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr);
+    grid-template-areas: "offering offering" "altar orbs";
+  }
+}
+
+@container admin-altar (min-width: 55rem) {
+  .altar-admin-host .altar-workbench {
+    grid-template-columns: minmax(0, .9fr) minmax(0, 1.15fr) minmax(0, .95fr);
+    grid-template-areas: "offering altar orbs";
+  }
+}
 .altar-test__editions { margin-bottom: .65rem; }
 .altar-test__controls { margin-bottom: 1rem; }
 .altar-reference__control select:disabled { opacity: .58; }

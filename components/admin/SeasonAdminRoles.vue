@@ -5,7 +5,8 @@ const emit = defineEmits<{ change: [] }>()
 const { data, status, error, refresh } = await useFetch<{ actor: string; accounts: SeasonAdminAccount[] }>('/api/sets/admin/roles')
 const twitchId = ref('')
 const draft = ref<SeasonAdminAccount>()
-const selectedHeading = ref<HTMLElement>()
+const dialog = ref<HTMLDialogElement>()
+const confirmation = ref<'grant' | 'revoke' | null>(null)
 const note = ref('')
 const searching = ref(false)
 const saving = ref(false)
@@ -24,7 +25,21 @@ async function select(account: SeasonAdminAccount) {
   note.value = account.note
   feedback.value = failure.value = ''
   await nextTick()
-  selectedHeading.value?.focus()
+  if (dialog.value && !dialog.value.open) dialog.value.showModal()
+}
+
+function close() {
+  if (saving.value) return
+  dialog.value?.close()
+  draft.value = undefined
+  confirmation.value = null
+  failure.value = ''
+}
+
+function prepareRole(active: boolean) {
+  if (!draft.value || !canEdit(draft.value) || saving.value) return
+  if (draft.value.role === 'player' || !active) confirmation.value = active ? 'grant' : 'revoke'
+  else void changeRole(true)
 }
 
 async function lookup() {
@@ -46,17 +61,6 @@ async function lookup() {
 async function changeRole(active: boolean) {
   const account = draft.value
   if (!account || !canEdit(account) || saving.value) return
-  const label = account.login ? '@' + account.login : 'Twitch ' + account.twitchId
-  if (account.role === 'player' && !await confirm({
-    title: 'Donner les droits admin',
-    message: label + ' pourra gérer le jeu, les joueurs et les autres admins.',
-    confirmText: 'Donner les droits', cancelText: 'Annuler',
-  })) return
-  if (!active && !await confirm({
-    title: 'Retirer les droits admin',
-    message: label + ' perdra l’accès à l’administration dès la prochaine requête.',
-    confirmText: 'Retirer les droits', cancelText: 'Annuler',
-  })) return
   saving.value = true
   failure.value = feedback.value = ''
   try {
@@ -66,6 +70,8 @@ async function changeRole(active: boolean) {
     if (retry.value?.fingerprint !== fingerprint) retry.value = { fingerprint, id: crypto.randomUUID() }
     await $fetch('/api/sets/admin/roles', { method: 'POST', body: { ...values, requestId: retry.value.id } })
     retry.value = undefined
+    dialog.value?.close()
+    confirmation.value = null
     draft.value = undefined
     twitchId.value = ''
     feedback.value = !active ? 'Droits admin retirés.' : account.role === 'player' ? 'Droits admin accordés.' : 'Note enregistrée.'
@@ -81,103 +87,80 @@ async function changeRole(active: boolean) {
 
 <template>
   <div class="season-roles">
-    <section class="role-panel">
-      <h3>Accorder un accès</h3>
-      <p>La personne se connecte avec Twitch, puis te transmet l’identifiant affiché sur la page d’attente.</p>
-      <form class="role-form" @submit.prevent="lookup">
-        <label>Identifiant Twitch
-          <input v-model="twitchId" inputmode="numeric" pattern="[0-9]{1,25}" maxlength="25"
-            placeholder="Identifiant numérique" required :disabled="saving || searching">
-        </label>
-        <button type="submit" :disabled="!idValid || saving || searching">{{ searching ? 'Recherche…' : 'Vérifier le compte' }}</button>
-      </form>
-      <p v-if="failure" class="role-feedback" role="alert">{{ failure }}</p>
-      <p v-if="feedback" class="role-feedback" role="status">{{ feedback }}</p>
-    </section>
-
-    <section v-if="draft" class="role-panel" aria-label="Compte sélectionné">
-      <h3 ref="selectedHeading" tabindex="-1">{{ draft.login ? '@' + draft.login : 'Compte Twitch' }}</h3>
-      <p>{{ roleLabel[draft.role] }} · <code>{{ draft.twitchId }}</code></p>
-      <form v-if="canEdit(draft)" @submit.prevent="changeRole(true)">
-        <label>Note interne facultative
-          <input v-model="note" maxlength="120" :disabled="saving" placeholder="Par exemple, modération du live">
-        </label>
-        <div class="role-actions">
-          <button type="submit" class="role-primary" :disabled="saving || (draft.role === 'admin' && note.trim() === draft.note)">
-            {{ draft.role === 'player' ? 'Donner les droits admin' : 'Enregistrer la note' }}
-          </button>
-          <button v-if="draft.role === 'admin'" type="button" class="role-remove" :disabled="saving" @click="changeRole(false)">Retirer les droits</button>
-          <button type="button" :disabled="saving" @click="draft = undefined">Fermer</button>
+    <RunicBox padding="sm" :wear="false" class="admin-panel">
+      <h2>Accorder un accès</h2>
+      <p class="admin-muted">La personne se connecte avec Twitch, puis te transmet l’identifiant affiché sur la page d’attente.</p>
+      <form class="admin-inline" @submit.prevent="lookup">
+        <div class="admin-field admin-grow">
+          <label for="admin-twitch-id">Identifiant Twitch</label>
+          <RunicInput v-model="twitchId" size="sm" :clearable="false" placeholder="Identifiant numérique"
+            :input-attrs="{ id: 'admin-twitch-id', inputmode: 'numeric', pattern: '[0-9]{1,25}', maxlength: 25, required: true, disabled: saving || searching }" />
         </div>
+        <RunicButton size="sm" type="submit" rune-left="" rune-right="" :disabled="!idValid || saving || searching">{{ searching ? 'Recherche…' : 'Vérifier le compte' }}</RunicButton>
       </form>
-      <div v-else>
-        <p>Ce rôle est protégé depuis ton compte.</p>
-        <button type="button" @click="draft = undefined">Fermer</button>
-      </div>
-    </section>
+      <p v-if="failure && !draft" class="admin-feedback admin-feedback--error" role="alert">{{ failure }}</p>
+      <p v-if="feedback" class="admin-feedback" role="status">{{ feedback }}</p>
+    </RunicBox>
 
-    <section class="role-panel">
-      <h3>Comptes administrateurs</h3>
-      <p v-if="error">La liste est indisponible. <button type="button" @click="refresh()">Réessayer</button></p>
-      <p v-else-if="status === 'pending' && !data">Chargement des comptes…</p>
-      <ul v-else class="role-list">
+    <RunicBox padding="sm" :wear="false" class="admin-panel">
+      <h2>Comptes administrateurs</h2>
+      <div v-if="error" class="admin-inline"><p>La liste est indisponible.</p><RunicButton size="xs" variant="secondary" rune-left="" rune-right="" @click="refresh()">Réessayer</RunicButton></div>
+      <p v-else-if="status === 'pending' && !data" role="status">Chargement des comptes…</p>
+      <ul v-else class="admin-log admin-log--accounts">
         <li v-for="account in data?.accounts" :key="account.twitchId">
-          <div>
+          <span class="admin-emblem"><RunicIcon name="shield" size="sm" /></span>
+          <div class="admin-account-detail">
             <strong>{{ account.login ? '@' + account.login : 'Compte Twitch' }}</strong>
-            <p><code>{{ account.twitchId }}</code><span v-if="account.note"> · {{ account.note }}</span></p>
+            <small>{{ account.twitchId }}<span v-if="account.note"> · {{ account.note }}</span></small>
           </div>
-          <span class="role-badge">{{ roleLabel[account.role] }}{{ account.twitchId === data?.actor ? ' · toi' : '' }}</span>
-          <button v-if="canEdit(account)" type="button" :disabled="saving || searching"
-            :aria-label="'Modifier le rôle de ' + (account.login ?? account.twitchId)" @click="select(account)">Modifier</button>
+          <span class="admin-state">{{ roleLabel[account.role] }}{{ account.twitchId === data?.actor ? ' · toi' : '' }}</span>
+          <RunicButton v-if="canEdit(account)" size="xs" variant="secondary" rune-left="" rune-right="" :disabled="saving || searching"
+            :aria-label="'Modifier le rôle de ' + (account.login ?? account.twitchId)" @click="select(account)">Modifier</RunicButton>
         </li>
       </ul>
-    </section>
+    </RunicBox>
+
+    <dialog ref="dialog" class="admin-dialog" aria-labelledby="admin-role-title" @cancel.prevent="close">
+      <template v-if="draft">
+        <header class="admin-dialog__heading">
+          <div>
+            <p class="admin-eyebrow">Accès administrateur</p>
+            <h2 id="admin-role-title">{{ draft.login ? '@' + draft.login : 'Compte Twitch' }}</h2>
+          </div>
+          <RunicButton size="xs" variant="secondary" icon="close" icon-only aria-label="Fermer" :disabled="saving" @click="close" />
+        </header>
+        <div class="admin-dialog__body">
+          <p>{{ roleLabel[draft.role] }} · <code>{{ draft.twitchId }}</code></p>
+          <p v-if="failure" class="admin-feedback admin-feedback--error" role="alert">{{ failure }}</p>
+          <template v-if="confirmation">
+            <h3>{{ confirmation === 'grant' ? 'Donner les droits admin' : 'Retirer les droits admin' }}</h3>
+            <p>{{ confirmation === 'grant'
+              ? 'Ce compte pourra gérer le jeu, les joueurs et les autres admins.'
+              : 'Ce compte perdra l’accès à l’administration dès la prochaine requête.' }}</p>
+          </template>
+          <form v-else-if="canEdit(draft)" id="admin-role-form" class="admin-field" @submit.prevent="prepareRole(true)">
+            <label for="admin-role-note">Note interne facultative</label>
+            <RunicInput v-model="note" size="sm" :clearable="false" placeholder="Par exemple, modération du live"
+              :input-attrs="{ id: 'admin-role-note', maxlength: 120, disabled: saving }" />
+          </form>
+          <p v-else class="admin-muted">Ce rôle est protégé depuis ton compte.</p>
+        </div>
+        <footer class="admin-dialog__footer">
+          <template v-if="confirmation">
+            <RunicButton size="sm" variant="secondary" rune-left="" rune-right="" :disabled="saving" @click="confirmation = null">Annuler</RunicButton>
+            <RunicButton size="sm" :variant="confirmation === 'revoke' ? 'danger' : 'primary'" rune-left="" rune-right="" :disabled="saving"
+              @click="changeRole(confirmation === 'grant')">{{ confirmation === 'grant' ? 'Donner les droits' : 'Retirer les droits' }}</RunicButton>
+          </template>
+          <template v-else-if="canEdit(draft)">
+            <RunicButton size="sm" variant="secondary" rune-left="" rune-right="" :disabled="saving" @click="close">Annuler</RunicButton>
+            <RunicButton v-if="draft.role === 'admin'" size="sm" variant="danger" rune-left="" rune-right="" :disabled="saving"
+              @click="prepareRole(false)">Retirer les droits</RunicButton>
+            <RunicButton size="sm" type="submit" form="admin-role-form" rune-left="" rune-right=""
+              :disabled="saving || (draft.role === 'admin' && note.trim() === draft.note)">{{ draft.role === 'player' ? 'Donner les droits admin' : 'Enregistrer la note' }}</RunicButton>
+          </template>
+          <RunicButton v-else size="sm" variant="secondary" rune-left="" rune-right="" @click="close">Fermer</RunicButton>
+        </footer>
+      </template>
+    </dialog>
   </div>
 </template>
-
-<style scoped>
-.season-roles {
-  --role-border: rgba(144, 111, 73, .36);
-  display: grid;
-  gap: .75rem;
-  color: #e6d9c6;
-}
-.role-panel {
-  min-width: 0;
-  padding: clamp(.85rem, 2vw, 1.2rem);
-  border: 1px solid var(--role-border);
-  border-radius: .45rem;
-  background: linear-gradient(150deg, #1d1712, #121211 65%);
-}
-.role-panel h3 { margin: 0 0 .4rem; color: #efe3cc; font-size: 1.05rem; }
-.role-panel p { margin: .25rem 0 .6rem; color: #c3b39f; font-size: .9rem; }
-.role-form, .role-actions { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .55rem; }
-.role-actions { margin-top: .65rem; }
-.role-panel label { display: grid; gap: .3rem; max-width: 30rem; font-size: .85rem; }
-.role-form label { flex: 1 1 13rem; }
-.role-panel input, .role-panel button { box-sizing: border-box; min-height: 2.45rem; border: 1px solid var(--role-border); border-radius: .3rem; }
-.role-panel input { width: 100%; padding: .5rem .65rem; background: #100e0d; color: inherit; }
-.role-panel button { padding: .4rem .7rem; background: #241a12; color: #efd9b7; font-weight: 600; cursor: pointer; }
-.role-panel button:hover:not(:disabled) { border-color: #bf9562; }
-.role-panel button:disabled { opacity: .48; cursor: default; }
-.role-panel .role-primary { background: linear-gradient(#684522, #3e2715); }
-.role-panel .role-remove { color: #f3b1a3; }
-.role-panel .role-feedback { margin: .65rem 0 0; color: #efc7a2; }
-.role-list { margin: .55rem 0 0; padding: 0; list-style: none; }
-.role-list li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  align-items: center;
-  gap: .55rem;
-  padding: .65rem 0;
-  border-top: 1px solid var(--role-border);
-  overflow-wrap: anywhere;
-}
-.role-list p { margin: .16rem 0 0; }
-.role-badge { width: fit-content; padding: .2rem .42rem; border: 1px solid var(--role-border); border-radius: .25rem; color: #d3b489; font-size: .73rem; }
-@media (max-width: 540px) {
-  .role-list li { grid-template-columns: minmax(0, 1fr) auto; }
-  .role-list li > div { grid-column: 1 / -1; }
-  .role-form button { margin-right: auto; }
-}
-</style>

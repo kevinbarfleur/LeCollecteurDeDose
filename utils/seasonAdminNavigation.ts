@@ -1,0 +1,24 @@
+export const seasonAdminNavigation = [
+  { label: '', views: [
+    { value: 'overview', label: 'Vue d’ensemble', icon: 'grid', description: '' },
+  ] },
+  { label: 'Saison', views: [
+    { value: 'registry', label: 'Registre', icon: 'cards', description: '' },
+    { value: 'altar', label: 'Autel de test', icon: 'altar', description: '' },
+    { value: 'players', label: 'Joueurs', icon: 'users', description: 'Gère le coffre, les orbes et les quotas d’un compte Twitch.' },
+    { value: 'events', label: 'Événements Twitch', icon: 'bolt', description: 'Suis les déclenchements et retrouve les règles de chaque scénario.' },
+  ] },
+  { label: 'Exploitation', views: [
+    { value: 'bot', label: 'Bot et commandes', icon: 'twitch', description: '' },
+    { value: 'system', label: 'Réglages du jeu', icon: 'sliders', description: '' },
+    { value: 'backups', label: 'Sauvegardes', icon: 'archive', description: '' },
+    { value: 'admins', label: 'Comptes admin', icon: 'shield', description: '' },
+    { value: 'audit', label: 'Journal admin', icon: 'journal', description: '' },
+  ] },
+] as const
+
+export type SeasonAdminTab = typeof seasonAdminNavigation[number]['views'][number]['value']
+
+export function seasonAdminLink(tab: SeasonAdminTab) {
+  return tab === 'overview' ? '/admin' : '/admin?tab=' + tab
+}

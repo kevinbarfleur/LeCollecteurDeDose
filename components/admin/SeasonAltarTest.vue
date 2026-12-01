@@ -17,14 +17,9 @@ const failed = computed(() => Boolean(error.value) || (status.value === 'success
     carved-socket
     @restart="revision++"
   />
-  <NuxtLayout v-else>
-    <div class="page-container">
-      <RunicHeader title="Autel de test" />
-      <RunicBox v-if="failed" padding="md" variant="error">
-        <p role="alert">Impossible de charger le catalogue de test.</p>
-        <RunicButton size="sm" @click="refresh()">Réessayer</RunicButton>
-      </RunicBox>
-      <p v-else role="status">Chargement des cartes de test…</p>
-    </div>
-  </NuxtLayout>
+  <RunicBox v-else-if="failed" padding="md" variant="error">
+    <p role="alert">Impossible de charger le catalogue de test.</p>
+    <RunicButton size="sm" @click="refresh()">Réessayer</RunicButton>
+  </RunicBox>
+  <p v-else role="status">Chargement des cartes de test…</p>
 </template>

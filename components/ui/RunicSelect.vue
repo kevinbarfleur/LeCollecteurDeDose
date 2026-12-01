@@ -18,6 +18,7 @@ interface Props {
   placeholder?: string;
   size?: "sm" | "md" | "lg";
   label?: string;
+  ariaLabel?: string;
   maxVisibleItems?: number;
   searchable?: boolean;
   multiple?: boolean;
@@ -42,6 +43,8 @@ const listboxId = `runic-select-${uid}`;
 
 const isOpen = ref(false);
 const rootRef = ref<HTMLElement | null>(null);
+// Le menu doit appartenir à la boîte de dialogue quand celle-ci est au premier plan.
+const insideDialog = computed(() => Boolean(rootRef.value?.closest("dialog")));
 const triggerRef = ref<HTMLButtonElement | null>(null);
 const panelRef = ref<HTMLElement | null>(null);
 const listRef = ref<HTMLElement | null>(null);
@@ -305,6 +308,7 @@ onBeforeUnmount(() => {
         type="button"
         class="runic-select__trigger"
         role="combobox"
+        :aria-label="ariaLabel"
         :disabled="disabled"
         aria-haspopup="listbox"
         :aria-expanded="isOpen"
@@ -337,7 +341,7 @@ onBeforeUnmount(() => {
       </button>
     </div>
 
-    <Teleport to="body">
+    <Teleport to="body" :disabled="insideDialog">
       <Transition :name="openAbove ? 'runic-drop-up' : 'runic-drop'">
         <div
           v-if="isOpen"

@@ -57,7 +57,7 @@ export async function playVaalScreenGlitch(card: HTMLElement, reveal: () => void
     return;
   }
 
-  const screen = card.closest<HTMLElement>("#app-wrapper");
+  const screen = card.closest<HTMLElement>("[data-vaal-screen], #app-wrapper");
   const prelude = card.animate([
     { transform: "scale(1)", filter: "brightness(1)", offset: 0 },
     { transform: "scale(.977)", filter: "brightness(1.10)", offset: .65 },

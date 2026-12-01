@@ -20,6 +20,7 @@ interface Props {
     | "play"
     | "edit";
   iconOnly?: boolean;
+  type?: "button" | "submit" | "reset";
   runeLeft?: string;
   runeRight?: string;
   disabled?: boolean;
@@ -30,6 +31,7 @@ const props = withDefaults(defineProps<Props>(), {
   size: "md",
   external: true,
   iconOnly: false,
+  type: "button",
   runeLeft: "◆",
   runeRight: "◆",
   disabled: false,
@@ -54,7 +56,7 @@ const componentProps = computed(() => {
     }
     return { href: props.href };
   }
-  return { type: "button", disabled: props.disabled };
+  return { type: props.type, disabled: props.disabled };
 });
 
 const handleClick = (event: MouseEvent) => {
@@ -250,7 +252,7 @@ const handleClick = (event: MouseEvent) => {
     <!-- Left Rune (only if no icon) -->
     <span
       v-if="runeLeft && !icon"
-      class="runic-button__rune runic-button__rune--left"
+      class="runic-button__rune runic-button__rune--left" aria-hidden="true"
     >
       {{ runeLeft }}
     </span>
@@ -263,7 +265,7 @@ const handleClick = (event: MouseEvent) => {
     <!-- Right Rune -->
     <span
       v-if="runeRight && !icon"
-      class="runic-button__rune runic-button__rune--right"
+      class="runic-button__rune runic-button__rune--right" aria-hidden="true"
     >
       {{ runeRight }}
     </span>

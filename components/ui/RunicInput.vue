@@ -1,10 +1,12 @@
 <script setup lang="ts">
+import type { InputHTMLAttributes } from "vue";
 interface Props {
   modelValue: string;
   placeholder?: string;
   icon?: "search" | "filter" | "none";
   size?: "sm" | "md" | "lg";
   clearable?: boolean;
+  inputAttrs?: InputHTMLAttributes;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -33,7 +35,7 @@ const clearValue = () => {
 
 const onKeydown = (event: KeyboardEvent) => {
   // Échap vide le champ, comme un champ de recherche natif
-  if (event.key === "Escape" && props.modelValue) {
+  if (event.key === "Escape" && props.clearable && props.modelValue) {
     event.stopPropagation();
     clearValue();
   }
@@ -90,10 +92,11 @@ defineExpose({ focus });
     <input
       ref="inputRef"
       type="text"
+      v-bind="inputAttrs"
       class="runic-input__field"
       :value="modelValue"
       :placeholder="placeholder"
-      :aria-label="placeholder || undefined"
+      :aria-label="inputAttrs?.['aria-label'] ?? (inputAttrs?.id ? undefined : placeholder || undefined)"
       autocomplete="off"
       spellcheck="false"
       @input="updateValue"
@@ -101,7 +104,7 @@ defineExpose({ focus });
     />
 
     <button
-      v-if="showClear"
+      v-if="showClear && !inputAttrs?.disabled"
       type="button"
       class="runic-input__clear"
       :aria-label="t('common.clear')"

@@ -19,7 +19,20 @@ type IconName =
   | "chevron-down"
   | "chevron-up"
   | "check"
-  | "question";
+  | "question"
+  | "grid"
+  | "cards"
+  | "altar"
+  | "bolt"
+  | "sliders"
+  | "archive"
+  | "journal"
+  | "shield"
+  | "pack"
+  | "edit"
+  | "menu"
+  | "refresh"
+  | "gift";
 
 type IconSize = "xs" | "sm" | "md" | "lg" | "xl";
 
@@ -56,8 +69,22 @@ const iconSize = computed(() => sizeClasses[props.size]);
     stroke-linejoin="round"
     aria-hidden="true"
   >
+    <path v-if="name === 'grid'" d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" />
+    <path v-else-if="name === 'cards'" d="M8 3h11v16H8zM4 7v15h11M11 8h5m-5 5h4" />
+    <path v-else-if="name === 'altar'" d="m12 2 5 6-5 6-5-6 5-6Zm0 4v4M3 16h18m-16 0 2 5h10l2-5" />
+    <path v-else-if="name === 'bolt'" d="m13 2-9 11h7l-1 9 10-12h-7l1-8Z" />
+    <path v-else-if="name === 'sliders'" d="M5 4v6m0 4v6M12 4v10m0 4v2m7-16v3m0 4v9M2 10h6m1 4h6m1-7h6" />
+    <path v-else-if="name === 'archive'" d="M3 5h18v5H3zM5 10v10h14V10m-9 4h4" />
+    <path v-else-if="name === 'journal'" d="M5 3h14v18H5zM9 8h6m-6 4h6m-6 4h4" />
+    <path v-else-if="name === 'shield'" d="m12 2 8 4v6c0 4-2.5 7-8 10-5.5-3-8-6-8-10V6l8-4Zm-3 10 2 2 4-4" />
+    <path v-else-if="name === 'pack'" d="M4 6 12 2l8 4v13l-8 3-8-3V6Zm0 0 8 3 8-3m-8 3v13M8 4l8 3" />
+    <path v-else-if="name === 'edit'" d="m4 20 1-5L16 4l4 4L9 19l-5 1ZM13 7l4 4" />
+    <path v-else-if="name === 'menu'" d="M4 6h16M4 12h16M4 18h16" />
+    <path v-else-if="name === 'refresh'" d="M20 5v5h-5M4 19v-5h5m10.5-4A7.5 7.5 0 0 0 6 6.5m-1.5 7A7.5 7.5 0 0 0 18 17.5" />
+    <path v-else-if="name === 'gift'" d="M4 10h16v11H4zM3 6h18v4H3zM12 6v15m0-15C8-1 3 4 8 6m4 0c4-7 9-2 4 0" />
+
     <!-- Close (X) -->
-    <template v-if="name === 'close'">
+    <template v-else-if="name === 'close'">
       <path d="M18 6L6 18M6 6l12 12" />
     </template>
 

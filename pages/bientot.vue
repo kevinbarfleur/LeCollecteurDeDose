@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { seasonLaunchDate, seasonLaunchLabel } from "~/utils/seasonLaunch";
 definePageMeta({ layout: false });
 
 const config = useRuntimeConfig().public;
@@ -11,8 +12,8 @@ const allowed = computed(() => Boolean(data.value?.allowed));
 const authFailed = computed(() => route.query.error === "auth_failed");
 
 useHead({
-  title: "Nouvelle collection le 11 décembre · Le Collecteur de Dose",
-  meta: [{ name: "description", content: "La nouvelle collection de cartes arrive le 11 décembre pour la sortie de Path of Exile 2 en version 1.0." }],
+  title: "Nouvelle collection le " + seasonLaunchLabel + " · Le Collecteur de Dose",
+  meta: [{ name: "description", content: "La nouvelle collection de cartes arrive le " + seasonLaunchLabel + " pour la sortie de Path of Exile 2 en version 1.0." }],
 });
 
 async function changeAccount() {
@@ -33,7 +34,7 @@ async function changeAccount() {
       <p class="launch__brand">Le Collecteur de Dose</p>
       <h1 id="launch-title" class="launch__title">
         Nouvelle collection
-        <time datetime="2026-12-11">11 décembre</time>
+        <time :datetime="seasonLaunchDate">{{ seasonLaunchLabel }}</time>
       </h1>
       <p class="launch__subtitle">Pour la sortie de <em>Path of Exile 2</em> en version 1.0.</p>
 
