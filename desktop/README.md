@@ -4,15 +4,17 @@ Application Windows x64 pour les administrateurs du Collecteur de Dose. La fenê
 
 Clique sur **Connexion Twitch** pour ouvrir ton navigateur par défaut. Après la connexion, clique sur **Revenir à l’application** et accepte d’ouvrir Admin Collecteur de Dose si ton navigateur te le demande. L’installeur enregistre le lien de retour auprès de Windows.
 
+L’icône d’actualisation dans le bandeau met à jour les données de la vue en cours.
+
 ## Bot local
 
-1. Ouvre **Bot et commandes** dans l’administration. Le raccourci **Bot Twitch** de la barre de fenêtre ouvre le même onglet.
+1. Ouvre **Bot et commandes** dans le menu latéral de l’administration.
 2. Dans **Bot sur ce PC**, clique sur **Démarrer**. Le statut passe à **En ligne** quand le bot a rejoint le chat.
 3. Sur un PC à configurer, ouvre **Configurer le bot** et renseigne le pseudo, la chaîne, le jeton du bot Twitch et son adresse PostgreSQL.
 
 Les réglages sont enregistrés avec DPAPI dans `%LOCALAPPDATA%\fr.lecollecteurdedose.admin\bot.dat`. Au premier démarrage, l’application essaie les réglages sélectionnés dans la version précédente, les fichiers de configuration à côté du programme et le checkout du Collecteur sous `Documents\GitHub`. La reprise lit aussi l’identité Twitch référencée par l’ancienne configuration. Le runtime Node est inclus dans l’installeur.
 
-La croix replie la fenêtre. L’ours est alors accessible près de l’horloge, parfois dans les icônes masquées. Un clic l’affiche à nouveau. **Arrêter le bot** coupe le processus local et **Quitter et arrêter le bot** ferme également l’application. Laisse le PC allumé et hors veille pendant le live. Utilise un seul bot à la fois sur la chaîne, y compris si un terminal le lance déjà.
+La croix replie la fenêtre. L’ours est alors accessible près de l’horloge, parfois dans les icônes masquées. Un clic l’affiche à nouveau. Le menu contextuel affiche le statut local du bot et l’action pour quitter l’application. Cliquer sur le statut ouvre **Bot et commandes**. Laisse le PC allumé et hors veille pendant le live. Utilise un seul bot à la fois sur la chaîne, y compris si un terminal le lance déjà.
 
 ## Compiler
 

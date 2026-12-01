@@ -27,12 +27,12 @@ pub enum Phase {
 impl Phase {
     pub fn label(self) -> &'static str {
         match self {
-            Self::Stopped => "Bot arrêté",
-            Self::Starting => "Connexion à Twitch",
-            Self::Online => "En ligne sur Twitch",
-            Self::Reconnecting => "Reconnexion à Twitch",
+            Self::Stopped => "Arrêté",
+            Self::Starting => "Démarrage",
+            Self::Online => "En ligne",
+            Self::Reconnecting => "Reconnexion",
             Self::Stopping => "Arrêt en cours",
-            Self::Failed => "Bot hors ligne",
+            Self::Failed => "Échec",
         }
     }
 }
@@ -193,10 +193,10 @@ impl Bot {
         }
     }
 
-    pub fn status(&self) -> Phase {
+    pub fn status(&self) -> (Phase, bool) {
         let mut state = lock(&self.state);
         state.poll();
-        state.phase
+        (state.phase, state.child.is_some())
     }
 
     pub fn snapshot(&self) -> Snapshot {

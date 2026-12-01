@@ -14,7 +14,8 @@ use std::{
     time::{Duration, Instant},
 };
 use tauri::{
-    menu::{MenuBuilder, MenuItemBuilder},
+    image::Image,
+    menu::{IconMenuItemBuilder, MenuBuilder, MenuItemBuilder},
     path::BaseDirectory,
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     webview::{Color, NewWindowResponse, WebviewBuilder},
@@ -140,7 +141,7 @@ fn scroll_bot_dashboard(view: Webview, delta: f64) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn show_bot_tab(view: Webview) -> Result<(), String> {
+fn refresh_admin(view: Webview) -> Result<(), String> {
     if view.label() != CAPTION
         || !view
             .url()
@@ -148,7 +149,19 @@ fn show_bot_tab(view: Webview) -> Result<(), String> {
     {
         return Err("Commande réservée à la barre de fenêtre.".into());
     }
-    open_bot_tab(view.app_handle())
+    let dashboard = view
+        .app_handle()
+        .get_webview(DASHBOARD)
+        .ok_or("Administration indisponible.")?;
+    if dashboard
+        .url()
+        .is_ok_and(|url| login::site_url(&url) && url.path() == "/admin")
+    {
+        dashboard
+            .eval("window.dispatchEvent(new Event('collecteur:refresh-admin'))")
+            .map_err(|_| "Impossible d’actualiser l’administration.")?;
+    }
+    Ok(())
 }
 
 fn packaged_runtime(app: &AppHandle) -> tauri::Result<PathBuf> {
@@ -191,7 +204,7 @@ fn create_windows(app: &AppHandle, visible: bool) -> tauri::Result<()> {
         WebviewBuilder::new(DASHBOARD, WebviewUrl::External(login::initial_page()))
             .background_color(WINDOW_BACKGROUND)
             .initialization_script(
-                "Object.defineProperty(window,'__COLLECTEUR_BOT_PANEL__',{value:true});",
+                "Object.defineProperties(window,{__COLLECTEUR_BOT_PANEL__:{value:true},__COLLECTEUR_REFRESH_IN_TITLEBAR__:{value:true}});",
             )
             .on_navigation(move |url| {
                 if !panel::on_bot_tab(url) {
@@ -265,17 +278,49 @@ fn handle_menu(app: &AppHandle, id: &str) {
     }
 }
 
+fn tray_quit_label(running: bool) -> &'static str {
+    if running {
+        "Quitter et arrêter le bot"
+    } else {
+        "Quitter l’application"
+    }
+}
+
+fn tray_status_icon(phase: Phase) -> Image<'static> {
+    let color = match phase {
+        Phase::Online => [108, 190, 126],
+        Phase::Starting | Phase::Reconnecting | Phase::Stopping => [227, 170, 90],
+        Phase::Failed => [228, 113, 108],
+        Phase::Stopped => [158, 148, 138],
+    };
+    let mut rgba = vec![0; 16 * 16 * 4];
+    for (i, pixel) in rgba.chunks_exact_mut(4).enumerate() {
+        let distance = (i as f32 % 16.0 - 7.5).hypot((i / 16) as f32 - 7.5);
+        if distance < 6.0 {
+            pixel[..3].copy_from_slice(if distance < 4.85 {
+                &color
+            } else {
+                &[47, 40, 34]
+            });
+            pixel[3] = ((6.0 - distance).min(1.0) * 255.0) as u8;
+        }
+    }
+    Image::new_owned(rgba, 16, 16)
+}
+
 fn create_tray(app: &AppHandle) -> tauri::Result<()> {
-    let status = MenuItemBuilder::with_id("status", Phase::Stopped.label())
-        .enabled(false)
+    let phase = Phase::Stopped;
+    let text = format!("Bot Twitch · {}", phase.label());
+    let status = IconMenuItemBuilder::with_id("bot", &text)
+        .icon(tray_status_icon(phase))
         .build(app)?;
+    let quit = MenuItemBuilder::with_id("quit", tray_quit_label(false)).build(app)?;
     let menu = MenuBuilder::new(app)
         .item(&status)
         .separator()
         .text("admin", "Ouvrir l’administration")
-        .text("bot", "Bot et commandes")
         .separator()
-        .text("quit", "Quitter et arrêter le bot")
+        .item(&quit)
         .build()?;
     let icon = app
         .default_window_icon()
@@ -283,7 +328,7 @@ fn create_tray(app: &AppHandle) -> tauri::Result<()> {
         .expect("bundled bear icon");
     let tray = TrayIconBuilder::with_id("collecteur")
         .icon(icon)
-        .tooltip(TITLE)
+        .tooltip(format!("{TITLE} · {text}"))
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_tray_icon_event(|tray, event| {
@@ -302,16 +347,21 @@ fn create_tray(app: &AppHandle) -> tauri::Result<()> {
 
     let app = app.clone();
     thread::spawn(move || {
-        let mut previous = None;
+        let mut previous = (phase, false);
         loop {
             let current = app.state::<Bot>().status();
-            if previous != Some(current) {
-                let phase = current;
-                let _ = status.set_text(phase.label());
-                let _ = tray.set_tooltip(Some(format!("{TITLE} · {}", phase.label())));
-                previous = Some(current);
+            let (phase, running) = current;
+            if phase != previous.0 {
+                let text = format!("Bot Twitch · {}", phase.label());
+                let _ = status.set_text(&text);
+                let _ = status.set_icon(Some(tray_status_icon(phase)));
+                let _ = tray.set_tooltip(Some(format!("{TITLE} · {text}")));
             }
-            thread::sleep(Duration::from_millis(600));
+            if running != previous.1 {
+                let _ = quit.set_text(tray_quit_label(running));
+            }
+            previous = current;
+            thread::sleep(Duration::from_millis(200));
         }
     });
     Ok(())
@@ -329,7 +379,7 @@ fn main() {
             start_bot,
             stop_bot,
             scroll_bot_dashboard,
-            show_bot_tab,
+            refresh_admin,
             panel::place_desktop_bot
         ])
         .on_menu_event(|app, event| handle_menu(app, event.id().as_ref()))
@@ -400,6 +450,17 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tray_quit_label_depends_on_the_process() {
+        assert_eq!(tray_quit_label(false), "Quitter l’application");
+        assert_eq!(tray_quit_label(true), "Quitter et arrêter le bot");
+        assert_eq!(Phase::Online.label(), "En ligne");
+        assert_ne!(
+            tray_status_icon(Phase::Online).rgba(),
+            tray_status_icon(Phase::Stopped).rgba()
+        );
+    }
 
     #[test]
     fn native_console_and_remote_admin_have_different_origins() {

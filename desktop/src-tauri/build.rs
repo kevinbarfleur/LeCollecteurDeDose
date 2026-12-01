@@ -6,7 +6,7 @@ fn main() {
             "start_bot",
             "stop_bot",
             "scroll_bot_dashboard",
-            "show_bot_tab",
+            "refresh_admin",
             "place_desktop_bot",
         ]),
     ))

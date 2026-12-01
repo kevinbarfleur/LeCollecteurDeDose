@@ -60,6 +60,11 @@
   grid-template-columns: minmax(0, 1fr) auto;
 }
 
+.season-admin.season-admin--native-bar {
+  --admin-header: 0px;
+  grid-template-rows: 1fr;
+}
+
 .season-admin .admin-shell__bar > .admin-shell__cornice {
   position: absolute;
   inset: auto 0 -12px;
@@ -226,6 +231,8 @@
   margin-inline: auto;
   padding: 16px clamp(18px, 2.4vw, 36px) 25px;
 }
+
+.season-admin .admin-workspace__menu { display: none; }
 
 .admin-view-heading,
 .admin-panel__heading {
@@ -792,6 +799,7 @@ textarea.admin-groove { resize: vertical; }
   .admin-mobile-menu .admin-nav { gap: 9px; }
   .admin-mobile-menu .admin-nav__group + .admin-nav__group { padding-top: 9px; }
   .admin-workspace { padding: 16px 16px 22px; }
+  .season-admin--native-bar .admin-workspace__menu { display: inline-flex; justify-self: end; }
 }
 
 @media (max-width: 620px) {

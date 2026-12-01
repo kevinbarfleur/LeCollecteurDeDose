@@ -92,6 +92,7 @@ const drawOptions = [{ value: 'all', label: 'Toutes' }, { value: 'active', label
 const switchOptions = [{ value: 'on', label: 'Activé' }, { value: 'off', label: 'Désactivé' }]
 const commandOptions = [...switchOptions, { value: 'inherit', label: 'Suivre la configuration locale' }]
 const inWindowsApp = ref(false)
+const refreshInTitlebar = ref(false)
 const pageSize = 12
 const normalize = (value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
 const cards = computed(() => (data.value?.cards ?? []).filter(card =>
@@ -196,8 +197,20 @@ let botPoll: ReturnType<typeof setInterval> | undefined
 let desktop: MediaQueryList | undefined
 function onDesktopChange(event: MediaQueryListEvent) { if (event.matches) closeMenu() }
 
+function refreshFromTitlebar() {
+  if (!saving.value && status.value !== 'pending') {
+    void refreshDashboard().catch(() => { failure.value = 'L’actualisation a échoué.' })
+  }
+}
+
 onMounted(() => {
-  inWindowsApp.value = (window as Window & { __COLLECTEUR_BOT_PANEL__?: boolean }).__COLLECTEUR_BOT_PANEL__ === true
+  const bridge = window as Window & {
+    __COLLECTEUR_BOT_PANEL__?: boolean
+    __COLLECTEUR_REFRESH_IN_TITLEBAR__?: boolean
+  }
+  inWindowsApp.value = bridge.__COLLECTEUR_BOT_PANEL__ === true
+  refreshInTitlebar.value = bridge.__COLLECTEUR_REFRESH_IN_TITLEBAR__ === true
+  if (refreshInTitlebar.value) window.addEventListener('collecteur:refresh-admin', refreshFromTitlebar)
   now.value = Date.now()
   stopClock = setInterval(() => { now.value = Date.now() }, 5000)
   void refreshBotStatus()
@@ -299,6 +312,7 @@ onBeforeUnmount(() => {
   botRequest?.abort()
   document.removeEventListener('visibilitychange', refreshBotStatus)
   window.removeEventListener('online', refreshBotStatus)
+  window.removeEventListener('collecteur:refresh-admin', refreshFromTitlebar)
   desktop?.removeEventListener('change', onDesktopChange)
 })
 
@@ -400,11 +414,11 @@ async function toggleMaintenance() {
 </script>
 <template>
   <NuxtLayout :name="false">
-    <div class="season-admin" :class="{ 'season-admin--windows': inWindowsApp }" data-materiau="forge">
+    <div class="season-admin" :class="{ 'season-admin--windows': inWindowsApp, 'season-admin--native-bar': refreshInTitlebar }" data-materiau="forge">
       <CardEffectsFilters />
       <div class="app-atmosphere" aria-hidden="true"><span class="app-atmosphere__walls"></span></div>
 
-      <header class="admin-shell__bar">
+      <header v-if="!refreshInTitlebar" class="admin-shell__bar">
         <NuxtLink v-if="!inWindowsApp" class="admin-brand" to="/catalogue" aria-label="Retour au catalogue du Collecteur de Dose">
           <img src="/images/logo.png" width="38" height="38" alt="">
           <span>Le Collecteur <small>de Dose</small></span>
@@ -442,12 +456,16 @@ async function toggleMaintenance() {
             <RunicButton size="xs" variant="secondary" icon="close" icon-only aria-label="Fermer le menu" @click="closeMenu" />
           </div>
           <SeasonAdminNavigation :active="tab" :pending="pendingRequests.length" @select="closeMenu" />
-          <RunicButton size="xs" variant="secondary" rune-left="" rune-right="" :disabled="saving || status === 'pending'"
+          <RunicButton v-if="!refreshInTitlebar" size="xs" variant="secondary" rune-left="" rune-right="" :disabled="saving || status === 'pending'"
             @click="refreshDashboard"><RunicIcon name="refresh" size="xs" /> Actualiser</RunicButton>
         </RunicBox>
       </dialog>
 
       <main ref="workspace" class="admin-workspace">
+        <RunicButton v-if="refreshInTitlebar" class="admin-workspace__menu" size="sm" variant="secondary" rune-left="" rune-right=""
+          aria-label="Menu de l’administration" aria-haspopup="dialog" aria-controls="admin-mobile-navigation" @click="showMenu">
+          <RunicIcon name="menu" size="sm" />
+        </RunicButton>
         <header v-if="tab !== 'events' || !state" class="admin-view-heading">
           <div>
             <h1 tabindex="-1">{{ currentView.label }}</h1>

@@ -33,6 +33,6 @@ async function updateMaximized() {
 
 window.addEventListener('resize', () => void updateMaximized().catch(error => console.error(error)))
 void updateMaximized().catch(error => console.error(error))
-document.querySelector('#open-bot-tab')?.addEventListener('click', () => {
-  void core.invoke('show_bot_tab').catch(error => console.error(error))
+document.querySelector('#refresh-admin').addEventListener('click', () => {
+  void core.invoke('refresh_admin').catch(error => console.error(error))
 })
