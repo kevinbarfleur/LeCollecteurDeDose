@@ -4,11 +4,12 @@ import type { SeasonEventDefinition } from '~/types/seasonEvents'
 import SeasonEvents from '~/components/admin/SeasonEvents.vue'
 import SeasonAdminRoles from '~/components/admin/SeasonAdminRoles.vue'
 import SeasonCardPreviews from '~/components/admin/SeasonCardPreviews.vue'
-import type { SeasonAdminSummary, SeasonAdminMetrics, SeasonAdminRequest } from '~/types/seasonAdmin'
+import type { SeasonAdminSummary, SeasonAdminMetrics, SeasonAdminRequest, SeasonAdminBotSignal } from '~/types/seasonAdmin'
 import { seasonAdminLink as adminLink, seasonAdminNavigation } from '~/utils/seasonAdminNavigation'
 import SeasonAdminNavigation from './SeasonAdminNavigation.vue'
 import SeasonAdminOverview from './SeasonAdminOverview.vue'
 import SeasonEventQueue from './SeasonEventQueue.vue'
+import SeasonBotConnection from './SeasonBotConnection.vue'
 
 const SeasonAltarTest = defineAsyncComponent(() => import('~/components/admin/SeasonAltarTest.vue'))
 
@@ -28,6 +29,30 @@ const { user } = useUserSession()
 const { prelaunch } = useRuntimeConfig().public
 const { data, status, error, refresh } = await useFetch<Dashboard>('/api/sets/admin')
 const state = computed(() => data.value?.state)
+const watchesBot = computed(() => tab.value === 'overview' || tab.value === 'bot' || tab.value === 'events')
+const liveBot = shallowRef<SeasonAdminBotSignal | null>()
+const bot = computed(() => liveBot.value === undefined ? state.value?.bot ?? null : liveBot.value)
+const botCheckFailed = ref(false)
+let botRequest: AbortController | undefined
+
+async function refreshBotStatus() {
+  if (!import.meta.client || !watchesBot.value || document.hidden || botRequest) return
+  const request = new AbortController()
+  botRequest = request
+  try {
+    const result = await $fetch<{ bot: SeasonAdminBotSignal | null }>('/api/sets/admin/bot-status', {
+      signal: request.signal, timeout: 8000, retry: 0,
+    })
+    liveBot.value = result.bot
+    botCheckFailed.value = false
+  } catch {
+    if (!request.signal.aborted) botCheckFailed.value = true
+  } finally {
+    botRequest = undefined
+  }
+}
+
+watch(watchesBot, (watching) => { if (watching) void refreshBotStatus() })
 const { data: metrics, error: metricsError, execute: fetchMetrics } = useFetch<SeasonAdminMetrics>('/api/sets/admin/metrics', {
   immediate: tab.value === 'overview', lazy: true, server: false,
 })
@@ -43,7 +68,7 @@ const pendingRequests = computed(() => (state.value?.requests ?? []).filter(entr
 const enabledCardCount = computed(() => data.value?.cards.filter(card => card.enabled).length ?? 0)
 
 async function refreshDashboard() {
-  await refresh()
+  await Promise.all([refresh(), refreshBotStatus()])
   if (tab.value === 'overview') await fetchMetrics()
 }
 
@@ -106,7 +131,10 @@ const settingLabels: Record<string, string> = {
   altar_open: 'Autel réel', activity_visible: 'Chronique de la saison', maintenance: 'Mode maintenance',
 }
 const dateLabel = (value: string) => new Date(value).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'short', timeStyle: 'short' })
-const botOnline = computed(() => Boolean(state.value?.bot?.connected && now.value - Date.parse(state.value.bot.seen_at) < (state.value.bot.events_available ? 120_000 : 480_000)))
+const botOnline = computed(() => {
+  const signal = bot.value
+  return Boolean(signal?.connected && now.value - Date.parse(signal.seen_at) < (signal.events_available ? 120_000 : 480_000))
+})
 
 const botSettingKeys = ['chat_boosters', 'chat_vaals', 'chat_events'] as const
 const gameSettingKeys = ['altar_open', 'activity_visible'] as const
@@ -118,11 +146,12 @@ const settingDescriptions: Record<string, string> = {
   activity_visible: 'Affiche les événements et les rituels sur le site.',
 }
 const numberLabel = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 4 })
-const botTitle = computed(() => !botOnline.value ? 'Bot hors ligne' : state.value?.bot?.rehearsal ? 'Répétition privée' : 'Bot connecté')
-const eventsReady = computed(() => Boolean(botOnline.value && state.value?.bot?.events_available && !state.value?.bot?.rehearsal))
+const botTitle = computed(() => botCheckFailed.value ? 'État du bot indisponible' : botOnline.value ? 'Bot en ligne' : 'Bot hors ligne')
+const eventsReady = computed(() => Boolean(botOnline.value && bot.value?.events_available && !bot.value.rehearsal))
 const eventAvailability = computed(() => {
-  if (!botOnline.value) return 'Le bot local n’a pas envoyé de signal récent.'
-  if (state.value?.bot?.rehearsal) return 'Les événements réels sont suspendus pendant la répétition privée.'
+  if (botCheckFailed.value) return 'La prochaine lecture du signal se fera automatiquement.'
+  if (!botOnline.value) return bot.value?.connected ? 'Le dernier signal du bot a expiré.' : 'Le bot est déconnecté du chat Twitch.'
+  if (bot.value?.rehearsal) return 'Les événements réels sont suspendus pendant la répétition privée.'
   if (!eventsReady.value) return 'Le moteur d’événements est indisponible sur le bot local.'
   return 'Le bot peut traiter les demandes envoyées depuis le panneau.'
 })
@@ -151,12 +180,17 @@ async function editCard(card?: CardRow) {
 }
 
 let stopClock: ReturnType<typeof setInterval> | undefined
+let botPoll: ReturnType<typeof setInterval> | undefined
 let desktop: MediaQueryList | undefined
 function onDesktopChange(event: MediaQueryListEvent) { if (event.matches) closeMenu() }
 
 onMounted(() => {
   now.value = Date.now()
   stopClock = setInterval(() => { now.value = Date.now() }, 5000)
+  void refreshBotStatus()
+  botPoll = setInterval(refreshBotStatus, 20_000)
+  document.addEventListener('visibilitychange', refreshBotStatus)
+  window.addEventListener('online', refreshBotStatus)
   desktop = window.matchMedia('(min-width: 821px)')
   desktop.addEventListener('change', onDesktopChange)
   watch(() => route.query.create, (create) => {
@@ -248,6 +282,10 @@ async function saveCard() {
 onBeforeUnmount(() => {
   if (localArt.value) URL.revokeObjectURL(localArt.value)
   clearInterval(stopClock)
+  clearInterval(botPoll)
+  botRequest?.abort()
+  document.removeEventListener('visibilitychange', refreshBotStatus)
+  window.removeEventListener('online', refreshBotStatus)
   desktop?.removeEventListener('change', onDesktopChange)
 })
 
@@ -419,7 +457,8 @@ async function toggleMaintenance() {
           <SeasonAdminOverview v-if="tab === 'overview'" :summary="state" :metrics="metrics" :metrics-unavailable="Boolean(metricsError)"
             :active-cards="enabledCardCount" :set-name="setName" :prelaunch="prelaunch" :now="now"
             :requests="pendingRequests" :titles="scenarioNames" :action-labels="actionLabels"
-            :bot-label="botTitle" :bot-online="botOnline" :events-ready="eventsReady" :event-availability="eventAvailability" />
+            :bot="bot" :bot-online="botOnline" :bot-check-failed="botCheckFailed"
+              :events-ready="eventsReady" :event-availability="eventAvailability" />
 
           <template v-else-if="tab === 'registry'">
             <RunicBox padding="sm" :wear="false" class="admin-panel admin-registry" role="region" aria-labelledby="admin-registry-title">
@@ -578,8 +617,8 @@ async function toggleMaintenance() {
 
           <template v-else-if="tab === 'bot'">
             <RunicBox padding="sm" :wear="false" class="admin-panel">
-              <div class="admin-panel__heading"><h2>Connexion Twitch</h2><span class="admin-signal" :data-tone="botOnline ? 'ok' : 'waiting'">{{ botTitle }}</span></div>
-              <p v-if="state.bot" class="admin-muted">Dernier signal le {{ dateLabel(state.bot.seen_at) }}</p>
+              <h2>Connexion Twitch</h2>
+              <SeasonBotConnection :signal="bot" :online="botOnline" :check-failed="botCheckFailed" :now="now" />
               <p class="admin-muted">{{ eventAvailability }}</p>
             </RunicBox>
             <RunicBox padding="sm" :wear="false" class="admin-panel">

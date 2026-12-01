@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import type { SeasonAdminMetrics, SeasonAdminSummary, SeasonAdminRequest } from '~/types/seasonAdmin'
+import type { SeasonAdminMetrics, SeasonAdminSummary, SeasonAdminRequest, SeasonAdminBotSignal } from '~/types/seasonAdmin'
 import { seasonAdminLink } from '~/utils/seasonAdminNavigation'
 import { seasonLaunchDate, seasonLaunchLabel } from '~/utils/seasonLaunch'
 import SeasonEventQueue from './SeasonEventQueue.vue'
+import SeasonBotConnection from './SeasonBotConnection.vue'
 
 const props = defineProps<{
   summary: SeasonAdminSummary
@@ -15,8 +16,9 @@ const props = defineProps<{
   requests: SeasonAdminRequest[]
   titles: Map<string, string>
   actionLabels: Record<string, string>
-  botLabel: string
+  bot: SeasonAdminBotSignal | null
   botOnline: boolean
+  botCheckFailed: boolean
   eventsReady: boolean
   eventAvailability: string
 }>()
@@ -158,8 +160,7 @@ const siteDescription = computed(() => ({
             <span class="admin-signal" :data-tone="siteLabel === 'Ouvert' ? 'ok' : 'waiting'">{{ siteLabel }}</span>
           </li>
           <li>
-            <div><strong>Bot Twitch</strong><small>{{ summary.bot ? 'Dernier signal le ' + logDate.format(Date.parse(summary.bot.seen_at)) : 'Aucun signal reçu' }}</small></div>
-            <span class="admin-signal" :data-tone="botOnline && !summary.bot?.rehearsal ? 'ok' : 'waiting'">{{ botLabel }}</span>
+            <SeasonBotConnection title="Bot Twitch" :signal="bot" :online="botOnline" :check-failed="botCheckFailed" :now="now" />
           </li>
           <li>
             <div><strong>Sauvegarde</strong><small>{{ latestBackup ? logDate.format(Date.parse(latestBackup.created_at)) : 'Aucune sauvegarde disponible' }}</small></div>

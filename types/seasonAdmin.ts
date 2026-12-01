@@ -16,10 +16,19 @@ export type SeasonAdminRequest = {
   created_at: string
 }
 
+export type SeasonAdminBotSignal = {
+  seen_at: string
+  connected: boolean
+  rehearsal: boolean
+  events_available: boolean
+  boosters_enabled: boolean
+  vaals_enabled: boolean
+}
+
 export type SeasonAdminSummary = {
   setId: string
   settings: SeasonSettings
-  bot: { seen_at: string; connected: boolean; rehearsal: boolean; events_available: boolean; boosters_enabled: boolean; vaals_enabled: boolean } | null
+  bot: SeasonAdminBotSignal | null
   events: { id: string; scenario: string; source: 'automatic' | 'manual'; summary: string; applied_at: string }[]
   requests: SeasonAdminRequest[]
   audit: { request_id: string; actor: string; action: string; created_at: string }[]
