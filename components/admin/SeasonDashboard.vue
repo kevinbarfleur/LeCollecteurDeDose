@@ -134,15 +134,23 @@ const localArt = ref('')
 const slug = ref('')
 const saving = ref(false)
 const message = ref('')
+const launchedId = ref('')
+const launchedRequest = computed(() => state.value?.requests.find(request => request.id === launchedId.value))
+const launchFeedback = computed(() => {
+  const request = launchedRequest.value
+  if (!request) return ''
+  const status = requestStatus(request)
+  return `${scenarioNames.value.get(request.scenario) ?? request.scenario} · ${statusLabels[status] ?? status}`
+})
 const failure = ref('')
 const retry = shallowRef<{ id: string; fingerprint: string }>()
 const actionLabels: Record<string, string> = {
   card: 'Carte enregistrée', settings: 'Réglages mis à jour', give_boosters: 'Boosters ouverts',
   give_vaals: 'Vaal Orbs créditées', reset_limits: 'Quota du joueur renouvelé', backup: 'Sauvegarde créée',
-  restore_inventory: 'Collection restaurée', event: 'Scénario mis en file', event_messages: 'Annonce Twitch modifiée', admin_role: 'Accès admin modifié',
+  restore_inventory: 'Collection restaurée', event: 'Déclenchement manuel', event_messages: 'Annonce Twitch modifiée', admin_role: 'Accès admin modifié',
 }
 const statusLabels: Record<string, string> = {
-  queued: 'En attente', applied: 'Appliqué', skipped: 'Aucune cible éligible', failed: 'Échec', expired: 'Expiré',
+  queued: 'En attente du résultat du bot', applied: 'Appliqué', skipped: 'Aucune cible éligible, aucun effet appliqué', failed: 'Échec du déclenchement', expired: 'Le bot n’a pas confirmé le déclenchement',
 }
 const settingLabels: Record<string, string> = {
   chat_boosters: 'Commande !boosters', chat_vaals: 'Commande !vaals', chat_events: 'Événements automatiques',
@@ -185,8 +193,15 @@ const eventAvailability = computed(() => {
 })
 const scenarioNames = computed(() => new Map(Object.entries(data.value?.scenarioTitles ?? {})))
 
+watch(() => watchesBot.value && pendingRequests.value.length > 0, (waiting, _, onCleanup) => {
+  if (!waiting || !import.meta.client) return
+  const timer = setInterval(() => { if (!document.hidden && status.value !== 'pending') void refresh() }, 1500)
+  onCleanup(() => clearInterval(timer))
+})
+
 watch(tab, async () => {
   closeMenu()
+  launchedId.value = ''
   message.value = failure.value = ''
   if (import.meta.client) window.scrollTo(0, 0)
   await nextTick()
@@ -284,14 +299,20 @@ async function submit(action: string, values: Record<string, unknown> = {}) {
   if (saving.value) return
   saving.value = true
   failure.value = message.value = ''
+  launchedId.value = ''
   try {
     const fingerprint = JSON.stringify([action, values])
     if (retry.value?.fingerprint !== fingerprint) retry.value = { fingerprint, id: crypto.randomUUID() }
+    const requestId = retry.value.id
     const result = await $fetch<Record<string, unknown>>('/api/sets/admin', {
-      method: 'POST', body: { action, requestId: retry.value.id, data: values },
+      method: 'POST', body: { action, requestId, data: values },
     })
     retry.value = undefined
     message.value = action === 'give_boosters' ? String(result.boosters) + ' booster(s) ouvert(s)' : actionLabels[action] ?? 'Action enregistrée'
+    if (action === 'event') {
+      launchedId.value = requestId
+      message.value = 'Signal envoyé au bot. Résultat non confirmé.'
+    }
     await refreshDashboard()
     return result
   } catch (error) {
@@ -404,7 +425,7 @@ function closeRestore() {
   if (!saving.value) restoreDialog.value?.close()
 }
 
-async function queueEvent(scenario: string, target: string) {
+async function launchEvent(scenario: string, target: string) {
   return eventsReady.value && Boolean(await submit('event', { scenario, target }))
 }
 
@@ -500,7 +521,7 @@ async function toggleMaintenance() {
         <template v-else>
           <div v-if="saving || message || failure" class="admin-feedback" :class="{ 'admin-feedback--error': failure }">
             <p v-if="failure" role="alert">{{ failure }}</p>
-            <p v-else role="status">{{ saving ? 'Enregistrement en cours…' : message }}</p>
+            <p v-else role="status">{{ saving ? 'Enregistrement en cours…' : launchFeedback || message }}</p>
           </div>
 
           <SeasonAdminOverview v-if="tab === 'overview'" :summary="state" :metrics="metrics" :metrics-unavailable="Boolean(metricsError)"
@@ -646,9 +667,9 @@ async function toggleMaintenance() {
           <p v-else-if="tab === 'events' && !events" role="status">Chargement des scénarios Twitch…</p>
           <SeasonEvents v-else-if="tab === 'events'" :scenarios="events?.scenarios ?? []"
             :ready="eventsReady" :bot-title="botTitle" :availability="eventAvailability" :busy="saving"
-            :save="saveEventMessages" :launch="queueEvent">
+            :save="saveEventMessages" :launch="launchEvent" :launch-error="failure">
             <template #queue>
-              <SeasonEventQueue title="File de déclenchement" :requests="pendingRequests" :titles="scenarioNames" :now="now"
+              <SeasonEventQueue title="Déclenchements en cours" :requests="pendingRequests" :titles="scenarioNames" :now="now"
                 :available="eventsReady" :availability="eventAvailability" />
             </template>
             <template #history>

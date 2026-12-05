@@ -131,6 +131,15 @@ export default defineEventHandler(async event => {
   }
 
   try {
+    if (body.action === 'event') {
+      const { rows } = await seasonDb().query(`
+        SELECT collector.admin_apply($1,$2,'event',$3,NULL,NULL,NULL) AS result,
+          pg_notify('collector_manual_event', $2::uuid::text)
+        WHERE NOT pg_try_advisory_xact_lock_shared(hashtext('collector:manual-event-listener'))
+      `, [actor, body.requestId, payload])
+      if (!rows.length) throw createError({ statusCode: 503, statusMessage: 'Démarre la version à jour du bot pour lancer cet événement.' })
+      return rows[0].result
+    }
     if (body.action === 'event_messages') {
       const { rows } = await seasonDb().query('SELECT collector.admin_set_event_messages($1,$2,$3,$4,$5) AS result',
         [actor, body.requestId, payload.scenario, payload.slot, payload.variants])

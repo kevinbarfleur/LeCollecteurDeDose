@@ -39,7 +39,7 @@ function elapsed(when: string) {
     </ul>
     <p v-else class="admin-muted">Aucune demande en attente.</p>
     <p class="admin-queue__status">
-      {{ requests.length && available ? 'Le bot traitera la file à son prochain passage.' : availability }}
+      {{ requests.length && available ? 'En attente du résultat du bot Twitch.' : availability }}
     </p>
     <p v-if="requests.length" class="admin-muted">Une demande expire au bout de 2 min.</p>
     <div v-if="$slots.footer" class="admin-queue__footer"><slot name="footer" /></div>

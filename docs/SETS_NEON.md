@@ -97,4 +97,4 @@ L’onglet Joueurs retrouve les comptes par identifiant Twitch ou pseudo enregis
 
 Appliquer la migration d’administration avant de publier le site. Utiliser une URL PostgreSQL directe et définir COLLECTEUR_SITE_ROLE et COLLECTEUR_BOT_ROLE avec les rôles déjà en service. Dans un environnement de test, la commande npm run db:admin -- --dry-run vérifie la migration et l’annule. La commande npm run db:admin l’applique.
 
-Le bot de saison relève les réglages et la file de scénarios par sa connexion sortante à PostgreSQL. Relancer le bot avec le code à jour pour obtenir son état dans l’interface. Les demandes expirent en deux minutes, et le mode de répétition privée conserve les événements désactivés.
+**Déclencher maintenant** prévient le bot par sa connexion PostgreSQL dès le clic. Le bot annonce le résultat dans Twitch, y compris si aucun joueur n’est éligible. L’administration actualise le résultat automatiquement. Il faut un bot à jour, connecté et hors répétition privée ; un bot qui démarre plus tard ne rejoue pas le clic.

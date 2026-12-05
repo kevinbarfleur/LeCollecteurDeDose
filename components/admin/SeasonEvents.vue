@@ -10,6 +10,7 @@ const props = defineProps<{
   busy: boolean
   save: (scenario: string, slot: string, variants: string[]) => Promise<boolean>
   launch: (scenario: string, target: string) => Promise<boolean>
+  launchError: string
 }>()
 
 const view = ref('catalog')
@@ -120,7 +121,7 @@ async function send() {
     return
   }
   if (await props.launch(selected.value.id, login)) close()
-  else failure.value = 'La demande n’a pas pu être envoyée.'
+  else failure.value = props.launchError || 'Le bot ne peut pas lancer cet événement.'
 }
 </script>
 
@@ -234,7 +235,7 @@ async function send() {
           <RunicButton size="sm" variant="secondary" rune-left="" rune-right="" :disabled="busy" @click="close">Annuler</RunicButton>
           <RunicButton v-if="mode === 'messages'" size="sm" rune-left="" rune-right="" :disabled="busy || !hasChanges || !allowedVariants"
             @click="saveMessage">Enregistrer le message</RunicButton>
-          <RunicButton v-else size="sm" rune-left="" rune-right="" :disabled="busy || !ready" @click="send">Mettre en file</RunicButton>
+          <RunicButton v-else size="sm" rune-left="" rune-right="" :disabled="busy || !ready" @click="send">{{ busy ? 'Déclenchement…' : 'Déclencher maintenant' }}</RunicButton>
         </footer>
       </template>
     </dialog>

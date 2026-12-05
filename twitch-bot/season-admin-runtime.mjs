@@ -27,15 +27,23 @@ export function createSeasonAdminRuntime(pool) {
     `, [connected, rehearsal, events, boosters, vaals, automatic])
   }
 
-  async function drain(run) {
-    await pool.query("UPDATE collector.admin_event_requests SET status='expired', finished_at=statement_timestamp() WHERE status='queued' AND created_at <= now() - interval '2 minutes'")
-    if (!run) return
-    const { rows } = await pool.query("SELECT id,scenario,target_login FROM collector.admin_event_requests WHERE status='queued' ORDER BY created_at,id LIMIT 10")
-    for (const request of rows) {
+  async function expireRequests() {
+    await pool.query(`UPDATE collector.admin_event_requests r SET status=CASE
+        WHEN EXISTS (SELECT 1 FROM collector.chat_events WHERE id='web:' || r.id) THEN 'applied' ELSE 'expired' END,
+        finished_at=statement_timestamp()
+      WHERE status='queued' AND created_at <= now() - interval '2 minutes'`)
+  }
+
+  async function dispatch(requestId, run) {
+    const { rows: [request] } = await pool.query(`SELECT id,scenario,target_login,
+        EXISTS (SELECT 1 FROM collector.chat_events WHERE id='web:' || r.id) AS already_applied
+      FROM collector.admin_event_requests r
+      WHERE id=$1 AND status='queued' AND created_at > now() - interval '2 minutes'`, [requestId])
+    if (request) {
       const id = 'web:' + request.id
       let failure = false
       try {
-        await run({ id, scenario: request.scenario, target: request.target_login ?? undefined })
+        if (!request.already_applied) await run({ id, scenario: request.scenario, target: request.target_login ?? undefined })
       } catch {
         failure = true
       }
@@ -46,5 +54,5 @@ export function createSeasonAdminRuntime(pool) {
     }
   }
 
-  return { settings, report, drain }
+  return { settings, report, expireRequests, dispatch }
 }

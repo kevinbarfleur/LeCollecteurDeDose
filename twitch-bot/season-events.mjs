@@ -197,10 +197,15 @@ export async function startSeasonEvents({ client, pool, cards, channel, botLogin
       paused = settings.paused
       if (!automatic || paused) current = undefined
     },
-    async runQueuedEvent({ id, scenario, target }) {
+    async runManualEvent({ id, scenario, target }) {
       if (!listening || paused) throw Error('Twitch chat unavailable')
       await streamState().catch(() => false)
-      return await resolveEvent({ id, scenario, target, source: 'manual', start: Date.now() }, false)
+      if (!listening || paused) throw Error('Twitch chat unavailable')
+      const result = await resolveEvent({ id, scenario, target, source: 'manual', start: Date.now() }, false)
+      if (!result && listening && !paused) {
+        await client.say(channel, `${scenarios[scenario].title} · Aucune cible éligible, aucun effet appliqué.`)
+      }
+      return result
     },
   }
 }

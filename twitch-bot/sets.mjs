@@ -128,12 +128,27 @@ async function syncAdmin() {
     eventEngine?.configure({ automatic: current.automatic, paused: current.maintenance })
     const events = Boolean(connected && eventEngine && !current.maintenance)
     await admin.report({ connected, rehearsal: Boolean(rehearsalAccount), events, ...current })
-    if (settings && !rehearsalAccount) await admin.drain(events ? eventEngine.runQueuedEvent : undefined)
+    if (settings && !rehearsalAccount) await admin.expireRequests()
   } catch (error) {
     console.warn('Synchronisation de l’administration indisponible :', error.code ?? error.name)
   } finally {
     if (!stopping) adminTimer = setTimeout(() => { adminSync = syncAdmin() }, 30_000)
   }
+}
+
+const activeRequests = new Set()
+function dispatchManualEvent(id) {
+  if (stopping || activeRequests.has(id)) return
+  activeRequests.add(id)
+  const task = admin.dispatch(id, async event => {
+    const settings = await admin.settings(true)
+    if (!eventEngine || !settings || settings.maintenance || stopping || client.readyState() !== 'OPEN' || !await instance.check()) {
+      throw Error('Twitch events unavailable')
+    }
+    return eventEngine.runManualEvent(event)
+  }).catch(error => console.warn('Déclenchement manuel indisponible :', error.code ?? error.name))
+  pending.add(task)
+  void task.finally(() => { activeRequests.delete(id); pending.delete(task) })
 }
 
 export function stopSeasonBot() {
@@ -164,6 +179,7 @@ try {
   await pool.query("DELETE FROM collector.chat_command_receipts WHERE handled_at < now() - interval '7 days'")
   if (!await instance.check() || stopping) throw Error('Bot lock unavailable')
   await client.connect()
+  if (!rehearsalAccount) await instance.listenForEvents(dispatchManualEvent)
   if (rehearsalAccount) console.info('Private rehearsal enabled: only the configured Twitch account may claim packs or orbs')
   adminSync = syncAdmin()
   if (rewardId && !rehearsalAccount && !stopping) {
