@@ -1,5 +1,5 @@
 export async function claimDailyChatBoosters(db, names, tags, message) {
-  if (message.trim().toLowerCase() !== '!booster' || !tags.id || !tags['user-id'] || !tags.username) return
+  if (message.trim().toLowerCase() !== '!boosters' || !tags.id || !tags['user-id'] || !tags.username) return
 
   const { rows } = await db.query('SELECT * FROM collector.open_packs($1,$2,$3,10)',
     [tags.id, tags['user-id'], tags.username])

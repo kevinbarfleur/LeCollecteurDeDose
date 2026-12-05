@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import pg from 'pg'
 import { processDailyPurchases } from '../../twitch-bot/daily-reward.mjs'
 import { claimDailyChatBoosters } from '../../twitch-bot/chat-boosters.mjs'
+import { parseSeasonCommand } from '../../twitch-bot/season-chat-commands.mjs'
 
 if (!process.env.DATABASE_URL_UNPOOLED) throw Error('Set the development database URL')
 const connection = { connectionString: process.env.DATABASE_URL_UNPOOLED }
@@ -47,19 +48,21 @@ try {
   const identity = await db.query('SELECT login FROM collector.players WHERE twitch_id=$1', [original])
   assert.equal(identity.rows[0].login, newLogin)
   assert.deepEqual(await balance(original), { remaining: 6, copies: 20 })
-  assert.equal(await claimDailyChatBoosters(db, new Map(), { id: probe, username: formerLogin }, '!booster'), undefined)
+  assert.deepEqual(parseSeasonCommand(' !BOOSTERS '), { name: 'boosters', args: '' })
+  assert.deepEqual(parseSeasonCommand('!booster'), parseSeasonCommand('!boosters'))
+  assert.equal(await claimDailyChatBoosters(db, new Map(), { id: probe, username: formerLogin }, '!boosters'), undefined)
   for (const used of [0,1,9]) {
     const player = probe + '-chat-' + used
     const tags = { id: player + '-claim', 'user-id': player, username: 'test' }
     if (used) await db.query('SELECT * FROM collector.open_packs($1,$2,$3,$4)', [player+'-prior',player,'test',used])
     const names = new Map()
-    for (const ignored of ['!booster 1','!booster all','!boosters','bonjour']) {
+    for (const ignored of ['!boosters 1','!boosters all','!booster','bonjour']) {
       assert.equal(await claimDailyChatBoosters(db,names,tags,ignored),undefined)
     }
-    const first = await claimDailyChatBoosters(db,names,tags,'!booster')
+    const first = await claimDailyChatBoosters(db,names,tags,'!boosters')
     assert.ok(first.includes((10-used) + (used === 9 ? ' booster ouvert' : ' boosters ouverts')))
-    assert.equal(await claimDailyChatBoosters(db,names,tags,'!booster'),first)
-    assert.match(await claimDailyChatBoosters(db,names,{...tags,id:player+'-again'},'!booster'),/minuit/)
+    assert.equal(await claimDailyChatBoosters(db,names,tags,'!boosters'),first)
+    assert.match(await claimDailyChatBoosters(db,names,{...tags,id:player+'-again'},'!boosters'),/minuit/)
     const stored = await db.query('SELECT sum(quantity)::int AS n FROM collector.inventory WHERE player_id=$1',[player])
     assert.equal(stored.rows[0].n,50)
   }

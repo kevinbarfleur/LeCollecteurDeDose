@@ -90,7 +90,7 @@ const steps = computed(() => [
               <span class="path-step__numeral" aria-hidden="true">I</span>
               <div class="path-step__body">
                 <h3 class="path-step__title">Rejoins le live</h3>
-                <p class="path-step__text">Tape <code>!booster</code> dans le chat des Doseurs pour ouvrir tes boosters du jour.</p>
+                <p class="path-step__text">Tape <code>!boosters</code> dans le chat des Doseurs pour ouvrir tous tes boosters disponibles.</p>
                 <RunicButton size="sm" variant="ghost" href="https://www.twitch.tv/les_doseurs" external icon="twitch">Voir les Doseurs</RunicButton>
               </div>
             </li>

@@ -731,25 +731,18 @@ async function handleCommand(
     return
   }
 
-  // !vaals - Get Vaal Orbs (with daily limit)
-  // Supports: !vaals (1x5), !vaals 4 (4x5), !vaals all (all remaining x5)
+  // Claim the remaining daily Vaal Orb batches with a single command.
   if (parts[0] === '!vaals') {
+    if (parts.length > 1) {
+      sendResponse(`@${username} Tape !vaals sans argument pour récupérer tes orbes du jour.`)
+      return
+    }
     if (!supabase) {
       sendResponse('❌ Service non disponible')
       return
     }
 
     try {
-      // Parse batch argument (parts already contains lowercased split message)
-      const batchArg = parts[1]
-
-      let requestedCount = 1
-      if (batchArg === 'all') {
-        requestedCount = -1 // Signal for "all remaining"
-      } else if (batchArg && !isNaN(parseInt(batchArg))) {
-        requestedCount = Math.min(Math.max(1, parseInt(batchArg)), 50) // Cap at 50 for safety
-      }
-
       // Get or create user
       const { data: userId, error: userError } = await supabase.rpc('get_or_create_user', {
         p_twitch_username: username,
@@ -764,89 +757,35 @@ async function handleCommand(
         return
       }
 
-      // Single vaals mode (original behavior)
-      if (requestedCount === 1) {
-        const { data: limitResult, error: limitError } = await supabase.rpc('check_and_increment_daily_limit', {
-          p_user_id: userId,
-          p_command_type: 'vaals',
-          p_max_limit: triggerConfig.dailyLimits.vaals
-        })
-
-        if (limitError) {
-          console.error('Error checking daily limit:', limitError)
-          sendResponse('❌ Erreur lors de la vérification des limites')
-          return
-        }
-
-        if (!limitResult?.success) {
-          sendResponse(`⚠️ @${username}, le temple d'Atziri est épuisé pour aujourd'hui. Reviens dans ${getTimeUntilDailyReset()}, Exile !`)
-          return
-        }
-
-        const { data: newVaalCount, error: vaalError } = await supabase.rpc('update_vaal_orbs', {
-          p_user_id: userId,
-          p_amount: 5
-        })
-
-        if (vaalError) {
-          console.error('Error updating vaal orbs:', vaalError)
-          sendResponse('❌ Erreur lors de l\'ajout des Vaal Orbs')
-          return
-        }
-
-        const vaalOrbs = newVaalCount ?? 0
-        const used = limitResult.used || 0
-        const limit = limitResult.limit || triggerConfig.dailyLimits.vaals
-        sendResponse(`💎 @${username} reçoit 5 Vaal Orbs ! Total: ${vaalOrbs} (${used}/${limit})`)
-      } else {
-        // Batch vaals mode
-        const maxLimit = triggerConfig.dailyLimits.vaals
-
-        // Batch check and increment daily limit
-        const { data: limitResult, error: limitError } = await supabase.rpc('batch_check_and_increment_daily_limit', {
-          p_user_id: userId,
-          p_command_type: 'vaals',
-          p_max_limit: maxLimit,
-          p_requested_count: requestedCount === -1 ? maxLimit : requestedCount
-        }) as { data: BatchLimitResult | null, error: unknown }
-
-        if (limitError) {
-          console.error('Error checking batch daily limit:', limitError)
-          sendResponse('❌ Erreur lors de la vérification des limites')
-          return
-        }
-
-        if (!limitResult || limitResult.granted === 0) {
-          sendResponse(getRandomBatchResponse('vaals', 'limitReached', {
-            username,
-            timeUntilReset: getTimeUntilDailyReset()
-          }))
-          return
-        }
-
-        // Add batch Vaal Orbs
-        const { data: vaalResult, error: vaalError } = await supabase.rpc('batch_add_vaal_orbs', {
-          p_user_id: userId,
-          p_count: limitResult.granted
-        }) as { data: { success: boolean; added: number; new_total: number } | null, error: unknown }
-
-        if (vaalError || !vaalResult?.success) {
-          console.error('Error adding batch vaal orbs:', vaalError)
-          sendResponse('❌ Erreur lors de l\'ajout des Vaal Orbs')
-          return
-        }
-
-        // Send public response
-        const actualRequested = requestedCount === -1 ? maxLimit : requestedCount
-        const status = limitResult.granted < actualRequested ? 'partial' : 'success'
-        sendResponse(getRandomBatchResponse('vaals', status, {
-          username,
-          count: limitResult.granted,
-          requested: actualRequested,
-          total: vaalResult.added,
-          newTotal: vaalResult.new_total
-        }))
+      const maxLimit = triggerConfig.dailyLimits.vaals
+      const { data: limitResult, error: limitError } = await supabase.rpc('batch_check_and_increment_daily_limit', {
+        p_user_id: userId,
+        p_command_type: 'vaals',
+        p_max_limit: maxLimit,
+        p_requested_count: maxLimit
+      }) as { data: BatchLimitResult | null, error: unknown }
+      if (limitError) {
+        console.error('Error checking batch daily limit:', limitError)
+        sendResponse('❌ Erreur lors de la vérification des limites')
+        return
       }
+      if (!limitResult || !limitResult.granted) {
+        sendResponse(getRandomBatchResponse('vaals', 'limitReached', { username, timeUntilReset: getTimeUntilDailyReset() }))
+        return
+      }
+
+      const { data: vaalResult, error: vaalError } = await supabase.rpc('batch_add_vaal_orbs', {
+        p_user_id: userId,
+        p_count: limitResult.granted
+      }) as { data: { success: boolean; added: number; new_total: number } | null, error: unknown }
+      if (vaalError || !vaalResult?.success) {
+        console.error('Error adding batch vaal orbs:', vaalError)
+        sendResponse('❌ Erreur lors de l\'ajout des Vaal Orbs')
+        return
+      }
+      sendResponse(getRandomBatchResponse('vaals', limitResult.granted < maxLimit ? 'partial' : 'success', {
+        username, count: limitResult.granted, requested: maxLimit, total: vaalResult.added, newTotal: vaalResult.new_total
+      }))
     } catch (error) {
       console.error('Error in !vaals command:', error)
       sendResponse('❌ Erreur lors de l\'ajout des Vaal Orbs')

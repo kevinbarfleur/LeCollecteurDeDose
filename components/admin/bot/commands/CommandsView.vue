@@ -29,7 +29,7 @@ const commands = ref([
   {
     command: 'vaals',
     displayName: 'Vaals',
-    description: 'Récupère des Vaal Orbs (5 par utilisation). Supporte !vaals [count] et !vaals all.',
+    description: 'Récupère les orbes du jour en une fois : 25 par défaut, ou le solde restant.',
     hasLimit: true,
     limitKey: 'daily_limit_vaals',
   },

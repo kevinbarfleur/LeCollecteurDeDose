@@ -145,7 +145,7 @@ const statusLabels: Record<string, string> = {
   queued: 'En attente', applied: 'Appliqué', skipped: 'Aucune cible éligible', failed: 'Échec', expired: 'Expiré',
 }
 const settingLabels: Record<string, string> = {
-  chat_boosters: 'Commande !booster', chat_vaals: 'Commande !vaals', chat_events: 'Événements automatiques',
+  chat_boosters: 'Commande !boosters', chat_vaals: 'Commande !vaals', chat_events: 'Événements automatiques',
   altar_open: 'Autel réel', activity_visible: 'Chronique de la saison', maintenance: 'Mode maintenance',
 }
 const dateLabel = (value: string) => new Date(value).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'short', timeStyle: 'short' })

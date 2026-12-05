@@ -156,8 +156,8 @@ const jsonEditorData = computed(() => ({
 
       <FormRowNumber
         v-model="settings.dailyLimitVaals"
-        label="Commandes !vaals par jour"
-        description="Nombre maximum d'utilisations de !vaals par utilisateur par jour"
+        label="Lots d’orbes par jour"
+        description="Chaque lot contient 5 orbes. !vaals récupère les lots restants en une commande."
         :min="1"
         :max="50"
         unit="/jour"

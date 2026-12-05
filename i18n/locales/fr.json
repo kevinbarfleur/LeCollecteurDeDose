@@ -65,7 +65,7 @@
       "open": {
         "title": "Ouvre tes boosters",
         "text": "Chaque relique rejoint ton coffre, doublons compris. Rien ne se perd, tout se collectionne.",
-        "seasonText": "Tape !booster dans le chat des Doseurs pour ouvrir tes boosters du jour et retrouver les cartes dans ton coffre.",
+        "seasonText": "Tape !boosters dans le chat des Doseurs pour ouvrir tous tes boosters disponibles et retrouver les cartes dans ton coffre.",
         "link": "Ouvrir le Coffre"
       },
       "corrupt": {
@@ -431,7 +431,7 @@
       "articles": {
         "boosters": {
           "title": "Les boosters de reliques",
-          "seasonText": "Tape !booster dans le chat des Doseurs pour ouvrir tes boosters du jour. Chaque booster contient cinq reliques, dont au moins une de rang T2, T1 ou T0.",
+          "seasonText": "Tape !boosters dans le chat des Doseurs pour ouvrir tous tes boosters disponibles. Chaque booster contient cinq reliques, dont au moins une de rang T2, T1 ou T0.",
           "text": "Offre tes Vaal Orbs au temple de la Dose pour obtenir un booster. Chacun contient cinq reliques : une issue des rangs supérieurs (T2, T1 ou T0), garantie, et quatre autres tirées parmi tous les rangs. Laisse la chance te guider… ou te trahir."
         },
         "duplicates": {
