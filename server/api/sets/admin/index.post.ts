@@ -126,6 +126,15 @@ export default defineEventHandler(async event => {
       }
       break
     }
+    case 'ascendancy': {
+      const playerId = text(data.playerId, 25, true)
+      const ascendancy = data.ascendancy
+      if (!/^\d+$/.test(playerId) || (ascendancy !== null && !['vaal_priest', 'perandus_gambler', 'kalguuran_explorer', 'karui_guardian'].includes(String(ascendancy)))) {
+        throw invalid('Ascendance invalide')
+      }
+      payload = { playerId, ascendancy }
+      break
+    }
     case 'game_settings':
       if (!validGameSettingValues(data.values)) throw invalid('Réglage invalide')
       payload = { values: data.values }
@@ -147,6 +156,11 @@ export default defineEventHandler(async event => {
     if (body.action === 'event_messages') {
       const { rows } = await seasonDb().query('SELECT collector.admin_set_event_messages($1,$2,$3,$4,$5) AS result',
         [actor, body.requestId, payload.scenario, payload.slot, payload.variants])
+      return rows[0].result
+    }
+    if (body.action === 'ascendancy') {
+      const { rows } = await seasonDb().query('SELECT collector.admin_set_ascendancy($1,$2,$3,$4) AS result',
+        [actor, body.requestId, payload.playerId, payload.ascendancy])
       return rows[0].result
     }
     if (body.action === 'game_settings') {

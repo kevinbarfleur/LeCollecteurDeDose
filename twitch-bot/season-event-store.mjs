@@ -6,6 +6,41 @@ export function rankParticipants(players, random = Math.random) {
     .map(({ player }) => player)
 }
 
+/**
+ * The cards a plan takes from a player: those they lose for good (their collection shrinks) and
+ * the foils that lose their shine. A swap or a new foil is not a threat.
+ */
+export function threatenedCards(plan, player) {
+  const mine = plan.changes.filter(change => change.player.id === player.id)
+  const shrinks = mine.reduce((total, change) => total + change.delta, 0) < 0
+  const threatened = new Set()
+  for (const change of mine) {
+    if (change.delta >= 0) continue
+    const dulled = change.stack.variant === 'foil' && mine.some(other =>
+      other.delta > 0 && other.stack.uid === change.stack.uid && other.stack.variant === 'normal')
+    if (shrinks || dulled) threatened.add(change.stack.uid)
+  }
+  const losesOrb = (plan.orbs ?? 0) < 0 && plan.players[0]?.id === player.id
+  return { threatened, losesOrb }
+}
+
+/** A Karui with a shield keeps everything a plan threatened: the ancestors speak instead. */
+async function shieldPlans(db, plans, scenario) {
+  for (const plan of plans) {
+    for (const player of plan.players) {
+      const { threatened, losesOrb } = threatenedCards(plan, player)
+      if (!threatened.size && !losesOrb) continue
+      const { rows: [{ line }] } = await db.query('SELECT collector.karui_absorb($1,$2) AS line', [player.id, 'event:' + scenario])
+      if (!line) continue
+      plan.changes = plan.changes.filter(change => !threatened.has(change.stack.uid))
+      if (losesOrb) plan.orbs = 0
+      const text = line.replaceAll('{username}', player.login)
+      plan.text = text
+      plan.notices = [{ slot: 'shield', text, values: { username: player.login } }]
+    }
+  }
+}
+
 async function applyChanges(db, plan) {
   for (const { player, stack, delta } of plan.changes) {
     const synthesised = stack.variant === 'synthesised'
@@ -110,6 +145,7 @@ export async function applySeasonEvent(pool, catalog, { id, channel, scenario, s
       }
     }
     if (plans.length && plans.every(plan => plan.players.every(isPresent))) {
+      await shieldPlans(db, plans, scenario)
       const summary = plans.map(plan => plan.text).join(' · ')
       await db.query('INSERT INTO collector.chat_events(id,channel,scenario,source,summary) VALUES($1,$2,$3,$4,$5)',
         [id, channel, scenario, source, summary])

@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 
-const sql = await Promise.all(['003_season_admin.sql', '004_season_event_messages.sql', '005_season_admin_roles.sql', '006_season_admin_overview.sql', '007_season_bot_chat.sql', '008_altar_outcomes.sql', '009_game_settings.sql', '010_escrow.sql', '011_temple.sql', '012_no_balls.sql']
+const sql = await Promise.all(['003_season_admin.sql', '004_season_event_messages.sql', '005_season_admin_roles.sql', '006_season_admin_overview.sql', '007_season_bot_chat.sql', '008_altar_outcomes.sql', '009_game_settings.sql', '010_escrow.sql', '011_temple.sql', '012_no_balls.sql', '013_ascendancies.sql']
   .map(file => readFile(new URL('../../db/neon/' + file, import.meta.url), 'utf8')))
 
 export async function installAdminSchema(db, { siteRole, botRole } = {}) {
@@ -9,7 +9,8 @@ export async function installAdminSchema(db, { siteRole, botRole } = {}) {
     const role = db.escapeIdentifier(siteRole)
     await db.query('GRANT SELECT ON collector.admin_settings,collector.card_descriptors,collector.card_art,collector.admin_event_messages,collector.season_admin_accounts TO ' + role)
     await db.query('GRANT SELECT ON collector.game_settings,collector.owned_cards,collector.escrow TO ' + role)
-    await db.query('GRANT SELECT(temple_id,source,no_balls_before,no_balls_after) ON collector.corruptions TO ' + role)
+    await db.query('GRANT SELECT(temple_id,source,no_balls_before,no_balls_after,blocked_outcome,reprieve_id) ON collector.corruptions TO ' + role)
+    await db.query('GRANT EXECUTE ON FUNCTION collector.ascendancy_state(text),collector.choose_ascendancy(text,uuid,text),collector.admin_set_ascendancy(text,uuid,text,text),collector.karui_buy_shield(text,uuid),collector.priest_redeem(text,uuid,uuid) TO ' + role)
     await db.query('GRANT EXECUTE ON FUNCTION collector.no_balls_status(text) TO ' + role)
     await db.query('GRANT EXECUTE ON FUNCTION collector.admin_set_game_settings(text,uuid,jsonb) TO ' + role)
     await db.query('GRANT EXECUTE ON FUNCTION collector.temple_open(text,uuid),collector.temple_place(text,text,integer,boolean),collector.temple_close(text,text),collector.temple_cancel(text,text),collector.temple_sacrifice(text,text,uuid,integer,boolean),collector.temple_view(text),collector.temple_list(integer) TO ' + role)
@@ -24,6 +25,9 @@ export async function installAdminSchema(db, { siteRole, botRole } = {}) {
     // Booster openings (open_packs_at) start the gauge with the bot's own rights.
     await db.query('GRANT SELECT,INSERT ON collector.no_balls TO ' + role)
     await db.query('GRANT SELECT ON collector.altar_closures TO ' + role)
+    // Vaal claims read the ascendancy (Priest bonus); chat events consume Karui shields.
+    await db.query('GRANT SELECT ON collector.player_ascendancies TO ' + role)
+    await db.query('GRANT EXECUTE ON FUNCTION collector.karui_absorb(text,text) TO ' + role)
     await db.query('GRANT SELECT,INSERT,UPDATE ON collector.admin_bot_status TO ' + role)
     await db.query('GRANT SELECT,UPDATE ON collector.admin_event_requests TO ' + role)
     await db.query('GRANT SELECT,INSERT,DELETE ON collector.chat_command_receipts TO ' + role)

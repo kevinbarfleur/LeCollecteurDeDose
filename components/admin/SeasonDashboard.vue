@@ -149,7 +149,7 @@ const actionLabels: Record<string, string> = {
   card: 'Carte enregistrée', settings: 'Réglages mis à jour', give_boosters: 'Boosters ouverts',
   give_vaals: 'Vaal Orbs créditées', reset_limits: 'Quota du joueur renouvelé', backup: 'Sauvegarde créée',
   restore_inventory: 'Collection restaurée', event: 'Déclenchement manuel', event_messages: 'Annonce Twitch modifiée', admin_role: 'Accès admin modifié',
-  game_settings: 'Équilibrage modifié',
+  game_settings: 'Équilibrage modifié', ascendancy: 'Ascendance attribuée',
 }
 const statusLabels: Record<string, string> = {
   queued: 'En attente du résultat du bot', applied: 'Appliqué', skipped: 'Aucune cible éligible, aucun effet appliqué', failed: 'Échec du déclenchement', expired: 'Le bot n’a pas confirmé le déclenchement',

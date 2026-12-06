@@ -21,7 +21,9 @@ const groupTitles: Record<string, string> = {
   'altar.foil': 'Autel · carte foil',
   'altar.atlas': 'Atlas Influence',
   no_balls: 'Vaal or No Balls',
-  ascendancies: 'Ascendances',
+  ascendancy: 'Ascendances · déblocage et changement',
+  karui: 'Karui Guardian',
+  priest: 'Vaal Priest',
   trades: 'Échanges',
 }
 const units: Record<GameSettingUnit, string> = {
@@ -64,7 +66,7 @@ const groups = computed(() => {
   for (const setting of settings.value.filter(entry => entry.section === section.value)) {
     // altar.normal.nothing → altar.normal; no_balls.level1 → no_balls (one panel per section).
     const parts = setting.key.split('.')
-    const key = setting.totalGroup ?? (parts.length > 2 ? parts.slice(0, 2).join('.') : setting.section)
+    const key = setting.totalGroup ?? (parts.length > 2 ? parts.slice(0, 2).join('.') : parts[0])
     byGroup.set(key, [...byGroup.get(key) ?? [], setting])
   }
   return [...byGroup].map(([key, rows]) => {
