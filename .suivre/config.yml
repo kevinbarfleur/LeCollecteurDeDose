@@ -1,0 +1,14 @@
+name: LeCollecteurDeDose
+taskPrefix: task
+columns:
+  - id: backlog
+    label: Backlog
+  - id: todo
+    label: To do
+  - id: doing
+    label: In progress
+  - id: done
+    label: Done
+sequences:
+  task: 27
+  doc: 8
