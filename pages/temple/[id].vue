@@ -181,7 +181,6 @@ const myCard = computed(() => mine.value ? cards.value.get(mine.value.uid) : und
 </script>
 
 <template>
-  <NuxtLayout>
     <!-- Live session: the real Altar, with the same selection, the same flight and the same verdicts. -->
     <div v-if="onAltar && temple && collection" class="temple-live">
       <LegacyAltar ref="altar" season-practice carved-socket header-title="Le Temple"
@@ -230,8 +229,7 @@ const myCard = computed(() => mine.value ? cards.value.get(mine.value.uid) : und
             </template>
           </RunicBox>
         </template>
-      </LegacyAltar>
-
+        <template #after>
       <section class="temple-gallery" aria-label="Cartes posées dans le Temple">
         <h2>{{ temple.status === 'resolved' ? 'Le sort de chaque carte' : 'Cartes posées' }} · {{ placed.length }}</h2>
         <p class="temple-muted">Clique une carte pour l’inspecter. Les nouvelles poses apparaissent d’elles-mêmes.</p>
@@ -243,10 +241,13 @@ const myCard = computed(() => mine.value ? cards.value.get(mine.value.uid) : und
         <p v-else class="temple-muted">{{ temple.status === 'open' ? 'Personne n’a encore posé de carte.' : 'Aucune carte n’a été posée.' }}</p>
         <NuxtLink to="/temple" class="temple-back">← Toutes les sessions du Temple</NuxtLink>
       </section>
+        </template>
+      </LegacyAltar>
     </div>
 
     <!-- Archive, or a visitor who is not signed in. -->
-    <div v-else class="temple-page">
+    <NuxtLayout v-else>
+    <div class="temple-page">
       <RunicHeader title="Le Temple" subtitle="Pose ta carte sur l’Autel du streamer. Ce que subit la sienne, la tienne le subira." />
       <p v-if="error && !temple" class="temple-muted" role="alert">Le Temple est inaccessible pour le moment. Recharge la page.</p>
       <template v-else-if="temple">
@@ -307,7 +308,7 @@ const myCard = computed(() => mine.value ? cards.value.get(mine.value.uid) : und
         </div>
       </template>
     </div>
-  </NuxtLayout>
+    </NuxtLayout>
 </template>
 
 <style scoped>

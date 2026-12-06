@@ -2994,6 +2994,8 @@ defineExpose({ showcaseState, showcaseSelect, showcasePick, showcaseMove, showca
         </div>
         </div>
 
+        <slot name="after" />
+
         <!-- Dragged orb (follows cursor) - position controlled by GSAP -->
         <Teleport to="body">
           <div
