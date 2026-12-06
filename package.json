@@ -12,7 +12,9 @@
     "db:admin": "node --env-file-if-exists=.env.neon.local tools/catalog/migrate-admin.mjs",
     "bot:sets": "node --env-file-if-exists=.env --env-file-if-exists=.env.neon.local twitch-bot/sets.mjs",
     "dev:sets": "nuxt dev --dotenv .env.neon.local --host 127.0.0.1",
-    "preview:sets": "npm run preview -- --dotenv .env.neon.local --port 43189"
+    "preview:sets": "npm run preview -- --dotenv .env.neon.local --port 43189",
+    "test:db": "node --test tools/db/*.test.mjs",
+    "db:test-players": "node --env-file-if-exists=.env.neon.local tools/db/seed-test-players.mjs"
   },
   "dependencies": {
     "@codemirror/lang-json": "^6.0.2",
@@ -35,15 +37,19 @@
     "nuxt-auth-utils": "^0.5.25",
     "pg": "^8.23.1",
     "pinia": "^2.1.7",
+    "polygon-clipping": "^0.15.7",
+    "three": "^0.187.0",
     "tmi.js": "^1.8.5",
     "vue": "^3.5.16",
     "vue-router": "^4.5.0"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.3.16",
     "@nuxt/devtools": "^2.4.0",
     "@nuxtjs/tailwindcss": "^6.13.2",
     "@types/matter-js": "^0.20.2",
     "@types/pg": "^8.23.1",
+    "@types/three": "^0.187.0",
     "@vueuse/nuxt": "^13.0.0",
     "typescript": "^5.8.3"
   }

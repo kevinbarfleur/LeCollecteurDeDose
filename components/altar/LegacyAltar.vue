@@ -38,6 +38,7 @@ import { logCollectionState, logCollectionStateComparison } from "~/utils/collec
 import { showReloadModal } from "~/composables/useReloadModal";
 import { playVaalAsh } from "~/utils/vaalAsh";
 import { playVaalScreenGlitch } from "~/utils/vaalScreenGlitch";
+import { playSealSacrifice } from "~/utils/altar3d/sacrifice";
 import { logAltarAction, createAltarState } from "~/services/diagnosticLogger.service";
 import { getUserBuffs, consumeUserBuff } from "~/services/supabase-collection.service";
 import type { VaalOutcomeType } from "~/types/diagnostic";
@@ -47,6 +48,8 @@ const props = defineProps<{
   showcaseDemo?: boolean;
   vaalStudy?: boolean;
   carvedSocket?: boolean;
+  /** Dev lab only: the seal is rendered in 3D from the same SVG. */
+  seal3d?: boolean;
   adminTestCards?: AltarTestCard[];
   seasonPractice?: boolean;
   seasonCards?: Card[];
@@ -68,6 +71,9 @@ const season = adminTest || Boolean(props.seasonPractice);
 const practice = reference || season;
 const vaalStudy = season || (reference && props.vaalStudy);
 const carvedSocket = vaalStudy && props.carvedSocket;
+const seal3d = import.meta.dev && vaalStudy && props.seal3d;
+// Loaded only by the dev lab, so Three.js never reaches the production altar.
+const AltarVaalSeal3D = seal3d ? defineAsyncComponent(() => import("~/components/altar/AltarVaalSeal3D.vue")) : undefined;
 const showVerdicts = !reference || vaalStudy;
 const isLiveAltar = computed(() => !adminTest && Boolean(props.seasonLive));
 const canToggleLive = computed(() => !adminTest && Boolean(props.seasonCanPlayLive));
@@ -1557,8 +1563,10 @@ const destroyCard = async (skipSync: boolean = false) => {
 
   if (vaalStudy && altarCardRef.value.parentElement) {
     const cardElement = altarCardRef.value;
+    const cardSlot = altarCardRef.value.parentElement as HTMLElement;
     isAltarActive.value = false;
-    if (await playVaalAsh(cardElement, altarCardRef.value.parentElement)) {
+    // In the 3D lab, the seal burns the card itself; the 2D ash remains the fallback.
+    if ((seal3d && await playSealSacrifice(cardElement)) || await playVaalAsh(cardElement, cardSlot)) {
       return cleanupAfterDestruction(destroyedCardUid, skipSync);
     }
     if (!cardElement.isConnected) return false;
@@ -2648,7 +2656,7 @@ defineExpose({ showcaseState, showcaseSelect, showcasePick, showcaseMove, showca
             class="altar-platform"
             :class="vaalStudy ? 'altar-platform--vaal-study' : altarClasses"
           >
-            <AltarVaalSeal
+            <component :is="seal3d ? AltarVaalSeal3D : AltarVaalSeal"
               v-if="vaalStudy"
               :foil="isAltarActive && isFoilReady && !isCurrentCardSynthesised"
               :synthesised="isAltarActive && isCardOnAltar && isCurrentCardSynthesised"
