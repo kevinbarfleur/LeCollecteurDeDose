@@ -1,0 +1,204 @@
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+
+// The common stage of the Labyrinth lab: a renderer with a soft studio environment, bloom for
+// the lights of the ascendancies, a camera that leans with the pointer, small tweens, and a
+// clean dispose. Every scene of utils/labyrinth3d builds on it.
+
+export type Stage = ReturnType<typeof createStage>;
+export type Tick = (time: number, delta: number) => void;
+
+export function createStage(canvas: HTMLCanvasElement, options: { fov?: number, distance?: number, background?: number, bloom?: number } = {}) {
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = .92;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(options.background ?? 0x07060a);
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), .04).texture;
+  scene.environmentIntensity = .3;
+  pmrem.dispose();
+
+  const camera = new THREE.PerspectiveCamera(options.fov ?? 32, 1, .05, 200);
+  const rest = new THREE.Vector3(0, 0, options.distance ?? 9);
+  const look = new THREE.Vector3();
+  camera.position.copy(rest);
+
+  const composer = new EffectComposer(renderer);
+  composer.addPass(new RenderPass(scene, camera));
+  // Only what shines past white blooms: emissive glows, not lit stone or gold.
+  const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), options.bloom ?? .9, .5, .92);
+  composer.addPass(bloom);
+  composer.addPass(new OutputPass());
+
+  const disposables: Array<{ dispose(): void }> = [];
+  const keep = <T extends { dispose(): void }>(item: T) => (disposables.push(item), item);
+  const ticks = new Set<Tick>();
+  const pointer = new THREE.Vector2();
+  const leaning = new THREE.Vector2();
+  let shake = 0;
+  let frame = 0;
+  let last = performance.now();
+  let running = true;
+
+  function resize() {
+    const width = canvas.clientWidth || 1, height = canvas.clientHeight || 1;
+    renderer.setSize(width, height, false);
+    composer.setSize(width, height);
+    bloom.setSize(width, height);
+    camera.aspect = width / height;
+    camera.updateProjectionMatrix();
+  }
+  const observer = new ResizeObserver(resize);
+  observer.observe(canvas);
+  resize();
+
+  function loop(now: number) {
+    if (!running) return;
+    frame = requestAnimationFrame(loop);
+    // A slow device skips time rather than slowing the animations (the lab captures run at a few
+    // frames per second without a GPU).
+    const delta = Math.min((window as { __labMaxDelta?: number }).__labMaxDelta ?? .1, (now - last) / 1000);
+    last = now;
+    const time = now / 1000;
+    leaning.lerp(pointer, 1 - Math.exp(-delta * 3));
+    camera.position.set(rest.x + leaning.x * .45, rest.y - leaning.y * .3, rest.z);
+    if (shake > 0) {
+      shake = Math.max(0, shake - delta * 1.6);
+      const amount = shake * shake * .08;
+      camera.position.x += (Math.random() - .5) * amount;
+      camera.position.y += (Math.random() - .5) * amount;
+    }
+    camera.lookAt(look);
+    for (const tick of ticks) tick(time, delta);
+    composer.render(delta);
+  }
+  frame = requestAnimationFrame(loop);
+
+  return {
+    THREE, renderer, scene, camera, bloom, keep,
+    /** Where the camera rests and looks. */
+    frame(position: [number, number, number], target: [number, number, number] = [0, 0, 0]) {
+      rest.set(...position);
+      look.set(...target);
+    },
+    onTick(tick: Tick) { ticks.add(tick); return () => ticks.delete(tick); },
+    pointer(x: number, y: number) { pointer.set(x, y); },
+    shake(amount = 1) { shake = Math.max(shake, amount); },
+    dispose() {
+      running = false;
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      scene.traverse(object => {
+        const mesh = object as THREE.Mesh;
+        mesh.geometry?.dispose();
+        const materials = Array.isArray(mesh.material) ? mesh.material : mesh.material ? [mesh.material] : [];
+        for (const material of materials) {
+          for (const value of Object.values(material)) if (value instanceof THREE.Texture) value.dispose();
+          material.dispose();
+        }
+      });
+      for (const item of disposables) item.dispose();
+      scene.environment?.dispose();
+      composer.dispose();
+      renderer.dispose();
+    },
+  };
+}
+
+// ---------- Time ----------
+
+export const ease = {
+  inOut: (t: number) => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2,
+  out: (t: number) => 1 - Math.pow(1 - t, 3),
+  in: (t: number) => t * t * t,
+  back: (t: number) => 1 + 2.7 * Math.pow(t - 1, 3) + 1.7 * Math.pow(t - 1, 2),
+  elastic: (t: number) => t === 0 || t === 1 ? t : Math.pow(2, -10 * t) * Math.sin((t * 10 - .75) * (2 * Math.PI / 3)) + 1,
+};
+
+/** Runs `step(progress)` over `seconds` on the stage clock; resolves at the end. */
+export function tween(stage: Stage, seconds: number, step: (t: number) => void, curve: (t: number) => number = ease.inOut) {
+  return new Promise<void>(resolve => {
+    let elapsed = 0;
+    const stop = stage.onTick((_, delta) => {
+      elapsed += delta;
+      const t = Math.min(1, elapsed / seconds);
+      step(curve(t));
+      if (t >= 1) { stop(); resolve(); }
+    });
+  });
+}
+
+export const wait = (stage: Stage, seconds: number) => tween(stage, seconds, () => {});
+
+// ---------- Sprites and particles ----------
+
+/** A soft round sprite, for glows and motes. */
+export function glowTexture(size = 128, hardness = 0) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const context = canvas.getContext('2d')!;
+  const gradient = context.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+  gradient.addColorStop(0, 'rgba(255,255,255,1)');
+  gradient.addColorStop(Math.min(.9, .2 + hardness), 'rgba(255,255,255,.55)');
+  gradient.addColorStop(1, 'rgba(255,255,255,0)');
+  context.fillStyle = gradient;
+  context.fillRect(0, 0, size, size);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
+/**
+ * A cloud of additive motes. `spawn(i)` places each mote; `drift(position, velocity, i, delta)`
+ * moves it every frame. Returns the points and a function to recolour or fade them.
+ */
+export function motes(stage: Stage, count: number, options: { size?: number, colour?: THREE.ColorRepresentation, opacity?: number }) {
+  const geometry = new THREE.BufferGeometry();
+  const positions = new Float32Array(count * 3);
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  const material = new THREE.PointsMaterial({
+    size: options.size ?? .05, map: stage.keep(glowTexture(64)), color: options.colour ?? 0xffd9a0, transparent: true,
+    opacity: options.opacity ?? .8, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true,
+  });
+  const points = new THREE.Points(geometry, material);
+  points.frustumCulled = false;
+  return { points, positions, geometry, material, update() { geometry.attributes.position!.needsUpdate = true; } };
+}
+
+/** A cone of light that fades along its length (additive, no lighting). */
+export function lightCone(radiusTop: number, radiusBottom: number, length: number, colour: THREE.ColorRepresentation, opacity = .35) {
+  const geometry = new THREE.CylinderGeometry(radiusTop, radiusBottom, length, 48, 1, true);
+  geometry.translate(0, -length / 2, 0);
+  const material = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    uniforms: { uColour: { value: new THREE.Color(colour) }, uOpacity: { value: opacity }, uTime: { value: 0 } },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv; varying vec3 vNormalView; varying vec3 vView;
+      void main() {
+        vUv = uv;
+        vec4 view = modelViewMatrix * vec4(position, 1.0);
+        vView = normalize(-view.xyz);
+        vNormalView = normalize(normalMatrix * normal);
+        gl_Position = projectionMatrix * view;
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uColour; uniform float uOpacity, uTime;
+      varying vec2 vUv; varying vec3 vNormalView; varying vec3 vView;
+      void main() {
+        float rim = pow(abs(dot(vNormalView, vView)), 1.6);
+        float along = smoothstep(0.0, 0.25, vUv.y) * (0.35 + 0.65 * vUv.y);
+        float flicker = 0.85 + 0.15 * sin(uTime * 1.7 + vUv.x * 18.0) * sin(uTime * 0.9 + vUv.x * 7.0);
+        gl_FragColor = vec4(uColour, uOpacity * rim * along * flicker);
+      }`,
+  });
+  return new THREE.Mesh(geometry, material);
+}

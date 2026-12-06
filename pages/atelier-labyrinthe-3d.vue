@@ -1,0 +1,112 @@
+<script setup lang="ts">
+// Development lab of the Labyrinth: every 3D piece of the ascendancies, in one or two proposals,
+// with buttons for each animation. ?piece=door&variant=stone&ascendancy=vaal_priest&finish=gold
+import type { AscendancyId } from '~/types/ascendancy'
+import LabStage from '~/components/labyrinth3d/LabStage.vue'
+import { ascendancies } from '~/utils/ascendancies'
+
+if (!import.meta.dev) throw createError({ statusCode: 404 })
+useHead({ title: 'Le Labyrinthe en 3D · laboratoire' })
+
+type Piece = {
+  id: string, name: string, about: string
+  variants: { id: string, name: string, about: string }[]
+  options?: ('ascendancy' | 'finish')[]
+  actions: { id: string, label: string }[]
+  load: (canvas: HTMLCanvasElement, query: Record<string, string>) => Promise<import('~/components/labyrinth3d/LabStage.vue').LabScene>
+}
+
+const pieces: Piece[] = [
+  {
+    id: 'door', name: 'La porte d’épreuve', about: 'Une porte par ascendance : scellée tant que l’exploit n’est pas accompli, ouverte ensuite, couronnée quand on la choisit.',
+    variants: [
+      { id: 'stone', name: 'A · Porte de pierre', about: 'Deux battants massifs, trois lampes d’épreuve sur l’arche. À l’ouverture, la lumière perce la fente, la poussière tombe du linteau, les battants pivotent.' },
+      { id: 'veil', name: 'B · Voile divin', about: 'Une arche de marbre doré fermée par une dalle. Chaque épreuve la fissure ; à l’ouverture elle vole en éclats et révèle un voile de lumière vivante.' },
+    ],
+    options: ['ascendancy', 'finish'],
+    actions: [{ id: 'trial', label: 'Épreuve franchie' }, { id: 'open', label: 'Ouvrir la porte' }, { id: 'crown', label: 'Prendre la couronne' }, { id: 'seal', label: 'Refermer' }],
+    load: async (canvas, query) => (await import('~/utils/labyrinth3d/door')).createDoor(canvas, {
+      variant: query.variant === 'veil' ? 'veil' : 'stone', ascendancy: (query.ascendancy as AscendancyId) || 'vaal_priest',
+      finish: query.finish === 'crystal' ? 'crystal' : 'gold',
+    }),
+  },
+]
+
+const route = useRoute()
+const router = useRouter()
+const query = computed(() => Object.fromEntries(Object.entries(route.query).map(([k, v]) => [k, String(v ?? '')])))
+const piece = computed(() => pieces.find(entry => entry.id === query.value.piece) ?? pieces[0]!)
+const variant = computed(() => piece.value.variants.find(entry => entry.id === query.value.variant) ?? piece.value.variants[0]!)
+const settings = computed(() => ({ ...query.value, piece: piece.value.id, variant: variant.value.id }))
+const stageKey = computed(() => JSON.stringify(settings.value))
+const stage = ref<InstanceType<typeof LabStage>>()
+const running = ref('')
+const set = (changes: Record<string, string>) => router.replace({ query: { ...settings.value, ...changes } })
+async function act(id: string) {
+  running.value = id
+  try { await stage.value?.act(id) } finally { running.value = '' }
+}
+</script>
+
+<template>
+  <div class="lab3d">
+    <aside class="lab3d__panel">
+      <p class="lab3d__eyebrow">Laboratoire · Le Labyrinthe</p>
+      <nav class="lab3d__pieces">
+        <button v-for="entry in pieces" :key="entry.id" type="button" :class="{ active: entry.id === piece.id }"
+          @click="set({ piece: entry.id, variant: entry.variants[0]!.id })">{{ entry.name }}</button>
+      </nav>
+      <p class="lab3d__about">{{ piece.about }}</p>
+
+      <h2 class="lab3d__title">Propositions</h2>
+      <div class="lab3d__variants">
+        <button v-for="entry in piece.variants" :key="entry.id" type="button" :class="{ active: entry.id === variant.id }"
+          @click="set({ variant: entry.id })">{{ entry.name }}</button>
+      </div>
+      <p class="lab3d__about">{{ variant.about }}</p>
+
+      <template v-if="piece.options?.includes('ascendancy')">
+        <h2 class="lab3d__title">Ascendance</h2>
+        <div class="lab3d__variants">
+          <button v-for="entry in ascendancies" :key="entry.id" type="button"
+            :class="{ active: (query.ascendancy || 'vaal_priest') === entry.id }" @click="set({ ascendancy: entry.id })">{{ entry.name }}</button>
+        </div>
+      </template>
+      <template v-if="piece.options?.includes('finish')">
+        <h2 class="lab3d__title">Emblème</h2>
+        <div class="lab3d__variants">
+          <button v-for="entry in [{ id: 'gold', name: 'Or massif' }, { id: 'crystal', name: 'Cristal lumineux' }]" :key="entry.id" type="button"
+            :class="{ active: (query.finish || 'gold') === entry.id }" @click="set({ finish: entry.id })">{{ entry.name }}</button>
+        </div>
+      </template>
+
+      <h2 class="lab3d__title">Animations</h2>
+      <div class="lab3d__actions">
+        <button v-for="entry in piece.actions" :key="entry.id" type="button" :disabled="Boolean(running)" @click="act(entry.id)">
+          {{ running === entry.id ? '…' : entry.label }}
+        </button>
+      </div>
+      <p class="lab3d__hint">Déplace la souris sur la scène : la caméra se penche.</p>
+    </aside>
+    <LabStage :key="stageKey" ref="stage" class="lab3d__stage" :create="canvas => piece.load(canvas, settings)" />
+  </div>
+</template>
+
+<style scoped>
+.lab3d { display: grid; grid-template-columns: 320px minmax(0, 1fr); height: 100vh; background: #07060a; color: #d9c9b2; }
+.lab3d__panel { display: grid; align-content: start; gap: 10px; padding: 22px 20px; overflow-y: auto; border-right: 1px solid #2e261e; background: #0e0b09; }
+.lab3d__eyebrow { margin: 0; color: #c48a5a; font: 600 .72rem/1 "Cinzel", serif; letter-spacing: .16em; text-transform: uppercase; }
+.lab3d__title { margin: 10px 0 0; color: #af926b; font: 500 .66rem/1 ui-monospace, monospace; letter-spacing: .12em; text-transform: uppercase; }
+.lab3d__about { margin: 0; color: #a8977f; font-size: .86rem; line-height: 1.45; }
+.lab3d__hint { margin: 8px 0 0; color: #6d6356; font-size: .78rem; font-style: italic; }
+.lab3d__pieces, .lab3d__variants, .lab3d__actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.lab3d__pieces { flex-direction: column; }
+.lab3d button {
+  padding: 8px 12px; color: #d9c9b2; background: #17120e; border: 1px solid #3a2e23; border-radius: 3px;
+  font: 600 .82rem/1.2 system-ui, sans-serif; text-align: left; cursor: pointer;
+}
+.lab3d button.active { color: #ffdab5; background: linear-gradient(90deg, #46301e, #211912); border-color: #745333; }
+.lab3d__actions button { color: #1a120c; background: linear-gradient(180deg, #f3d39a, #c38d4d); border-color: #f6e0b0; }
+.lab3d__actions button:disabled { filter: grayscale(.8) brightness(.6); cursor: default; }
+.lab3d__stage { height: 100vh; }
+</style>
