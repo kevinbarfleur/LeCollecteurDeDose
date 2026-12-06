@@ -68,8 +68,9 @@ const props = defineProps<{
   offeringHint?: string;
   /** Replaces the corruption of the live Altar (the Temple sacrifice). */
   seasonCorrupt?: (card: Card) => Promise<{ outcome: AnyVaalOutcome; vaalOrbs: number; newCard?: import('~/types/vaalOutcome').VaalOutcomeNewCard }>;
-  /** false hides the Vaal Orbs: players of the Temple only place a card. */
-  seasonOrbs?: boolean;
+  /** Hides the Vaal Orbs: players of the Temple only place a card. (A boolean prop that is left
+   *  out reads as false, so the default must be "shown".) */
+  seasonHideOrbs?: boolean;
   /** The orbs stay in the box (the doors of the Temple are still open). */
   seasonOrbsLocked?: boolean;
   /** The card on the Altar can no longer change (the doors are closed). */
@@ -77,7 +78,17 @@ const props = defineProps<{
   /** The card to put back on the Altar when the page opens. */
   seasonInitial?: { uid: number; foil: boolean };
 }>();
-const emit = defineEmits<{ restart: []; retry: []; 'toggle-live': []; offering: [card: Card | null] }>();
+const emit = defineEmits<{
+  restart: []; retry: []; 'toggle-live': []; offering: [card: Card | null];
+  // A real corruption of the season Altar, with what the server says about the gauge and passives.
+  corrupted: [result: SeasonCorruption];
+}>();
+type SeasonCorruption = {
+  outcome: AnyVaalOutcome; vaalOrbs: number; newCard?: import('~/types/vaalOutcome').VaalOutcomeNewCard;
+  noBalls?: import('~/types/noBalls').NoBallsDrop | null; shielded?: string | null; warded?: boolean; reprieveId?: string | null;
+};
+// The No Balls drop of the last real corruption, shown under its verdict.
+const lastNoBallsDrop = shallowRef<import('~/types/noBalls').NoBallsDrop | null>(null);
 const reference = import.meta.dev && Boolean(props.referenceCards?.length);
 const adminTest = props.adminTestCards !== undefined;
 const showcaseDemo = adminTest && props.showcaseDemo === true;
@@ -2259,6 +2270,7 @@ const onDragOrb = (event: MouseEvent | TouchEvent) => {
 async function applyOrbToCard(card: Card, orbIndex: number | null) {
   const cardTier = card.tier;
   verdict.value = undefined;
+  lastNoBallsDrop.value = null;
   isResolvingCorruption.value = true;
 
   try {
@@ -2301,13 +2313,15 @@ async function applyOrbToCard(card: Card, orbIndex: number | null) {
       vaalOrbs.value = result.vaalOrbs;
       await handleVaalOutcome(result.outcome, result.newCard);
     } else if (isLiveAltar.value) {
-      const result = await $fetch<{ outcome: AnyVaalOutcome; vaalOrbs: number; newCard?: import('~/types/vaalOutcome').VaalOutcomeNewCard }>('/api/sets/corrupt', {
+      const result = await $fetch<SeasonCorruption>('/api/sets/corrupt', {
         method: 'POST',
         body: { uid: Math.floor(card.uid), foil: isCardFoil(card), requestId: crypto.randomUUID() },
         retry: 1,
         retryStatusCodes: [502, 503, 504],
       });
       vaalOrbs.value = result.vaalOrbs;
+      lastNoBallsDrop.value = result.noBalls ?? null;
+      emit('corrupted', result);
       await handleVaalOutcome(result.outcome, result.newCard);
     } else if (shouldUseServerOutcome.value) {
       // PRODUCTION MODE: Use Edge Function for server-side outcome
@@ -2803,6 +2817,8 @@ defineExpose({ showcaseState, showcaseSelect, showcasePick, showcaseMove, showca
               <strong>{{ t("altar.verdict.pending") }}</strong>
             </div>
           </div>
+          <slot name="altar-note" :card="displayCard" :live="isLiveAltar" :verdict="Boolean(verdict) && !isResolvingCorruption"
+            :drop="lastNoBallsDrop" :orbs="vaalOrbs" />
         </div>
 
         <!-- Vaal Orbs inventory -->
@@ -2824,7 +2840,7 @@ defineExpose({ showcaseState, showcaseSelect, showcasePick, showcaseMove, showca
 
           <slot name="side" />
 
-          <template v-if="seasonOrbs !== false">
+          <template v-if="!seasonHideOrbs">
           <!-- Header with actions -->
           <div class="vaal-header-wrapper">
             <div class="vaal-header">

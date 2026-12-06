@@ -9,6 +9,7 @@ import { useCardSorting, type SortOption } from "~/composables/useCardSorting";
 import { mergeUserDataToCards } from "~/utils/dataTransform";
 import { allCards } from "~/data/mockCards";
 import { resolveSeasonCard } from "~/utils/staticCardCatalog";
+import NoBallsSeal from "~/components/noBalls/NoBallsSeal.vue";
 
 const { t } = useI18n();
 const route = useRoute();
@@ -536,7 +537,8 @@ function openMissing() {
                 </div>
                 <div class="collection-profile__identity">
                   <h1 class="collection-profile__name">{{ user.name }}</h1>
-                  <p class="collection-profile__role">
+                  <NoBallsSeal v-if="cardSets && setsTwitchLogin" />
+                  <p v-else class="collection-profile__role">
                     <span aria-hidden="true">◆</span>
                     {{ t("collection.profile.role") }}
                     <span aria-hidden="true">◆</span>

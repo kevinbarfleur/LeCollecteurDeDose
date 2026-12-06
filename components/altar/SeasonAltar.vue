@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import LegacyAltar from "~/components/altar/LegacyAltar.vue";
+import NoBallsAltarNote from "~/components/noBalls/NoBallsAltarNote.vue";
 import { cardByUid, resolveSeasonCard, seasonCards } from "~/utils/staticCardCatalog";
 import type { Card, CardTier } from "~/types/card";
 
@@ -24,6 +25,9 @@ const balance = ref(0);
 const canPlayLive = computed(() => Boolean(setsLiveAltar && twitchId.value && settings.value?.altarOpen));
 const revision = ref(0);
 const retry = ref(0);
+const noBalls = useNoBalls();
+onMounted(() => { if (twitchId.value) void noBalls.refresh(); });
+watch(live, liveMode => { if (liveMode) void noBalls.refresh(); });
 
 onMounted(() => {
   watch(twitchId, () => { live.value = false; });
@@ -81,5 +85,10 @@ onMounted(() => {
     :season-cards="cards" :season-catalogue="catalogue" :season-demo="demo"
     :season-loading="loading" :season-failed="failed" :season-can-force="canForce"
     :season-live="live" :season-balance="balance" :season-can-play-live="canPlayLive"
-    @toggle-live="live = !live" @restart="revision++" @retry="retry++" />
+    @toggle-live="live = !live" @restart="revision++" @retry="retry++"
+    @corrupted="result => noBalls.recordRitual(result.noBalls)">
+    <template #altar-note="{ card, live: playing, verdict, drop, orbs }">
+      <NoBallsAltarNote :selected="Boolean(card)" :demo="!playing" :verdict="verdict" :drop="drop" :orbs="orbs" />
+    </template>
+  </LegacyAltar>
 </template>

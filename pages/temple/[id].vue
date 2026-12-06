@@ -186,7 +186,7 @@ const myCard = computed(() => mine.value ? cards.value.get(mine.value.uid) : und
       <LegacyAltar ref="altar" season-practice carved-socket header-title="Le Temple"
         header-subtitle="Pose ta carte sur l’Autel du streamer. Ce que subit la sienne, la tienne le subira."
         :offering-hint="hint" :season-cards="collection" :season-catalogue="seasonCards"
-        :season-live="host" :season-balance="orbs" :season-orbs="host"
+        :season-live="host" :season-balance="orbs" :season-hide-orbs="!host"
         :season-orbs-locked="temple.status !== 'closed'" :season-locked="!host && temple.status !== 'open'"
         :season-corrupt="host ? sacrifice : undefined"
         :season-initial="!host && mine?.status === 'placed' ? { uid: mine.uid, foil: mine.foil } : undefined"

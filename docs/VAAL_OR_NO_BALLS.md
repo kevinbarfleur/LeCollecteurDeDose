@@ -1,5 +1,7 @@
 # Vaal or No Balls · spécification de saison
 
+**Intégré le 7 décembre 2026** (sceau du Coffre, projection et verdict à l'Autel, d'après `design/sceau-vaal-bureau.design` et `sceau-vaal-mobile.design`) : voir `docs/CHANTIER_TECHNIQUE.md`. Le texte ci-dessous reste la spec de référence.
+
 **Version de travail pour revue.** [Maquette Hideout : Coffre → Autel → résultat](../design/vaal-or-no-balls.design). La jauge se teste dans l’atelier de développement `/atelier-no-balls`, avec un inventaire fictif réinitialisé au rechargement. Le renommage de la commande est préparé dans le bot de saison. L’Autel réel, les tirages et les piques ne sont pas encore reliés à la jauge.
 
 **Essai en trois gestes :** choisir le doublon à 68 points, confirmer sa destruction et constater le passage à 43 ; changer l’issue en « Carte intacte » et risquer le dernier exemplaire pour passer à 18 ; fermer l’Autel, avancer de 24 h et le rouvrir pour vérifier que les points n’ont pas augmenté pendant la fermeture. Pour tester une première journée, repartir de « Premier booster · 0 point » et avancer de 24 h puis de 1 h.

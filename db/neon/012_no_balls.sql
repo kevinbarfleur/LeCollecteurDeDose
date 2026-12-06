@@ -120,6 +120,12 @@ BEGIN
     'hoursToNext', CASE WHEN current IS NULL OR next_threshold IS NULL OR NOT open OR rate <= 0 THEN NULL
       ELSE GREATEST(0, (next_threshold - current) / rate) END,
     'vaalDebit', collector.setting('no_balls.vaal_debit'),
+    'pointsPerHour', rate,
+    'thresholds', jsonb_build_array(collector.setting('no_balls.level1'), collector.setting('no_balls.level2'), collector.setting('no_balls.level3')),
+    'multipliers', jsonb_build_array(collector.setting('no_balls.multiplier1') / 100, collector.setting('no_balls.multiplier2') / 100,
+      collector.setting('no_balls.multiplier3') / 100),
+    -- The foil chance of a booster card by tier, as drawn in collector.open_packs_at below: keep both in step.
+    'boosterFoil', jsonb_build_object('T0', 1, 'T1', 5, 'T2', 8, 'T3', 10),
     'peak', GREATEST(COALESCE(current, 0), COALESCE((SELECT n.peak FROM collector.no_balls n
       JOIN collector.season s ON s.singleton AND s.active_set=n.set_id WHERE n.player_id=p_player), 0)));
 END;

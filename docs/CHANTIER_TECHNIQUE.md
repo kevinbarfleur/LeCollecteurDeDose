@@ -44,10 +44,16 @@
 
 ## Interfaces existantes
 
+- ***No Balls*** (task-017), d'après `design/sceau-vaal-bureau.design` et `sceau-vaal-mobile.design` :
+  - `components/noBalls/NoBallsSeal.vue` : le sceau, sous le pseudo dans la fiche de l'exilé du Coffre. Sa fiche (`NoBallsDetail.vue`) s'ouvre au survol sur ordinateur, au toucher sur mobile, et s'affiche sur le `body` pour qu'aucune colonne ne la coupe.
+  - `NoBallsAltarNote.vue`, sous l'Autel : la projection avant l'orbe, puis la baisse réelle au verdict ; en essai, « ta jauge ne change pas ». Elle passe par l'emplacement `altar-note` de `LegacyAltar.vue` et par l'événement `corrupted`.
+  - `composables/useNoBalls.ts` (état partagé, dernier rituel de la visite) et `utils/noBalls.ts` (niveaux, paliers, répliques de la jauge pleine).
+  - Rien ne s'affiche tant que `no_balls.enabled` vaut 0.
+
 - **Admin → Équilibrage** (`components/admin/SeasonBalance.vue`) : un onglet par section, que les réglages de chaque migration remplissent d'eux-mêmes (`altar`, `no_balls`, `ascendancies`, `trades`, `gambler`, `explorer`). Les onglets du Gambler et de l'Explorer ajoutent l'éditeur des tables pondérées (`components/admin/content/EffectPoolEditor.vue`) et celui des runes et recettes (`ExplorerContentEditor.vue`).
 - **Temple :**
   - `pages/temple/index.vue` et `pages/temple/[id].vue`. La salle en direct **est l'Autel lui-même** (`LegacyAltar.vue`, mode Temple) :
-    - props : `header-title`, `header-subtitle`, `offering-hint`, `season-corrupt`, `season-orbs`, `season-orbs-locked`, `season-locked`, `season-initial` ;
+    - props : `header-title`, `header-subtitle`, `offering-hint`, `season-corrupt`, `season-hide-orbs`, `season-orbs-locked`, `season-locked`, `season-initial` ;
     - emplacements : `banner`, `side`, `after` ;
     - événement : `offering` ;
     - méthodes exposées : `templeSelect`, `templePlay`.

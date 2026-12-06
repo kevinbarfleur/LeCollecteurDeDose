@@ -1,3 +1,5 @@
+import type { NoBallsStatus } from '~/types/noBalls'
+
 // The No Balls gauge of the signed-in player: points, level, foil share kept, next threshold.
 export default defineEventHandler(async event => {
   setResponseHeader(event, 'Cache-Control', 'private, no-store')
@@ -6,8 +8,5 @@ export default defineEventHandler(async event => {
   const { user } = await requireUserSession(event)
   if (!user?.id) throw createError({ statusCode: 401 })
   const { rows: [{ status }] } = await seasonDb().query('SELECT collector.no_balls_status($1) AS status', [user.id])
-  return status as {
-    enabled: boolean, started: boolean, points: number, level: number, multiplier: number, open: boolean,
-    nextThreshold: number | null, hoursToNext: number | null, vaalDebit: number, peak: number,
-  }
+  return status as NoBallsStatus
 })

@@ -1,12 +1,12 @@
 ---
 id: task-017
 title: Intégrer l'interface de No Balls
-status: backlog
+status: doing
 order: b5
 depends:
   - task-002
 created: 2026-12-06T18:00:00.000Z
-updated: 2026-12-07T03:40:00.000Z
+updated: 2026-12-07T15:00:00.000Z
 ---
 
 Interface de *No Balls*. Spec : docs/VAAL_OR_NO_BALLS.md (parcours Coffre → Autel → résultat, textes, mobile). **Maquettes de référence (les plus abouties, à suivre en priorité)** : `design/sceau-vaal-bureau.design` et `design/sceau-vaal-mobile.design` (« Le sceau de l'exilé », images dans `design/sceau-vaal.assets`), sept écrans chacune :
@@ -32,3 +32,23 @@ Autres maquettes plus anciennes : `design/vaal-or-no-balls.design` (3 écrans) e
 3. Autel réel (`components/altar/SeasonAltar.vue` / `LegacyAltar.vue`) : bandeau près de la confirmation (« 68 → 43 · No Balls II → I »), en démo « votre jauge ne change pas ».
 4. Résultat : baisse réellement appliquée, y compris après une destruction ; ne pas promettre −25 à zéro.
 5. Lisible sans couleur ni animation ; mobile en une colonne. Contexte technique complet : docs/CHANTIER_TECHNIQUE.md. Méthode : l'interface se spécifie d'abord avec l'utilisateur dans Hideout (`design/*.design`, CLI `node C:/Users/kbarf/AppData/Local/Programs/Hideout/resources/cli.cjs`), puis s'intègre ; les animations 3D viennent à la fin (task-024).
+
+**Intégré le 7 décembre 2026, en attente du test de l'utilisateur.** Choix validés avec lui :
+- niveau 0 « Aucun malus » ;
+- jauge pas démarrée : « En attente », la règle expliquée, sans compte à rebours ;
+- Autel fermé : « En pause », jauge grisée, aucun malus sur les boosters (le serveur le faisait déjà) ;
+- jauge pleine : « Maximum atteint », avec une réplique moqueuse tirée au hasard (`fullGaugeLines` dans `utils/noBalls.ts`) ;
+- rien du tout si la jauge est désactivée ;
+- une baisse partielle est affichée telle quelle (« 12 → 0 ») ;
+- sans orbe : « tape !vaals » ;
+- bouclier ou garde : même bandeau ;
+- la fiche « après le rituel » ne s'affiche que dans la même visite ;
+- rien pour le streamer au Temple ;
+- sur mobile, la fiche passe en plein écran sous un voile.
+
+Fichiers : `components/noBalls/*`, `composables/useNoBalls.ts`, `utils/noBalls.ts`, `types/noBalls.ts`, emplacement `altar-note` et événement `corrupted` de `LegacyAltar.vue`, `SeasonAltar.vue`, `pages/collection.vue`. `no_balls_status` renvoie aussi `pointsPerHour`, `thresholds`, `multipliers` et `boosterFoil`.
+
+Base de dev : jauge activée. `joueur_test_1` à 68 points, `joueur_test_2` à 100, `joueur_test_3` pas démarré.
+
+Corrigé au passage : l'Autel solo n'affichait plus les orbes depuis l'adaptation au Temple. La prop booléenne `season-orbs`, absente, valait `false`. Elle est remplacée par `season-hide-orbs`.
+
