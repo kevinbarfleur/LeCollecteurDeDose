@@ -20,8 +20,8 @@ export default defineEventHandler(async event => {
   }
 
   const db = seasonDb()
-  const result = await db.query<{ outcome: AnyVaalOutcome, result_uid: number | null }>(
-    'SELECT outcome,result_uid FROM collector.corrupt_card($1,$2,$3,$4)',
+  const result = await db.query<{ outcome: AnyVaalOutcome, result_uid: number | null, no_balls_before: string | null, no_balls_after: string | null }>(
+    'SELECT outcome,result_uid,no_balls_before,no_balls_after FROM collector.corrupt_card($1,$2,$3,$4)',
     [user.id, body.requestId, body.uid, body.foil],
   ).catch((error: { code?: string }) => {
     if (error.code === 'P0001' || error.code === 'P0002') {
@@ -30,7 +30,7 @@ export default defineEventHandler(async event => {
     if (error.code === '22023') throw createError({ statusCode: 409, statusMessage: 'Conflicting corruption request' })
     throw error
   })
-  const { outcome, result_uid } = result.rows[0]!
+  const { outcome, result_uid, no_balls_before, no_balls_after } = result.rows[0]!
   const replacement = result_uid ? await db.query<{ uid: number, tier: CardTier, descriptor: Card | null }>(
     'SELECT c.uid,c.tier,d.data AS descriptor FROM collector.cards c LEFT JOIN collector.card_descriptors d USING(uid) WHERE c.uid=$1',
     [result_uid],
@@ -39,6 +39,8 @@ export default defineEventHandler(async event => {
   return {
     outcome,
     vaalOrbs: balance.rows[0]!.vaal_orbs,
+    // The drop actually applied to the No Balls gauge, null when the gauge does not apply.
+    noBalls: no_balls_before === null ? null : { before: Number(no_balls_before), after: Number(no_balls_after) },
     newCard: replacement && {
       uid: replacement.uid, id: replacement.id, name: replacement.name, tier: replacement.tier, game_data: replacement.gameData,
     },

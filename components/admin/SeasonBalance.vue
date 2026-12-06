@@ -20,6 +20,9 @@ const groupTitles: Record<string, string> = {
   'altar.normal': 'Autel · carte normale',
   'altar.foil': 'Autel · carte foil',
   'altar.atlas': 'Atlas Influence',
+  no_balls: 'Vaal or No Balls',
+  ascendancies: 'Ascendances',
+  trades: 'Échanges',
 }
 const units: Record<GameSettingUnit, string> = {
   percent: '%', orbs: 'orbes', points: 'points', hours: 'h', minutes: 'min', days: 'jours', count: '',
@@ -59,7 +62,9 @@ const outOfBounds = (setting: GameSetting) => {
 const groups = computed(() => {
   const byGroup = new Map<string, GameSetting[]>()
   for (const setting of settings.value.filter(entry => entry.section === section.value)) {
-    const key = setting.totalGroup ?? setting.key.split('.').slice(0, 2).join('.')
+    // altar.normal.nothing → altar.normal; no_balls.level1 → no_balls (one panel per section).
+    const parts = setting.key.split('.')
+    const key = setting.totalGroup ?? (parts.length > 2 ? parts.slice(0, 2).join('.') : setting.section)
     byGroup.set(key, [...byGroup.get(key) ?? [], setting])
   }
   return [...byGroup].map(([key, rows]) => {

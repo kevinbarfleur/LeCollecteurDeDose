@@ -96,6 +96,19 @@ export async function applySeasonEvent(pool, catalog, { id, channel, scenario, s
       plan.players.forEach(person => used.add(person.id))
       if (!definition.group || used.size >= 4 || target) break
     }
+    // Automatic Einhar under No Balls: the conversion succeeds with the share of the foil chance
+    // the player keeps; otherwise Einhar offers a standard copy of the chosen card.
+    if (scenario === 'einhar_approved' && source === 'automatic') {
+      for (const plan of plans) {
+        const player = plan.players[0]
+        const { rows: [{ keep }] } = await db.query('SELECT collector.no_balls_multiplier($1,now())::float8 AS keep', [player.id])
+        if (Math.random() < keep) continue
+        const { stack } = plan.changes.find(change => change.delta > 0)
+        plan.changes = [{ player, stack: { ...stack, variant: 'normal' }, delta: 1 }]
+        plan.text = `@${player.login} reçoit une copie standard de ${stack.name}`
+        plan.notices = [{ slot: 'copy', text: plan.text, values: { username: player.login, card: stack.name } }]
+      }
+    }
     if (plans.length && plans.every(plan => plan.players.every(isPresent))) {
       const summary = plans.map(plan => plan.text).join(' · ')
       await db.query('INSERT INTO collector.chat_events(id,channel,scenario,source,summary) VALUES($1,$2,$3,$4,$5)',
