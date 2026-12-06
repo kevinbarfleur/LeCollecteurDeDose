@@ -60,6 +60,7 @@ export default defineEventHandler(async event => {
   }
 
   if (query.view === 'registry') return { cards: await readCards() }
+  if (query.view === 'balance') return { settings: await readGameSettings(db) }
   if (query.view === 'events') return { scenarios: await readScenarios() }
   const { rows: [{ state }] } = await db.query<{ state: SeasonAdminSummary }>('SELECT collector.admin_summary() AS state')
   const [cards, eventScenarios] = await Promise.all([readCards(state.setId), readScenarios()])

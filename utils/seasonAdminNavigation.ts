@@ -7,6 +7,7 @@ export const seasonAdminNavigation = [
     { value: 'altar', label: 'Autel de test', icon: 'altar', description: '' },
     { value: 'players', label: 'Joueurs', icon: 'users', description: 'Gère le coffre, les orbes et les quotas d’un compte Twitch.' },
     { value: 'events', label: 'Événements Twitch', icon: 'bolt', description: 'Suis les déclenchements et retrouve les règles de chaque scénario.' },
+    { value: 'balance', label: 'Équilibrage', icon: 'scale', description: 'Chaque chiffre du jeu. Une modification vaut pour les tirages suivants, jamais pour les résultats déjà enregistrés.' },
   ] },
   { label: 'Exploitation', views: [
     { value: 'bot', label: 'Bot et commandes', icon: 'twitch', description: '' },

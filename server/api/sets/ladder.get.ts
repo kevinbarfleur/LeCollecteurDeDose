@@ -10,7 +10,7 @@ export default defineEventHandler(async event => {
       JOIN collector.season a ON a.singleton AND (c.set_id=a.active_set OR s.shared)
       WHERE c.enabled
     ), quantities AS (
-      SELECT player_id,uid,quantity,foil FROM collector.inventory WHERE quantity>0
+      SELECT player_id,uid,quantity,foil FROM collector.owned_cards
       UNION ALL SELECT player_id,uid,quantity,false FROM collector.synthesised_inventory
     ), ladder AS (
       SELECT p.twitch_id,p.login,count(DISTINCT q.uid)::integer AS owned,

@@ -126,6 +126,10 @@ export default defineEventHandler(async event => {
       }
       break
     }
+    case 'game_settings':
+      if (!validGameSettingValues(data.values)) throw invalid('Réglage invalide')
+      payload = { values: data.values }
+      break
     case 'backup': break
     default: throw invalid()
   }
@@ -144,6 +148,9 @@ export default defineEventHandler(async event => {
       const { rows } = await seasonDb().query('SELECT collector.admin_set_event_messages($1,$2,$3,$4,$5) AS result',
         [actor, body.requestId, payload.scenario, payload.slot, payload.variants])
       return rows[0].result
+    }
+    if (body.action === 'game_settings') {
+      return await writeGameSettings(seasonDb(), actor, body.requestId, payload.values as Record<string, number>)
     }
     const { rows } = await seasonDb().query('SELECT collector.admin_apply($1,$2,$3,$4,$5,$6,$7) AS result',
       [actor, body.requestId, body.action, payload, image?.digest, image?.mime, image?.bytes])

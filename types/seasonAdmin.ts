@@ -42,3 +42,22 @@ export type SeasonAdminMetrics = {
   rituals: number
   days: { day: string; packs: number }[]
 }
+
+export type GameSettingUnit = 'percent' | 'orbs' | 'points' | 'hours' | 'minutes' | 'days' | 'count'
+
+/** One tunable number of the game, as stored in collector.game_settings. */
+export type GameSetting = {
+  key: string
+  section: string
+  label: string
+  help: string
+  unit: GameSettingUnit
+  /** Settings of the same group are shares of one roll and always total 100. */
+  totalGroup: string | null
+  value: number
+  defaultValue: number
+  minimum: number
+  maximum: number
+  updatedAt: string | null
+  updatedBy: string | null
+}

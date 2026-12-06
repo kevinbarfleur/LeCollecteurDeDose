@@ -44,7 +44,7 @@ onMounted(() => {
       .then(({ canForce: granted }) => { if (current) canForce.value = granted; })
       .catch(() => {});
     try {
-      const result = await fetchSeason<{ vaalOrbs?: number; cards: Array<{ uid: number; tier: CardTier; normal: number; foil: number; descriptor: Card | null }> }>("/api/sets/catalog");
+      const result = await fetchSeason<{ vaalOrbs?: number; cards: Array<{ uid: number; tier: CardTier; normal: number; foil: number; reservedNormal?: number; reservedFoil?: number; descriptor: Card | null }> }>("/api/sets/catalog");
       if (!current) return;
       const available: Card[] = [];
       const owned: Card[] = [];
@@ -52,9 +52,11 @@ onMounted(() => {
         const card = resolveSeasonCard(row);
         if (!card) throw new Error("Unknown card in season");
         available.push(card);
-        const total = row.normal + row.foil;
+        // Copies set aside for the Temple or a trade cannot be corrupted.
+        const normal = row.normal - (row.reservedNormal ?? 0);
+        const total = normal + row.foil - (row.reservedFoil ?? 0);
         for (let copy = 0; copy < total; copy++) {
-          owned.push({ ...card, uid: card.uid + copy / (total + 1), foil: copy >= row.normal });
+          owned.push({ ...card, uid: card.uid + copy / (total + 1), foil: copy >= normal });
         }
       }
       catalogue.value = available;

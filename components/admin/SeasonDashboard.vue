@@ -13,6 +13,7 @@ import SeasonBotConnection from './SeasonBotConnection.vue'
 import SeasonDesktopBot from './SeasonDesktopBot.vue'
 
 const SeasonAltarTest = defineAsyncComponent(() => import('~/components/admin/SeasonAltarTest.vue'))
+const SeasonBalance = defineAsyncComponent(() => import('~/components/admin/SeasonBalance.vue'))
 
 type CardRow = Card & { setId: string; enabled: boolean; weight: number }
 type Player = { twitch_id: string; login: string; vaal_orbs: number; remaining: number; cards: number }
@@ -148,6 +149,7 @@ const actionLabels: Record<string, string> = {
   card: 'Carte enregistrée', settings: 'Réglages mis à jour', give_boosters: 'Boosters ouverts',
   give_vaals: 'Vaal Orbs créditées', reset_limits: 'Quota du joueur renouvelé', backup: 'Sauvegarde créée',
   restore_inventory: 'Collection restaurée', event: 'Déclenchement manuel', event_messages: 'Annonce Twitch modifiée', admin_role: 'Accès admin modifié',
+  game_settings: 'Équilibrage modifié',
 }
 const statusLabels: Record<string, string> = {
   queued: 'En attente du résultat du bot', applied: 'Appliqué', skipped: 'Aucune cible éligible, aucun effet appliqué', failed: 'Échec du déclenchement', expired: 'Le bot n’a pas confirmé le déclenchement',
@@ -730,6 +732,8 @@ async function toggleMaintenance() {
               </div>
             </RunicBox>
           </template>
+
+          <SeasonBalance v-else-if="tab === 'balance'" @change="refreshDashboard()" />
 
           <SeasonAdminRoles v-else-if="tab === 'admins'" @change="refreshDashboard()" />
 
