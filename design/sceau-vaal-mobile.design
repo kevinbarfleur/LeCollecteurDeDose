@@ -1,0 +1,594 @@
+{
+  "format": "design-document",
+  "version": 2,
+  "name": "Vaal or No Balls · Le sceau de l’exilé · mobile",
+  "nodes": [
+    {
+      "type": "frame",
+      "id": "coffre",
+      "name": "01 · Le Coffre — jauge au repos",
+      "parentId": null,
+      "x": 0,
+      "y": 0,
+      "width": 390,
+      "height": 844,
+      "fill": "#0a0a0c",
+      "clip": true
+    },
+    {
+      "id": "coffre-art-0",
+      "name": "Collecteur · interface du jeu",
+      "type": "image",
+      "parentId": "coffre",
+      "x": 0,
+      "y": 0,
+      "width": 390,
+      "height": 844,
+      "assetPath": "sceau-vaal.assets/mobile-5287b8200f3f3f81efe6.png",
+      "fill": "#0a0a0c",
+      "crop": {
+        "fit": "contain"
+      }
+    },
+    {
+      "id": "coffre-art-1",
+      "name": "Sceau personnel",
+      "type": "image",
+      "parentId": "coffre",
+      "x": 107,
+      "y": 382,
+      "width": 257,
+      "height": 49,
+      "assetPath": "sceau-vaal.assets/mobile-e88f17571fbecbb48f4e.png",
+      "fill": "#0a0a0c",
+      "crop": {
+        "fit": "contain"
+      }
+    },
+    {
+      "id": "coffre-hit-0",
+      "name": "Lire le sceau",
+      "type": "rectangle",
+      "parentId": "coffre",
+      "x": 109,
+      "y": 384.65625,
+      "width": 252,
+      "height": 44,
+      "fill": "#000000",
+      "fillOpacity": 0,
+      "interactions": [
+        {
+          "trigger": "click",
+          "action": "navigate",
+          "target": "detail",
+          "transition": "instant"
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "detail",
+      "name": "02 · Détail au toucher",
+      "parentId": null,
+      "x": 474,
+      "y": 0,
+      "width": 390,
+      "height": 844,
+      "fill": "#0a0a0c",
+      "clip": true
+    },
+    {
+      "id": "detail-art-0",
+      "name": "Collecteur · interface du jeu",
+      "type": "image",
+      "parentId": "detail",
+      "x": 474,
+      "y": 0,
+      "width": 390,
+      "height": 844,
+      "assetPath": "sceau-vaal.assets/mobile-5287b8200f3f3f81efe6.png",
+      "fill": "#0a0a0c",
+      "crop": {
+        "fit": "contain"
+      }
+    },
+    {
+      "id": "detail-art-1",
+      "name": "Sceau personnel",
+      "type": "image",
+      "parentId": "detail",
+      "x": 581,
+      "y": 382,
+      "width": 257,
+      "height": 49,
+      "assetPath": "sceau-vaal.assets/mobile-e88f17571fbecbb48f4e.png",
+      "fill": "#0a0a0c",
+      "crop": {
+        "fit": "contain"
+      }
+    },
+    {
+      "id": "detail-art-2",
+      "name": "Voile tactile",
+      "type": "image",
+      "parentId": "detail",
+      "x": 474,
+      "y": 0,
+      "width": 390,
+      "height": 844,
+      "assetPath": "sceau-vaal.assets/mobile-c75c7f46dae617456e11.png",
+      "fill": "#0a0a0c",
+      "crop": {
+        "fit": "contain"
+      }
+    },
+    {
+      "id": "detail-art-3",
+      "name": "Fiche du sceau",
+      "type": "image",
+      "parentId": "detail",
+      "x": 474,
+      "y": 346,
+      "width": 390,
+      "height": 487,
+      "assetPath": "sceau-vaal.assets/mobile-4a189c0da80a041e68a8.png",
+      "fill": "#0a0a0c",
+      "crop": {
+        "fit": "contain"
+      }
+    },
+    {
+      "id": "detail-hit-0",
+      "name": "Fermer le détail",
+      "type": "rectangle",
+      "parentId": "detail",
+      "x": 798,
+      "y": 389.375,
+      "width": 44,
+      "height": 44,
+      "fill": "#000000",
+      "fillOpacity": 0,
+      "interactions": [
+        {
+          "trigger": "click",
+          "action": "navigate",
+          "target": "coffre",
+          "transition": "instant"
+        }
+      ]
+    },
+    {
+      "id": "detail-hit-1",
+      "name": "Choisir une offrande",
+      "type": "rectangle",
+      "parentId": "detail",
+      "x": 510,
+      "y": 720,
+      "width": 318,
+      "height": 35,
+      "fill": "#000000",
+      "fillOpacity": 0,
+      "interactions": [
+        {
+          "trigger": "click",
+          "action": "navigate",
+          "target": "choisir",
+          "transition": "instant"
+        }
+      ]
+    },
+    {
+      "id": "detail-hit-2",
+      "name": "Quitter le détail 1",
+      "type": "rectangle",
+      "parentId": "detail",
+      "x": 474,
+      "y": 0,
+      "width": 390,
+      "height": 380,
+      "fill": "#000000",
+      "fillOpacity": 0,
+      "interactions": [
+        {
+          "trigger": "click",
+          "action": "navigate",
+          "target": "coffre",
+          "transition": "instant"
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "choisir",
+      "name": "03 · Choisir la carte — sélecteur du jeu",
+      "parentId": null,
+      "x": 948,
+      "y": 0,
+      "width": 390,
+      "height": 844,
+      "fill": "#0a0a0c",
+      "clip": true
+    },
+    {
+      "id": "choisir-art-0",
+      "name": "Sélecteur de cartes · interface du jeu",
+      "type": "image",
+      "parentId": "choisir",
+      "x": 948,
+      "y": 0,
+      "width": 390,
+      "height": 844,
+      "assetPath": "sceau-vaal.assets/mobile-3ea981e9d67e83908094.png",
+      "fill": "#0a0a0c",
+      "crop": {
+        "fit": "contain"
+      }
+    },
+    {
+      "id": "choisir-hit-0",
+      "name": "Choisir Headhunter",
+      "type": "rectangle",
+      "parentId": "choisir",
+      "x": 982,
+      "y": 308.859375,
+      "width": 322,
+      "height": 36,
+      "fill": "#000000",
+      "fillOpacity": 0,
+      "interactions": [
+        {
+          "trigger": "click",
+          "action": "navigate",
+          "target": "offrande",
+          "transition": "instant"
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "offrande",
+      "name": "04 · Avant l’orbe — conséquence du geste",
+      "parentId": null,
+      "x": 0,
+      "y": 936,
+      "width": 390,
+      "height": 844,
+      "fill": "#0a0a0c",
+      "clip": true
+    },
+    {
+      "id": "offrande-art-0",
+      "name": "Collecteur · interface du jeu",
+      "type": "image",
+      "parentId": "offrande",
+      "x": 0,
+      "y": 936,
+      "width": 390,
+      "height": 844,
+      "assetPath": "sceau-vaal.assets/mobile-9de181f89b7344d205a9.png",
+      "fill": "#0a0a0c",
+      "crop": {
+        "fit": "contain"
+      }
+    },
+    {
+      "id": "offrande-art-1",
+      "name": "Projection avant le geste",
+      "type": "image",
+      "parentId": "offrande",
+      "x": 45,
+      "y": 1395,
+      "width": 300,
+      "height": 158,
+      "assetPath": "sceau-vaal.assets/mobile-4ed3e56edc55c79eeb9d.png",
+      "fill": "#0a0a0c",
+      "crop": {
+        "fit": "contain"
+      }
+    },
+    {
+      "id": "offrande-hit-0",
+      "name": "Offrir une orbe",
+      "type": "rectangle",
+      "parentId": "offrande",
+      "x": 130.578125,
+      "y": 1502,
+      "width": 128.828125,
+      "height": 44,
+      "fill": "#000000",
+      "fillOpacity": 0,
+      "interactions": [
+        {
+          "trigger": "click",
+          "action": "navigate",
+          "target": "verdict",
+          "transition": "instant"
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "verdict",
+      "name": "05 · Verdict — carte détruite, risque reconnu",
+      "parentId": null,
+      "x": 474,
+      "y": 936,
+      "width": 390,
+      "height": 844,
+      "fill": "#0a0a0c",
+      "clip": true
+    },
+    {
+      "id": "verdict-art-0",
+      "name": "Collecteur · interface du jeu",
+      "type": "image",
+      "parentId": "verdict",
+      "x": 474,
+      "y": 936,
+      "width": 390,
+      "height": 844,
+      "assetPath": "sceau-vaal.assets/mobile-4935474d8d8cdb64ff35.png",
+      "fill": "#0a0a0c",
+      "crop": {
+        "fit": "contain"
+      }
+    },
+    {
+      "id": "verdict-art-1",
+      "name": "Baisse enregistrée",
+      "type": "image",
+      "parentId": "verdict",
+      "x": 519,
+      "y": 1518,
+      "width": 300,
+      "height": 25,
+      "assetPath": "sceau-vaal.assets/mobile-6c0234cdc962a7876785.png",
+      "fill": "#0a0a0c",
+      "crop": {
+        "fit": "contain"
+      }
+    },
+    {
+      "id": "verdict-hit-0",
+      "name": "Retour au Coffre",
+      "type": "rectangle",
+      "parentId": "verdict",
+      "x": 556,
+      "y": 1725.5,
+      "width": 74,
+      "height": 48.5,
+      "fill": "#000000",
+      "fillOpacity": 0,
+      "interactions": [
+        {
+          "trigger": "click",
+          "action": "navigate",
+          "target": "retour",
+          "transition": "instant"
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "retour",
+      "name": "06 · Le Coffre — niveau I",
+      "parentId": null,
+      "x": 948,
+      "y": 936,
+      "width": 390,
+      "height": 844,
+      "fill": "#0a0a0c",
+      "clip": true
+    },
+    {
+      "id": "retour-art-0",
+      "name": "Collecteur · interface du jeu",
+      "type": "image",
+      "parentId": "retour",
+      "x": 948,
+      "y": 936,
+      "width": 390,
+      "height": 844,
+      "assetPath": "sceau-vaal.assets/mobile-f46b58c44a7fd457bad8.png",
+      "fill": "#0a0a0c",
+      "crop": {
+        "fit": "contain"
+      }
+    },
+    {
+      "id": "retour-art-1",
+      "name": "Sceau après le rituel",
+      "type": "image",
+      "parentId": "retour",
+      "x": 1055,
+      "y": 1318,
+      "width": 257,
+      "height": 49,
+      "assetPath": "sceau-vaal.assets/mobile-08274d0bdab10f351edc.png",
+      "fill": "#0a0a0c",
+      "crop": {
+        "fit": "contain"
+      }
+    },
+    {
+      "id": "retour-hit-0",
+      "name": "Relire le sceau",
+      "type": "rectangle",
+      "parentId": "retour",
+      "x": 1057,
+      "y": 1320.65625,
+      "width": 252,
+      "height": 44,
+      "fill": "#000000",
+      "fillOpacity": 0,
+      "interactions": [
+        {
+          "trigger": "click",
+          "action": "navigate",
+          "target": "apres-detail",
+          "transition": "instant"
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "apres-detail",
+      "name": "07 · Après le rituel — effet sur les boosters",
+      "parentId": null,
+      "x": 0,
+      "y": 1872,
+      "width": 390,
+      "height": 844,
+      "fill": "#0a0a0c",
+      "clip": true
+    },
+    {
+      "id": "apres-detail-art-0",
+      "name": "Collecteur · interface du jeu",
+      "type": "image",
+      "parentId": "apres-detail",
+      "x": 0,
+      "y": 1872,
+      "width": 390,
+      "height": 844,
+      "assetPath": "sceau-vaal.assets/mobile-f46b58c44a7fd457bad8.png",
+      "fill": "#0a0a0c",
+      "crop": {
+        "fit": "contain"
+      }
+    },
+    {
+      "id": "apres-detail-art-1",
+      "name": "Sceau après le rituel",
+      "type": "image",
+      "parentId": "apres-detail",
+      "x": 107,
+      "y": 2254,
+      "width": 257,
+      "height": 49,
+      "assetPath": "sceau-vaal.assets/mobile-08274d0bdab10f351edc.png",
+      "fill": "#0a0a0c",
+      "crop": {
+        "fit": "contain"
+      }
+    },
+    {
+      "id": "apres-detail-art-2",
+      "name": "Voile tactile",
+      "type": "image",
+      "parentId": "apres-detail",
+      "x": 0,
+      "y": 1872,
+      "width": 390,
+      "height": 844,
+      "assetPath": "sceau-vaal.assets/mobile-c75c7f46dae617456e11.png",
+      "fill": "#0a0a0c",
+      "crop": {
+        "fit": "contain"
+      }
+    },
+    {
+      "id": "apres-detail-art-3",
+      "name": "Fiche du sceau après la Vaal",
+      "type": "image",
+      "parentId": "apres-detail",
+      "x": 0,
+      "y": 2239,
+      "width": 390,
+      "height": 466,
+      "assetPath": "sceau-vaal.assets/mobile-1acff2206e775649d14f.png",
+      "fill": "#0a0a0c",
+      "crop": {
+        "fit": "contain"
+      }
+    },
+    {
+      "id": "apres-detail-hit-0",
+      "name": "Fermer le détail",
+      "type": "rectangle",
+      "parentId": "apres-detail",
+      "x": 324,
+      "y": 2282.484375,
+      "width": 44,
+      "height": 44,
+      "fill": "#000000",
+      "fillOpacity": 0,
+      "interactions": [
+        {
+          "trigger": "click",
+          "action": "navigate",
+          "target": "retour",
+          "transition": "instant"
+        }
+      ]
+    },
+    {
+      "id": "apres-detail-hit-1",
+      "name": "Revenir au Coffre",
+      "type": "rectangle",
+      "parentId": "apres-detail",
+      "x": 36,
+      "y": 2592,
+      "width": 318,
+      "height": 35,
+      "fill": "#000000",
+      "fillOpacity": 0,
+      "interactions": [
+        {
+          "trigger": "click",
+          "action": "navigate",
+          "target": "retour",
+          "transition": "instant"
+        }
+      ]
+    },
+    {
+      "id": "apres-detail-hit-2",
+      "name": "Quitter le détail 1",
+      "type": "rectangle",
+      "parentId": "apres-detail",
+      "x": 0,
+      "y": 1872,
+      "width": 390,
+      "height": 401,
+      "fill": "#000000",
+      "fillOpacity": 0,
+      "interactions": [
+        {
+          "trigger": "click",
+          "action": "navigate",
+          "target": "retour",
+          "transition": "instant"
+        }
+      ]
+    }
+  ],
+  "system": {
+    "prototype": {
+      "start": "coffre"
+    },
+    "references": [
+      {
+        "id": "vault",
+        "name": "Fiche de l’exilé",
+        "role": "structure",
+        "text": "La jauge occupe la seconde ligne d’identité. Les statistiques et le sceau de complétion gardent leur place. Le survol ou l’activation explique le malus.",
+        "path": "pages/collection.vue"
+      },
+      {
+        "id": "orb",
+        "name": "Le geste et son verdict",
+        "role": "structure",
+        "text": "Projection dans l’emplacement du verdict, sous la carte. La même zone donne la baisse appliquée au retour du rituel.",
+        "path": "components/altar/LegacyAltar.vue"
+      },
+      {
+        "id": "rules",
+        "name": "Règles de saison",
+        "role": "rule",
+        "text": "Exemple simulé : compte actif à 68 points, 8 orbes, 3 exemplaires foil. Une orbe et une carte perdues ; −25 points.",
+        "path": "docs/VAAL_OR_NO_BALLS.md"
+      }
+    ]
+  }
+}

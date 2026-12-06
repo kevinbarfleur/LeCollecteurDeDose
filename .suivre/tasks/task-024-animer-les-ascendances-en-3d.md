@@ -9,9 +9,18 @@ depends:
   - task-022
   - task-023
 created: 2026-12-06T18:00:00.000Z
-updated: 2026-12-07T00:30:00.000Z
+updated: 2026-12-07T03:40:00.000Z
 ---
 
-À faire en dernier. Rituel du Temple, bouclier Karui et rachat du Priest sur l'Autel 3D (utils/altar3d) ; machine Perandus et livre de runes en nouvelles scènes, avec un kit commun extrait de seal3d.ts ; passage de la 3D en production avec repli 2D.
+Animations 3D, à faire en dernier, avec la technologie de l'Autel 3D (`utils/altar3d/seal3d.ts`, `stoneMaps.ts`, `shatter.ts`, `sacrifice.ts`, `components/altar/AltarVaalSeal3D.vue`, labo `/atelier-autel-3d`). Méthode validée sur l'Autel : textures générées par le code (jamais de photos), lumières avec une source visible, vérification image par image par capture (Chrome headless, protocole DevTools).
 
-**Temple, vision validée le 7 décembre 2026** (détail dans docs/TEMPLE.md, « Vision du rendu final ») : portes de temple inca-aztèques en 3D, ouvertes ou fermées selon la session ; un sceau au centre que le streamer clique pour ouvrir (vibration, ouverture des portes, zoom vers l'intérieur, changement de scène) ; vue d'ensemble intérieure avec l'Autel du streamer au centre et, à droite, toutes les cartes des participants en petit, côte à côte, le tout tenant dans un écran ; sacrifice qui anime tout le Temple (destruction : l'Autel aspire aussi les cendres de chaque carte des viewers ; foil : la carte du streamer devient foil puis projette des rayons erratiques qui passent chaque carte en foil ; idées équivalentes pour chaque issue, à spécifier avant de coder). Le visuel doit être vraiment impressionnant.
+**Temple** (vision validée par l'utilisateur, détail dans docs/TEMPLE.md « Vision du rendu final ») :
+- portes de temple inca-aztèques en 3D, fermées ou ouvertes selon la session ;
+- un sceau au centre des portes ; le streamer le clique : vibration, ouverture des portes, zoom vers l'intérieur, changement de scène ;
+- vue d'ensemble intérieure : l'Autel du streamer au centre, toutes les cartes des participants en petit, côte à côte, à droite ; le tout dans un seul écran (l'UX de gauche et de droite est à retravailler) ;
+- le sacrifice anime tout le Temple : destruction → l'Autel aspire aussi les cendres de chaque carte des viewers ; foil → la carte du streamer devient foil puis projette des rayons erratiques qui passent chaque carte en foil ; équivalents à concevoir pour chaque issue ;
+- côté joueur, l'issue est déjà jouée sur sa carte avec les animations 2D actuelles.
+
+**Ascendances** : bouclier Karui (apparition, brisure), rachat du Priest (la pierre recrache la carte), machine Perandus et livre de runes de l'Explorer en nouvelles scènes, avec un kit commun extrait de `seal3d.ts`.
+
+**Passage en production** de la 3D avec repli 2D (aujourd'hui `seal3d` n'est actif que dans le labo de dev). Tout se spécifie d'abord dans Hideout avec l'utilisateur. @@CONTEXT@@

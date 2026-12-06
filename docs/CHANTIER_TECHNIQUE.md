@@ -1,0 +1,70 @@
+# Chantier Temple, No Balls, ascendances et échanges · état technique
+
+**Mis à jour le 7 décembre 2026.** Point d'entrée pour reprendre le chantier. Ordre et décisions : `docs/FEUILLE_DE_ROUTE_ASCENDANCES.md`. Specs : `docs/TEMPLE.md`, `docs/VAAL_OR_NO_BALLS.md`, `docs/ASCENDANCES.md`, `docs/ECHANGES.md`. Suivi : `.suivre` (doc-008 pointe ici).
+
+## Où en est le code
+
+- **Branche :** `feat/autel-3d-et-temple`, poussée sur GitHub. `main` n'a pas bougé.
+- **Production :** rien n'est déployé. Les migrations 008 à 014 ne sont appliquées que sur la branche Neon de développement. La mise en production est task-027.
+- **Méthode de travail retenue avec l'utilisateur :**
+  - On construit d'abord tout le serveur, tout ce qui peut l'être sans interface.
+  - Les interfaces se spécifient ensuite **ensemble dans Hideout** (`design/*.design`), surtout celles qui utilisent la 3D.
+  - Les animations 3D viennent à la fin.
+  - L'utilisateur ne lance aucune commande lui-même : il teste les fonctionnalités terminées.
+
+## Base de données (Neon, schéma `collector`)
+
+| Migration | Contenu |
+|---|---|
+| `008_altar_outcomes.sql` | `roll_outcome(foil, atlas)` et `apply_outcome(player, uid, foil, outcome, set)`, point d'entrée unique de toute corruption ; `corrupt_card` réécrite |
+| `009_game_settings.sql` | `game_settings` (valeurs bornées, groupes de parts à 100 %) ; `setting(key)` ; `admin_set_game_settings` (lot, audité) ; chances de l'Autel lues en base |
+| `010_escrow.sql` | `escrow` (une carte mise de côté quitte l'inventaire), `escrow_take`, `escrow_release` ; vue `owned_cards` (copies possédées + part réservée) |
+| `011_temple.sql` | `temples`, `temple_entries`, `temple_open/place/close/cancel/sacrifice/view/list`, `temple_outcome` (mouvement) ; `corruptions.source` (`altar`, `temple_host`, `temple`) et `temple_id` ; notifications `collector_temple` |
+| `012_no_balls.sql` | `no_balls` (jauge par joueur et set, pic gardé), `altar_closures` (déclencheur sur `admin_settings.altar_open`), `open_hours`, `no_balls_points/level/multiplier/status/debit` ; malus dans `open_packs_at` ; `no_balls_taunts` et `reserve_no_balls_taunt` ; `corruptions.no_balls_before/after` ; l'hôte du Temple perd des points |
+| `013_ascendancies.sql` | `player_ascendancies`, `ascendancy_history`, `ascendancy_unlocks`, `karui_shields`, `priest_reprieves`, `ascendancy_lines` ; `registry_percent`, `ascendancy_state` (enregistre les déblocages), `choose_ascendancy`, `admin_set_ascendancy`, `karui_buy_shield`, `karui_absorb`, `priest_redeem` ; `corrupt_card` avec bouclier et sursis ; `claim_vaals` avec le bonus du Priest ; `corruptions.blocked_outcome` et `reprieve_id` |
+| `014_trades.sql` | `trade_offers` (offre puis historique), `expire_trade_offers`, `trade_offer_create/withdraw/accept`, `trade_market`, `normal_duplicates`, `trades_today` ; `trade_partners` réel (exploit de l'Explorer) |
+
+- **Appliquer les migrations :** `npm run db:admin`. Le script `tools/catalog/admin-schema.mjs` liste les migrations 003 et suivantes et accorde les droits aux rôles du site et du bot. Toute nouvelle migration s'y ajoute, avec ses droits.
+- **Tests SQL :** `npm run test:db`. Ils tournent sur un vrai Postgres en mémoire (PGlite, `tools/db/harness.mjs`) : 53 tests dans `tools/db/*.test.mjs`. La référence de l'Autel solo est vérifiée sur 720 tirages déterministes ; l'outil de comparaison est un script jetable, hors du dépôt.
+
+## API du site (Nuxt, sous `/api/sets/`, obligatoire en mode saison)
+
+| Route | Rôle |
+|---|---|
+| `GET/POST /api/sets/admin` (`view=balance`, action `game_settings`, `ascendancy`) | Équilibrage, attribution d'une ascendance pour les tests |
+| `/api/sets/temple`, `/api/sets/temple/<id>` | Temple : liste, ouverture, vue (`?version=`), pose, retrait, fermeture, sacrifice, annulation |
+| `GET /api/sets/no-balls` | Jauge du joueur connecté |
+| `POST /api/sets/corrupt` | Renvoie aussi `noBalls {before, after}`, `shielded` (issue bloquée par le Karui) et `reprieveId` (sursis du Priest) |
+| `GET/POST /api/sets/ascendancies` | État (registre, exploits, déblocages, ascendance courante, bouclier, sursis, orbes) ; actions `choose`, `shield`, `redeem` |
+| `GET/POST /api/sets/trades` | Marché (offres et doublons compatibles, mes offres, mes doublons, descripteurs des cartes) ; actions `offer`, `withdraw`, `accept` |
+| `GET /api/sets/catalog` | Renvoie aussi `reservedNormal` et `reservedFoil` (copies mises de côté) |
+
+## Interfaces existantes
+
+- **Admin → Équilibrage** (`components/admin/SeasonBalance.vue`) : un onglet par section, que les réglages de chaque migration remplissent d'eux-mêmes (`altar`, `no_balls`, `ascendancies`, `trades`).
+- **Temple :**
+  - `pages/temple/index.vue` et `pages/temple/[id].vue`. La salle en direct **est l'Autel lui-même** (`LegacyAltar.vue`, mode Temple) :
+    - props : `header-title`, `header-subtitle`, `offering-hint`, `season-corrupt`, `season-orbs`, `season-orbs-locked`, `season-locked`, `season-initial` ;
+    - emplacements : `banner`, `side`, `after` ;
+    - événement : `offering` ;
+    - méthodes exposées : `templeSelect`, `templePlay`.
+  - Composant de carte posée : `components/temple/TempleCardTile.vue`.
+- **Bot :**
+  - `twitch-bot/season-temple.mjs` : annonces du Temple.
+  - `chat-boosters.mjs` : piques.
+  - `season-event-store.mjs` : Einhar sous *No Balls*, bouclier Karui (`threatenedCards`).
+
+## Maquettes Hideout utiles
+
+- *No Balls* : `design/sceau-vaal-bureau.design` et `design/sceau-vaal-mobile.design` (référence), plus anciennes `vaal-or-no-balls.design`, `vaal-integration.design`.
+- Temple : `design/temple.design`. Équilibrage : `design/administration-equilibrage.design`. Admin de référence : `design/administration-integration.design` (non versionnée, lourde).
+
+## Tester en local
+
+- **Serveur :** `npm run dev:sets`, branché sur la branche Neon `dev-card-sets` par `.env.neon.local`. Ce fichier est ignoré par git et contient les accès Neon : ne jamais le commiter.
+- **Comptes de test :** http://127.0.0.1:3000/auth/dev. Chaque compte a sa propre adresse, donc ses propres cookies :
+  - `streamer.localhost:3000` : le propriétaire, admin ;
+  - `joueur1.localhost:3000`, `joueur2.localhost:3000`, `joueur3.localhost:3000`.
+- **Cartes et orbes de test :** `COLLECTEUR_ALLOW_TEST_PLAYERS=1 npm run db:test-players`.
+- **Atelier d'Équilibrage sans base :** `/atelier-equilibrage`, sur PGlite.
+- **Accès Neon :** `npx -y neonctl@latest --org-id org-broad-glade-66648416 --project-id fragrant-leaf-39434163`, avec les identifiants déjà stockés sur la machine. Branche `main` = production.

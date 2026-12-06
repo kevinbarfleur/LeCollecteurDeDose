@@ -7,9 +7,20 @@ depends:
   - task-018
   - task-008
 created: 2026-12-06T18:00:00.000Z
-updated: 2026-12-07T02:30:00.000Z
+updated: 2026-12-07T03:40:00.000Z
 ---
 
-+5 orbes à la première réclamation du jour. Destruction en sursis 10 min hors inventaire, rachat 5 orbes + revaal 1 orbe en une transaction, sursis répétable, destruction définitive à l'expiration. Pas de changement d'ascendance pendant un sursis. Interface 2D, animation à la fin (task-024).
+Vaal Priest. Spec : docs/ASCENDANCES.md.
 
-**Serveur fait le 7 décembre 2026** : +5 orbes à la première réclamation du jour (`claim_vaals`), destruction en sursis 10 min (`priest_reprieves`, carte hors de l'inventaire, `reprieveId` renvoyé par `/api/sets/corrupt`), rachat 5 + 1 orbes et nouvelle Vaal dans la même transaction (`priest_redeem`, idempotent), sursis répétable, expiration définitive. **Reste : l'interface** du sursis et du rachat (à spécifier dans Hideout).
+**Serveur fait le 7 décembre 2026** (`db/neon/013_ascendancies.sql`, tests `tools/db/ascendancies.test.mjs`) :
+- +5 orbes ajoutées à la première réclamation du jour (`claim_vaals` ; le message du chat `!vaals` n'annonce pas encore ce bonus, `twitch-bot/chat-vaals.mjs`) ;
+- une destruction à l'Autel ouvre un sursis de 10 minutes (`priest_reprieves`) : la carte a quitté l'inventaire, `reprieveId` est renvoyé par `/api/sets/corrupt` ;
+- `priest_redeem` : 5 orbes de rachat + 1 orbe pour la nouvelle Vaal, dans la même transaction ; la nouvelle Vaal est une vraie corruption (jauge, exploits) et peut ouvrir un nouveau sursis ; requête idempotente ; refus après expiration (destruction définitive) ;
+- pas de changement d'ascendance pendant un sursis ; aucun sursis au Temple.
+
+**API** : `POST /api/sets/ascendancies {action: 'redeem', reprieveId, requestId}` → `{outcome, resultUid, reprieveId}` ; sursis en cours dans `GET /api/sets/ascendancies` (`reprieve {id, uid, foil, expiresAt, cost}`).
+
+**Reste** :
+1. Interface à spécifier dans Hideout : juste après une destruction, proposer le rachat avec le compte à rebours et le coût, puis rejouer la Vaal sur l'Autel avec l'animation de l'issue (`LegacyAltar` sait déjà jouer une issue imposée : voir `templePlay` et `seasonCorrupt`).
+2. Annonce du bonus dans `!vaals`.
+3. Animation 3D du rachat (la pierre recrache la carte) : task-024. @@CONTEXT@@

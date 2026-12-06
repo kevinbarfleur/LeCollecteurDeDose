@@ -6,7 +6,29 @@ order: b5
 depends:
   - task-002
 created: 2026-12-06T18:00:00.000Z
-updated: 2026-12-06T18:00:00.000Z
+updated: 2026-12-07T03:40:00.000Z
 ---
 
-Sceau et barre de progression des niveaux dans le Coffre, bandeau avant confirmation à l'Autel, baisse réellement appliquée au résultat. Maquette existante : design/vaal-or-no-balls.design. Spec : docs/VAAL_OR_NO_BALLS.md.
+Interface de *No Balls*. Spec : docs/VAAL_OR_NO_BALLS.md (parcours Coffre → Autel → résultat, textes, mobile). **Maquettes de référence (les plus abouties, à suivre en priorité)** : `design/sceau-vaal-bureau.design` et `design/sceau-vaal-mobile.design` (« Le sceau de l'exilé », images dans `design/sceau-vaal.assets`), sept écrans chacune :
+1. le Coffre, jauge au repos : la jauge occupe la seconde ligne de la **fiche de l'exilé** (« NO BALLS II · 68/100 » sous le pseudo), les statistiques et le sceau de complétion gardent leur place ;
+2. le détail au survol (au toucher sur mobile) : popover « Effet de saison · Vaal or No Balls », barre graduée 0/25/50/75/100, « Foil d'un booster T2 : 8 % → 5,6 % », « Prochain palier : Niveau III dans 7 h », explication (« La jauge monte d'un point par heure. Risque une carte à l'Autel pour en retirer 25, même si elle est détruite. ») et lien « Choisir une offrande → » ;
+3. choisir la carte avec le sélecteur du jeu ;
+4. avant l'orbe : la conséquence du geste, projetée dans l'emplacement du verdict sous la carte ;
+5. le verdict : carte détruite, risque reconnu, baisse appliquée dans la même zone ;
+6. le Coffre au niveau I ;
+7. après le rituel : l'effet sur les boosters.
+Exemple simulé des maquettes : 68 points, 8 orbes, 3 exemplaires foil ; une orbe et une carte perdues, −25 points.
+
+Autres maquettes plus anciennes : `design/vaal-or-no-balls.design` (3 écrans) et `design/vaal-integration.design` ; prototype client `utils/noBalls.ts` et `/atelier-no-balls`.
+
+**Données disponibles (serveur fait, task-002 à task-004)** :
+- `GET /api/sets/no-balls` → `enabled`, `started`, `points`, `level` (0 à 3), `multiplier` (part de foil conservée), `open` (Autel ouvert), `nextThreshold`, `hoursToNext`, `vaalDebit`, `peak` ;
+- `POST /api/sets/corrupt` → `noBalls {before, after}` : la baisse réellement appliquée, `null` si la jauge ne s'applique pas ;
+- seuils, multiplicateurs, débit et délais des piques dans Équilibrage → No Balls ; **la jauge est désactivée par défaut** (`no_balls.enabled` = 0). Pour tester, l'activer dans l'admin.
+
+**À faire** :
+1. Partir de `sceau-vaal-bureau/mobile.design` ; les revoir avec l'utilisateur dans Hideout si besoin (le sceau peut profiter de la 3D de l'Autel : à décider ensemble).
+2. Coffre (`pages/collection.vue`, fiche de l'exilé) : ligne de jauge et popover de détail (« No Balls II · 68/100 · Niveau III dans 7 h », « Maximum atteint », règle expliquée avant le démarrage).
+3. Autel réel (`components/altar/SeasonAltar.vue` / `LegacyAltar.vue`) : bandeau près de la confirmation (« 68 → 43 · No Balls II → I »), en démo « votre jauge ne change pas ».
+4. Résultat : baisse réellement appliquée, y compris après une destruction ; ne pas promettre −25 à zéro.
+5. Lisible sans couleur ni animation ; mobile en une colonne. @@CONTEXT@@

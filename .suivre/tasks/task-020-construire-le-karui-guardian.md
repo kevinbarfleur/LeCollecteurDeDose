@@ -7,9 +7,21 @@ depends:
   - task-018
   - task-008
 created: 2026-12-06T18:00:00.000Z
-updated: 2026-12-07T02:30:00.000Z
+updated: 2026-12-07T03:40:00.000Z
 ---
 
-Bouclier à 10 orbes sans expiration, consommé par la première menace : destroyed et lose_foil à l'Autel, scénarios négatifs du chat (liste réglable). Issue bloquée conservée sur la corruption. Répliques lore modifiables dans l'admin. Interface 2D, animation à la fin (task-024).
+Karui Guardian. Spec : docs/ASCENDANCES.md.
 
-**Serveur fait le 7 décembre 2026** : bouclier à 10 orbes (`karui_buy_shield`), consommé par la première menace : destruction ou perte de brillance à l'Autel (issue enregistrée dans `blocked_outcome`, renvoyée par `/api/sets/corrupt` sous `shielded`), cartes perdues, foils ternies ou orbe perdue dans les événements du chat (`twitch-bot/season-event-store.mjs`, `threatenedCards`), avec une réplique des ancêtres (`collector.ascendancy_lines`). Jamais au Temple. **Reste : l'interface** (à spécifier dans Hideout) et l'édition des répliques dans l'admin.
+**Serveur fait le 7 décembre 2026** (`db/neon/013_ascendancies.sql`, tests `tools/db/ascendancies.test.mjs`, `tools/db/karui-events.test.mjs`) :
+- bouclier à 10 orbes (`karui_buy_shield`), un seul actif, sans expiration, réservé au Karui ;
+- à l'Autel : une destruction ou une perte de brillance devient « rien », le bouclier est consommé ; l'issue bloquée est gardée (`corruptions.blocked_outcome`) et renvoyée par `/api/sets/corrupt` sous `shielded` ; les issues positives et la transformation passent ;
+- dans le chat : `threatenedCards` (`twitch-bot/season-event-store.mjs`) détecte une carte perdue pour de bon, une foil ternie ou une orbe perdue ; `karui_absorb` consomme le bouclier, retire l'effet et le bot annonce une réplique des ancêtres (`collector.ascendancy_lines`, kind `karui_shield`, variable `{username}`). Un échange de carte (swap) ou une nouvelle foil n'est pas une menace ;
+- aucun effet au Temple (décision de l'utilisateur) ; bouclier perdu sans remboursement en changeant d'ascendance.
+
+**API** : `POST /api/sets/ascendancies {action: 'shield', requestId}` ; état du bouclier dans `GET /api/sets/ascendancies` (`shield`, `shieldCost`).
+
+**Reste** :
+1. Interface à spécifier dans Hideout : achat et état du bouclier (près de l'Autel), message quand le bouclier se brise (`shielded` dans la réponse de la Vaal), réplique affichée sur le site.
+2. Édition des répliques dans l'admin (table `ascendancy_lines`).
+3. Animation 3D du bouclier sur l'Autel : task-024.
+4. Vérifier sur le vrai chat lors de l'activation. @@CONTEXT@@
