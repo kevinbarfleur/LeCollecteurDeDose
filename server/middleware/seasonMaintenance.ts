@@ -5,8 +5,8 @@ let cached: { until: number; maintenance: boolean } | undefined
 export default defineEventHandler(async event => {
   if (!useRuntimeConfig(event).public.cardSets) return
   const path = getRequestURL(event).pathname
-  const gameplay = path === '/api/sets/corrupt'
-  const page = path === '/' || /^\/(?:catalogue|collection|altar|ladder|rituel)(?:\/|$)/.test(path)
+  const gameplay = path === '/api/sets/corrupt' || (path.startsWith('/api/sets/temple') && event.method === 'POST')
+  const page = path === '/' || /^\/(?:catalogue|collection|altar|ladder|rituel|temple)(?:\/|$)/.test(path)
   if (!gameplay && !page) return
   if (!cached || cached.until < Date.now()) {
     const settings = await seasonSettings().catch(() => null)

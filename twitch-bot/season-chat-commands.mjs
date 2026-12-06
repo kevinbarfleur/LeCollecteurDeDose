@@ -1,7 +1,7 @@
 import { claimDailyChatBoosters } from './chat-boosters.mjs'
 import { claimChatVaals } from './chat-vaals.mjs'
 
-const site = 'https://le-collecteur-de-dose.vercel.app'
+import { templeSite as site } from './season-temple.mjs'
 const publicCommands = new Set(['boosters', 'vaals', 'vaal', 'collection', 'stats', 'ping', 'ladder', 'classement', 'vaalorb', 'aide'])
 
 export function parseSeasonCommand(message) {
@@ -25,7 +25,7 @@ async function playerSummary(db, tags, args, command) {
   }
   const { rows: [stats] } = await db.query(`
     WITH active AS (SELECT active_set FROM collector.season WHERE singleton), quantities AS (
-      SELECT uid,quantity,foil FROM collector.inventory WHERE player_id=$1 AND quantity>0
+      SELECT uid,quantity,foil FROM collector.owned_cards WHERE player_id=$1
       UNION ALL SELECT uid,quantity,false FROM collector.synthesised_inventory WHERE player_id=$1
     )
     SELECT COALESCE(sum(q.quantity),0)::int AS cards,

@@ -62,8 +62,22 @@ const props = defineProps<{
   seasonBalance?: number;
   seasonCanPlayLive?: boolean;
   seasonReplay?: { outcome: AnyVaalOutcome; newCard?: import('~/types/vaalOutcome').VaalOutcomeNewCard };
+  // The Temple reuses this Altar: its own titles, its own corruption, no orbs for the players.
+  headerTitle?: string;
+  headerSubtitle?: string;
+  offeringHint?: string;
+  /** Replaces the corruption of the live Altar (the Temple sacrifice). */
+  seasonCorrupt?: (card: Card) => Promise<{ outcome: AnyVaalOutcome; vaalOrbs: number; newCard?: import('~/types/vaalOutcome').VaalOutcomeNewCard }>;
+  /** false hides the Vaal Orbs: players of the Temple only place a card. */
+  seasonOrbs?: boolean;
+  /** The orbs stay in the box (the doors of the Temple are still open). */
+  seasonOrbsLocked?: boolean;
+  /** The card on the Altar can no longer change (the doors are closed). */
+  seasonLocked?: boolean;
+  /** The card to put back on the Altar when the page opens. */
+  seasonInitial?: { uid: number; foil: boolean };
 }>();
-const emit = defineEmits<{ restart: []; retry: []; 'toggle-live': [] }>();
+const emit = defineEmits<{ restart: []; retry: []; 'toggle-live': []; offering: [card: Card | null] }>();
 const reference = import.meta.dev && Boolean(props.referenceCards?.length);
 const adminTest = props.adminTestCards !== undefined;
 const showcaseDemo = adminTest && props.showcaseDemo === true;
@@ -371,6 +385,8 @@ const cardOptionsByTier = computed(() => {
 
 const selectedCardId = ref<string>("");
 const selectedVariation = ref<CardVariation>("standard");
+// A finish asked for before the card lands (the Temple puts a placed foil back on the Altar).
+let preferredVariation: CardVariation | undefined;
 
 // Tier tabs UI state
 const selectedTier = ref<CardTier | "all">(
@@ -581,7 +597,10 @@ watch(selectedCardId, async (newId, oldId) => {
     const oldCard = previous?.variations.find(v => v.variation === selectedVariation.value)?.cards[0];
     const group = groupedCards.value.find((g) => g.cardId === newId);
     if (group && group.variations.length > 0) {
-      selectedVariation.value = adminTest && group.variations.some(v => v.variation === "standard")
+      const preferred = preferredVariation;
+      preferredVariation = undefined;
+      selectedVariation.value = preferred && group.variations.some(v => v.variation === preferred) ? preferred
+        : adminTest && group.variations.some(v => v.variation === "standard")
         ? "standard" : group.variations[0].variation;
     }
 
@@ -604,6 +623,7 @@ watch(selectedCardId, async (newId, oldId) => {
 
     // Animate new card onto altar
     placeCardOnAltar();
+    emit("offering", displayCard.value);
 
     // Clear the card switching flag after animation starts
     isCardSwitching.value = false;
@@ -651,6 +671,7 @@ watch(selectedVariation, async (newVariation, oldVariation) => {
     const oldCard = selectedCardGroup.value?.variations.find(v => v.variation === oldVariation)?.cards[0];
     await ejectCard(oldCard);
     placeCardOnAltar();
+    emit("offering", displayCard.value);
   }
 });
 
@@ -1914,6 +1935,7 @@ const removeCardFromAltar = async () => {
   selectedCardId.value = "";
   resetAllTierSelects();
   isAnimating.value = false;
+  emit("offering", null);
 };
 
 // ==========================================
@@ -2093,7 +2115,7 @@ const handleOrbsContainerMouseMove = (event: MouseEvent) => {
   physicsPushOrbsFrom(x, y, 28, 0.0018);
 };
 
-const canUseOrb = computed(() => vaalOrbs.value > 0 && isCardOnAltar.value &&
+const canUseOrb = computed(() => vaalOrbs.value > 0 && isCardOnAltar.value && !props.seasonOrbsLocked &&
   !isBlockingInteractions.value && !isCurrentCardSynthesised.value);
 
 const startDragOrb = (event: MouseEvent | TouchEvent, index: number | null, fallbackIndex?: number) => {
@@ -2274,6 +2296,10 @@ async function applyOrbToCard(card: Card, orbIndex: number | null) {
       await handleVaalOutcome(override ?? simulateVaalOutcomeLocal());
     } else if (props.seasonReplay) {
       await handleVaalOutcome(props.seasonReplay.outcome, props.seasonReplay.newCard);
+    } else if (props.seasonCorrupt) {
+      const result = await props.seasonCorrupt(card);
+      vaalOrbs.value = result.vaalOrbs;
+      await handleVaalOutcome(result.outcome, result.newCard);
     } else if (isLiveAltar.value) {
       const result = await $fetch<{ outcome: AnyVaalOutcome; vaalOrbs: number; newCard?: import('~/types/vaalOutcome').VaalOutcomeNewCard }>('/api/sets/corrupt', {
         method: 'POST',
@@ -2484,7 +2510,26 @@ async function showcaseRelease(outcome: AnyVaalOutcome) {
   return verdict.value?.outcome === outcome;
 }
 
-defineExpose({ showcaseState, showcaseSelect, showcasePick, showcaseMove, showcaseRelease });
+// The Temple: put a placed card back on the Altar, and play the verdict on it.
+function templeSelect(uid: number, foil: boolean) {
+  const card = localCollection.value.find(entry => Math.floor(entry.uid) === uid && Boolean(entry.foil) === foil && !entry.synthesised);
+  if (!card || isAnimating.value) return false;
+  preferredVariation = foil ? "foil" : "standard";
+  selectedTier.value = card.tier as CardTier;
+  selectedCardInTier.value = card.id;
+  selectedCardId.value = card.id;
+  return true;
+}
+async function templePlay(outcome: AnyVaalOutcome, newCard?: import('~/types/vaalOutcome').VaalOutcomeNewCard) {
+  if (!isCardOnAltar.value) return false;
+  await handleVaalOutcome(outcome, newCard);
+  return true;
+}
+onMounted(() => {
+  if (props.seasonInitial) setTimeout(() => templeSelect(props.seasonInitial!.uid, props.seasonInitial!.foil), 400);
+});
+
+defineExpose({ showcaseState, showcaseSelect, showcasePick, showcaseMove, showcaseRelease, templeSelect, templePlay });
 
 </script>
 
@@ -2541,8 +2586,8 @@ defineExpose({ showcaseState, showcaseSelect, showcasePick, showcaseMove, showca
           :style="earthquakeHeaderStyles"
         >
           <RunicHeader
-            :title="t('altar.title')"
-            :subtitle="t('altar.subtitle')"
+            :title="headerTitle ?? t('altar.title')"
+            :subtitle="headerSubtitle ?? t('altar.subtitle')"
           />
         </div>
 
@@ -2555,6 +2600,7 @@ defineExpose({ showcaseState, showcaseSelect, showcasePick, showcaseMove, showca
             Cartes et orbes fictifs · Session privée
           </p>
         </template>
+        <slot v-else-if="$slots.banner" name="banner" />
         <div v-else-if="season" class="altar-reference">
           <strong>{{ t(seasonReplay ? "altar.live.replay" : isLiveAltar ? "altar.live.mode" : "altar.practice.mode") }}</strong>
           · {{ t(seasonReplay ? "altar.live.replayNotice" : isLiveAltar ? "altar.live.notice" : canToggleLive ? "altar.live.practiceNotice" : "altar.practice.notice") }}
@@ -2595,7 +2641,7 @@ defineExpose({ showcaseState, showcaseSelect, showcasePick, showcaseMove, showca
                   :options="tierTabOptions"
                   aria-label="Rareté des cartes"
                   size="sm"
-                  :disabled="isBlockingInteractions"
+                  :disabled="isBlockingInteractions || seasonLocked"
                 />
               </div>
 
@@ -2610,7 +2656,7 @@ defineExpose({ showcaseState, showcaseSelect, showcasePick, showcaseMove, showca
                     :placeholder="t('altar.selector.selectCard')"
                     size="sm"
                     :searchable="true"
-                    :disabled="isBlockingInteractions || !currentTierHasCards"
+                    :disabled="isBlockingInteractions || seasonLocked || !currentTierHasCards"
                   />
                 </div>
 
@@ -2622,7 +2668,7 @@ defineExpose({ showcaseState, showcaseSelect, showcasePick, showcaseMove, showca
                     :label="adminTest ? 'Finition' : undefined"
                     :placeholder="t('altar.variations.standard')"
                     size="sm"
-                    :disabled="!isVariantSelectEnabled"
+                    :disabled="!isVariantSelectEnabled || seasonLocked"
                   />
                 </div>
 
@@ -2632,7 +2678,7 @@ defineExpose({ showcaseState, showcaseSelect, showcasePick, showcaseMove, showca
                     size="sm"
                     rune-left="✕"
                     rune-right="✕"
-                    :disabled="!isRemoveButtonEnabled"
+                    :disabled="!isRemoveButtonEnabled || seasonLocked"
                     @click="removeCardFromAltar"
                   >
                     {{ t("altar.selector.remove") }}
@@ -2644,7 +2690,7 @@ defineExpose({ showcaseState, showcaseSelect, showcasePick, showcaseMove, showca
               href="/auth/twitch/start" :external="false" variant="twitch" icon="twitch" size="sm">
               {{ t("altar.practice.signIn") }}
             </RunicButton>
-            <p class="altar-offering__hint">{{ t("altar.offering.hint") }}</p>
+            <p class="altar-offering__hint">{{ offeringHint ?? t("altar.offering.hint") }}</p>
           </RunicBox>
         </aside>
 
@@ -2776,6 +2822,9 @@ defineExpose({ showcaseState, showcaseSelect, showcasePick, showcaseMove, showca
             </div>
           </RunicBox>
 
+          <slot name="side" />
+
+          <template v-if="seasonOrbs !== false">
           <!-- Header with actions -->
           <div class="vaal-header-wrapper">
             <div class="vaal-header">
@@ -2930,8 +2979,10 @@ defineExpose({ showcaseState, showcaseSelect, showcasePick, showcaseMove, showca
             </div>
           </RunicBox>
 
+          </template>
+
           <!-- Les derniers sacrifices des autres exilés -->
-          <RunicBox v-if="!adminTest && (activityLogsEnabled || season)" padding="md" class="altar-chronicle">
+          <RunicBox v-if="!adminTest && !$slots.side && (activityLogsEnabled || season)" padding="md" class="altar-chronicle">
             <div class="altar-chronicle__head">
               <p class="vault-kicker">{{ t("altar.chronicle.title") }}</p>
               <span v-if="activityLogsEnabled" class="altar-chronicle__live">{{ t("home.chronicle.live") }}</span>

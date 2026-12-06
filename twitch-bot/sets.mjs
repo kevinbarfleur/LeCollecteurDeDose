@@ -8,6 +8,7 @@ import { startSeasonEvents } from './season-events.mjs'
 import { createSeasonAdminRuntime } from './season-admin-runtime.mjs'
 import { acquireSeasonBotInstance } from './season-bot-instance.mjs'
 import { parseSeasonCommand, runSeasonChatCommand } from './season-chat-commands.mjs'
+import { createTempleAnnouncer } from './season-temple.mjs'
 
 const rewardId = process.env.TWITCH_DAILY_REWARD_ID
 const rehearsalAccount = process.env.SEASON_CHAT_TEST_TWITCH_ID
@@ -179,7 +180,10 @@ try {
   await pool.query("DELETE FROM collector.chat_command_receipts WHERE handled_at < now() - interval '7 days'")
   if (!await instance.check() || stopping) throw Error('Bot lock unavailable')
   await client.connect()
-  if (!rehearsalAccount) await instance.listenForEvents(dispatchManualEvent)
+  const announceTemple = createTempleAnnouncer({
+    pool, say: line => client.say(channel, line), canRun: () => !stopping && client.readyState() === 'OPEN',
+  })
+  if (!rehearsalAccount) await instance.listenForEvents(dispatchManualEvent, announceTemple)
   if (rehearsalAccount) console.info('Private rehearsal enabled: only the configured Twitch account may claim packs or orbs')
   adminSync = syncAdmin()
   if (rewardId && !rehearsalAccount && !stopping) {

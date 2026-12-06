@@ -1,0 +1,11 @@
+// Opens a session of the Temple. Admins only; the same request id returns the same session.
+export default defineEventHandler(async event => {
+  requireTempleSeason(event)
+  const actor = await requireSeasonAdmin(event)
+  requireSameOrigin(event)
+  const body = await readBody<{ requestId?: unknown }>(event)
+  if (typeof body?.requestId !== 'string' || !uuidPattern.test(body.requestId)) throw createError({ statusCode: 400 })
+  const { rows: [{ id }] } = await seasonDb().query<{ id: string }>('SELECT collector.temple_open($1,$2) AS id', [actor, body.requestId])
+    .catch(templeError)
+  return { id }
+})

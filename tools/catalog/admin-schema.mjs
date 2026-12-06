@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 
-const sql = await Promise.all(['003_season_admin.sql', '004_season_event_messages.sql', '005_season_admin_roles.sql', '006_season_admin_overview.sql', '007_season_bot_chat.sql']
+const sql = await Promise.all(['003_season_admin.sql', '004_season_event_messages.sql', '005_season_admin_roles.sql', '006_season_admin_overview.sql', '007_season_bot_chat.sql', '008_altar_outcomes.sql', '009_game_settings.sql', '010_escrow.sql', '011_temple.sql']
   .map(file => readFile(new URL('../../db/neon/' + file, import.meta.url), 'utf8')))
 
 export async function installAdminSchema(db, { siteRole, botRole } = {}) {
@@ -8,11 +8,17 @@ export async function installAdminSchema(db, { siteRole, botRole } = {}) {
   if (siteRole) {
     const role = db.escapeIdentifier(siteRole)
     await db.query('GRANT SELECT ON collector.admin_settings,collector.card_descriptors,collector.card_art,collector.admin_event_messages,collector.season_admin_accounts TO ' + role)
+    await db.query('GRANT SELECT ON collector.game_settings,collector.owned_cards,collector.escrow TO ' + role)
+    await db.query('GRANT SELECT(temple_id,source) ON collector.corruptions TO ' + role)
+    await db.query('GRANT EXECUTE ON FUNCTION collector.admin_set_game_settings(text,uuid,jsonb) TO ' + role)
+    await db.query('GRANT EXECUTE ON FUNCTION collector.temple_open(text,uuid),collector.temple_place(text,text,integer,boolean),collector.temple_close(text,text),collector.temple_cancel(text,text),collector.temple_sacrifice(text,text,uuid,integer,boolean),collector.temple_view(text),collector.temple_list(integer) TO ' + role)
     await db.query('GRANT EXECUTE ON FUNCTION collector.admin_summary(),collector.admin_overview(),collector.admin_player(text),collector.admin_backup(uuid),collector.admin_apply(text,uuid,text,jsonb,text,text,bytea),collector.admin_set_event_messages(text,uuid,text,text,text[]),collector.record_season_twitch_account(text,text),collector.admin_set_role(text,uuid,text,text,text,text[]) TO ' + role)
   }
   if (botRole) {
     const role = db.escapeIdentifier(botRole)
     await db.query('GRANT SELECT ON collector.admin_settings,collector.card_descriptors,collector.admin_quota_bonus,collector.admin_event_messages TO ' + role)
+    await db.query('GRANT SELECT ON collector.game_settings,collector.owned_cards TO ' + role)
+    await db.query('GRANT EXECUTE ON FUNCTION collector.temple_view(text) TO ' + role)
     await db.query('GRANT SELECT,INSERT,UPDATE ON collector.admin_bot_status TO ' + role)
     await db.query('GRANT SELECT,UPDATE ON collector.admin_event_requests TO ' + role)
     await db.query('GRANT SELECT,INSERT,DELETE ON collector.chat_command_receipts TO ' + role)
