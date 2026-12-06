@@ -30,6 +30,15 @@ const pieces: Piece[] = [
       finish: query.finish === 'crystal' ? 'crystal' : 'gold',
     }),
   },
+  {
+    id: 'gambler', name: 'La machine du Gambler', about: 'Une partie tire une ligne de la vraie table de gains : la machine doit rendre visible la chance, le suspense, puis le verdict.',
+    variants: [
+      { id: 'wheel', name: 'A · La roue de Perandus', about: 'Chaque secteur a la taille réelle de sa chance. Les ampoules courent, le cliquet claque sur les tétons, la roue ralentit, et les pièces pleuvent au gros lot.' },
+      { id: 'reels', name: 'B · Le bandit de Perandus', about: 'Un cabinet laqué vert et or, trois rouleaux et un levier. Trois symboles identiques gagnent ; un désordre ne donne rien.' },
+    ],
+    actions: [{ id: 'spin', label: 'Jouer (vrai tirage)' }, { id: 'jackpot', label: 'Forcer le gros lot' }, { id: 'loss', label: 'Forcer une perte' }, { id: 'nothing', label: 'Forcer « rien »' }],
+    load: async (canvas, query) => (await import('~/utils/labyrinth3d/gambler')).createGambler(canvas, { variant: query.variant === 'reels' ? 'reels' : 'wheel' }),
+  },
 ]
 
 const route = useRoute()
