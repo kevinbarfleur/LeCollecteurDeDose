@@ -14,6 +14,8 @@ const seasonLogin = Boolean(
 export default defineNuxtConfig({
   routeRules: {
     '/catalog/art/**': { headers: { 'cache-control': 'public, max-age=31536000, immutable' } },
+    // Altar sessions used to live under a French path: old links shared in chat keep working.
+    '/rituel/**': { redirect: { to: '/altar/**', statusCode: 301 } },
   },
   compatibilityDate: '2025-05-15',
   vite: {
