@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import type { GameSetting, GameSettingUnit } from '~/types/seasonAdmin'
+import type { AscendancyContent, GameSetting, GameSettingUnit } from '~/types/seasonAdmin'
+import EffectPoolEditor from '~/components/admin/content/EffectPoolEditor.vue'
+import ExplorerContentEditor from '~/components/admin/content/ExplorerContentEditor.vue'
 
 const props = withDefaults(defineProps<{ endpoint?: string }>(), { endpoint: '/api/sets/admin' })
 const emit = defineEmits<{ change: [] }>()
 const { user } = useUserSession()
-const { data, error, refresh } = useFetch<{ settings: GameSetting[] }>(() => props.endpoint, {
+const { data, error, refresh } = useFetch<{ settings: GameSetting[], content?: AscendancyContent }>(() => props.endpoint, {
   query: { view: 'balance' }, lazy: true, server: false, deep: false,
 })
 
@@ -15,6 +17,8 @@ const sections = [
   { value: 'no_balls', label: 'No Balls' },
   { value: 'ascendancies', label: 'Ascendances' },
   { value: 'trades', label: 'Échanges' },
+  { value: 'gambler', label: 'Perandus Gambler' },
+  { value: 'explorer', label: 'Kalguuran Explorer' },
 ]
 const groupTitles: Record<string, string> = {
   'altar.normal': 'Autel · carte normale',
@@ -25,6 +29,8 @@ const groupTitles: Record<string, string> = {
   karui: 'Karui Guardian',
   priest: 'Vaal Priest',
   trades: 'Échanges',
+  gambler: 'Perandus Gambler · mise',
+  explorer: 'Kalguuran Explorer · paquets',
 }
 const units: Record<GameSettingUnit, string> = {
   percent: '%', orbs: 'orbes', points: 'points', hours: 'h', minutes: 'min', days: 'jours', count: '',
@@ -35,6 +41,14 @@ const colours: Record<string, string> = {
 }
 
 const settings = computed(() => data.value?.settings ?? [])
+const content = computed(() => data.value?.content)
+// The Gambler's machine belongs to its tab; every other table (packs, events) to the Explorer's.
+const sectionPools = computed(() => (content.value?.pools ?? [])
+  .filter(pool => (pool.id === 'gambler' ? 'gambler' : 'explorer') === section.value))
+async function contentSaved() {
+  await refresh()
+  emit('change')
+}
 const available = computed(() => new Set(settings.value.map(setting => setting.section)))
 const section = ref('altar')
 const draft = reactive<Record<string, number | null>>({})
@@ -220,6 +234,13 @@ async function save() {
         <template v-else>Toutes les valeurs sont celles de départ.</template>
         Chaque changement est inscrit au Journal admin.
       </p>
+
+      <template v-if="content">
+        <EffectPoolEditor v-for="pool in sectionPools" :key="pool.id" :pool="pool" :pools="content.pools" :runes="content.runes"
+          :endpoint="endpoint" @saved="contentSaved" />
+        <ExplorerContentEditor v-if="section === 'explorer'" :runes="content.runes" :recipes="content.recipes" :pools="content.pools"
+          :endpoint="endpoint" @saved="contentSaved" />
+      </template>
     </template>
   </section>
 </template>

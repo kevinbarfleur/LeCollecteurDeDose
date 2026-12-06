@@ -55,15 +55,48 @@ Quand le joueur approche de l'exploit, sa section affiche sa progression sans r�
 
 ### Perandus Gambler · la machine
 
-- **Mise.** 5 orbes par partie. Les issues se tirent dans une table pondérée, réglable dans l'admin.
-- **Garde-fou.** L'admin affiche l'espérance de la table et refuse d'enregistrer une table dont le gain moyen dépasse la mise.
-- **À spécifier avant d'attaquer cette étape :** le contenu de la table. Pistes : orbes rendues, de 0 au gros lot ; boosters bonus ; carte au hasard ; passage d'une carte en foil ; punitions, comme une orbe perdue en plus ou un doublon détruit.
+- **Mise.** 5 orbes par partie, réglable (`gambler.stake`). Une partie tire une ligne de la table « Machine du Perandus Gambler ».
+- **Garde-fou.** L'admin affiche le gain moyen de la table et la part de la mise rendue en moyenne. Il refuse une table dont le gain moyen atteint la mise, et refuse aussi de baisser la mise sous ce gain.
+- **Contenu de départ, modifiable à volonté :**
+
+  | Ligne | Poids | Effet |
+  |---|---|---|
+  | Rien | 20 | — |
+  | 2 orbes | 15 | +2 orbes |
+  | 5 orbes, la mise rendue | 25 | +5 orbes |
+  | 10 orbes | 10 | +10 orbes |
+  | Gros lot | 2 | +25 orbes |
+  | Un booster | 8 | ouvert aussitôt, en plus du quota du jour |
+  | Une carte au hasard | 8 | tirée comme dans un booster |
+  | Une carte devient foil | 5 | — |
+  | 3 orbes perdues en plus | 4 | — |
+  | Un doublon détruit | 3 | jamais le dernier exemplaire |
+
+  Gain moyen : 3,57 orbes pour 5 misées.
 
 ### Kalguuran Explorer · runes et recettes
 
-- **Des paquets de runes tirées au hasard,** achetés en orbes. Un livre de recettes consomme des runes pour un effet garanti sur une carte : la protéger de la destruction, la dupliquer (la recette la plus chère), déclencher un événement positif garanti ou un événement au hasard.
-- **Il dépense ses orbes hors de l'Autel,** donc sa jauge *No Balls* monte plus vite. C'est voulu.
-- **À spécifier avant d'attaquer cette étape :** le catalogue des runes, le prix des paquets et les recettes.
+- **Paquets.** Achetés en orbes : 5 orbes, 3 runes, réglables (`explorer.pack_cost`, `explorer.pack_size`). Chaque rune est tirée dans la table « Paquet de runes ». Ces orbes dépensées hors de l'Autel ne font pas baisser la jauge *No Balls* : c'est voulu.
+- **Recettes.** Une recette consomme des runes pour un effet garanti. Celles qui agissent sur une carte (garde, duplication, passage en foil) s'appliquent à la carte choisie par le joueur.
+- **La garde.** Une carte gardée survit à sa prochaine destruction, à l'Autel comme par un événement du chat. La garde ne protège pas de la perte de brillance, n'agit pas au Temple, et reste sur la carte si le joueur change d'ascendance. À l'Autel, elle passe avant le bouclier Karui.
+- **Contenu de départ, modifiable à volonté :**
+  - Runes : garde, fer, brume, écho, destin, de la plus commune à la plus rare.
+  - *Sceau de garde* (2 garde + 1 fer) : garde la carte choisie.
+  - *Écho runique* (3 écho + 1 destin) : duplique la carte choisie. C'est la recette la plus chère.
+  - *Bénédiction de Kalguur* (2 brume + 1 destin) : un tirage dans la table « Événement favorable ».
+  - *Tempête runique* (2 brume) : un tirage dans la table « Événement au hasard ».
+
+### Le moteur commun et son édition
+
+Le Gambler et l'Explorer reposent sur un seul moteur : des **tables pondérées d'effets** (`db/neon/015_gambler_explorer.sql`).
+- **Effets disponibles :** rien ; gagner ou perdre des orbes ; ouvrir des boosters ; recevoir des cartes, d'un tier et d'une finition donnés si besoin ; passer une carte en foil ; dupliquer une carte ; détruire un doublon ; garder une carte ; recevoir des runes ; tirer dans une autre table.
+- **Le dernier effet fait les « événements ».** Une ligne ou une recette peut tirer dans une autre table, sur trois niveaux au plus et sans boucle.
+- **Tout s'édite dans l'admin,** onglets *Perandus Gambler* et *Kalguuran Explorer* de la vue Équilibrage :
+  - pour chaque ligne : libellé, réplique, effet, quantité, poids, et la valeur estimée en orbes, qui sert au gain moyen ;
+  - pour l'Explorer : les runes et les recettes.
+- **Une rune retirée n'est jamais effacée.** Les joueurs gardent celles qu'ils ont.
+- **Chaque enregistrement est inscrit au journal admin.** Une table n'est modifiée qu'entière et validée.
+- **Ajouter un nouveau type d'effet** demande d'enseigner `collector.apply_effect`, puis de l'ajouter à `utils/ascendancyEffects.ts`.
 
 ## Réglages
 

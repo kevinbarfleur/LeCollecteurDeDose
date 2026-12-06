@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 
-const sql = await Promise.all(['003_season_admin.sql', '004_season_event_messages.sql', '005_season_admin_roles.sql', '006_season_admin_overview.sql', '007_season_bot_chat.sql', '008_altar_outcomes.sql', '009_game_settings.sql', '010_escrow.sql', '011_temple.sql', '012_no_balls.sql', '013_ascendancies.sql', '014_trades.sql']
+const sql = await Promise.all(['003_season_admin.sql', '004_season_event_messages.sql', '005_season_admin_roles.sql', '006_season_admin_overview.sql', '007_season_bot_chat.sql', '008_altar_outcomes.sql', '009_game_settings.sql', '010_escrow.sql', '011_temple.sql', '012_no_balls.sql', '013_ascendancies.sql', '014_trades.sql', '015_gambler_explorer.sql']
   .map(file => readFile(new URL('../../db/neon/' + file, import.meta.url), 'utf8')))
 
 export async function installAdminSchema(db, { siteRole, botRole } = {}) {
@@ -9,10 +9,11 @@ export async function installAdminSchema(db, { siteRole, botRole } = {}) {
     const role = db.escapeIdentifier(siteRole)
     await db.query('GRANT SELECT ON collector.admin_settings,collector.card_descriptors,collector.card_art,collector.admin_event_messages,collector.season_admin_accounts TO ' + role)
     await db.query('GRANT SELECT ON collector.game_settings,collector.owned_cards,collector.escrow TO ' + role)
-    await db.query('GRANT SELECT(temple_id,source,no_balls_before,no_balls_after,blocked_outcome,reprieve_id) ON collector.corruptions TO ' + role)
+    await db.query('GRANT SELECT(temple_id,source,no_balls_before,no_balls_after,blocked_outcome,reprieve_id,ward_id) ON collector.corruptions TO ' + role)
     await db.query('GRANT EXECUTE ON FUNCTION collector.ascendancy_state(text),collector.choose_ascendancy(text,uuid,text),collector.admin_set_ascendancy(text,uuid,text,text),collector.karui_buy_shield(text,uuid),collector.priest_redeem(text,uuid,uuid) TO ' + role)
     await db.query('GRANT EXECUTE ON FUNCTION collector.trade_market(text),collector.trade_offer_create(text,uuid,integer),collector.trade_offer_withdraw(text,uuid),collector.trade_offer_accept(text,uuid,uuid,integer) TO ' + role)
     await db.query('GRANT EXECUTE ON FUNCTION collector.no_balls_status(text) TO ' + role)
+    await db.query('GRANT EXECUTE ON FUNCTION collector.gambler_state(text),collector.gambler_spin(text,uuid),collector.explorer_state(text),collector.explorer_buy_pack(text,uuid),collector.explorer_craft(text,uuid,text,integer,boolean),collector.admin_ascendancy_content(),collector.admin_set_effect_pool(text,uuid,text,jsonb),collector.admin_set_explorer_content(text,uuid,jsonb,jsonb) TO ' + role)
     await db.query('GRANT EXECUTE ON FUNCTION collector.admin_set_game_settings(text,uuid,jsonb) TO ' + role)
     await db.query('GRANT EXECUTE ON FUNCTION collector.temple_open(text,uuid),collector.temple_place(text,text,integer,boolean),collector.temple_close(text,text),collector.temple_cancel(text,text),collector.temple_sacrifice(text,text,uuid,integer,boolean),collector.temple_view(text),collector.temple_list(integer) TO ' + role)
     await db.query('GRANT EXECUTE ON FUNCTION collector.admin_summary(),collector.admin_overview(),collector.admin_player(text),collector.admin_backup(uuid),collector.admin_apply(text,uuid,text,jsonb,text,text,bytea),collector.admin_set_event_messages(text,uuid,text,text,text[]),collector.record_season_twitch_account(text,text),collector.admin_set_role(text,uuid,text,text,text,text[]) TO ' + role)
@@ -28,7 +29,7 @@ export async function installAdminSchema(db, { siteRole, botRole } = {}) {
     await db.query('GRANT SELECT ON collector.altar_closures TO ' + role)
     // Vaal claims read the ascendancy (Priest bonus); chat events consume Karui shields.
     await db.query('GRANT SELECT ON collector.player_ascendancies TO ' + role)
-    await db.query('GRANT EXECUTE ON FUNCTION collector.karui_absorb(text,text) TO ' + role)
+    await db.query('GRANT EXECUTE ON FUNCTION collector.karui_absorb(text,text),collector.ward_absorb(text,integer,boolean,text) TO ' + role)
     await db.query('GRANT SELECT,INSERT,UPDATE ON collector.admin_bot_status TO ' + role)
     await db.query('GRANT SELECT,UPDATE ON collector.admin_event_requests TO ' + role)
     await db.query('GRANT SELECT,INSERT,DELETE ON collector.chat_command_receipts TO ' + role)

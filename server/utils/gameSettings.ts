@@ -29,6 +29,7 @@ export async function writeGameSettings(db: Queryable, actor: string, requestId:
     if (code !== '22023') throw error
     throw createError({ statusCode: 409, statusMessage:
       message.includes('total 100') ? 'Les chances d’un même tirage doivent totaliser 100 %.'
+        : message.includes('below the stake') ? 'La mise doit rester au-dessus du gain moyen de la machine du Gambler.'
         : message.includes('Atlas') ? 'Le bonus Atlas ne peut pas dépasser la chance de « rien ».'
           : message.includes('Conflicting') ? 'Cette requête a déjà été utilisée pour d’autres valeurs.'
             : 'Valeur hors des bornes autorisées.' })

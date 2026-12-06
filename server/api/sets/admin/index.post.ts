@@ -139,6 +139,16 @@ export default defineEventHandler(async event => {
       if (!validGameSettingValues(data.values)) throw invalid('Réglage invalide')
       payload = { values: data.values }
       break
+    case 'effect_pool':
+      if (typeof data.pool !== 'string' || !/^[a-z][a-z0-9_]{1,40}$/.test(data.pool) || !Array.isArray(data.entries)
+        || data.entries.length > 60 || JSON.stringify(data.entries).length > 60_000) throw invalid('Table invalide')
+      payload = { pool: data.pool, entries: data.entries }
+      break
+    case 'explorer_content':
+      if (!Array.isArray(data.runes) || !Array.isArray(data.recipes) || data.runes.length > 40 || data.recipes.length > 40
+        || JSON.stringify([data.runes, data.recipes]).length > 60_000) throw invalid('Runes ou recettes invalides')
+      payload = { runes: data.runes, recipes: data.recipes }
+      break
     case 'backup': break
     default: throw invalid()
   }
@@ -162,6 +172,12 @@ export default defineEventHandler(async event => {
       const { rows } = await seasonDb().query('SELECT collector.admin_set_ascendancy($1,$2,$3,$4) AS result',
         [actor, body.requestId, payload.playerId, payload.ascendancy])
       return rows[0].result
+    }
+    if (body.action === 'effect_pool') {
+      return await writeEffectPool(seasonDb(), actor, body.requestId, payload.pool as string, payload.entries as unknown[])
+    }
+    if (body.action === 'explorer_content') {
+      return await writeExplorerContent(seasonDb(), actor, body.requestId, payload.runes as unknown[], payload.recipes as unknown[])
     }
     if (body.action === 'game_settings') {
       return await writeGameSettings(seasonDb(), actor, body.requestId, payload.values as Record<string, number>)

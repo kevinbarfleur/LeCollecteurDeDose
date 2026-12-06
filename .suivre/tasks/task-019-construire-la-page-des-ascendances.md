@@ -16,4 +16,4 @@ Page des ascendances. Spec : docs/ASCENDANCES.md (indices de chaque section : do
 **À faire** :
 1. Maquette Hideout avec l'utilisateur : quatre sections anonymes avec leur indice, progression de l'exploit sans révéler le nom, révélation au déblocage, choix et changement payant avec confirmation, ascendance active mise en avant.
 2. Intégration 2D, puis entrée dans la navigation (et un accès à l'attribution d'ascendance dans l'admin, fiche Joueurs, utile pour les tests).
-3. Les effets visuels liés aux passifs viennent avec task-020, task-021 et task-024. @@CONTEXT@@
+3. Les effets visuels liés aux passifs viennent avec task-020, task-021 et task-024. Contexte technique complet : docs/CHANTIER_TECHNIQUE.md. Méthode : l'interface se spécifie d'abord avec l'utilisateur dans Hideout (`design/*.design`, CLI `node C:/Users/kbarf/AppData/Local/Programs/Hideout/resources/cli.cjs`), puis s'intègre ; les animations 3D viennent à la fin (task-024).

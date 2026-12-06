@@ -31,4 +31,4 @@ Autres maquettes plus anciennes : `design/vaal-or-no-balls.design` (3 écrans) e
 2. Coffre (`pages/collection.vue`, fiche de l'exilé) : ligne de jauge et popover de détail (« No Balls II · 68/100 · Niveau III dans 7 h », « Maximum atteint », règle expliquée avant le démarrage).
 3. Autel réel (`components/altar/SeasonAltar.vue` / `LegacyAltar.vue`) : bandeau près de la confirmation (« 68 → 43 · No Balls II → I »), en démo « votre jauge ne change pas ».
 4. Résultat : baisse réellement appliquée, y compris après une destruction ; ne pas promettre −25 à zéro.
-5. Lisible sans couleur ni animation ; mobile en une colonne. @@CONTEXT@@
+5. Lisible sans couleur ni animation ; mobile en une colonne. Contexte technique complet : docs/CHANTIER_TECHNIQUE.md. Méthode : l'interface se spécifie d'abord avec l'utilisateur dans Hideout (`design/*.design`, CLI `node C:/Users/kbarf/AppData/Local/Programs/Hideout/resources/cli.cjs`), puis s'intègre ; les animations 3D viennent à la fin (task-024).

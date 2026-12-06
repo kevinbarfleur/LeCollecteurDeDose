@@ -1,6 +1,6 @@
 # Chantier Temple, No Balls, ascendances et échanges · état technique
 
-**Mis à jour le 7 décembre 2026.** Point d'entrée pour reprendre le chantier. Ordre et décisions : `docs/FEUILLE_DE_ROUTE_ASCENDANCES.md`. Specs : `docs/TEMPLE.md`, `docs/VAAL_OR_NO_BALLS.md`, `docs/ASCENDANCES.md`, `docs/ECHANGES.md`. Suivi : `.suivre` (doc-008 pointe ici).
+**Mis à jour le 7 décembre 2026 (Gambler et Explorer côté serveur).** Point d'entrée pour reprendre le chantier. Ordre et décisions : `docs/FEUILLE_DE_ROUTE_ASCENDANCES.md`. Specs : `docs/TEMPLE.md`, `docs/VAAL_OR_NO_BALLS.md`, `docs/ASCENDANCES.md`, `docs/ECHANGES.md`. Suivi : `.suivre` (doc-008 pointe ici).
 
 ## Où en est le code
 
@@ -23,25 +23,28 @@
 | `012_no_balls.sql` | `no_balls` (jauge par joueur et set, pic gardé), `altar_closures` (déclencheur sur `admin_settings.altar_open`), `open_hours`, `no_balls_points/level/multiplier/status/debit` ; malus dans `open_packs_at` ; `no_balls_taunts` et `reserve_no_balls_taunt` ; `corruptions.no_balls_before/after` ; l'hôte du Temple perd des points |
 | `013_ascendancies.sql` | `player_ascendancies`, `ascendancy_history`, `ascendancy_unlocks`, `karui_shields`, `priest_reprieves`, `ascendancy_lines` ; `registry_percent`, `ascendancy_state` (enregistre les déblocages), `choose_ascendancy`, `admin_set_ascendancy`, `karui_buy_shield`, `karui_absorb`, `priest_redeem` ; `corrupt_card` avec bouclier et sursis ; `claim_vaals` avec le bonus du Priest ; `corruptions.blocked_outcome` et `reprieve_id` |
 | `014_trades.sql` | `trade_offers` (offre puis historique), `expire_trade_offers`, `trade_offer_create/withdraw/accept`, `trade_market`, `normal_duplicates`, `trades_today` ; `trade_partners` réel (exploit de l'Explorer) |
+| `015_gambler_explorer.sql` | moteur de tables pondérées d'effets : `effect_pools`, `effect_pool_entries`, `apply_effect`, `draw_pool_entry`, `pool_expectation` ; Gambler (`gambler_spin`, `gambler_state`) ; Explorer (`explorer_runes`, `rune_inventory`, `explorer_recipes`, `explorer_recipe_runes`, `explorer_buy_pack`, `explorer_craft`, `explorer_state`) ; gardes de cartes (`card_wards`, `ward_absorb`, `corruptions.ward_id`, `corrupt_card` les consulte avant le Karui) ; journal `ascendancy_actions` ; édition admin (`admin_ascendancy_content`, `admin_set_effect_pool`, `admin_set_explorer_content`) ; contenu de départ semé une seule fois (`content_seeds`) |
 
 - **Appliquer les migrations :** `npm run db:admin`. Le script `tools/catalog/admin-schema.mjs` liste les migrations 003 et suivantes et accorde les droits aux rôles du site et du bot. Toute nouvelle migration s'y ajoute, avec ses droits.
-- **Tests SQL :** `npm run test:db`. Ils tournent sur un vrai Postgres en mémoire (PGlite, `tools/db/harness.mjs`) : 53 tests dans `tools/db/*.test.mjs`. La référence de l'Autel solo est vérifiée sur 720 tirages déterministes ; l'outil de comparaison est un script jetable, hors du dépôt.
+- **Tests SQL :** `npm run test:db`. Ils tournent sur un vrai Postgres en mémoire (PGlite, `tools/db/harness.mjs`) : 66 tests dans `tools/db/*.test.mjs`. La référence de l'Autel solo est vérifiée sur 720 tirages déterministes ; l'outil de comparaison est un script jetable, hors du dépôt.
 
 ## API du site (Nuxt, sous `/api/sets/`, obligatoire en mode saison)
 
 | Route | Rôle |
 |---|---|
-| `GET/POST /api/sets/admin` (`view=balance`, action `game_settings`, `ascendancy`) | Équilibrage, attribution d'une ascendance pour les tests |
+| `GET/POST /api/sets/admin` (`view=balance`, actions `game_settings`, `effect_pool`, `explorer_content`, `ascendancy`) | Équilibrage (réglages, tables du Gambler et de l'Explorer, runes et recettes), attribution d'une ascendance pour les tests |
 | `/api/sets/temple`, `/api/sets/temple/<id>` | Temple : liste, ouverture, vue (`?version=`), pose, retrait, fermeture, sacrifice, annulation |
 | `GET /api/sets/no-balls` | Jauge du joueur connecté |
-| `POST /api/sets/corrupt` | Renvoie aussi `noBalls {before, after}`, `shielded` (issue bloquée par le Karui) et `reprieveId` (sursis du Priest) |
+| `POST /api/sets/corrupt` | Renvoie aussi `noBalls {before, after}`, `shielded` (issue bloquée), `warded` (bloquée par une garde de l'Explorer plutôt que par le Karui) et `reprieveId` (sursis du Priest) |
 | `GET/POST /api/sets/ascendancies` | État (registre, exploits, déblocages, ascendance courante, bouclier, sursis, orbes) ; actions `choose`, `shield`, `redeem` |
 | `GET/POST /api/sets/trades` | Marché (offres et doublons compatibles, mes offres, mes doublons, descripteurs des cartes) ; actions `offer`, `withdraw`, `accept` |
+| `GET/POST /api/sets/gambler` | Machine : mise, lignes et chances, dernières parties ; une partie par POST |
+| `GET/POST /api/sets/explorer` | Runes, paquet, recettes et gardes ; actions `pack` et `craft` (avec la carte choisie) |
 | `GET /api/sets/catalog` | Renvoie aussi `reservedNormal` et `reservedFoil` (copies mises de côté) |
 
 ## Interfaces existantes
 
-- **Admin → Équilibrage** (`components/admin/SeasonBalance.vue`) : un onglet par section, que les réglages de chaque migration remplissent d'eux-mêmes (`altar`, `no_balls`, `ascendancies`, `trades`).
+- **Admin → Équilibrage** (`components/admin/SeasonBalance.vue`) : un onglet par section, que les réglages de chaque migration remplissent d'eux-mêmes (`altar`, `no_balls`, `ascendancies`, `trades`, `gambler`, `explorer`). Les onglets du Gambler et de l'Explorer ajoutent l'éditeur des tables pondérées (`components/admin/content/EffectPoolEditor.vue`) et celui des runes et recettes (`ExplorerContentEditor.vue`).
 - **Temple :**
   - `pages/temple/index.vue` et `pages/temple/[id].vue`. La salle en direct **est l'Autel lui-même** (`LegacyAltar.vue`, mode Temple) :
     - props : `header-title`, `header-subtitle`, `offering-hint`, `season-corrupt`, `season-orbs`, `season-orbs-locked`, `season-locked`, `season-initial` ;
@@ -52,7 +55,7 @@
 - **Bot :**
   - `twitch-bot/season-temple.mjs` : annonces du Temple.
   - `chat-boosters.mjs` : piques.
-  - `season-event-store.mjs` : Einhar sous *No Balls*, bouclier Karui (`threatenedCards`).
+  - `season-event-store.mjs` : Einhar sous *No Balls*, garde de l'Explorer (`lostCards`, `ward_absorb`) puis bouclier Karui (`threatenedCards`).
 
 ## Maquettes Hideout utiles
 

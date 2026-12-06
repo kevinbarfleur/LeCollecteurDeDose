@@ -1,17 +1,37 @@
 ---
 id: task-023
 title: Construire le Kalguuran Explorer
-status: backlog
+status: doing
 order: c3
 depends:
   - task-018
   - task-014
 created: 2026-12-06T18:00:00.000Z
-updated: 2026-12-07T03:40:00.000Z
+updated: 2026-12-07T12:00:00.000Z
 ---
 
-Kalguuran Explorer : runes et livre de recettes. Spec : docs/ASCENDANCES.md.
+Kalguuran Explorer : runes et livre de recettes. Spec : docs/ASCENDANCES.md (section « Kalguuran Explorer » et « Le moteur commun et son édition »).
 
-**Bloqué tant que le contenu n'est pas défini avec l'utilisateur** : catalogue des runes, prix et composition des paquets, recettes (protéger une carte de la destruction, la dupliquer (la plus chère), événement positif garanti, événement aléatoire) et leur coût en runes.
+**Décision du 7 décembre 2026** : l'utilisateur ne fixe pas encore les runes ni les recettes. Il veut une structure facilement modulable, pour changer plus tard les runes, les recettes et les paquets sans développement. Le contenu de départ est un brouillon assumé : 5 runes et 4 recettes.
 
-Ensuite : tables des runes et de leur inventaire, achat de paquets (les orbes dépensées hors de l'Autel ne font pas baisser la jauge *No Balls* : voulu), recettes appliquées via la brique 1 (`apply_outcome`) et la corruption (`corrupt_card`, à l'endroit des passifs), aucun effet au Temple, tests, API, interface. Le livre de runes est une scène 3D à concevoir dans Hideout (task-024). L'exploit (3 partenaires d'échange) est déjà compté (`trade_partners`). @@CONTEXT@@
+**Fait (serveur, admin, bot)** :
+- Migration `db/neon/015_gambler_explorer.sql`, appliquée sur la base de dev, avec le même moteur que le Gambler.
+- Tables : `explorer_runes` (une rune retirée n'est jamais effacée), `rune_inventory`, `explorer_recipes`, `explorer_recipe_runes`, et les tables pondérées `explorer_pack`, `explorer_blessing` et `explorer_chaos`.
+- Fonctions :
+  - `explorer_buy_pack` : `explorer.pack_cost` orbes pour `explorer.pack_size` tirages ;
+  - `explorer_craft` : consomme les runes et applique l'effet, sur la carte choisie si la recette agit sur une carte ;
+  - `explorer_state`.
+- **La garde** (`card_wards`) : une carte gardée survit à sa prochaine destruction.
+  - À l'Autel, `corrupt_card` consulte la garde avant le bouclier Karui (`corruptions.ward_id`, `warded` dans la réponse de `/api/sets/corrupt`).
+  - Dans le chat, le bot appelle `ward_absorb` (`lostCards` dans `twitch-bot/season-event-store.mjs`).
+  - Elle ne protège pas de la perte de brillance, n'agit pas au Temple et reste si le joueur change d'ascendance.
+- Les orbes des paquets ne font pas baisser la jauge *No Balls* : c'est voulu.
+- API : `GET/POST /api/sets/explorer` (actions `pack` et `craft`).
+- Admin, onglet Équilibrage › Kalguuran Explorer : tables des paquets et des événements, puis l'éditeur des runes et recettes (`components/admin/content/ExplorerContentEditor.vue`).
+- Tests : `tools/db/gambler-explorer.test.mjs` et `karui-events.test.mjs`.
+
+**Reste** :
+1. L'interface joueur (livre de runes, paquets, choix de la carte, cartes gardées dans le Coffre), à spécifier dans Hideout. Le livre est une scène 3D (task-024).
+2. Accès depuis la page des ascendances (task-019).
+3. Fixer le vrai contenu avec l'utilisateur, directement dans l'admin.
+4. Vérifier la garde sur un vrai événement du chat. Contexte technique complet : docs/CHANTIER_TECHNIQUE.md. Méthode : l'interface se spécifie d'abord avec l'utilisateur dans Hideout (`design/*.design`, CLI `node C:/Users/kbarf/AppData/Local/Programs/Hideout/resources/cli.cjs`), puis s'intègre ; les animations 3D viennent à la fin (task-024).

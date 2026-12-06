@@ -24,19 +24,44 @@ export function threatenedCards(plan, player) {
   return { threatened, losesOrb }
 }
 
-/** A Karui with a shield keeps everything a plan threatened: the ancestors speak instead. */
+/**
+ * The cards a plan destroys or takes from a player for good: an Explorer's ward can save them.
+ * Losing the shine is not a destruction, and a synthesised card cannot be warded.
+ */
+export function lostCards(plan, player) {
+  const { threatened } = threatenedCards(plan, player)
+  const mine = plan.changes.filter(change => change.player.id === player.id)
+  return mine.filter(change => change.delta < 0 && threatened.has(change.stack.uid) && change.stack.variant !== 'synthesised'
+    && !mine.some(other => other.delta > 0 && other.stack.uid === change.stack.uid))
+    .map(change => ({ uid: change.stack.uid, foil: change.stack.variant === 'foil' }))
+}
+
+function speak(plan, line, player) {
+  const text = line.replaceAll('{username}', player.login)
+  plan.text = text
+  plan.notices = [{ slot: 'shield', text, values: { username: player.login } }]
+}
+
+/**
+ * A warded card stays with its owner; then a Karui with a shield keeps everything else a plan
+ * threatened. Either way the ancestors (or the runes) speak instead of the event.
+ */
 async function shieldPlans(db, plans, scenario) {
   for (const plan of plans) {
     for (const player of plan.players) {
+      for (const { uid, foil } of lostCards(plan, player)) {
+        const { rows: [{ line }] } = await db.query('SELECT collector.ward_absorb($1,$2,$3,$4) AS line', [player.id, uid, foil, 'event:' + scenario])
+        if (!line) continue
+        plan.changes = plan.changes.filter(change => change.stack.uid !== uid)
+        speak(plan, line, player)
+      }
       const { threatened, losesOrb } = threatenedCards(plan, player)
       if (!threatened.size && !losesOrb) continue
       const { rows: [{ line }] } = await db.query('SELECT collector.karui_absorb($1,$2) AS line', [player.id, 'event:' + scenario])
       if (!line) continue
       plan.changes = plan.changes.filter(change => !threatened.has(change.stack.uid))
       if (losesOrb) plan.orbs = 0
-      const text = line.replaceAll('{username}', player.login)
-      plan.text = text
-      plan.notices = [{ slot: 'shield', text, values: { username: player.login } }]
+      speak(plan, line, player)
     }
   }
 }
