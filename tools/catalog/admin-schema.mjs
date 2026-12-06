@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 
-const sql = await Promise.all(['003_season_admin.sql', '004_season_event_messages.sql', '005_season_admin_roles.sql', '006_season_admin_overview.sql', '007_season_bot_chat.sql', '008_altar_outcomes.sql', '009_game_settings.sql', '010_escrow.sql', '011_temple.sql', '012_no_balls.sql', '013_ascendancies.sql']
+const sql = await Promise.all(['003_season_admin.sql', '004_season_event_messages.sql', '005_season_admin_roles.sql', '006_season_admin_overview.sql', '007_season_bot_chat.sql', '008_altar_outcomes.sql', '009_game_settings.sql', '010_escrow.sql', '011_temple.sql', '012_no_balls.sql', '013_ascendancies.sql', '014_trades.sql']
   .map(file => readFile(new URL('../../db/neon/' + file, import.meta.url), 'utf8')))
 
 export async function installAdminSchema(db, { siteRole, botRole } = {}) {
@@ -11,6 +11,7 @@ export async function installAdminSchema(db, { siteRole, botRole } = {}) {
     await db.query('GRANT SELECT ON collector.game_settings,collector.owned_cards,collector.escrow TO ' + role)
     await db.query('GRANT SELECT(temple_id,source,no_balls_before,no_balls_after,blocked_outcome,reprieve_id) ON collector.corruptions TO ' + role)
     await db.query('GRANT EXECUTE ON FUNCTION collector.ascendancy_state(text),collector.choose_ascendancy(text,uuid,text),collector.admin_set_ascendancy(text,uuid,text,text),collector.karui_buy_shield(text,uuid),collector.priest_redeem(text,uuid,uuid) TO ' + role)
+    await db.query('GRANT EXECUTE ON FUNCTION collector.trade_market(text),collector.trade_offer_create(text,uuid,integer),collector.trade_offer_withdraw(text,uuid),collector.trade_offer_accept(text,uuid,uuid,integer) TO ' + role)
     await db.query('GRANT EXECUTE ON FUNCTION collector.no_balls_status(text) TO ' + role)
     await db.query('GRANT EXECUTE ON FUNCTION collector.admin_set_game_settings(text,uuid,jsonb) TO ' + role)
     await db.query('GRANT EXECUTE ON FUNCTION collector.temple_open(text,uuid),collector.temple_place(text,text,integer,boolean),collector.temple_close(text,text),collector.temple_cancel(text,text),collector.temple_sacrifice(text,text,uuid,integer,boolean),collector.temple_view(text),collector.temple_list(integer) TO ' + role)

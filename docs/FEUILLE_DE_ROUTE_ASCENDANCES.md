@@ -22,6 +22,13 @@
 | 16 | Kalguuran Explorer | Runes, paquets, livre de recettes, logique serveur, interface provisoire. | task-023 |
 | 17 | Animations 3D | Rituel du Temple, bouclier Karui et rachat du Priest sur l'Autel 3D ; machine Perandus et livre de runes en nouvelles scènes ; passage de la 3D en production avec repli 2D. | task-024 |
 
+## État au 7 décembre 2026
+
+- **Fait, serveur et interface :** étapes 1 à 5 (application d'issue, Équilibrage, séquestre, Temple). Le Temple attend son essai en live (étape 6), donc la mise en production.
+- **Fait côté serveur, interface à spécifier ensemble dans Hideout :** *No Balls* (7, 8), socle des ascendances (10), Karui (12), Priest (13), marketplace (14). Chaque fonctionnalité a son API et ses tests SQL.
+- **À spécifier avant de coder :** le contenu du Perandus Gambler (15) et du Kalguuran Explorer (16).
+- **À la fin :** les animations 3D (17).
+
 ## Conventions
 
 - **Noms techniques en anglais :** routes, tables, fonctions, fichiers, identifiants. Le texte vu par les joueurs et les specs restent en français. Exemples : `/temple/<id>`, `/altar/<id>` (ancien `/rituel/<id>`, redirigé), `collector.temples`, `collector.game_settings`.
