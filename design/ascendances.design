@@ -1,0 +1,316 @@
+{
+ "format": "design-document",
+ "version": 2,
+ "name": "Le Labyrinthe · page des ascendances",
+ "nodes": [
+  {
+   "type": "frame",
+   "id": "scelle",
+   "name": "01 · Labyrinthe scellé — registre sous 20 %",
+   "parentId": null,
+   "x": 0,
+   "y": 0,
+   "width": 1440,
+   "height": 1547,
+   "fill": "#0a0a0c",
+   "clip": true
+  },
+  {
+   "type": "image",
+   "id": "scelle-art",
+   "name": "Prototype · /atelier-ascendances?scene=scelle",
+   "parentId": "scelle",
+   "x": 0,
+   "y": 0,
+   "width": 1440,
+   "height": 1547,
+   "fill": "#0a0a0c",
+   "opacity": 1,
+   "radius": 0,
+   "assetPath": "ascendances.assets/scelle.png",
+   "crop": {
+    "fit": "cover",
+    "x": 0.5,
+    "y": 0.5,
+    "zoom": 1
+   }
+  },
+  {
+   "type": "frame",
+   "id": "portes",
+   "name": "02 · Les quatre portes — premier choix gratuit",
+   "parentId": null,
+   "x": 1560,
+   "y": 0,
+   "width": 1440,
+   "height": 1333,
+   "fill": "#0a0a0c",
+   "clip": true
+  },
+  {
+   "type": "image",
+   "id": "portes-art",
+   "name": "Prototype · /atelier-ascendances?scene=portes",
+   "parentId": "portes",
+   "x": 1560,
+   "y": 0,
+   "width": 1440,
+   "height": 1333,
+   "fill": "#0a0a0c",
+   "opacity": 1,
+   "radius": 0,
+   "assetPath": "ascendances.assets/portes.png",
+   "crop": {
+    "fit": "cover",
+    "x": 0.5,
+    "y": 0.5,
+    "zoom": 1
+   }
+  },
+  {
+   "type": "frame",
+   "id": "gambler",
+   "name": "03 · Perandus Gambler — la machine",
+   "parentId": null,
+   "x": 3120,
+   "y": 0,
+   "width": 1440,
+   "height": 2090,
+   "fill": "#0a0a0c",
+   "clip": true
+  },
+  {
+   "type": "image",
+   "id": "gambler-art",
+   "name": "Prototype · /atelier-ascendances?scene=gambler",
+   "parentId": "gambler",
+   "x": 3120,
+   "y": 0,
+   "width": 1440,
+   "height": 2090,
+   "fill": "#0a0a0c",
+   "opacity": 1,
+   "radius": 0,
+   "assetPath": "ascendances.assets/gambler.png",
+   "crop": {
+    "fit": "cover",
+    "x": 0.5,
+    "y": 0.5,
+    "zoom": 1
+   }
+  },
+  {
+   "type": "frame",
+   "id": "explorer",
+   "name": "04 · Kalguuran Explorer — le livre de runes",
+   "parentId": null,
+   "x": 4680,
+   "y": 0,
+   "width": 1440,
+   "height": 2265,
+   "fill": "#0a0a0c",
+   "clip": true
+  },
+  {
+   "type": "image",
+   "id": "explorer-art",
+   "name": "Prototype · /atelier-ascendances?scene=explorer",
+   "parentId": "explorer",
+   "x": 4680,
+   "y": 0,
+   "width": 1440,
+   "height": 2265,
+   "fill": "#0a0a0c",
+   "opacity": 1,
+   "radius": 0,
+   "assetPath": "ascendances.assets/explorer.png",
+   "crop": {
+    "fit": "cover",
+    "x": 0.5,
+    "y": 0.5,
+    "zoom": 1
+   }
+  },
+  {
+   "type": "frame",
+   "id": "karui",
+   "name": "05 · Karui Guardian — le bouclier levé",
+   "parentId": null,
+   "x": 6240,
+   "y": 0,
+   "width": 1440,
+   "height": 1697,
+   "fill": "#0a0a0c",
+   "clip": true
+  },
+  {
+   "type": "image",
+   "id": "karui-art",
+   "name": "Prototype · /atelier-ascendances?scene=karui",
+   "parentId": "karui",
+   "x": 6240,
+   "y": 0,
+   "width": 1440,
+   "height": 1697,
+   "fill": "#0a0a0c",
+   "opacity": 1,
+   "radius": 0,
+   "assetPath": "ascendances.assets/karui.png",
+   "crop": {
+    "fit": "cover",
+    "x": 0.5,
+    "y": 0.5,
+    "zoom": 1
+   }
+  },
+  {
+   "type": "frame",
+   "id": "priest",
+   "name": "06 · Vaal Priest — une carte en sursis",
+   "parentId": null,
+   "x": 7800,
+   "y": 0,
+   "width": 1440,
+   "height": 1714,
+   "fill": "#0a0a0c",
+   "clip": true
+  },
+  {
+   "type": "image",
+   "id": "priest-art",
+   "name": "Prototype · /atelier-ascendances?scene=priest",
+   "parentId": "priest",
+   "x": 7800,
+   "y": 0,
+   "width": 1440,
+   "height": 1714,
+   "fill": "#0a0a0c",
+   "opacity": 1,
+   "radius": 0,
+   "assetPath": "ascendances.assets/priest.png",
+   "crop": {
+    "fit": "cover",
+    "x": 0.5,
+    "y": 0.5,
+    "zoom": 1
+   }
+  },
+  {
+   "type": "frame",
+   "id": "changer",
+   "name": "07 · Changer d’ascendance — 50 orbes",
+   "parentId": null,
+   "x": 9360,
+   "y": 0,
+   "width": 1440,
+   "height": 1000,
+   "fill": "#0a0a0c",
+   "clip": true
+  },
+  {
+   "type": "image",
+   "id": "changer-art",
+   "name": "Prototype · /atelier-ascendances?scene=changer",
+   "parentId": "changer",
+   "x": 9360,
+   "y": 0,
+   "width": 1440,
+   "height": 1000,
+   "fill": "#0a0a0c",
+   "opacity": 1,
+   "radius": 0,
+   "assetPath": "ascendances.assets/changer.png",
+   "crop": {
+    "fit": "cover",
+    "x": 0.5,
+    "y": 0.5,
+    "zoom": 1
+   }
+  },
+  {
+   "type": "frame",
+   "id": "mobile-portes",
+   "name": "08 · Mobile — les portes",
+   "parentId": null,
+   "x": 10920,
+   "y": 0,
+   "width": 390,
+   "height": 2720,
+   "fill": "#0a0a0c",
+   "clip": true
+  },
+  {
+   "type": "image",
+   "id": "mobile-portes-art",
+   "name": "Prototype · /atelier-ascendances?scene=mobile-portes",
+   "parentId": "mobile-portes",
+   "x": 10920,
+   "y": 0,
+   "width": 390,
+   "height": 2720,
+   "fill": "#0a0a0c",
+   "opacity": 1,
+   "radius": 0,
+   "assetPath": "ascendances.assets/mobile-portes.png",
+   "crop": {
+    "fit": "cover",
+    "x": 0.5,
+    "y": 0.5,
+    "zoom": 1
+   }
+  },
+  {
+   "type": "frame",
+   "id": "mobile-gambler",
+   "name": "09 · Mobile — la machine",
+   "parentId": null,
+   "x": 11430,
+   "y": 0,
+   "width": 390,
+   "height": 3858,
+   "fill": "#0a0a0c",
+   "clip": true
+  },
+  {
+   "type": "image",
+   "id": "mobile-gambler-art",
+   "name": "Prototype · /atelier-ascendances?scene=mobile-gambler",
+   "parentId": "mobile-gambler",
+   "x": 11430,
+   "y": 0,
+   "width": 390,
+   "height": 3858,
+   "fill": "#0a0a0c",
+   "opacity": 1,
+   "radius": 0,
+   "assetPath": "ascendances.assets/mobile-gambler.png",
+   "crop": {
+    "fit": "cover",
+    "x": 0.5,
+    "y": 0.5,
+    "zoom": 1
+   }
+  }
+ ],
+ "system": {
+  "prototype": {
+   "start": "portes"
+  },
+  "references": [
+   {
+    "id": "izaro",
+    "name": "Le Labyrinthe d’Izaro",
+    "role": "structure",
+    "path": "components/ascendancy/AscendancyHall.vue",
+    "text": "Quatre portes d’épreuve, clef de voûte du site sur chacune. Scellée : battants de pierre, nom caché, exploit en trois épreuves (comme les trois épreuves d’aspirant). Ouverte : lumière et emblème de l’ascendance. Portée : couronnée, son pouvoir en dessous."
+   },
+   {
+    "id": "powers",
+    "name": "Pouvoirs",
+    "role": "structure",
+    "path": "components/ascendancy/GamblerMachine.vue",
+    "text": "Machine du Gambler, livre de runes de l’Explorer, bouclier Karui, sursis du Priest : versions 2D en attendant les scènes 3D (task-024)."
+   }
+  ]
+ }
+}
