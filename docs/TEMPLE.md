@@ -104,3 +104,11 @@ Décidé avec l'utilisateur le 7 décembre 2026. Pour l'instant on construit les
 - **Pages :** `/temple` et `/temple/<id>`. Maquette : `design/temple.design`.
 - **Bot :** `twitch-bot/season-temple.mjs`. Les répliques par défaut ne sont pas encore modifiables dans l'admin (task-026).
 - **Le rituel 3D** sur l'Autel viendra avec les animations (task-024).
+
+## La salle de l'Autel : deux propositions (6 décembre 2026)
+
+Maquette : `design/temple-autel.design`, tirée du prototype `/atelier-temple-autel` (développement). En attente du choix de l'utilisateur.
+
+- **Rôles.** Le joueur n'a que le choix de sa carte, qui apparaît sur son Autel : ni orbes, ni sacrifices récents. Le streamer a son offrande et son réservoir d'orbes de Vaal, sous l'offrande. Tout le monde voit en petit chaque participant et sa carte. Le grand en-tête devient une seule ligne (titre, statut, commandes du streamer) pour que la salle tienne dans un écran.
+- **A · l'Assemblée** (`components/temple/TempleAssembly.vue`) : à droite de l'Autel, une colonne de miniatures (illustration encadrée à la couleur du tier, reflet si foil) avec le pseudo ; la carte du joueur est marquée « toi » ; survol = carte en grand.
+- **B · les satellites** (`components/temple/TempleSatellites.vue`, idée de l'utilisateur) : chaque participant est un petit Autel en orbite autour du grand, en arrière-plan. Trois orbites concentriques dans la même perspective, légèrement inclinées en sens alternés, tournant lentement ; les satellites du fond sont plus petits et plus sombres. Un nouveau venu rejoint l'orbite la moins remplie (une orbite extérieure s'ouvre à 70 % des intérieures), à la place la plus en avant qui reste visible hors de la silhouette du grand Autel, dans un éclat ; les autres glissent pour garder un espacement égal. Survol : les orbites s'arrêtent, infobulle tier, carte et finition. Clic : la carte en grand. Portes fermées : orbites presque immobiles et rougeoyantes, un sceau sur chaque satellite.
