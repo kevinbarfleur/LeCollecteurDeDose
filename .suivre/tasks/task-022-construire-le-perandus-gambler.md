@@ -7,7 +7,7 @@ depends:
   - task-018
   - task-016
 created: 2026-12-06T18:00:00.000Z
-updated: 2026-12-07T12:00:00.000Z
+updated: 2026-12-07T09:00:00.000Z
 ---
 
 Perandus Gambler : machine à sous. Spec : docs/ASCENDANCES.md (section « Perandus Gambler » et « Le moteur commun et son édition »).
@@ -28,3 +28,5 @@ Perandus Gambler : machine à sous. Spec : docs/ASCENDANCES.md (section « Peran
 1. L'interface joueur de la machine, à spécifier dans Hideout. C'est une scène 3D (task-024) ; une version 2D d'abord, si l'utilisateur le veut.
 2. Accès à la machine depuis la page des ascendances (task-019).
 3. Fixer le vrai contenu de la table avec l'utilisateur, directement dans l'admin. Contexte technique complet : docs/CHANTIER_TECHNIQUE.md. Méthode : l'interface se spécifie d'abord avec l'utilisateur dans Hideout (`design/*.design`, CLI `node C:/Users/kbarf/AppData/Local/Programs/Hideout/resources/cli.cjs`), puis s'intègre ; les animations 3D viennent à la fin (task-024).
+
+**Avancement (2026-12-07)** : le pouvoir est jouable en plein écran derrière sa porte (`components/ascendancy/AscendancyPower.vue`). L'objet 3D se clique, et le bandeau d'action et les registres latéraux utilisent le design system. Pour le Karui, l'Explorer et le Priest, l'effet est aussi affiché sous l'Autel réel (`AscendancyAltarNote.vue`) : bouclier tenu, sceau brisé, sursis avec rachat. Reste : la validation par l'utilisateur.

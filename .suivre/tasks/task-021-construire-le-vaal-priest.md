@@ -7,7 +7,7 @@ depends:
   - task-018
   - task-008
 created: 2026-12-06T18:00:00.000Z
-updated: 2026-12-07T03:40:00.000Z
+updated: 2026-12-07T09:00:00.000Z
 ---
 
 Vaal Priest. Spec : docs/ASCENDANCES.md.
@@ -24,3 +24,5 @@ Vaal Priest. Spec : docs/ASCENDANCES.md.
 1. Interface à spécifier dans Hideout : juste après une destruction, proposer le rachat avec le compte à rebours et le coût, puis rejouer la Vaal sur l'Autel avec l'animation de l'issue (`LegacyAltar` sait déjà jouer une issue imposée : voir `templePlay` et `seasonCorrupt`).
 2. Annonce du bonus dans `!vaals`.
 3. Animation 3D du rachat (la pierre recrache la carte) : task-024. Contexte technique complet : docs/CHANTIER_TECHNIQUE.md. Méthode : l'interface se spécifie d'abord avec l'utilisateur dans Hideout (`design/*.design`, CLI `node C:/Users/kbarf/AppData/Local/Programs/Hideout/resources/cli.cjs`), puis s'intègre ; les animations 3D viennent à la fin (task-024).
+
+**Avancement (2026-12-07)** : le pouvoir est jouable en plein écran derrière sa porte (`components/ascendancy/AscendancyPower.vue`). L'objet 3D se clique, et le bandeau d'action et les registres latéraux utilisent le design system. Pour le Karui, l'Explorer et le Priest, l'effet est aussi affiché sous l'Autel réel (`AscendancyAltarNote.vue`) : bouclier tenu, sceau brisé, sursis avec rachat. Reste : la validation par l'utilisateur.

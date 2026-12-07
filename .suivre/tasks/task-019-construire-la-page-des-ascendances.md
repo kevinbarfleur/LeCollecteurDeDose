@@ -6,7 +6,7 @@ order: b7
 depends:
   - task-018
 created: 2026-12-06T18:00:00.000Z
-updated: 2026-12-07T03:40:00.000Z
+updated: 2026-12-07T09:00:00.000Z
 ---
 
 Page des ascendances. Spec : docs/ASCENDANCES.md (indices de chaque section : docs/ASCENDANCES_ET_ECHANGES.md).
@@ -34,3 +34,5 @@ Page des ascendances. Spec : docs/ASCENDANCES.md (indices de chaque section : do
 - la lumière de chaque ascendance ;
 - la couronne posée sur celle qu'on choisit.
 
+
+**Avancement (2026-12-07)** : la page `/ascendances` est en plein écran, comme la porte du Temple (`components/ascendancy/LabyrinthView.vue`, détails dans docs/ASCENDANCES.md § La page du Labyrinthe). La salle montre les quatre portes, avec une inscription sous chacune et un bandeau qui raconte la porte lue. Prendre une couronne passe par la modale de confirmation, puis la caméra entre dans la porte. Le joueur qui porte une ascendance arrive directement derrière sa porte. « Changer d'ascendance » fait ressortir la caméra. L'admin → Joueurs permet d'attribuer une ascendance. Reste : la validation par l'utilisateur.

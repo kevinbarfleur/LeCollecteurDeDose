@@ -9,7 +9,7 @@ depends:
   - task-022
   - task-023
 created: 2026-12-06T18:00:00.000Z
-updated: 2026-12-07T03:40:00.000Z
+updated: 2026-12-07T09:00:00.000Z
 ---
 
 Animations 3D, à faire en dernier, avec la technologie de l'Autel 3D (`utils/altar3d/seal3d.ts`, `stoneMaps.ts`, `shatter.ts`, `sacrifice.ts`, `components/altar/AltarVaalSeal3D.vue`, labo `/atelier-autel-3d`). Méthode validée sur l'Autel : textures générées par le code (jamais de photos), lumières avec une source visible, vérification image par image par capture (Chrome headless, protocole DevTools).
@@ -88,3 +88,9 @@ La page est `components/labyrinth3d/LabStage.vue` et `pages/atelier-labyrinthe-3
   - une couche de crasse par-dessus : suie au-dessus des torches, humidité et poussière au pied du mur, coulures sous la frise, fissures, poussière le long du mur au sol ;
   - les marches sont faites de pierres taillées ; une lumière rasante d'appoint fait ressortir l'usure du dallage.
 - Si ce rendu convient, la même maçonnerie remplacera celle des autres scènes (`hall.ts`).
+
+**Avancement (2026-12-07)** :
+- les cinq scènes tournent en plein écran sur la vraie page : la salle des portes, la roue du Gambler, le livre de l'Explorer, les gardiens du Karui et le sablier gravé du Priest ;
+- la traversée d'une porte est jouée par la caméra (`act('enter')` et `act('emerge')` dans labyrinth.ts, `stage.travel` pour le recul dans la scène du pouvoir), avec un voile de lumière dans la couleur de l'ascendance ;
+- le sablier du Priest a été refait au niveau des autres scènes (salle maçonnée, socle-ziggourat gravé, runes de sang, sable synchronisé sur le sursis) ;
+- le Priest garde la variante sablier ; la pyramide reste dans l'atelier si l'utilisateur la préfère.
