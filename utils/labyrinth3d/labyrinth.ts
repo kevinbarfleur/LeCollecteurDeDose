@@ -4,6 +4,8 @@ import { bronzeMaterial } from '~/utils/labyrinth3d/materials';
 import { blockWall, builtStone, grime, grimeCanvas, random, slabFloor, stoneSurface } from '~/utils/labyrinth3d/masonry';
 import { createStage, ease, glowTexture, tween, wait } from '~/utils/labyrinth3d/stage';
 import { torch } from '~/utils/labyrinth3d/torch';
+import { emblems } from '~/utils/ascendancyEmblems';
+import type { AscendancyId } from '~/types/ascendancy';
 
 // The Labyrinth of the ascendancies: four trial doors carved in the stone of the Altar, side by
 // side in one wall. Each keystone bears the seal of its ascendancy (an unknown labyrinth while its
@@ -95,7 +97,20 @@ function keystoneMaterial(id: string | null, hue: THREE.ColorRepresentation) {
   carve.engrave(circle(.5, .5, .36), .008);
   for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; carve.engrave(glyph(i + 2, .5 + Math.cos(a) * .42, .5 + Math.sin(a) * .42, .055, a + Math.PI / 2), .006); }
   const ring = (r: number, from: number, to: number) => carve.glowLine(arc(.5, .5, r, from, to), .012);
-  if (id === 'vaal_priest') {
+  // The emblem of the page (utils/ascendancyEmblems.ts), carved: plates lifted, lines inlaid in
+  // bronze, gems and lights burning in the ascendancy's hue. Proposal, seen with ?emblemes=1.
+  const carved = import.meta.dev && typeof location !== 'undefined' && location.search.includes('emblemes=1');
+  if (carved && id) {
+    const scale = .0062, offset = .5 - 50 * scale;
+    const place = (d: string) => { const path = new Path2D(); path.addPath(new Path2D(d), new DOMMatrix([scale, 0, 0, scale, offset, offset])); return path; };
+    for (const layer of emblems[id as AscendancyId]) {
+      const path = place(layer.d);
+      if (layer.kind === 'plate') { carve.plate(path, 1.5); carve.engrave(path, .006); }
+      else if (layer.kind === 'line') carve.engrave(path, .009);
+      else if (layer.kind === 'gem') carve.gem(path);
+      else carve.glowLine(path, .013);
+    }
+  } else if (id === 'vaal_priest') {
     // A Vaal ziggurat and its eye.
     const steps: [number, number][] = [[.24, .7], [.24, .63], [.3, .63], [.3, .55], [.36, .55], [.36, .47], [.42, .47], [.42, .38], [.58, .38], [.58, .47], [.64, .47], [.64, .55], [.7, .55], [.7, .63], [.76, .63], [.76, .7]];
     carve.glowLine(polyline([...steps, [.24, .7]]), .014);
@@ -189,7 +204,7 @@ export async function createLabyrinth(canvas: HTMLCanvasElement, options: { door
 
   // ---- The wall: blocks cut around the four arches and their keystones, a frieze course ----
   const wallW = 26, wallH = 11, friezeY = TOP + FRAME + 1.62, friezeW = SPACING * 3 + 3, friezeH = .5;
-  const archOut = HALF + FRAME + .025, medallion = { r: .4, y: TOP + FRAME + .28 };
+  const archOut = HALF + FRAME + .025, medallion = { r: .52, y: TOP + FRAME + .38 };
   const floorOf = (x: number) => {
     let top = -Infinity;
     for (const cx of xs) {
@@ -342,7 +357,10 @@ export async function createLabyrinth(canvas: HTMLCanvasElement, options: { door
       return pivot;
     });
     const known = keystoneMaterial(entry.id, hue);
-    const keystone = new THREE.Mesh(new THREE.CylinderGeometry(.36, .38, .16, 64), [sideStone, unknownKeystone, sideStone]);
+    const keystoneShape = new THREE.CylinderGeometry(.48, .5, .16, 64);
+    // Turned on its axis so the carving stands upright once the disc faces the hall.
+    keystoneShape.rotateY(Math.PI / 2);
+    const keystone = new THREE.Mesh(keystoneShape, [sideStone, unknownKeystone, sideStone]);
     keystone.rotation.x = Math.PI / 2;
     keystone.position.set(x, medallion.y, .14);
     keystone.castShadow = true;
