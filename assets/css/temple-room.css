@@ -19,6 +19,7 @@
   .temple-room--host .altar-offering { position: static; margin-bottom: 1rem; }
   .temple-room--host .altar-offering__hint, .temple-room--host .vaal-header__subtitle, .temple-room--host .vaal-info-link { display: none; }
   .temple-room--host .vaal-header-wrapper { grid-area: orbs-head; }
+  .temple-room--host .vaal-header__title { white-space: nowrap !important; font-size: 1.05rem !important; }
   .temple-room--host .vaal-orbs-box { grid-area: orbs; align-self: start; }
   .temple-room--host .altar-workbench .vaal-orbs-physics-container { height: 200px; min-height: 200px; }
   .temple-room__narrow { display: none; }

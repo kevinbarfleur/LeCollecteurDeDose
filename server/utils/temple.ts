@@ -47,8 +47,7 @@ export type TempleView = {
 }
 
 /** The session with the descriptors of every card it shows, so the page can draw them. */
-export async function readTemple(id: string) {
-  const db = seasonDb()
+export async function readTemple(id: string, db: { query: ReturnType<typeof seasonDb>['query'] } = seasonDb()) {
   const { rows: [{ view }] } = await db.query<{ view: TempleView | null }>('SELECT collector.temple_view($1) AS view', [id])
   if (!view) return null
   const uids = new Set<number>()

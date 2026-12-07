@@ -268,6 +268,7 @@ function tick(frameTime: number) {
     const at = above > 56 ? { x: stage.cx, y: above + bob } : { x: stage.cx - stage.altarW / 2 - 96, y: stage.cy - stage.altarH * .3 + bob }
     hostElement.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px) translate(-50%, -50%)`
     hostElement.style.zIndex = tip === HOST ? '200' : '55'
+    hostElement.style.opacity = '1'
     paintVerdict(HOST, hostElement, now)
   }
   drawEffects(now, positions)
@@ -525,6 +526,8 @@ watch(() => props.reveal, index => { opened.value = index === undefined ? null :
 .satellite {
   position: absolute; left: 0; top: 0; display: grid; justify-items: center; gap: 2px; padding: 0; border: 0; background: none;
   pointer-events: auto; cursor: pointer; transform-origin: 50% 50%; will-change: transform, opacity; --impact: 0; --flash: 0;
+  /* Hidden until the first frame has placed it. */
+  opacity: 0;
 }
 .satellite__altar { position: relative; display: block; width: 62px; height: 78px; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .7)); }
 .satellite__stone { position: absolute; inset: 0; width: 100%; height: 100%; }

@@ -131,18 +131,23 @@ function newCardOf(uid: number | null | undefined): VaalOutcomeNewCard | undefin
 
 // The host's orb: the sacrifice is recorded once, even if the request is sent again.
 let sacrificeRequest: { id: string, key: string } | undefined
+const rehearsal = ref(false)
 async function sacrifice(card: Card, forced?: AnyVaalOutcome) {
   const key = `${Math.floor(card.uid)}-${Boolean(card.foil)}`
   if (sacrificeRequest?.key !== key) sacrificeRequest = { id: crypto.randomUUID(), key }
   failure.value = notice.value = ''
   try {
-    const result = await $fetch<{ outcome: AnyVaalOutcome, resultUid: number | null }>(`/api/sets/temple/${id}`, {
+    const result = await $fetch<{ outcome: AnyVaalOutcome, resultUid: number | null, rehearsal?: boolean, temple?: Temple }>(`/api/sets/temple/${id}`, {
       method: 'POST', body: { action: 'sacrifice', uid: Math.floor(card.uid), foil: Boolean(card.foil), requestId: sacrificeRequest.id, outcome: forced },
       retry: 1, retryStatusCodes: [502, 503, 504],
     })
     sacrificeRequest = undefined
     witnessed.value = true
-    await reload()
+    // A rehearsal (forced outcome, development): the verdict as it would be, nothing recorded.
+    if (result.rehearsal && result.temple && room.value) {
+      rehearsal.value = true
+      room.value = { ...room.value, temple: result.temple }
+    } else await reload()
     orbs.value = Math.max(0, orbs.value - 1)
     return { outcome: result.outcome, vaalOrbs: orbs.value, newCard: newCardOf(result.resultUid) }
   } catch (cause) {
@@ -169,6 +174,7 @@ watch(notice, text => {
   if (text && onAltar.value) noticeTimer = setTimeout(() => { notice.value = '' }, 5000)
 })
 
+const reloadPage = () => location.reload()
 const copied = ref(false)
 async function copyLink() {
   await navigator.clipboard.writeText(location.href).catch(() => {})
@@ -197,6 +203,9 @@ const roomLine = computed(() => {
   const count = `${placed.value.length} participant${placed.value.length > 1 ? 's' : ''}`
   if (view.status === 'open') return host.value ? `Ouverte à ${templeTime(view.openedAt)} · ${count}` : `Ouverte à ${templeTime(view.openedAt)} · ${count} · le streamer ferme quand il veut`
   if (view.status === 'closed') return host.value ? `Fermée à ${templeTime(view.closedAt)} · tes orbes s’éveillent : glisse-en une sur ta carte` : `Fermée à ${templeTime(view.closedAt)} · ${count} · plus personne ne peut entrer`
+  if (view.status === 'resolved' && view.host && rehearsal.value) {
+    return `Répétition, rien n’est enregistré · ${templeOutcomeLabels[view.host.outcome]}`
+  }
   if (view.status === 'resolved' && view.host) {
     // The verdict lives in this line: under the Altar it would cover the satellites.
     const before = cards.value.get(view.host.uid)?.name, after = view.host.resultUid ? cards.value.get(view.host.resultUid)?.name : undefined
@@ -244,6 +253,7 @@ const myCard = computed(() => mine.value ? cards.value.get(mine.value.uid) : und
               @click="act({ action: 'crowd' }, 'Des joueurs de test arrivent, un toutes les quelques secondes.')">dev · +10 joueurs</button>
             <span class="temple-room__spacer" />
             <RunicButton size="sm" variant="secondary" @click="copyLink">{{ copied ? 'Lien copié' : 'Copier le lien' }}</RunicButton>
+            <RunicButton v-if="rehearsal" size="sm" @click="reloadPage">Rejouer</RunicButton>
             <template v-if="host && live">
               <RunicButton v-if="temple.status === 'open'" size="sm" :disabled="busy" @click="closeDoors">Fermer les portes</RunicButton>
               <RunicButton variant="secondary" size="sm" :disabled="busy" title="Annuler la session : chaque carte revient à son propriétaire" @click="cancel">Annuler</RunicButton>
@@ -267,6 +277,11 @@ const myCard = computed(() => mine.value ? cards.value.get(mine.value.uid) : und
         </template>
       </LegacyAltar>
     </div>
+
+    <!-- The room is opening (the player's cards are loading): not the archive in the meantime. -->
+    <NuxtLayout v-else-if="onAltar && temple">
+      <div class="temple-opening" role="status">Le Temple s’ouvre…</div>
+    </NuxtLayout>
 
     <!-- Archive, or a visitor who is not signed in. -->
     <NuxtLayout v-else>
@@ -335,6 +350,9 @@ const myCard = computed(() => mine.value ? cards.value.get(mine.value.uid) : und
 </template>
 
 <style scoped>
+.temple-opening {
+  display: grid; place-items: center; min-height: calc(100vh - 200px); color: #a2937c; font: italic 1.2rem/1.4 "Crimson Text", Georgia, serif;
+}
 .temple-dev {
   padding: 2px 10px; color: #8fb3c9; background: transparent; border: 1px dashed #4a6575; border-radius: 999px; cursor: pointer;
   font: .8rem/1.4 "Crimson Text", Georgia, serif;
