@@ -3,7 +3,6 @@ import { keyLight, masonryWall, sideStoneMaterial, torches } from '~/utils/labyr
 import { random } from '~/utils/labyrinth3d/masonry';
 import { drumBand } from '~/utils/labyrinth3d/priest';
 import { createStage, glowTexture, motes, wait } from '~/utils/labyrinth3d/stage';
-import { vaalOrbModel } from '~/utils/labyrinth3d/vaalOrb';
 
 // The Vaal Priest's hall: the hoard above the abyss. A round pillar of carved stone rises out of
 // the dark; the walls of the hall go down past it into nothing. On its top lies a great heap of
@@ -14,7 +13,7 @@ import { vaalOrbModel } from '~/utils/labyrinth3d/vaalOrb';
 // friction; an orb at rest sleeps until something strikes it hard enough.
 
 const TOP = .62, STEP = .32, INNER = 3.15, OUTER = 3.7;
-const HEAP = { radius: 2.95, height: 2.9 };
+const HEAP = { radius: 2.7, height: 2.2 };
 
 export async function createHoard(canvas: HTMLCanvasElement) {
   const stage = createStage(canvas, { fov: 30, bloom: .8 });
@@ -54,14 +53,20 @@ export async function createHoard(canvas: HTMLCanvasElement) {
   scene.add(voidDust.points);
 
   // ---- The orbs ----
-  const model = await vaalOrbModel(.66);
-  const R = model.radius * .82;
+  // Each orb is the site's own picture of the Vaal Orb, always facing the viewer, turning in the
+  // plane of the screen as it rolls (the 3D model, vaalOrb.ts, read as inflated in the heap).
+  const picture = await new THREE.TextureLoader().loadAsync('/images/vaal-risitas.png');
+  picture.colorSpace = THREE.SRGBColorSpace;
+  picture.anisotropy = 8;
+  const ORB = .62, ASPECT = picture.image.height / picture.image.width;
+  const R = ORB * .42;
   const START = 175, CAPACITY = START + 36;
   const px = new Float32Array(CAPACITY), py = new Float32Array(CAPACITY), pz = new Float32Array(CAPACITY);
   const ox = new Float32Array(CAPACITY), oy = new Float32Array(CAPACITY), oz = new Float32Array(CAPACITY);
   const vx = new Float32Array(CAPACITY), vy = new Float32Array(CAPACITY), vz = new Float32Array(CAPACITY);
   const awake = new Uint8Array(CAPACITY), alive = new Uint8Array(CAPACITY), still = new Uint16Array(CAPACITY);
   const turn = Array.from({ length: CAPACITY }, () => new THREE.Quaternion());
+  const roll = new Float32Array(CAPACITY);
   const scale = new Float32Array(CAPACITY);
   // Each orb lies with its faces turned toward the one who looks, tilted a little, as a heap of
   // them poured from a sack would mostly show them (the model's faces look along its +Z).
@@ -101,19 +106,26 @@ export async function createHoard(canvas: HTMLCanvasElement) {
     grid.set(k, [...(grid.get(k) ?? []), count]);
     count++;
   }
-  const mesh = new THREE.InstancedMesh(model.geometry, model.material, CAPACITY);
-  // They cast shadows on the stone, not on themselves (no acne on their rounded faces).
-  mesh.castShadow = true;
-  mesh.frustumCulled = false;
-  scene.add(mesh);
-  const matrix = new THREE.Matrix4(), position = new THREE.Vector3(), size = new THREE.Vector3();
+  // Hard-edged and opaque where the picture is: no sorting trouble between hundreds of them.
+  const sprites = Array.from({ length: CAPACITY }, (_, i) => {
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: picture, alphaTest: .5, transparent: false, depthWrite: true, fog: true }));
+    roll[i] = (rand() - .5) * .8;
+    scene.add(sprite);
+    return sprite;
+  });
+  const shade = new THREE.Color();
   const place = (i: number) => {
-    position.set(px[i]!, py[i]!, pz[i]!);
-    size.setScalar(alive[i] ? scale[i]! : 0);
-    mesh.setMatrixAt(i, matrix.compose(position, turn[i]!, size));
+    const sprite = sprites[i]!;
+    sprite.visible = Boolean(alive[i]);
+    if (!alive[i]) return;
+    sprite.position.set(px[i]!, py[i]!, pz[i]!);
+    sprite.scale.set(ORB * scale[i]!, ORB * ASPECT * scale[i]!, 1);
+    sprite.material.rotation = roll[i]!;
+    // Deeper in the heap and farther back, darker: the light reaches the outside of it.
+    const outside = Math.min(1, Math.max(0, (py[i]! - TOP) / HEAP.height * .6 + (pz[i]! + HEAP.radius) / (2 * HEAP.radius) * .55));
+    sprite.material.color.copy(shade.setScalar(.38 + outside * .55));
   };
   for (let i = 0; i < CAPACITY; i++) place(i);
-  mesh.instanceMatrix.needsUpdate = true;
 
   // The fire inside the heap, and embers rising from it.
   const ember = new THREE.PointLight(0xff3a20, 3, 7, 1.6);
@@ -121,7 +133,7 @@ export async function createHoard(canvas: HTMLCanvasElement) {
   scene.add(ember);
 
   // ---- The simulation ----
-  const GRAVITY = 9.8, WAKE = .55;
+  const GRAVITY = 9.8;
   const ground = (x: number, z: number) => { const r = Math.hypot(x, z); return r < INNER ? TOP : r < OUTER ? STEP : -Infinity; };
   let nextFall = 2;
   /** One more orb, dropped from above onto the heap. */
@@ -137,12 +149,19 @@ export async function createHoard(canvas: HTMLCanvasElement) {
     face(i);
   }
   const axis = new THREE.Vector3(), spin = new THREE.Quaternion();
+  // Contacts of the last pass, for friction: pairs, their normal, how hard they were pushed apart.
+  const MAX_CONTACTS = 6000;
+  const ci = new Int32Array(MAX_CONTACTS), cj = new Int32Array(MAX_CONTACTS), cn = new Float32Array(MAX_CONTACTS * 3), cpush = new Float32Array(MAX_CONTACTS);
+  const fall = new Float32Array(CAPACITY), onStone = new Uint8Array(CAPACITY), touches = new Uint8Array(CAPACITY), pushed = new Float32Array(CAPACITY);
+  const MU = 1.1, BOUNCE = .32, ROLLING = 2.2, WAKE = 1.1;
+  /** One small step of position-based dynamics: move, separate, read the velocities back. */
   function step(dt: number) {
-    // Integrate the orbs in motion.
     for (let i = 0; i < CAPACITY; i++) {
+      onStone[i] = touches[i] = 0; pushed[i] = 0;
       if (!alive[i] || !awake[i]) continue;
       ox[i] = px[i]!; oy[i] = py[i]!; oz[i] = pz[i]!;
       vy[i]! -= GRAVITY * dt;
+      fall[i] = vy[i]!;
       px[i]! += vx[i]! * dt; py[i]! += vy[i]! * dt; pz[i]! += vz[i]! * dt;
     }
     grid.clear();
@@ -152,85 +171,105 @@ export async function createHoard(canvas: HTMLCanvasElement) {
       const list = grid.get(k);
       if (list) list.push(i); else grid.set(k, [i]);
     }
-    const touching = new Uint8Array(CAPACITY), contacts = new Uint8Array(CAPACITY);
-    for (let pass = 0; pass < 3; pass++) {
+    let contacts = 0;
+    for (let pass = 0; pass < 2; pass++) {
+      const last = pass === 1;
       for (let i = 0; i < CAPACITY; i++) {
         if (!alive[i] || !awake[i]) continue;
         near(px[i]!, py[i]!, pz[i]!, j => {
+          if (j <= i && awake[j]) return; // each pair of moving orbs once
           if (j === i) return;
           const dx = px[i]! - px[j]!, dy = py[i]! - py[j]!, dz = pz[i]! - pz[j]!;
           const d2 = dx * dx + dy * dy + dz * dz;
           if (d2 >= 4 * R * R || d2 < 1e-9) return;
-          const d = Math.sqrt(d2), push = (2 * R - d), nx = dx / d, ny = dy / d, nz = dz / d;
-          touching[i] = 1;
-          if (pass === 0) contacts[i]!++;
+          const d = Math.sqrt(d2), push = Math.min(2 * R - d, R * .4), nx = dx / d, ny = dy / d, nz = dz / d;
           if (!awake[j]) {
-            // A sleeping orb holds, unless struck hard enough to wake.
+            // A sleeping orb holds like stone, unless struck hard enough to wake.
             const speed = Math.hypot(px[i]! - ox[i]!, py[i]! - oy[i]!, pz[i]! - oz[i]!) / dt;
-            if (speed > WAKE) { awake[j] = 1; still[j] = 0; ox[j] = px[j]!; oy[j] = py[j]!; oz[j] = pz[j]!; vx[j] = -nx * speed * .3; vy[j] = 0; vz[j] = -nz * speed * .3; }
-            else { px[i]! += nx * push; py[i]! += ny * push; pz[i]! += nz * push; return; }
+            if (speed > WAKE) { awake[j] = 1; still[j] = 0; ox[j] = px[j]!; oy[j] = py[j]!; oz[j] = pz[j]!; vx[j] = vy[j] = vz[j] = 0; fall[j] = 0; }
           }
-          touching[j] = 1;
-          px[i]! += nx * push / 2; py[i]! += ny * push / 2; pz[i]! += nz * push / 2;
-          px[j]! -= nx * push / 2; py[j]! -= ny * push / 2; pz[j]! -= nz * push / 2;
+          const wj = awake[j] ? .5 : 0, wi = 1 - wj;
+          px[i]! += nx * push * wi; py[i]! += ny * push * wi; pz[i]! += nz * push * wi;
+          px[j]! -= nx * push * wj; py[j]! -= ny * push * wj; pz[j]! -= nz * push * wj;
+          touches[i] = touches[j] = 1;
+          pushed[i]! += push * wi;
+          if (last && contacts < MAX_CONTACTS) { ci[contacts] = i; cj[contacts] = j; cn.set([nx, ny, nz], contacts * 3); cpush[contacts] = push; contacts++; }
         });
         const floor = ground(px[i]!, pz[i]!);
-        if (py[i]! - R < floor) { py[i] = floor + R; touching[i] = 1; if (pass === 0) contacts[i]! += 2; }
+        if (py[i]! - R < floor) { pushed[i]! += floor + R - py[i]!; py[i] = floor + R; onStone[i] = 1; }
       }
     }
     for (let i = 0; i < CAPACITY; i++) {
       if (!alive[i] || !awake[i]) continue;
-      // Static friction: an orb wedged among others (or on the stone) and moving slowly does not
-      // slide; this is what lets a heap keep its slope. Only a real blow sets it moving.
-      if (contacts[i]! >= 2) {
-        const slide = Math.hypot(px[i]! - ox[i]!, pz[i]! - oz[i]!) / dt;
-        if (slide < .45) { px[i] = ox[i]!; pz[i] = oz[i]!; }
-      }
       vx[i] = (px[i]! - ox[i]!) / dt; vy[i] = (py[i]! - oy[i]!) / dt; vz[i] = (pz[i]! - oz[i]!) / dt;
+      // What the separation added is not speed: an orb squeezed out of a crowd is not shot into
+      // the air (it rises at most as fast as a gentle push, and never faster than it fell).
+      if (vy[i]! > 2) vy[i] = 2;
+      if (onStone[i]) {
+        // On the stone: a small bounce after a fall, and the resistance of rolling.
+        if (fall[i]! < -2) vy[i] = -fall[i]! * BOUNCE;
+        const roll = Math.exp(-dt * ROLLING);
+        vx[i]! *= roll; vz[i]! *= roll;
+      }
+      if (touches[i]) {
+        // Orbs rolling over each other lose a little each time.
+        const rub = Math.exp(-dt * 1.6);
+        vx[i]! *= rub; vy[i]! *= vy[i]! > 0 ? rub : 1; vz[i]! *= rub;
+      }
+    }
+    // Friction between orbs: it takes away their sliding against each other, as much as the
+    // pressure between them allows (Coulomb). Pressed orbs hold; loose ones on top roll away.
+    for (let c = 0; c < contacts; c++) {
+      const i = ci[c]!, j = cj[c]!, nx = cn[c * 3]!, ny = cn[c * 3 + 1]!, nz = cn[c * 3 + 2]!;
+      const both = awake[j] ? 1 : 0;
+      const rx = vx[i]! - (both ? vx[j]! : 0), ry = vy[i]! - (both ? vy[j]! : 0), rz = vz[i]! - (both ? vz[j]! : 0);
+      const vn = rx * nx + ry * ny + rz * nz;
+      const tx = rx - vn * nx, ty = ry - vn * ny, tz = rz - vn * nz;
+      const slide = Math.hypot(tx, ty, tz);
+      if (slide < 1e-6) continue;
+      const grip = Math.min(slide, MU * cpush[c]! / dt + GRAVITY * dt * MU) / slide;
+      const share = both ? .5 : 1;
+      vx[i]! -= tx * grip * share; vy[i]! -= ty * grip * share; vz[i]! -= tz * grip * share;
+      if (both) { vx[j]! += tx * grip * share; vy[j]! += ty * grip * share; vz[j]! += tz * grip * share; }
+    }
+    for (let i = 0; i < CAPACITY; i++) {
+      if (!alive[i] || !awake[i]) continue;
+      const speed = Math.hypot(vx[i]!, vy[i]!, vz[i]!);
+      const flat = Math.hypot(vx[i]!, vz[i]!);
+      if (flat > 6) { vx[i]! *= 6 / flat; vz[i]! *= 6 / flat; }
       // An orb that moves lets go of the sleeping orbs it was holding up: they wake and may fall.
-      if (Math.abs(vx[i]!) + Math.abs(vy[i]!) + Math.abs(vz[i]!) > .15) {
+      if (speed > .3) {
         near(px[i]!, py[i]!, pz[i]!, j => {
           if (awake[j] || !alive[j] || py[j]! <= py[i]!) return;
-          if ((px[j]! - px[i]!) ** 2 + (py[j]! - py[i]!) ** 2 + (pz[j]! - pz[i]!) ** 2 < (R * 2.3) ** 2) {
+          if ((px[j]! - px[i]!) ** 2 + (py[j]! - py[i]!) ** 2 + (pz[j]! - pz[i]!) ** 2 < (R * 2.25) ** 2) {
             awake[j] = 1; still[j] = 0; ox[j] = px[j]!; oy[j] = py[j]!; oz[j] = pz[j]!; vx[j] = vy[j] = vz[j] = 0;
           }
         });
       }
-      if (touching[i]) {
-        // Friction against the stone and the other orbs: the heap holds its slope.
-        const grip = Math.exp(-dt * 14);
-        vx[i]! *= grip; vz[i]! *= grip;
-        if (vy[i]! > 0) vy[i]! *= grip;
-      }
-      // Rolling: the orb turns about the axis across its motion.
-      const travel = Math.hypot(vx[i]!, vz[i]!) * dt;
-      if (travel > 1e-5) {
-        axis.set(vz[i]!, 0, -vx[i]!).normalize();
-        turn[i]!.premultiply(spin.setFromAxisAngle(axis, travel / R));
-      }
+      // Rolling: the orb turns in the plane of the screen as it goes.
+      roll[i]! -= vx[i]! * dt / R;
       // Fallen into the abyss: gone.
       if (py[i]! < -26) { alive[i] = 0; awake[i] = 0; place(i); continue; }
-      // At rest long enough: asleep.
-      const speed = Math.hypot(vx[i]!, vy[i]!, vz[i]!);
-      still[i] = touching[i] && speed < .12 ? still[i]! + 1 : 0;
-      if (still[i]! > 45) { awake[i] = 0; vx[i] = vy[i] = vz[i] = 0; }
+      // Truly at rest, and held (on the stone, or among others): asleep.
+      const held = onStone[i] || touches[i];
+      still[i] = held && speed < .08 ? still[i]! + 1 : 0;
+      if (still[i]! > 80) { awake[i] = 0; vx[i] = vy[i] = vz[i] = 0; }
       place(i);
     }
-    mesh.instanceMatrix.needsUpdate = true;
   }
 
   function advance(dt: number) {
     nextFall -= dt;
     if (nextFall <= 0) { drop(); nextFall = 2.6 + rand() * 3.2; }
-    step(dt / 2);
-    step(dt / 2);
+    for (let k = 0; k < 4; k++) step(dt / 4);
   }
+
   // The heap settles before it is shown: every orb awake, the simulation run a few seconds
   // (in slices, so the page does not freeze), until it lies as a real heap would, asleep.
   for (let i = 0; i < CAPACITY; i++) if (alive[i]) { awake[i] = 1; ox[i] = px[i]!; oy[i] = py[i]!; oz[i] = pz[i]!; }
   nextFall = Infinity;
   for (let t = 0; t < 3.5; t += 1 / 30) {
-    step(1 / 60); step(1 / 60);
+    for (let k = 0; k < 4; k++) step(1 / 120);
     if (Math.round(t * 30) % 12 === 0) await new Promise(resolve => setTimeout(resolve, 0));
   }
   nextFall = 2.5;
