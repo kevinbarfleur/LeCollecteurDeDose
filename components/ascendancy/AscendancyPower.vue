@@ -53,17 +53,19 @@ const cardName = (uid: number) => cardByUid.get(uid)?.name ?? 'Une carte'
 // ---- Perandus Gambler ----
 const gambler = shallowRef<GamblerState>()
 const gamblerResult = ref<EffectResult | null>(null)
-const ledger = ref(false)
 const spins = ref(0)
 async function loadGambler() { gambler.value = await $fetch<GamblerState>('/api/sets/gambler') }
 const canSpin = computed(() => Boolean(gambler.value && gambler.value.orbs >= gambler.value.stake && !busy.value))
-const tone = (prize: { effect: string }) => ['lose_orbs', 'destroy_duplicate'].includes(prize.effect) ? 'loss' : prize.effect === 'nothing' ? 'nothing' : 'win'
+const tone = (prize: { effect: string }) => ['lose_orbs', 'destroy_duplicate', 'destroy_card', 'dull_card'].includes(prize.effect) ? 'loss' : prize.effect === 'nothing' ? 'nothing' : 'win'
 const gain = (prize: EffectResult) => {
   if (prize.missed) return 'Rien à prendre, pour cette fois.'
+  if (prize.warded && prize.uid) return `${cardName(prize.uid)} était gardée : le sceau s’est brisé à sa place.`
+  if (prize.effect === 'destroy_card' && prize.uid) return `${cardName(prize.uid)}${prize.foil ? ' foil' : ''} part en fumée`
+  if (prize.effect === 'dull_card' && prize.uid) return `${cardName(prize.uid)} perd son éclat`
   if (prize.cards?.length) return `${plural(prize.cards.length, 'carte')} dans ton Coffre`
   if (prize.orbs) return `${prize.orbs > 0 ? '+' : '−'}${plural(Math.abs(prize.orbs), 'orbe')}`
   if (prize.outcome === 'foil') return 'Une carte devient foil'
-  if (prize.outcome === 'destroyed') return 'Un doublon part en fumée'
+  if (prize.outcome === 'destroyed') return prize.uid ? `Un doublon de ${cardName(prize.uid)} part en fumée` : 'Un doublon part en fumée'
   return describeEffect(prize.effect, prize.amount)
 }
 async function spin() {
@@ -280,8 +282,7 @@ defineExpose({
 
     <!-- ===== Perandus Gambler: the house's ledger, and the window of the machine ===== -->
     <template v-if="current === 'perandus_gambler' && gambler">
-      <Transition name="power-side">
-        <aside v-if="ledger" class="power__side power__side--right" @click.stop>
+      <aside class="power__side power__side--right" @click.stop>
           <RunicBox padding="sm">
             <h2 class="power__heading">La table de la maison</h2>
             <ul class="power__table">
@@ -298,7 +299,6 @@ defineExpose({
             </template>
           </RunicBox>
         </aside>
-      </Transition>
       <div class="power__dock" @click.stop>
         <div class="power__verdict" role="status" aria-live="polite">
           <template v-if="busy"><p class="power__caption">La roue tourne…</p></template>
@@ -312,7 +312,6 @@ defineExpose({
         </div>
         <div class="power__actions">
           <RunicButton :disabled="!canSpin" @click="spin">Tirer le levier · {{ gambler.stake }} orbes</RunicButton>
-          <RunicButton variant="secondary" size="sm" @click="ledger = !ledger">{{ ledger ? 'Fermer la table' : 'La table des gains' }}</RunicButton>
         </div>
         <p v-if="failure" class="power__failure" role="alert">{{ failure }}</p>
         <p v-else-if="gambler.orbs < gambler.stake" class="power__fine">Il te faut {{ gambler.stake }} orbes : tape <code>!vaals</code> dans le chat.</p>

@@ -11,6 +11,8 @@ export const effectKinds: { value: EffectKind, label: string, help: string }[] =
   { value: 'foil_card', label: 'Une carte devient foil', help: 'Une carte normale du joueur devient foil.' },
   { value: 'duplicate', label: 'Dupliquer une carte', help: 'Une carte du joueur est dupliquée, avec sa finition.' },
   { value: 'destroy_duplicate', label: 'Détruire un doublon', help: 'Un doublon normal est détruit. Jamais le dernier exemplaire.' },
+  { value: 'destroy_card', label: 'Détruire une carte', help: 'Une carte du joueur, quelle qu’elle soit, perd un exemplaire, même le dernier. Un sceau de garde la protège.' },
+  { value: 'dull_card', label: 'Ternir une foil', help: 'Une carte foil du joueur perd son éclat et redevient normale. Un sceau de garde la protège.' },
   { value: 'ward', label: 'Garder une carte', help: 'La prochaine destruction de la carte, à l’Autel ou par le chat, devient « rien ».' },
   { value: 'rune', label: 'Recevoir des runes', help: 'Donne des runes de l’Explorer.' },
   { value: 'pool', label: 'Tirer dans une autre table', help: 'Tire une ligne d’une autre table : un « événement ».' },
@@ -18,7 +20,7 @@ export const effectKinds: { value: EffectKind, label: string, help: string }[] =
 export const effectLabel = (kind: EffectKind) => effectKinds.find(entry => entry.value === kind)?.label ?? kind
 
 /** Effects that act on one card: the chosen one in a recipe, one at random otherwise. */
-export const cardEffects: EffectKind[] = ['foil_card', 'duplicate', 'destroy_duplicate', 'ward']
+export const cardEffects: EffectKind[] = ['foil_card', 'duplicate', 'destroy_duplicate', 'destroy_card', 'dull_card', 'ward']
 /** Effects whose worth in orbs is known by itself, without the admin's estimate. */
 export const countedEffects: EffectKind[] = ['nothing', 'orbs', 'lose_orbs']
 
@@ -38,6 +40,8 @@ export function describeEffect(kind: EffectKind, amount: number, params: EffectP
     case 'foil_card': return 'une carte devient foil'
     case 'duplicate': return 'une carte dupliquée'
     case 'destroy_duplicate': return 'un doublon détruit'
+    case 'destroy_card': return 'une carte détruite'
+    case 'dull_card': return 'une foil ternie'
     case 'ward': return 'une carte gardée'
     case 'rune': return `${amount > 1 ? amount + ' × ' : ''}${names.runes?.[params.rune ?? ''] ?? params.rune ?? 'rune'}`
     case 'pool': return `un tirage : ${names.pools?.[params.pool ?? ''] ?? params.pool ?? 'table'}`

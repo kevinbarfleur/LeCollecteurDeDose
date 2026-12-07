@@ -128,6 +128,39 @@ test('a random card becomes foil; a duplicate burns, never a last copy', async (
   assert.deepEqual((await inventory('p')).find(row => row.uid === 2), { uid: 2, foil: false, quantity: 1 })
 })
 
+test('the machine may destroy any card, even the last copy, or dull a foil; a ward stops it', async () => {
+  await addPlayer(db, 'p', { orbs: 20, cards: [[3, false, 1]] })
+  await give('p', 'perandus_gambler')
+  await machine('destroy_card', 1, {}, { valueOrbs: -4 })
+  const burnt = await spin('p')
+  assert.deepEqual([burnt.prize.uid, burnt.prize.outcome], [3, 'destroyed'])
+  assert.deepEqual(await inventory('p'), [], 'the last copy is gone')
+  assert.equal((await spin('p')).prize.missed, true, 'no card left: the loss misses')
+  await db.query("INSERT INTO collector.inventory VALUES ('p',4,true,1)")
+  await machine('dull_card', 1, {}, { valueOrbs: -4 })
+  const dulled = await spin('p')
+  assert.deepEqual([dulled.prize.uid, dulled.prize.outcome], [4, 'lose_foil'])
+  assert.deepEqual(await inventory('p'), [{ uid: 4, foil: false, quantity: 1 }])
+  // Under an Explorer's ward, the card survives and the ward breaks.
+  await db.query("INSERT INTO collector.card_wards(player_id,set_id,uid,foil,request_id) VALUES ('p','poe2',4,false,gen_random_uuid())")
+  await machine('destroy_card', 1, {}, { valueOrbs: -4 })
+  const warded = await spin('p')
+  assert.equal(warded.prize.warded, true)
+  assert.deepEqual(await inventory('p'), [{ uid: 4, foil: false, quantity: 1 }])
+  const { rows: [{ open }] } = await db.query("SELECT count(*)::int AS open FROM collector.card_wards WHERE player_id='p' AND consumed_at IS NULL")
+  assert.equal(open, 0)
+})
+
+test('the starting table of the machine takes as often as it gives, and stays under the stake', async () => {
+  const { rows } = await db.query("SELECT effect, weight::float8 AS weight FROM collector.effect_pool_entries WHERE pool_id='gambler'")
+  const total = rows.reduce((sum, row) => sum + row.weight, 0)
+  const bad = rows.filter(row => ['nothing', 'lose_orbs', 'destroy_duplicate', 'destroy_card', 'dull_card'].includes(row.effect)).reduce((sum, row) => sum + row.weight, 0)
+  assert.ok(bad / total >= .45, `nothing or a loss ${Math.round(bad / total * 100)} % of the time`)
+  assert.ok(rows.some(row => row.effect === 'destroy_card') && rows.some(row => row.effect === 'destroy_duplicate'))
+  const { rows: [{ expectation }] } = await db.query("SELECT collector.pool_expectation('gambler') AS expectation")
+  assert.ok(Number(expectation) < 5)
+})
+
 test('the admin cannot save a machine that pays the stake or more', async () => {
   await fails(() => setPool('gambler', [line('orbs', 5)]), '22023', 'below the stake')
   await fails(() => setPool('gambler', [line('nothing', 1, {}, { weight: 1 }), line('card', 1, {}, { id: 'card', weight: 1, valueOrbs: 12 })]), '22023', 'below the stake')

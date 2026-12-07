@@ -64,7 +64,7 @@ export type GameSetting = {
 
 /** The effects a pool line or a recipe can give (db/neon/015_gambler_explorer.sql). */
 export type EffectKind = 'nothing' | 'orbs' | 'lose_orbs' | 'booster' | 'card' | 'foil_card' | 'duplicate'
-  | 'destroy_duplicate' | 'ward' | 'rune' | 'pool'
+  | 'destroy_duplicate' | 'destroy_card' | 'dull_card' | 'ward' | 'rune' | 'pool'
 export type EffectParams = { tier?: 'T0' | 'T1' | 'T2' | 'T3', foil?: boolean, rune?: string, pool?: string }
 export type EffectPoolEntry = {
   id: string, label: string, line: string, weight: number, effect: EffectKind, amount: number, params: EffectParams, valueOrbs: number

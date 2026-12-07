@@ -74,6 +74,12 @@ Quand le joueur approche de l'exploit, sa section affiche sa progression sans r�
 
   Gain moyen : 3,57 orbes pour 5 misées.
 
+
+**Les pertes (migration 019).** Deux effets négatifs s'ajoutent à la machine, aux paquets et aux recettes :
+- **« Détruire une carte » (`destroy_card`)** : une carte du joueur, quelle qu'elle soit, perd un exemplaire, même le dernier ;
+- **« Ternir une foil » (`dull_card`)** : une foil redevient normale.
+
+Les deux frappent une carte tirée au sort. Une carte sous un sceau de garde de l'Explorer y survit, et le sceau se brise. La table de départ de la machine rend « rien » ou une perte près d'une fois sur deux : orbes perdues, foil ternie, doublon détruit, carte détruite. Le gain moyen reste bien sous la mise.
 ### Kalguuran Explorer · runes et recettes
 
 - **Paquets.** Achetés en orbes : 5 orbes, 3 runes, réglables (`explorer.pack_cost`, `explorer.pack_size`). Chaque rune est tirée dans la table « Paquet de runes ». Ces orbes dépensées hors de l'Autel ne font pas baisser la jauge *No Balls* : c'est voulu.

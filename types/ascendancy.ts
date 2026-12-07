@@ -30,7 +30,7 @@ export type EffectOdds = { id: string, label: string, effect: EffectKind, amount
 export type EffectResult = {
   id: string, label: string, line: string, effect: EffectKind, amount: number, params?: EffectParams,
   orbs?: number, cards?: { uid: number, foil: boolean }[], uid?: number, foil?: boolean, outcome?: string,
-  ward?: string, rune?: string, missed?: boolean, then?: EffectResult,
+  ward?: string, rune?: string, missed?: boolean, warded?: boolean, then?: EffectResult,
 }
 
 /** GET /api/sets/gambler (collector.gambler_state). */
