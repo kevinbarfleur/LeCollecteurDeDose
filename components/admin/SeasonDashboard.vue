@@ -6,6 +6,7 @@ import SeasonAdminRoles from '~/components/admin/SeasonAdminRoles.vue'
 import SeasonCardPreviews from '~/components/admin/SeasonCardPreviews.vue'
 import type { SeasonAdminSummary, SeasonAdminMetrics, SeasonAdminRequest, SeasonAdminBotSignal } from '~/types/seasonAdmin'
 import { seasonAdminLink as adminLink, seasonAdminNavigation } from '~/utils/seasonAdminNavigation'
+import { ascendancies } from '~/utils/ascendancies'
 import SeasonAdminNavigation from './SeasonAdminNavigation.vue'
 import SeasonAdminOverview from './SeasonAdminOverview.vue'
 import SeasonEventQueue from './SeasonEventQueue.vue'
@@ -17,7 +18,7 @@ const SeasonBalance = defineAsyncComponent(() => import('~/components/admin/Seas
 const SeasonLines = defineAsyncComponent(() => import('~/components/admin/SeasonLines.vue'))
 
 type CardRow = Card & { setId: string; enabled: boolean; weight: number }
-type Player = { twitch_id: string; login: string; vaal_orbs: number; remaining: number; cards: number }
+type Player = { twitch_id: string; login: string; vaal_orbs: number; remaining: number; cards: number; ascendancy?: string | null }
 type Dashboard = { state: SeasonAdminSummary; cardCount: number; scenarioTitles: Record<string, string> }
 const navigation = seasonAdminNavigation
 const views = navigation.flatMap(group => [...group.views] as typeof navigation[number]['views'][number][])
@@ -418,6 +419,16 @@ async function playerAction(action: string) {
   }
 }
 
+const ascendancyOptions = [
+  { value: 'none', label: 'Aucune' },
+  ...ascendancies.map(entry => ({ value: entry.id, label: entry.name + ' · ' + entry.epithet.toLowerCase() })),
+]
+async function assignAscendancy(value: string | string[]) {
+  const id = player.value?.twitch_id
+  if (!id || typeof value !== 'string' || value === (player.value?.ascendancy ?? 'none')) return
+  if (await submit('ascendancy', { playerId: id, ascendancy: value === 'none' ? null : value })) await searchPlayer(id)
+}
+
 function openRestore() {
   failure.value = ''
   backupId.value = ''
@@ -648,10 +659,15 @@ async function toggleMaintenance() {
                 </RunicBox>
               </div>
               <RunicBox padding="sm" :wear="false" class="admin-panel">
-                <h2>Quota et restauration</h2>
+                <h2>Quota, ascendance et restauration</h2>
                 <div class="admin-settings-row">
                   <div><h3>Renouveler les quotas</h3><p>Rend les quotas du jour à ce joueur en conservant ses cartes et orbes.</p></div>
                   <RunicButton size="sm" variant="secondary" rune-left="" rune-right="" :disabled="saving" @click="playerAction('reset_limits')">Renouveler</RunicButton>
+                </div>
+                <div class="admin-settings-row">
+                  <div><h3>Ascendance</h3><p>Débloque et porte aussitôt l’ascendance choisie, sans exploit ni coût. Utile pour tester chaque pouvoir.</p></div>
+                  <RunicSelect aria-label="Ascendance du joueur" :options="ascendancyOptions" size="sm" :disabled="saving"
+                    :model-value="player.ascendancy ?? 'none'" @update:model-value="assignAscendancy" />
                 </div>
                 <div class="admin-settings-row">
                   <div><h3>Restaurer la collection</h3><p>Réintègre les cartes de la sauvegarde et conserve les acquis récents.</p></div>

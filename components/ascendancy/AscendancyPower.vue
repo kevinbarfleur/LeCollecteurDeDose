@@ -135,11 +135,28 @@ async function redeem() {
     failure.value = reason(cause, 'Le rachat n’a pas abouti. Réessaie : il ne sera payé qu’une fois.')
   } finally { busy.value = false }
 }
-// A card falls into reprieve while the page is open: the hourglass turns.
-watch(() => props.state.reprieve?.id, (now, before) => {
-  if (props.current !== 'vaal_priest') return
-  if (now && now !== before) void stage.value?.act('destroy')
-})
+// What is left of the reprieve, from 1 to 0, for the sand of the hourglass.
+function reprieveLeft() {
+  const held = props.state.reprieve
+  if (!held) return 0
+  const total = (props.state.reprieveMinutes ?? 10) * 60000
+  return Math.max(0, Math.min(1, (new Date(held.expiresAt).getTime() - Date.now()) / total))
+}
+// The reprieve runs out while the page is open: the card falls to ash, and the page reloads.
+let expiry: ReturnType<typeof setTimeout> | undefined
+watch(() => props.state.reprieve, held => {
+  clearTimeout(expiry)
+  if (!held || props.current !== 'vaal_priest') return
+  expiry = setTimeout(async () => {
+    await stage.value?.act('expire')
+    emit('changed')
+  }, Math.max(0, new Date(held.expiresAt).getTime() - Date.now()) + 300)
+}, { immediate: true })
+onBeforeUnmount(() => clearTimeout(expiry))
+// The hourglass is built again for each new card in reprieve (it holds that card), not when the
+// card leaves it: the buy-back has already played on the scene.
+const priestKey = ref(props.state.reprieve?.id ?? '')
+watch(() => props.state.reprieve?.id, id => { if (id) priestKey.value = id })
 
 // ---- The scene ----
 const scene = computed<null | ((canvas: HTMLCanvasElement) => Promise<LabScene>)>(() => {
@@ -162,8 +179,13 @@ const scene = computed<null | ((canvas: HTMLCanvasElement) => Promise<LabScene>)
     return built as unknown as LabScene
   }
   return async canvas => {
-    const built = await (await import('~/utils/labyrinth3d/priest')).createPriest(canvas, { variant: 'hourglass' })
-    if (props.state.reprieve) void built.act('destroy')
+    // The hourglass rests, its sand run out; a card in reprieve is drawn into it, and the sand
+    // follows the real time left.
+    const held = props.state.reprieve
+    const built = await (await import('~/utils/labyrinth3d/priest')).createPriest(canvas, {
+      variant: 'hourglass', idle: true, card: held ? cardName(held.uid) : undefined, countdown: reprieveLeft,
+    })
+    if (held) void built.act('destroy')
     return built as unknown as LabScene
   }
 })
@@ -184,7 +206,7 @@ watch(() => props.current, load, { immediate: true })
   <div class="power">
     <div class="power__stage">
       <ClientOnly>
-        <LabStage v-if="scene" :key="current" ref="stage" :create="scene" />
+        <LabStage v-if="scene" :key="current === 'vaal_priest' ? current + priestKey : current" ref="stage" :create="scene" />
       </ClientOnly>
     </div>
     <div class="power__panel">

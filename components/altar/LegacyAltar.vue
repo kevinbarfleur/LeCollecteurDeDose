@@ -2553,11 +2553,31 @@ async function templePlay(outcome: AnyVaalOutcome, newCard?: import('~/types/vaa
   await handleVaalOutcome(outcome, newCard);
   return true;
 }
+// Vaal Priest: a card bought back from its reprieve returns to the Altar, and the new Vaal (already
+// decided by the server) plays on it like any corruption.
+async function priestReturn(uid: number, foil: boolean, outcome: AnyVaalOutcome, newCard?: import('~/types/vaalOutcome').VaalOutcomeNewCard, orbs?: number) {
+  if (isAnimating.value || isBlockingInteractions.value) return false;
+  const card = props.seasonCatalogue?.find(entry => Math.floor(entry.uid) === uid);
+  if (!card) return false;
+  localCollection.value.push({ ...card, uid: uid + 0.999, foil, synthesised: false, variation: undefined });
+  if (typeof orbs === "number") vaalOrbs.value = orbs;
+  await nextTick();
+  if (!templeSelect(uid, foil)) return false;
+  // The card flies back onto the Altar; the Vaal speaks once it has landed.
+  const start = performance.now();
+  await new Promise<void>(resolve => {
+    const wait = () => (isCardOnAltar.value && !isAnimating.value) || performance.now() - start > 4000 ? resolve() : setTimeout(wait, 80);
+    setTimeout(wait, 500);
+  });
+  await new Promise(resolve => setTimeout(resolve, 450));
+  return templePlay(outcome, newCard);
+}
+
 onMounted(() => {
   if (props.seasonInitial) setTimeout(() => templeSelect(props.seasonInitial!.uid, props.seasonInitial!.foil, Boolean(props.seasonInitial!.synthesised)), 400);
 });
 
-defineExpose({ showcaseState, showcaseSelect, showcasePick, showcaseMove, showcaseRelease, templeSelect, templePlay });
+defineExpose({ showcaseState, showcaseSelect, showcasePick, showcaseMove, showcaseRelease, templeSelect, templePlay, priestReturn });
 
 </script>
 

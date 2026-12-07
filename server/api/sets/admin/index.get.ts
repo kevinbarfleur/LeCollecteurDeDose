@@ -16,7 +16,11 @@ export default defineEventHandler(async event => {
     const login = query.player.trim().replace(/^@/, '').toLowerCase()
     if (!/^[a-z0-9_]{1,25}$/.test(login)) throw createError({ statusCode: 400, statusMessage: 'Pseudo ou identifiant Twitch invalide' })
     const { rows } = await db.query('SELECT collector.admin_player($1) AS players', [login])
-    return { players: rows[0]?.players ?? [] }
+    const players: { twitch_id: string }[] = rows[0]?.players ?? []
+    // The ascendancy worn this season, so the admin can switch it while testing.
+    const worn = await Promise.all(players.map(player => db.query(
+      "SELECT collector.ascendancy_state($1)->>'current' AS ascendancy", [player.twitch_id]).then(result => result.rows[0]?.ascendancy ?? null, () => null)))
+    return { players: players.map((player, index) => ({ ...player, ascendancy: worn[index] })) }
   }
   if (typeof query.backup === 'string') {
     if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(query.backup)) throw createError({ statusCode: 400 })

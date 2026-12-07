@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { createCard } from '~/utils/labyrinth3d/card';
+import { altarPalette, chamfered, circle, createEngraver, cracks, glyph, polygon, polyline, rect, sigil, type Palette } from '~/utils/labyrinth3d/carving';
+import { keyLight, masonryWall, sideStoneMaterial, slabFloor, torches } from '~/utils/labyrinth3d/hall';
 import { bronzeMaterial, goldMaterial, stoneMaterial, paint, canvasTexture } from '~/utils/labyrinth3d/materials';
 import { noise } from '~/utils/altar3d/stoneMaps';
 import { createStage, ease, glowTexture, motes, tween, wait, type Stage } from '~/utils/labyrinth3d/stage';
@@ -15,7 +17,38 @@ import { createStage, ease, glowTexture, motes, tween, wait, type Stage } from '
 export type PriestVariant = 'pyramid' | 'hourglass';
 const RED = new THREE.Color(0xff2a1a);
 const RUNES = 12;
+const vaalPalette: Palette = { ...altarPalette, gem: '#ff3a24', warm: '#9a4a3a' };
 
+/** A step of the Vaal plinth: a band of glyphs, a sigil in the middle, blood runes that glow. */
+function plinthFace(width: number, height: number, seed: number) {
+  const carve = createEngraver(width, height, { resolution: 150, seed, palette: vaalPalette });
+  carve.shape(rect(0, 0, width, height));
+  carve.engrave(rect(.05, .05, width - .1, height - .1), .008);
+  carve.socket(chamfered(.12, .1, width - .24, height - .2, .05), 1.2);
+  const middle = width / 2;
+  sigil(carve, middle, height / 2, height * .36);
+  for (let k = 0, x = .3; x < middle - height * .55; k++, x += .22) {
+    carve.glowLine(glyph(k * 5 + seed, x, height / 2, height * .3, (k % 3 - 1) * .1), .007);
+    carve.glowLine(glyph(k * 3 + seed + 1, width - x, height / 2, height * .3, (1 - k % 3) * .1), .007);
+  }
+  carve.crack(cracks(seed + 9, Math.round(width * 2), [0, 0, width, height], .25), .006);
+  return carve.build();
+}
+
+/** The band around a drum of the hourglass: a frieze of glyphs between two engraved lines. */
+function drumBand(radius: number, height: number, seed: number) {
+  const width = Math.PI * 2 * radius;
+  const carve = createEngraver(width, height, { resolution: 110, seed, palette: vaalPalette });
+  carve.shape(rect(0, 0, width, height));
+  carve.engrave(polyline([[0, .06], [width, .06]]), .01);
+  carve.engrave(polyline([[0, height - .06], [width, height - .06]]), .01);
+  for (let k = 0, x = .18; x < width - .1; k++, x += .26) {
+    if (k % 5 === 4) { carve.plate(polygon([[x, height / 2 - .09], [x + .07, height / 2], [x, height / 2 + .09], [x - .07, height / 2]]), 1.2); carve.gem(circle(x, height / 2, .025)); }
+    else carve.engrave(glyph(k * 7 + seed, x, height / 2, height * .42), .008);
+  }
+  carve.crack(cracks(seed + 2, 8, [0, 0, width, height], .2), .006);
+  return carve.build();
+}
 /** Dark stone with glowing veins of blood, as an emissive map. */
 function veinedStone(stage: Stage, seed: number) {
   const material = stoneMaterial(seed, { tint: [62, 48, 44], blocks: 4 });
@@ -39,25 +72,28 @@ function vaalOrb(stage: Stage) {
   return orb;
 }
 
-export async function createPriest(canvas: HTMLCanvasElement, options: { variant: PriestVariant }) {
+export async function createPriest(canvas: HTMLCanvasElement, options: {
+  variant: PriestVariant
+  /** The card in reprieve (by name); Headhunter for the studio. */
+  card?: string
+  /** No card at first: the hourglass rests, its sand run out, until a card is destroyed. */
+  idle?: boolean
+  /** What is left of the reprieve, from 1 to 0: the sand follows it instead of a demo countdown. */
+  countdown?: () => number
+}) {
   const stage = createStage(canvas, { fov: 30, bloom: .9 });
   const { scene } = stage;
-  scene.fog = new THREE.Fog(0x0a0506, 8, 22);
-  scene.add(new THREE.HemisphereLight(0x7a5a50, 0x080404, .18));
-  const key = new THREE.SpotLight(0xffc8a0, 20, 18, .55, .6, 1.6);
-  key.position.set(-3, 8, 5);
-  key.target.position.set(0, 1.5, 0);
-  key.castShadow = true;
-  key.shadow.mapSize.set(2048, 2048);
-  scene.add(key, key.target);
+  scene.fog = new THREE.Fog(0x070304, 11, 24);
+  scene.background = new THREE.Color(0x070304);
+  // The hall of the Labyrinth, as for the other ascendancies: carved masonry, a Vaal frieze, torches.
+  keyLight(stage, [0, 2, 0], 40);
+  masonryWall(stage, { width: 26, height: 9, z: -2.6, frieze: 7.2, seed: 41 });
+  slabFloor(stage, { seed: 47 });
+  torches(stage, [[-4.4, 3.2, -2.45], [4.4, 3.2, -2.45]]);
   const blood = new THREE.PointLight(RED, 2, 7, 1.5);
   scene.add(blood);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), stoneMaterial(61, { tint: [52, 40, 38], blocks: 5, repeat: 3 }));
-  floor.rotation.x = -Math.PI / 2;
-  floor.receiveShadow = true;
-  scene.add(floor);
 
-  const { mesh: card, front } = await createCard(stage, 'Headhunter');
+  const { mesh: card, front } = await createCard(stage, options.card ?? 'Headhunter');
   scene.add(card);
   const ASH = 240;
   const ash = motes(stage, ASH, { size: .05, colour: 0xff6a40, opacity: 0 });
@@ -80,6 +116,9 @@ export async function createPriest(canvas: HTMLCanvasElement, options: { variant
   // ---------- B · Hourglass ----------
   let sandTop: THREE.Mesh | undefined, sandBottom: THREE.Mesh | undefined, stream: THREE.Mesh | undefined;
   const glassParts: THREE.Mesh[] = [];
+  const plinthMaterials: THREE.MeshStandardMaterial[] = [];
+  let crown: THREE.Mesh | undefined;
+  let glassBase = 0;
 
   if (options.variant === 'pyramid') {
     stage.frame([0, 3.6, 15], [0, 3.1, 0]);
@@ -128,35 +167,71 @@ export async function createPriest(canvas: HTMLCanvasElement, options: { variant
     vortex.position.copy(held).add(new THREE.Vector3(0, 0, -.1));
     scene.add(vortex);
   } else {
-    stage.frame([0, 2.6, 10.5], [0, 2.2, 0]);
-    // A bronze hourglass, its glass turned from a profile, blood sand in both bulbs.
+    stage.frame([0, 3.3, 15.2], [0, 2.75, 0]);
+    // The Vaal plinth: two carved steps, blood runes in their faces.
+    const stone = sideStoneMaterial();
+    const LIFT = .85;
+    let y = 0;
+    for (const [index, [width, height]] of ([[3.6, .45], [2.9, .4]] as const).entries()) {
+      const face = plinthFace(width, height, 50 + index * 7);
+      const material = face.material({ glowColour: 0xc8200f, glowIntensity: .3 });
+      plinthMaterials.push(material);
+      const step = new THREE.Mesh(new THREE.BoxGeometry(width, height, width), [material, material, stone, stone, material, material]);
+      step.position.y = y + height / 2;
+      step.castShadow = step.receiveShadow = true;
+      scene.add(step);
+      y += height;
+    }
+    const hourglass = new THREE.Group();
+    hourglass.position.y = LIFT;
+    scene.add(hourglass);
+    // The glass turned from a profile, blood sand in both bulbs.
     const profile: THREE.Vector2[] = [];
     for (let i = 0; i <= 40; i++) {
-      const t = i / 40, y = t * 4;
+      const t = i / 40, py = t * 4;
       // Two bulbs (widest at a quarter and three quarters of the height), a thin neck between.
       const bulb = Math.pow(Math.abs(Math.sin(t * Math.PI * 2)), .8);
-      profile.push(new THREE.Vector2(.07 + bulb * .98, y));
+      profile.push(new THREE.Vector2(.07 + bulb * .98, py));
     }
     const glass = new THREE.Mesh(new THREE.LatheGeometry(profile, 64), new THREE.MeshPhysicalMaterial({
       color: 0xffffff, transmission: 1, thickness: .05, roughness: .05, ior: 1.45, transparent: true, opacity: .35, side: THREE.DoubleSide, depthWrite: false,
     }));
     glass.position.y = .35;
-    scene.add(glass);
+    hourglass.add(glass);
     glassParts.push(glass);
-    const bronze = bronzeMaterial(11);
-    for (const y of [.2, 4.5]) {
-      const plate = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.45, .3, 48), bronze);
-      plate.position.y = y;
-      plate.castShadow = true;
-      scene.add(plate);
+    // Two drums of carved stone hold the glass, banded with glyphs.
+    for (const [index, py] of [.2, 4.5].entries()) {
+      const band = drumBand(1.45, .42, 60 + index * 5).material({ glowColour: 0xc8200f, glowIntensity: .3 });
+      plinthMaterials.push(band);
+      const drum = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.5, .42, 64), [band, stone, stone]);
+      drum.position.y = py;
+      drum.castShadow = drum.receiveShadow = true;
+      hourglass.add(drum);
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(1.47, .035, 8, 64), bronzeMaterial(index + 21));
+      rim.rotation.x = Math.PI / 2;
+      rim.position.y = py + (index ? -.22 : .22);
+      hourglass.add(rim);
     }
+    // Three bronze posts, ringed, and a blood gem crowning the top drum.
     for (let i = 0; i < 3; i++) {
       const a = i / 3 * Math.PI * 2 + Math.PI / 6;
       const post = new THREE.Mesh(new THREE.CylinderGeometry(.06, .06, 4.3, 12), goldMaterial(i, 0xc89a5a, .35));
       post.position.set(Math.cos(a) * 1.3, 2.35, Math.sin(a) * 1.3);
       post.castShadow = true;
-      scene.add(post);
+      hourglass.add(post);
+      for (const ry of [1.2, 2.35, 3.5]) {
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(.085, .025, 8, 20), bronzeMaterial(i + 30));
+        ring.rotation.x = Math.PI / 2;
+        ring.position.set(post.position.x, ry, post.position.z);
+        hourglass.add(ring);
+      }
     }
+    crown = new THREE.Mesh(new THREE.OctahedronGeometry(.2), new THREE.MeshPhysicalMaterial({
+      color: 0x8a0c10, emissive: 0xff2a1a, emissiveIntensity: .6, roughness: .12, clearcoat: 1,
+    }));
+    crown.scale.y = 1.5;
+    crown.position.y = 5.05;
+    hourglass.add(crown);
     // Blood sand: a grainy red, faintly glowing.
     const sandMaterial = stoneMaterial(5, { tint: [170, 24, 22] });
     sandMaterial.emissive = new THREE.Color(0xff2010);
@@ -175,9 +250,10 @@ export async function createPriest(canvas: HTMLCanvasElement, options: { variant
     stream = new THREE.Mesh(new THREE.CylinderGeometry(.02, .02, 1.4, 8), new THREE.MeshBasicMaterial({ color: RED.clone().multiplyScalar(1.5), toneMapped: false }));
     stream.position.y = 1.65;
     stream.visible = false;
-    scene.add(sandTop, sandBottom, stream);
-    held = new THREE.Vector3(0, 3.35, 0);
-    free = new THREE.Vector3(0, 2.6, 2.2);
+    hourglass.add(sandTop, sandBottom, stream);
+    held = new THREE.Vector3(0, 3.35 + LIFT, 0);
+    free = new THREE.Vector3(0, 2.6 + LIFT, 2.4);
+    glassBase = LIFT;
   }
   card.position.copy(free);
   blood.position.copy(held).add(new THREE.Vector3(0, 0, 1));
@@ -187,6 +263,13 @@ export async function createPriest(canvas: HTMLCanvasElement, options: { variant
     if (state === 'held') { card.rotation.y += delta * .6; card.position.y = held.y + Math.sin(time * 2) * .04; }
     if (vortex) (vortex.material as THREE.ShaderMaterial).uniforms.uTime!.value = time;
     if (pyramidMaterial) pyramidMaterial.emissiveIntensity = .35 + Math.sin(time * 1.6) * .12 + (state === 'held' ? .25 : 0);
+    // The blood runes breathe; while a card waits in reprieve they burn, faster as time runs out.
+    const urgency = state === 'held' ? 1 - countdown : 0;
+    const pulse = Math.sin(time * (1.4 + urgency * 5)) * .5 + .5;
+    for (const material of plinthMaterials) material.emissiveIntensity = state === 'held' ? .45 + pulse * (.3 + urgency * .5) : .18 + pulse * .1;
+    if (crown) { crown.rotation.y += delta * (state === 'held' ? 1.2 : .3); (crown.material as THREE.MeshPhysicalMaterial).emissiveIntensity = state === 'held' ? 1.2 + pulse : .5; }
+    blood.intensity = state === 'held' ? 2.4 + pulse * 1.6 : 1.2;
+    if (state === 'held' && !busy && options.countdown) setCountdown(Math.max(0, Math.min(1, options.countdown())));
     runes.forEach((rune, i) => {
       const a = i / RUNES * Math.PI * 2 + time * .3;
       rune.position.set(held.x + Math.cos(a) * 1.15, held.y + Math.sin(a) * 1.15, 0);
@@ -220,22 +303,32 @@ export async function createPriest(canvas: HTMLCanvasElement, options: { variant
   async function destroy() {
     if (busy || state !== 'free') return;
     busy = true;
+    // The card arrives from the Altar, whole, and the sand rises back into the upper bulb.
+    if (card.scale.x < .5) {
+      card.visible = true;
+      card.position.copy(free).add(new THREE.Vector3(0, 1.4, 0));
+      await tween(stage, .7, t => {
+        card.scale.setScalar(Math.max(.001, t));
+        card.position.y = free.y + 1.4 * (1 - t);
+        if (sandTop) setCountdown(t);
+      }, ease.out);
+    }
     // The Altar destroys the card: it cracks with red light and is drawn up to the reprieve.
     stage.shake(.6);
     await tween(stage, .5, t => { front.emissive = new THREE.Color(0xff2010); front.emissiveIntensity = t * 1.5; });
     const from = card.position.clone();
     await tween(stage, 1.4, t => {
       card.position.lerpVectors(from, held, t);
-      card.scale.setScalar(options.variant === 'hourglass' ? 1 - t * .55 : 1 - t * .3);
+      card.scale.setScalar(options.variant === 'hourglass' ? 1 - t * .42 : 1 - t * .3);
       card.rotation.y = t * Math.PI * 4;
     }, ease.inOut);
     state = 'held';
     front.emissiveIntensity = .4;
     if (vortex) await tween(stage, .6, t => { (vortex!.material as THREE.ShaderMaterial).uniforms.uOpacity!.value = t; });
     if (stream) stream.visible = true;
-    setCountdown(1);
-    // The countdown runs on its own, here in a few seconds instead of ten minutes.
-    void tween(stage, 14, t => { if (state === 'held' && !busy) setCountdown(Math.min(countdown, 1 - t)); }, x => x);
+    setCountdown(options.countdown ? options.countdown() : 1);
+    // In the studio, the countdown runs on its own, in a few seconds instead of ten minutes.
+    if (!options.countdown) void tween(stage, 14, t => { if (state === 'held' && !busy) setCountdown(Math.min(countdown, 1 - t)); }, x => x);
     busy = false;
   }
 
@@ -262,7 +355,7 @@ export async function createPriest(canvas: HTMLCanvasElement, options: { variant
       const shards: { mesh: THREE.Mesh, v: THREE.Vector3 }[] = [];
       for (let i = 0; i < 70; i++) {
         const mesh = new THREE.Mesh(new THREE.TetrahedronGeometry(.08 + Math.random() * .08), new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: .05, transmission: 1, thickness: .1, transparent: true }));
-        const a = Math.random() * Math.PI * 2, y = .5 + Math.random() * 3.8;
+        const a = Math.random() * Math.PI * 2, y = glassBase + .5 + Math.random() * 3.8;
         mesh.position.set(Math.cos(a) * 1, y, Math.sin(a) * 1);
         scene.add(mesh);
         shards.push({ mesh, v: new THREE.Vector3(Math.cos(a) * (2 + Math.random() * 3), Math.random() * 3, Math.sin(a) * 3 + 2) });
@@ -274,6 +367,7 @@ export async function createPriest(canvas: HTMLCanvasElement, options: { variant
         shard.mesh.position.addScaledVector(shard.v, .016);
         shard.mesh.rotation.x += .2;
         if (shard.mesh.position.y < .05) shard.mesh.position.y = .05;
+        (shard.mesh.material as THREE.MeshPhysicalMaterial).opacity = 1 - Math.max(0, t - .6) / .4;
         if (t >= 1) scene.remove(shard.mesh);
       }));
     }
@@ -291,7 +385,28 @@ export async function createPriest(canvas: HTMLCanvasElement, options: { variant
     scene.remove(flash);
     state = 'free';
     setCountdown(0);
+    if (options.idle) { await wait(stage, 1.6); await rest(); }
     busy = false;
+  }
+
+  // The card leaves for the Altar, and the hourglass forms again, its sand run out: it waits.
+  async function rest() {
+    const from = card.position.clone();
+    for (const part of glassParts) { part.visible = true; (part.material as THREE.MeshPhysicalMaterial).opacity = 0; }
+    for (const sand of [sandTop, sandBottom]) if (sand) sand.visible = true;
+    if (stream) stream.visible = false;
+    setCountdown(0);
+    await tween(stage, 1.1, t => {
+      if (card.visible) {
+        card.position.set(from.x, from.y + t * 1.6, from.z + t * 1.2);
+        card.scale.setScalar(Math.max(.001, card.scale.x * (1 - t * .25)));
+      }
+      for (const part of glassParts) (part.material as THREE.MeshPhysicalMaterial).opacity = .35 * t;
+    }, ease.inOut);
+    card.visible = false;
+    card.scale.setScalar(.001);
+    front.emissiveIntensity = 0;
+    state = 'free';
   }
 
   async function expire() {
@@ -307,13 +422,14 @@ export async function createPriest(canvas: HTMLCanvasElement, options: { variant
     ash.material.opacity = 1;
     stage.shake(.5);
     await tween(stage, 1.6, t => {
-      card.scale.setScalar(Math.max(.001, (options.variant === 'hourglass' ? .45 : .7) * (1 - t)));
+      card.scale.setScalar(Math.max(.001, (options.variant === 'hourglass' ? .58 : .7) * (1 - t)));
       ash.material.opacity = 1 - t * .9;
       if (vortex) (vortex.material as THREE.ShaderMaterial).uniforms.uOpacity!.value = 1 - t;
     }, ease.in);
     ash.material.opacity = 0;
     if (stream) stream.visible = false;
     state = 'gone';
+    if (options.idle) { card.visible = false; await wait(stage, .8); await rest(); }
     busy = false;
   }
 
@@ -323,16 +439,18 @@ export async function createPriest(canvas: HTMLCanvasElement, options: { variant
     card.position.copy(free);
     card.scale.setScalar(1);
     card.rotation.set(0, 0, 0);
+    card.visible = true;
     front.emissiveIntensity = 0;
-    glassParts.forEach(part => { part.visible = true; });
+    glassParts.forEach(part => { part.visible = true; (part.material as THREE.MeshPhysicalMaterial).opacity = .35; });
     for (const sand of [sandTop, sandBottom]) if (sand) sand.visible = true;
     if (vortex) (vortex.material as THREE.ShaderMaterial).uniforms.uOpacity!.value = 0;
     setCountdown(1);
     if (sandTop) { setCountdown(1); }
     runes.forEach(rune => { (rune.material as THREE.MeshBasicMaterial).opacity = 0; });
   }
-  setCountdown(1);
+  setCountdown(options.idle ? 0 : 1);
   runes.forEach(rune => { (rune.material as THREE.MeshBasicMaterial).opacity = 0; });
+  if (options.idle) { card.visible = false; card.scale.setScalar(.001); }
 
   await wait(stage, .05);
   return {

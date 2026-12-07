@@ -1,3 +1,6 @@
+import { resolveSeasonCard } from '~/utils/staticCardCatalog'
+import type { Card, CardTier } from '~/types/card'
+
 // Choose or change an ascendancy, raise a Karui shield, buy back a card in Priest reprieve.
 const ascendancies = ['vaal_priest', 'perandus_gambler', 'kalguuran_explorer', 'karui_guardian']
 const messages: Record<string, string> = {
@@ -42,7 +45,16 @@ export default defineEventHandler(async event => {
     const { rows: [row] } = await db.query(
       'SELECT outcome,result_uid,blocked_outcome,reprieve_id,no_balls_before,no_balls_after FROM collector.priest_redeem($1,$2,$3)',
       [user.id, body.requestId, body.reprieveId]).catch(refused)
-    return { outcome: row.outcome, resultUid: row.result_uid, reprieveId: row.reprieve_id }
+    // What the Altar needs to play the new Vaal: the card it became, the balance, the gauge.
+    const replacement = row.result_uid ? await db.query<{ uid: number, tier: CardTier, descriptor: Card | null }>(
+      'SELECT c.uid,c.tier,d.data AS descriptor FROM collector.cards c LEFT JOIN collector.card_descriptors d USING(uid) WHERE c.uid=$1',
+      [row.result_uid]).then(({ rows }) => rows[0] && resolveSeasonCard(rows[0])) : undefined
+    const balance = await db.query<{ vaal_orbs: number }>('SELECT vaal_orbs FROM collector.players WHERE twitch_id=$1', [user.id])
+    return {
+      outcome: row.outcome, resultUid: row.result_uid, reprieveId: row.reprieve_id, vaalOrbs: balance.rows[0]?.vaal_orbs ?? 0,
+      noBalls: row.no_balls_before === null ? null : { before: Number(row.no_balls_before), after: Number(row.no_balls_after) },
+      newCard: replacement && { uid: replacement.uid, id: replacement.id, name: replacement.name, tier: replacement.tier, game_data: replacement.gameData },
+    }
   }
   throw createError({ statusCode: 400 })
 })

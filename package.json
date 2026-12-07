@@ -16,6 +16,7 @@
     "test:db": "node --test tools/db/*.test.mjs",
     "db:test-players": "node --env-file-if-exists=.env.neon.local tools/db/seed-test-players.mjs",
     "db:test-temple": "node --env-file-if-exists=.env.neon.local tools/db/seed-temple.mjs",
+    "db:test-reprieve": "node --env-file-if-exists=.env.neon.local tools/db/seed-reprieve.mjs",
     "e2e:temple": "node --env-file-if-exists=.env.neon.local tools/e2e/temple-flow.mjs"
   },
   "dependencies": {

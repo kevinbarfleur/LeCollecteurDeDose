@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import LegacyAltar from "~/components/altar/LegacyAltar.vue";
 import NoBallsAltarNote from "~/components/noBalls/NoBallsAltarNote.vue";
+import AscendancyAltarNote, { type AltarPowerEcho } from "~/components/ascendancy/AscendancyAltarNote.vue";
+import type { AscendancyState, ExplorerState } from "~/types/ascendancy";
+import type { AnyVaalOutcome, VaalOutcomeNewCard } from "~/types/vaalOutcome";
 import { cardByUid, resolveSeasonCard, seasonCards } from "~/utils/staticCardCatalog";
 import type { Card, CardTier } from "~/types/card";
 
@@ -80,17 +83,68 @@ onMounted(() => {
     await permission;
   }, { immediate: true });
 });
+
+// ---- The ascendancy worn, on the real Altar (Karui shield, Explorer ward, Priest reprieve) ----
+const altar = ref<InstanceType<typeof LegacyAltar>>();
+const ascendancy = shallowRef<AscendancyState>();
+const wards = shallowRef<ExplorerState["wards"]>([]);
+const echo = shallowRef<AltarPowerEcho | null>(null);
+const redeeming = ref(false);
+const redeemError = ref("");
+async function loadAscendancy() {
+  if (!twitchId.value || !live.value) return;
+  try {
+    ascendancy.value = await fetchSeason<AscendancyState>("/api/sets/ascendancies");
+    wards.value = ascendancy.value.current === "kalguuran_explorer"
+      ? (await fetchSeason<ExplorerState>("/api/sets/explorer")).wards : [];
+  } catch { ascendancy.value = undefined; }
+}
+watch([live, twitchId], () => { echo.value = null; void loadAscendancy(); });
+function corrupted(result: { outcome: AnyVaalOutcome; noBalls?: import("~/types/noBalls").NoBallsDrop | null; shielded?: string | null; warded?: boolean; reprieveId?: string | null }) {
+  noBalls.recordRitual(result.noBalls);
+  echo.value = { outcome: result.outcome, shielded: result.shielded, warded: result.warded, reprieveId: result.reprieveId };
+  void loadAscendancy();
+}
+// The new card chosen clears what the last verdict said.
+function offering() { if (!redeeming.value) echo.value = null; }
+// One request id per reprieve until it succeeds: a retried click buys the card back once.
+const redeemRequests = new Map<string, string>();
+async function redeem() {
+  const held = ascendancy.value?.reprieve;
+  if (!held || redeeming.value) return;
+  redeeming.value = true;
+  redeemError.value = "";
+  if (!redeemRequests.has(held.id)) redeemRequests.set(held.id, crypto.randomUUID());
+  try {
+    const result = await $fetch<{ outcome: AnyVaalOutcome; reprieveId: string | null; vaalOrbs: number; noBalls: import("~/types/noBalls").NoBallsDrop | null; newCard?: VaalOutcomeNewCard }>(
+      "/api/sets/ascendancies", { method: "POST", body: { action: "redeem", reprieveId: held.id, requestId: redeemRequests.get(held.id) } });
+    redeemRequests.delete(held.id);
+    ascendancy.value = { ...ascendancy.value!, reprieve: null };
+    echo.value = null;
+    // The card comes back from the spiral onto the Altar, and the new Vaal plays on it.
+    await altar.value?.priestReturn(held.uid, held.foil, result.outcome, result.newCard, result.vaalOrbs);
+    noBalls.recordRitual(result.noBalls);
+    echo.value = { outcome: result.outcome, reprieveId: result.reprieveId, redeemed: true };
+    await loadAscendancy();
+  } catch (cause) {
+    redeemError.value = (cause as { data?: { statusMessage?: string } }).data?.statusMessage ?? "Le rachat n’a pas abouti. Réessaie : il ne sera payé qu’une fois.";
+  } finally { redeeming.value = false; }
+}
+const cardName = (uid: number) => cardByUid.get(uid)?.name ?? "Une carte";
 </script>
 
 <template>
-  <LegacyAltar :key="revision" season-practice carved-socket :seal3d="altar3d"
+  <LegacyAltar ref="altar" :key="revision" season-practice carved-socket :seal3d="altar3d"
     :season-cards="cards" :season-catalogue="catalogue" :season-demo="demo"
     :season-loading="loading" :season-failed="failed" :season-can-force="canForce"
     :season-live="live" :season-balance="balance" :season-can-play-live="canPlayLive"
     @toggle-live="live = !live" @restart="revision++" @retry="retry++"
-    @corrupted="result => noBalls.recordRitual(result.noBalls)">
+    @corrupted="corrupted" @offering="offering">
     <template #altar-note="{ card, live: playing, verdict, drop, orbs }">
       <NoBallsAltarNote :selected="Boolean(card)" :demo="!playing" :verdict="verdict" :drop="drop" :orbs="orbs" />
+      <AscendancyAltarNote v-if="playing" :state="ascendancy ? { ...ascendancy, orbs } : undefined"
+        :card="card ? { uid: Math.floor(card.uid), foil: Boolean(card.foil) } : null" :wards="wards"
+        :echo="verdict ? echo : null" :card-name="cardName" :busy="redeeming" :error="redeemError" @redeem="redeem" />
     </template>
   </LegacyAltar>
 </template>
