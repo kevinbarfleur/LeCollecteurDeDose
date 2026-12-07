@@ -1,7 +1,7 @@
 {
  "format": "design-document",
  "version": 2,
- "name": "Les emblèmes des ascendances (proposition)",
+ "name": "Les emblèmes des ascendances (validés)",
  "system": {
   "prototype": {
    "start": "comparaison"
@@ -17,7 +17,7 @@
     "id": "emblems-proto",
     "name": "Prototype",
     "role": "structure",
-    "text": "/atelier-emblemes?vue=comparaison|planche|tailles|contexte (développement) ; /ascendances?emblemes=1 pour les clés de voûte gravées."
+    "text": "/atelier-emblemes?vue=planche|tailles|contexte (développement) ; les clés de voûte gravées sur /ascendances. Validé et intégré partout le 2026-12-07."
    },
    {
     "id": "emblems-meaning",
@@ -355,7 +355,7 @@
   {
    "type": "image",
    "id": "portes-art",
-   "name": "Prototype · /ascendances?emblemes=1",
+   "name": "Prototype · /ascendances",
    "parentId": "portes",
    "x": 6240,
    "y": 0,
@@ -433,7 +433,7 @@
   {
    "type": "image",
    "id": "cles-de-voute-art",
-   "name": "Prototype · /ascendances?emblemes=1",
+   "name": "Prototype · /ascendances",
    "parentId": "cles-de-voute",
    "x": 7800,
    "y": 0,
