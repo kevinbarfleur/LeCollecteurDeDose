@@ -1,66 +1,36 @@
 import * as THREE from 'three';
-import { bronzeMaterial, goldMaterial, stoneMaterial, woodMaterial, canvasTexture } from '~/utils/labyrinth3d/materials';
+import { bronzeMaterial, goldMaterial, canvasTexture } from '~/utils/labyrinth3d/materials';
+import { chamfered, circle, createEngraver, cracks, glyph, polygon, polyline } from '~/utils/labyrinth3d/carving';
+import { keyLight, masonryWall, sideStoneMaterial, slabFloor, torches } from '~/utils/labyrinth3d/hall';
 import { createStage, ease, glowTexture, motes, tween, wait, type Stage } from '~/utils/labyrinth3d/stage';
 
-// The Perandus Gambler's machine, in two proposals.
-//   A · "wheel": a great wheel whose sectors have the true size of each chance; bulbs chase on
-//       the rim, a clapper ticks on the pegs, coins rain on the jackpot.
-//   B · "reels": a green and gold cabinet with three reels and a lever; three equal symbols win,
-//       a mismatch is nothing.
-// Actions: spin (a real weighted draw), jackpot, loss.
+// The Perandus Gambler's machine: a Sun Stone carved like the Altar. Each prize has a sunk
+// cartouche as wide as its true chance, its name inlaid in bronze; fire serpents run round the
+// rim, sun rays and the ring of days frame the turning stone; an obsidian blade ticks on its
+// studs; coins rain on the jackpot.
+// Actions: spin (a real weighted draw), jackpot, loss, nothing.
 
-export type GamblerVariant = 'wheel' | 'reels';
-type Prize = { id: string, label: string, chance: number, kind: 'nothing' | 'orbs' | 'jackpot' | 'booster' | 'card' | 'foil' | 'loss' }
+type Prize = { id: string, label: string, short: string, chance: number, kind: 'nothing' | 'orbs' | 'jackpot' | 'booster' | 'card' | 'foil' | 'loss' }
 
 // The starting table of db/neon/015_gambler_explorer.sql.
 export const prizes: Prize[] = [
-  { id: 'nothing', label: 'Rien', chance: 20, kind: 'nothing' },
-  { id: 'orbs_2', label: '2 orbes', chance: 15, kind: 'orbs' },
-  { id: 'orbs_5', label: '5 orbes', chance: 25, kind: 'orbs' },
-  { id: 'orbs_10', label: '10 orbes', chance: 10, kind: 'orbs' },
-  { id: 'jackpot', label: 'Gros lot · 25 orbes', chance: 2, kind: 'jackpot' },
-  { id: 'booster', label: 'Un booster', chance: 8, kind: 'booster' },
-  { id: 'card', label: 'Une carte', chance: 8, kind: 'card' },
-  { id: 'foil', label: 'Une carte foil', chance: 5, kind: 'foil' },
-  { id: 'lose_orbs', label: '−3 orbes', chance: 4, kind: 'loss' },
-  { id: 'burn', label: 'Doublon détruit', chance: 3, kind: 'loss' },
+  { id: 'nothing', label: 'Rien', short: 'Rien', chance: 20, kind: 'nothing' },
+  { id: 'orbs_2', label: '2 orbes', short: '2 orbes', chance: 15, kind: 'orbs' },
+  { id: 'orbs_5', label: '5 orbes', short: '5 orbes', chance: 25, kind: 'orbs' },
+  { id: 'orbs_10', label: '10 orbes', short: '10 orbes', chance: 10, kind: 'orbs' },
+  { id: 'jackpot', label: 'Gros lot · 25 orbes', short: 'Gros lot', chance: 2, kind: 'jackpot' },
+  { id: 'booster', label: 'Un booster', short: 'Booster', chance: 8, kind: 'booster' },
+  { id: 'card', label: 'Une carte', short: 'Carte', chance: 8, kind: 'card' },
+  { id: 'foil', label: 'Une carte foil', short: 'Foil', chance: 5, kind: 'foil' },
+  { id: 'lose_orbs', label: '−3 orbes', short: '−3', chance: 4, kind: 'loss' },
+  { id: 'burn', label: 'Doublon détruit', short: 'Doublon', chance: 3, kind: 'loss' },
 ];
 const draw = () => {
   let roll = Math.random() * prizes.reduce((sum, prize) => sum + prize.chance, 0);
   return prizes.find(prize => (roll -= prize.chance) < 0) ?? prizes[0]!;
 };
 
-// ---------- Shared: the room, the banner, the coins, the smoke ----------
-
-function room(stage: Stage) {
-  const { scene } = stage;
-  scene.fog = new THREE.Fog(0x07060a, 10, 24);
-  scene.add(new THREE.HemisphereLight(0x8a7a60, 0x0a0806, .14));
-  const spot = new THREE.SpotLight(0xffe2b0, 22, 20, .5, .6, 1.6);
-  spot.position.set(0, 9, 5);
-  spot.target.position.set(0, 1.8, 0);
-  spot.castShadow = true;
-  spot.shadow.mapSize.set(2048, 2048);
-  scene.add(spot, spot.target);
-  const fill = new THREE.DirectionalLight(0x6a8cff, .25);
-  fill.position.set(6, 3, -2);
-  scene.add(fill);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), stoneMaterial(8, { tint: [52, 44, 40], blocks: 6, repeat: 3 }));
-  floor.rotation.x = -Math.PI / 2;
-  floor.receiveShadow = true;
-  scene.add(floor);
-  // Emerald velvet hangings, the house colours of the Perandus.
-  const velvet = new THREE.MeshPhysicalMaterial({ color: 0x0f3a2c, roughness: .95, sheen: 1, sheenColor: new THREE.Color(0x3a9a70), sheenRoughness: .6 });
-  const drape = new THREE.PlaneGeometry(16, 9, 120, 1);
-  const position = drape.attributes.position!;
-  for (let i = 0; i < position.count; i++) position.setZ(i, Math.sin(position.getX(i) * 4.2) * .12);
-  drape.computeVertexNormals();
-  const back = new THREE.Mesh(drape, velvet);
-  back.position.set(0, 4.5, -2.4);
-  back.receiveShadow = true;
-  scene.add(back);
-  return { spot };
-}
+// ---------- Shared: the banner, the coins, the smoke ----------
 
 /** A golden banner that shows the prize, as a texture painted on demand. */
 function banner(stage: Stage, width: number, y: number, z: number) {
@@ -72,20 +42,28 @@ function banner(stage: Stage, width: number, y: number, z: number) {
   mesh.scale.setScalar(.001);
   stage.scene.add(mesh);
   function paint(text: string, tone: 'win' | 'loss' | 'nothing' | 'jackpot') {
+    // A plaque of the Altar's stone, its letters inlaid in bronze (ember for a loss).
     const context = canvas.getContext('2d')!;
     context.clearRect(0, 0, 1024, 192);
-    const colours = { win: ['#3a2a10', '#f6d48e'], jackpot: ['#4a2408', '#fff0c0'], loss: ['#3a0e0a', '#ff9a80'], nothing: ['#1c1814', '#cbbba4'] }[tone];
-    const gradient = context.createLinearGradient(0, 0, 1024, 0);
-    gradient.addColorStop(0, 'rgba(0,0,0,0)'); gradient.addColorStop(.15, colours[0]!); gradient.addColorStop(.85, colours[0]!); gradient.addColorStop(1, 'rgba(0,0,0,0)');
-    context.fillStyle = gradient;
-    context.fillRect(0, 36, 1024, 120);
-    context.strokeStyle = '#c99a5b'; context.lineWidth = 3;
-    context.beginPath(); context.moveTo(120, 38); context.lineTo(904, 38); context.moveTo(120, 154); context.lineTo(904, 154); context.stroke();
-    context.font = '700 72px Cinzel, Georgia, serif';
+    const stone = context.createLinearGradient(0, 30, 0, 162);
+    stone.addColorStop(0, '#4a382f'); stone.addColorStop(.5, '#2e2320'); stone.addColorStop(1, '#1b1414');
+    context.fillStyle = stone;
+    context.beginPath();
+    context.moveTo(70, 30); context.lineTo(954, 30); context.lineTo(990, 96); context.lineTo(954, 162); context.lineTo(70, 162); context.lineTo(34, 96); context.closePath();
+    context.fill();
+    context.strokeStyle = '#0c0809'; context.lineWidth = 6; context.stroke();
+    context.strokeStyle = '#886445'; context.lineWidth = 2;
+    context.beginPath(); context.moveTo(84, 44); context.lineTo(940, 44); context.lineTo(970, 96); context.lineTo(940, 148); context.lineTo(84, 148); context.lineTo(54, 96); context.closePath(); context.stroke();
+    const ink = tone === 'loss' ? ['#ffb08a', '#c4683f', '#6a2a18'] : tone === 'nothing' ? ['#b8a68e', '#79503b', '#4b332b'] : ['#f3d39a', '#af8863', '#79503b'];
+    const letters = context.createLinearGradient(0, 60, 0, 136);
+    letters.addColorStop(0, ink[0]!); letters.addColorStop(.55, ink[1]!); letters.addColorStop(1, ink[2]!);
+    context.font = '700 66px Cinzel, Georgia, serif';
     context.textAlign = 'center'; context.textBaseline = 'middle';
-    context.shadowColor = colours[1]!; context.shadowBlur = tone === 'jackpot' ? 28 : 12;
-    context.fillStyle = colours[1]!;
-    context.fillText(text.toUpperCase(), 512, 98);
+    context.fillStyle = '#0c0809';
+    context.fillText(text.toUpperCase(), 512, 100, 820);
+    context.shadowColor = tone === 'jackpot' ? '#ffcf7a' : 'rgba(0,0,0,0)'; context.shadowBlur = tone === 'jackpot' ? 24 : 0;
+    context.fillStyle = letters;
+    context.fillText(text.toUpperCase(), 512, 97, 820);
     map.needsUpdate = true;
   }
   return {
@@ -154,145 +132,175 @@ function smoke(stage: Stage) {
   };
 }
 
-// ---------- A · The wheel ----------
+// ---------- The Sun Stone of Perandus ----------
 
 async function buildWheel(stage: Stage) {
   const { scene } = stage;
-  const R = 2.05;
-  const wheel = new THREE.Group();
-  wheel.position.set(0, 2.75, .1);
-  scene.add(wheel);
+  const R = 2.18, D = 4.4, c = D / 2;
   const total = prizes.reduce((sum, prize) => sum + prize.chance, 0);
-  // Sectors from the top, clockwise. Each one keeps its start and end angles.
+  // Sectors from the top, clockwise.
   let start = 0;
-  const sectors = prizes.map((prize, i) => {
+  const sectors = prizes.map(prize => {
     const span = prize.chance / total * Math.PI * 2;
-    const sector = { prize, from: start, to: start + span, index: i };
+    const sector = { prize, from: start, to: start + span };
     start += span;
     return sector;
   });
-  const face = document.createElement('canvas');
-  face.width = face.height = 2048;
-  const context = face.getContext('2d')!;
-  context.translate(1024, 1024);
-  const palette: Record<Prize['kind'], [string, string]> = {
-    nothing: ['#1d1a17', '#a89880'], orbs: ['#0f4a36', '#f3dca4'], jackpot: ['#8a5a12', '#fff2c8'], booster: ['#123a5a', '#d8e8ff'],
-    card: ['#2c1f4a', '#e4d8ff'], foil: ['#5a4a14', '#fff0b8'], loss: ['#5a1410', '#ffc0b0'],
-  };
+  // Canvas angle of a clockwise angle from the top.
+  const ca = (a: number) => a - Math.PI / 2;
+  const pt = (a: number, r: number) => [c + Math.cos(ca(a)) * r, c + Math.sin(ca(a)) * r] as [number, number];
+  const carve = createEngraver(D, D, { resolution: 230, seed: 61 });
+  carve.shape(circle(c, c, R));
+  // The rim: a band of fire serpents, scales pointing outward.
+  carve.engrave(circle(c, c, 2.13), .01);
+  carve.engrave(circle(c, c, 1.93), .01);
+  for (let i = 0; i < 84; i++) {
+    const a = i / 84 * Math.PI * 2, w = Math.PI / 84;
+    carve.engrave(polyline([pt(a - w, 1.96), pt(a, 2.1), pt(a + w, 1.96)]), .006);
+    if (i % 7 === 0) carve.plate(circle(...pt(a, 2.03), .03), 1.4);
+  }
+  // Eight sun rays and the dots between them.
+  for (let i = 0; i < 8; i++) {
+    const a = i / 8 * Math.PI * 2;
+    const ray = polygon([pt(a - .16, 1.68), pt(a, 1.91), pt(a + .16, 1.68)]);
+    carve.plate(ray, 1.3);
+    carve.engrave(ray, .008);
+    carve.engrave(polyline([pt(a, 1.72), pt(a, 1.84)]), .006);
+    for (const d of [-.25, .25]) carve.plate(circle(...pt(a + Math.PI / 8 + d * .4, 1.79), .035), 1.2);
+  }
+  carve.engrave(circle(c, c, 1.65), .012);
+  carve.engrave(circle(c, c, .87), .012);
+  // The ring of prizes: a sunk cartouche per prize, its name inlaid, as wide as its chance.
+  const marks: Record<Prize['kind'], number> = { nothing: 7, orbs: 4, jackpot: 6, booster: 1, card: 3, foil: 2, loss: 5 };
   for (const sector of sectors) {
-    const [fill, ink] = palette[sector.prize.kind];
-    const a0 = sector.from - Math.PI / 2, a1 = sector.to - Math.PI / 2;
-    const gradient = context.createRadialGradient(0, 0, 120, 0, 0, 1000);
-    gradient.addColorStop(0, '#000'); gradient.addColorStop(.25, fill); gradient.addColorStop(1, fill);
-    context.fillStyle = gradient;
-    context.beginPath(); context.moveTo(0, 0); context.arc(0, 0, 1000, a0, a1); context.closePath(); context.fill();
-    context.strokeStyle = '#d9a85e'; context.lineWidth = 10;
-    context.beginPath(); context.moveTo(Math.cos(a0) * 150, Math.sin(a0) * 150); context.lineTo(Math.cos(a0) * 1000, Math.sin(a0) * 1000); context.stroke();
-    context.save();
-    const middle = (a0 + a1) / 2;
-    context.rotate(middle);
-    context.fillStyle = ink;
-    const size = Math.min(64, 30 + (sector.to - sector.from) * 120);
-    context.font = `700 ${size}px Cinzel, Georgia, serif`;
-    context.textBaseline = 'middle';
-    // On the left half the label is turned over, so it never reads upside down.
-    if (Math.cos(middle) < 0) {
-      context.rotate(Math.PI);
-      context.textAlign = 'left';
-      context.fillText(sector.prize.label.toUpperCase(), -940, 0);
-    } else {
-      context.textAlign = 'right';
-      context.fillText(sector.prize.label.toUpperCase(), 940, 0);
-    }
-    context.restore();
+    const pad = Math.min(.02, (sector.to - sector.from) * .12);
+    const cartouche = new Path2D();
+    cartouche.arc(c, c, 1.6, ca(sector.from + pad), ca(sector.to - pad));
+    cartouche.arc(c, c, .92, ca(sector.to - pad), ca(sector.from + pad), true);
+    cartouche.closePath();
+    carve.socket(cartouche, 1.5);
+    carve.engrave(cartouche, .007);
+    carve.engrave(polyline([pt(sector.from, .87), pt(sector.from, 1.65)]), .012);
+    const middle = (sector.from + sector.to) / 2;
+    const span = sector.to - sector.from;
+    // The name runs along the radius: as tall as the cartouche allows, as long as its depth.
+    const measure = document.createElement('canvas').getContext('2d')!;
+    measure.font = '700 1px Cinzel, Georgia, serif';
+    const length = measure.measureText(sector.prize.short.toUpperCase()).width;
+    const size = Math.min(.15, span * 1.24 * .72, .6 / Math.max(.1, length));
+    const left = Math.cos(ca(middle)) < 0;
+    const angle = ca(middle) + (left ? Math.PI : 0);
+    carve.text(sector.prize.short.toUpperCase(), ...pt(middle, 1.25), size, { angle, align: 'center' });
+    if (span > .6) carve.engrave(glyph(marks[sector.prize.kind], ...pt(middle, 1.5), .1, ca(middle) + Math.PI / 2), .006);
   }
-  context.strokeStyle = '#d9a85e'; context.lineWidth = 14;
-  context.beginPath(); context.arc(0, 0, 1000, 0, Math.PI * 2); context.stroke();
-  const faceMap = stage.keep(canvasTexture(face, true));
-  const disc = new THREE.Mesh(new THREE.CircleGeometry(R * .98, 128), new THREE.MeshStandardMaterial({ map: faceMap, roughness: .55, metalness: .15 }));
-  disc.position.z = .075;
-  disc.receiveShadow = true;
-  const spinner = new THREE.Group();
-  spinner.add(disc);
-  const backing = new THREE.Mesh(new THREE.CylinderGeometry(R, R, .12, 128), woodMaterial(4, [60, 30, 20]));
-  backing.rotation.x = Math.PI / 2;
-  spinner.add(backing);
-  const gold = goldMaterial(6, 0xd8a85e, .38);
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(R, .09, 16, 160), gold);
-  rim.position.z = .06;
-  spinner.add(rim);
-  // Pegs at every boundary, and the hub.
-  const pegs: number[] = [];
-  for (const sector of sectors) {
-    const a = Math.PI / 2 - sector.from;
-    const peg = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, .22, 10), gold);
-    peg.rotation.x = Math.PI / 2;
-    peg.position.set(Math.cos(a) * (R - .06), Math.sin(a) * (R - .06), .16);
-    spinner.add(peg);
-    pegs.push(sector.from);
+  // The ring of days and the sun at the heart.
+  for (let i = 0; i < 20; i++) carve.engrave(glyph(i, ...pt(i / 20 * Math.PI * 2, .72), .11, i / 20 * Math.PI * 2), .006);
+  carve.engrave(circle(c, c, .58), .01);
+  carve.plate(circle(c, c, .52), 2);
+  const spiral: [number, number][] = [];
+  for (let k = 0; k <= 120; k++) { const a = k / 120 * Math.PI * 5, r = .05 + k / 120 * .3; spiral.push([c + Math.cos(a) * r, c + Math.sin(a) * r]); }
+  carve.engrave(polyline(spiral), .012);
+  for (let i = 0; i < 4; i++) {
+    const a = i / 4 * Math.PI * 2 + Math.PI / 4;
+    carve.plate(polygon([pt(a - .3, .38), pt(a - .14, .5), pt(a + .14, .5), pt(a + .3, .38)]), 1);
   }
-  const hub = new THREE.Mesh(new THREE.CylinderGeometry(.42, .5, .3, 48), gold);
-  hub.rotation.x = Math.PI / 2;
-  hub.position.z = .15;
-  spinner.add(hub);
-  const coinFace = new THREE.Mesh(new THREE.CylinderGeometry(.3, .3, .08, 48), goldMaterial(9, 0xb88a3c, .4));
-  coinFace.rotation.x = Math.PI / 2;
-  coinFace.position.z = .32;
-  spinner.add(coinFace);
-  wheel.add(spinner);
-  // Bulbs on a fixed outer ring.
-  const bulbs: THREE.Mesh[] = [];
-  const outer = new THREE.Mesh(new THREE.TorusGeometry(R + .22, .07, 12, 160), gold);
-  wheel.add(outer);
-  for (let i = 0; i < 40; i++) {
-    const a = i / 40 * Math.PI * 2;
-    const bulb = new THREE.Mesh(new THREE.SphereGeometry(.055, 14, 10), new THREE.MeshStandardMaterial({ color: 0x3a2a14, emissive: 0xffc870, emissiveIntensity: .5 }));
-    bulb.position.set(Math.cos(a) * (R + .22), Math.sin(a) * (R + .22), .07);
-    wheel.add(bulb);
-    bulbs.push(bulb);
-  }
-  // The clapper: a gold leaf at the top, hinged, ticking on the pegs.
-  const clapperPivot = new THREE.Group();
-  clapperPivot.position.set(0, R + .5, .3);
-  const leafShape = new THREE.Shape();
-  leafShape.moveTo(-.12, 0); leafShape.lineTo(.12, 0); leafShape.lineTo(0, -.55); leafShape.lineTo(-.12, 0);
-  const clapper = new THREE.Mesh(new THREE.ExtrudeGeometry(leafShape, { depth: .05, bevelEnabled: true, bevelSize: .015, bevelThickness: .015 }), gold);
-  clapperPivot.add(clapper);
-  const gem = new THREE.Mesh(new THREE.OctahedronGeometry(.07), new THREE.MeshStandardMaterial({ color: 0x0a3a24, emissive: 0x2aff9a, emissiveIntensity: 1.6 }));
-  gem.position.set(0, -.12, .07);
-  clapperPivot.add(gem);
-  wheel.add(clapperPivot);
-  // The stand.
-  const post = new THREE.Mesh(new THREE.CylinderGeometry(.16, .24, 2.6, 24), bronzeMaterial(3));
-  post.position.set(0, 1.0, -.25);
-  post.castShadow = true;
-  scene.add(post);
-  const plinth = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.3, .35, 48), stoneMaterial(17, { tint: [70, 60, 52] }));
-  plinth.position.set(0, .17, -.25);
-  plinth.castShadow = plinth.receiveShadow = true;
-  scene.add(plinth);
-  spinner.traverse(object => { object.castShadow = true; });
+  carve.gem(circle(c, c, .06));
+  carve.crack(cracks(19, 9, [0, 0, D, D], .6), .009);
+  const maps = carve.build();
 
-  let angle = 0, spinning = false, clap = 0, chase = 0, celebration = 0;
-  let lastPeg = 0;
+  const wheel = new THREE.Group();
+  wheel.position.set(0, 3, 0);
+  scene.add(wheel);
+  const spinner = new THREE.Group();
+  wheel.add(spinner);
+  const face = new THREE.Mesh(new THREE.CircleGeometry(c, 160), maps.material({ glowColour: 0xff5a20, glowIntensity: .9 }));
+  face.position.z = .2;
+  face.receiveShadow = true;
+  const stone = sideStoneMaterial();
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(R, R * 1.01, .38, 128), stone);
+  body.rotation.x = Math.PI / 2;
+  body.castShadow = true;
+  spinner.add(face, body);
+  // Obsidian studs at every boundary, for the blade to tick on.
+  const obsidian = new THREE.MeshPhysicalMaterial({ color: 0x050404, roughness: .22, metalness: 0, clearcoat: .8, clearcoatRoughness: .15, envMapIntensity: .25 });
+  for (const sector of sectors) {
+    const a = sector.from;
+    const stud = new THREE.Mesh(new THREE.ConeGeometry(.045, .14, 6), obsidian);
+    stud.rotation.x = Math.PI / 2;
+    stud.position.set(Math.sin(a) * 1.68, Math.cos(a) * 1.68, .26);
+    spinner.add(stud);
+  }
+  // Ember gems set in the serpent band, lit in a chase.
+  const gems: THREE.Mesh[] = [];
+  for (let i = 0; i < 12; i++) {
+    const a = i / 12 * Math.PI * 2 + Math.PI / 84;
+    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(.055), new THREE.MeshStandardMaterial({ color: 0x3a1408, emissive: 0xff6a2a, emissiveIntensity: .3, roughness: .2 }));
+    gem.scale.set(1, 1, .6);
+    gem.position.set(Math.sin(a) * 2.03, Math.cos(a) * 2.03, .23);
+    spinner.add(gem);
+    gems.push(gem);
+  }
+  // Two carved pillars and a bronze axle hold the stone; a stepped platform under them.
+  const pillarCarve = createEngraver(.7, 5, { resolution: 160, seed: 71 });
+  pillarCarve.shape(polygon([[0, 0], [.7, 0], [.7, 5], [0, 5]]));
+  pillarCarve.socket(chamfered(.1, .25, .5, 4.5, .08), 1.2);
+  pillarCarve.engrave(chamfered(.14, .3, .42, 4.4, .06), .007);
+  for (let k = 0; k < 13; k++) pillarCarve.engrave(glyph(k * 3, .35, .62 + k * .32, .17), .008);
+  pillarCarve.crack(cracks(5, 3, [0, 0, .7, 5], .5), .008);
+  const pillarMaps = pillarCarve.build();
+  for (const side of [-1, 1]) {
+    const pillar = new THREE.Mesh(new THREE.BoxGeometry(.7, 5, .7), [stone, stone, stone, stone, pillarMaps.material(), stone]);
+    pillar.position.set(side * 2.75, 2.5 + .52, -.1);
+    pillar.castShadow = pillar.receiveShadow = true;
+    scene.add(pillar);
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(.9, .22, .9), stone);
+    cap.position.set(side * 2.75, 5.63, -.1);
+    cap.castShadow = true;
+    scene.add(cap);
+  }
+  const axle = new THREE.Mesh(new THREE.CylinderGeometry(.09, .09, 5.5, 16), bronzeMaterial(3));
+  axle.rotation.z = Math.PI / 2;
+  axle.position.set(0, 3, -.2);
+  scene.add(axle);
+  const { material: slab } = { material: stone };
+  for (let i = 0; i < 3; i++) {
+    const step = new THREE.Mesh(new THREE.BoxGeometry(7.4 - i * .7, .18, 2.6 - i * .5), slab);
+    step.position.set(0, .09 + i * .18, 0);
+    step.castShadow = step.receiveShadow = true;
+    scene.add(step);
+  }
+  // The blade: obsidian, hinged on a carved block at the top of the stone.
+  const bladePivot = new THREE.Group();
+  bladePivot.position.set(0, 3 + R + .42, .42);
+  const bladeShape = new THREE.Shape();
+  bladeShape.moveTo(-.13, 0); bladeShape.quadraticCurveTo(-.09, -.32, 0, -.62); bladeShape.quadraticCurveTo(.09, -.32, .13, 0); bladeShape.lineTo(-.13, 0);
+  const blade = new THREE.Mesh(new THREE.ExtrudeGeometry(bladeShape, { depth: .04, bevelEnabled: true, bevelSize: .02, bevelThickness: .02, bevelSegments: 3 }), obsidian);
+  blade.castShadow = true;
+  const mount = new THREE.Mesh(new THREE.BoxGeometry(.5, .32, .34), stone);
+  mount.position.set(0, .12, -.1);
+  const bladeGem = new THREE.Mesh(new THREE.OctahedronGeometry(.06), new THREE.MeshStandardMaterial({ color: 0x3a1408, emissive: 0xff5a20, emissiveIntensity: 2 }));
+  bladeGem.position.set(0, .12, .1);
+  bladePivot.add(blade, mount, bladeGem);
+  scene.add(bladePivot);
+
+  let angle = 0, spinning = false, clap = 0, chase = 0, celebration = 0, lastPeg = 0;
   const pegAt = (value: number) => {
-    const turn = ((value % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+    const turn = ((-value % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
     let index = 0;
-    for (let i = 0; i < pegs.length; i++) if (turn >= pegs[i]!) index = i;
-    return index + Math.floor(value / (Math.PI * 2)) * pegs.length;
+    sectors.forEach((sector, i) => { if (turn >= sector.from) index = i; });
+    return index + Math.floor(value / (Math.PI * 2)) * sectors.length;
   };
   stage.onTick((time, delta) => {
     spinner.rotation.z = -angle;
     const peg = pegAt(angle);
     if (peg !== lastPeg) { clap = 1; lastPeg = peg; }
     clap = Math.max(0, clap - delta * 9);
-    clapperPivot.rotation.z = -clap * .5;
-    chase += delta * (spinning ? 14 : 3);
+    bladePivot.rotation.z = -clap * .45;
+    chase += delta * (spinning ? 12 : 2);
     celebration = Math.max(0, celebration - delta * .25);
-    bulbs.forEach((bulb, i) => {
-      const material = bulb.material as THREE.MeshStandardMaterial;
-      const lit = (Math.floor(chase) - i) % 4 === 0 || celebration > 0 && Math.sin(time * 18 + i) > 0;
-      material.emissiveIntensity = lit ? 3.2 : .35;
+    gems.forEach((gem, i) => {
+      const lit = (Math.floor(chase) - i) % 4 === 0 || (celebration > 0 && Math.sin(time * 18 + i) > 0);
+      (gem.material as THREE.MeshStandardMaterial).emissiveIntensity = lit ? 3.4 : .35;
     });
   });
 
@@ -303,188 +311,12 @@ async function buildWheel(stage: Stage) {
       const sector = sectors.find(entry => entry.prize.id === prize.id)!;
       const inside = sector.from + (.2 + Math.random() * .6) * (sector.to - sector.from);
       const base = angle - (angle % (Math.PI * 2));
-      // Turning clockwise by `angle` brings the point at clockwise angle -angle under the pointer.
+      // Turning clockwise by `angle` brings the point at clockwise angle -angle under the blade.
       const target = base + Math.PI * 2 * (5 + Math.floor(Math.random() * 2)) + (Math.PI * 2 - inside);
       const from = angle;
       await tween(stage, 6, t => { angle = from + (target - from) * t; }, t => 1 - Math.pow(1 - t, 4));
       spinning = false;
-      return new THREE.Vector3(0, 2.75, .6);
-    },
-    celebrate() { celebration = 1; },
-  };
-}
-
-// ---------- B · The reels ----------
-
-const SYMBOLS = ['orb', 'coin', 'booster', 'card', 'star', 'skull'] as const;
-type Symbol = typeof SYMBOLS[number];
-const symbolOf: Record<Prize['kind'], Symbol | null> = { nothing: null, orbs: 'orb', jackpot: 'coin', booster: 'booster', card: 'card', foil: 'star', loss: 'skull' };
-
-function paintStrip() {
-  const canvas = document.createElement('canvas');
-  // Around the reel the texture runs along u: one cell per symbol, each turned a quarter so it
-  // stands upright in the window.
-  canvas.width = 256 * SYMBOLS.length; canvas.height = 256;
-  const c = canvas.getContext('2d')!;
-  SYMBOLS.forEach((symbol, i) => {
-    const x = i * 256 + 128;
-    const gradient = c.createLinearGradient(i * 256, 0, i * 256 + 256, 0);
-    gradient.addColorStop(0, '#d9cdb4'); gradient.addColorStop(.5, '#f6ecd6'); gradient.addColorStop(1, '#d9cdb4');
-    c.fillStyle = gradient; c.fillRect(i * 256, 0, 256, 256);
-    c.strokeStyle = '#8a6a3a'; c.lineWidth = 4; c.strokeRect(i * 256 + 8, 8, 240, 240);
-    c.save(); c.translate(x, 128); c.rotate(Math.PI / 2);
-    if (symbol === 'orb') {
-      const g = c.createRadialGradient(-20, -20, 8, 0, 0, 70); g.addColorStop(0, '#ff9a7a'); g.addColorStop(.5, '#c4202a'); g.addColorStop(1, '#4a0610');
-      c.fillStyle = g; c.beginPath(); c.arc(0, 0, 70, 0, Math.PI * 2); c.fill();
-      c.strokeStyle = '#ffd0a0'; c.lineWidth = 6; c.beginPath();
-      for (let k = 0; k < 140; k++) { const a = k / 18, r = k / 3.2; c.lineTo(Math.cos(a) * r, Math.sin(a) * r); } c.stroke();
-    } else if (symbol === 'coin') {
-      const g = c.createRadialGradient(-20, -20, 8, 0, 0, 80); g.addColorStop(0, '#fff2c0'); g.addColorStop(.6, '#d9a040'); g.addColorStop(1, '#7a5010');
-      c.fillStyle = g; c.beginPath(); c.arc(0, 0, 80, 0, Math.PI * 2); c.fill();
-      c.strokeStyle = '#7a5010'; c.lineWidth = 6; c.beginPath(); c.arc(0, 0, 62, 0, Math.PI * 2); c.stroke();
-      c.fillStyle = '#7a5010'; c.font = '700 80px Cinzel, Georgia, serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('P', 0, 6);
-    } else if (symbol === 'booster') {
-      c.fillStyle = '#1e4a7a'; c.fillRect(-55, -80, 110, 160);
-      c.fillStyle = '#d9a85e'; c.fillRect(-55, -80, 110, 18); c.fillRect(-55, 62, 110, 18);
-      c.fillStyle = '#f6ecd6'; c.font = '700 38px Cinzel, Georgia, serif'; c.textAlign = 'center'; c.fillText('★', 0, 14);
-    } else if (symbol === 'card') {
-      c.fillStyle = '#2a1e10'; c.fillRect(-58, -84, 116, 168);
-      c.strokeStyle = '#d9a85e'; c.lineWidth = 6; c.strokeRect(-50, -76, 100, 152);
-      c.fillStyle = '#6a3aa0'; c.beginPath(); c.moveTo(0, -40); c.lineTo(30, 0); c.lineTo(0, 40); c.lineTo(-30, 0); c.fill();
-    } else if (symbol === 'star') {
-      c.fillStyle = '#f0c040'; c.beginPath();
-      for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2 - Math.PI / 2, r = k % 2 ? 34 : 84; c.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
-      c.fill(); c.strokeStyle = '#fff6c8'; c.lineWidth = 4; c.stroke();
-    } else {
-      c.fillStyle = '#3a2a22'; c.beginPath(); c.arc(0, -14, 62, 0, Math.PI * 2); c.fill(); c.fillRect(-38, 30, 76, 44);
-      c.fillStyle = '#e8d8c0'; c.beginPath(); c.arc(-24, -14, 16, 0, Math.PI * 2); c.arc(24, -14, 16, 0, Math.PI * 2); c.fill();
-      c.fillRect(-30, 46, 10, 22); c.fillRect(-6, 46, 10, 22); c.fillRect(18, 46, 10, 22);
-    }
-    c.restore();
-  });
-  return canvas;
-}
-
-async function buildReels(stage: Stage) {
-  const { scene } = stage;
-  const cabinet = new THREE.Group();
-  scene.add(cabinet);
-  const lacquer = new THREE.MeshPhysicalMaterial({ color: 0x022416, roughness: .5, clearcoat: .4, clearcoatRoughness: .3, metalness: 0, envMapIntensity: .1 });
-  const gold = goldMaterial(12, 0xe8b868, .26);
-  // Body: a tall arched cabinet.
-  const body = new THREE.Shape();
-  body.moveTo(-1.6, 0); body.lineTo(1.6, 0); body.lineTo(1.6, 3.8); body.absarc(0, 3.8, 1.6, 0, Math.PI, false); body.lineTo(-1.6, 0);
-  const glass = new THREE.Path();
-  glass.moveTo(-1.25, 2.0); glass.lineTo(1.25, 2.0); glass.lineTo(1.25, 3.2); glass.lineTo(-1.25, 3.2); glass.lineTo(-1.25, 2.0);
-  body.holes.push(glass);
-  const shell = new THREE.Mesh(new THREE.ExtrudeGeometry(body, { depth: 1.2, bevelEnabled: true, bevelSize: .06, bevelThickness: .06, bevelSegments: 4, curveSegments: 48 }), lacquer);
-  shell.position.z = -1.2;
-  shell.castShadow = shell.receiveShadow = true;
-  cabinet.add(shell);
-  // A gold bead along the outline of the cabinet.
-  const outline: THREE.Vector3[] = [new THREE.Vector3(-1.6, 0, .07), new THREE.Vector3(-1.6, 3.8, .07)];
-  for (let k = 1; k < 40; k++) { const a = Math.PI - k / 40 * Math.PI; outline.push(new THREE.Vector3(Math.cos(a) * 1.6, 3.8 + Math.sin(a) * 1.6, .07)); }
-  outline.push(new THREE.Vector3(1.6, 3.8, .07), new THREE.Vector3(1.6, 0, .07));
-  cabinet.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(outline, false, 'catmullrom', .1), 200, .05, 10), gold));
-  const corners = [[-1.27, 1.98], [1.27, 1.98], [1.27, 3.22], [-1.27, 3.22]].map(([x, y]) => new THREE.Vector3(x, y, .1));
-  const frame = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(corners, true, 'catmullrom', 0), 64, .045, 10, true), gold);
-  cabinet.add(frame);
-  for (const x of [-.41, .41]) {
-    const mullion = new THREE.Mesh(new THREE.BoxGeometry(.05, 1.2, .06), gold);
-    mullion.position.set(x, 2.6, .02);
-    cabinet.add(mullion);
-  }
-  // Inside the window: a dark recess and the three reels.
-  const recess = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 1.2), new THREE.MeshStandardMaterial({ color: 0x050403 }));
-  recess.position.set(0, 2.6, -.9);
-  cabinet.add(recess);
-  const stripMap = stage.keep(canvasTexture(paintStrip(), true));
-  stripMap.wrapS = THREE.ClampToEdgeWrapping;
-  const reels = [-.82, 0, .82].map(x => {
-    const geometry = new THREE.CylinderGeometry(.75, .75, .72, 64, 1, true);
-    geometry.rotateZ(Math.PI / 2);
-    const reel = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ map: stripMap, roughness: .5 }));
-    reel.position.set(x, 2.6, -.55);
-    cabinet.add(reel);
-    return { mesh: reel, angle: 0 };
-  });
-  const reelLight = new THREE.PointLight(0xfff0d0, 1.4, 4, 1.5);
-  reelLight.position.set(0, 3.6, 1.4);
-  cabinet.add(reelLight);
-  // Marquee with chasing bulbs and the name of the house.
-  const sign = document.createElement('canvas');
-  sign.width = 1024; sign.height = 256;
-  const s = sign.getContext('2d')!;
-  s.fillStyle = '#0a1c14'; s.fillRect(0, 0, 1024, 256);
-  s.font = '700 120px Cinzel, Georgia, serif'; s.textAlign = 'center'; s.textBaseline = 'middle';
-  s.shadowColor = '#ffcf7a'; s.shadowBlur = 24; s.fillStyle = '#ffe2a8'; s.fillText('PERANDUS', 512, 120);
-  s.shadowBlur = 0; s.font = 'italic 40px Georgia, serif'; s.fillStyle = '#c9a66e'; s.fillText('la maison gagne toujours', 512, 210);
-  const marquee = new THREE.Mesh(new THREE.PlaneGeometry(2.4, .6), new THREE.MeshBasicMaterial({ map: stage.keep(canvasTexture(sign, true)), toneMapped: false }));
-  marquee.position.set(0, 4.35, .07);
-  cabinet.add(marquee);
-  const bulbs: THREE.Mesh[] = [];
-  for (let i = 0; i < 24; i++) {
-    const a = Math.PI * (i / 23);
-    const bulb = new THREE.Mesh(new THREE.SphereGeometry(.06, 12, 8), new THREE.MeshStandardMaterial({ color: 0x3a2a14, emissive: 0xffc870, emissiveIntensity: .4 }));
-    bulb.position.set(Math.cos(a) * 1.45, 3.8 + Math.sin(a) * 1.45, .08);
-    cabinet.add(bulb);
-    bulbs.push(bulb);
-  }
-  // Coin tray and slot.
-  const tray = new THREE.Mesh(new THREE.BoxGeometry(1.8, .25, .5), gold);
-  tray.position.set(0, .9, .25);
-  cabinet.add(tray);
-  // The lever.
-  const leverPivot = new THREE.Group();
-  leverPivot.position.set(1.75, 2.4, -.3);
-  const rod = new THREE.Mesh(new THREE.CylinderGeometry(.045, .045, 1.5, 16), gold);
-  rod.position.y = .75;
-  const knob = new THREE.Mesh(new THREE.SphereGeometry(.17, 32, 24), new THREE.MeshPhysicalMaterial({ color: 0xb01a20, roughness: .15, clearcoat: 1 }));
-  knob.position.y = 1.55;
-  const hinge = new THREE.Mesh(new THREE.CylinderGeometry(.14, .14, .22, 24), gold);
-  hinge.rotation.z = Math.PI / 2;
-  leverPivot.add(rod, knob, hinge);
-  cabinet.add(leverPivot);
-  cabinet.traverse(object => { if ((object as THREE.Mesh).isMesh) object.castShadow = true; });
-
-  let chase = 0, celebration = 0, spinning = false;
-  const step = Math.PI * 2 / SYMBOLS.length;
-  stage.onTick((time, delta) => {
-    reels.forEach(reel => { reel.mesh.rotation.x = reel.angle; });
-    chase += delta * (spinning ? 16 : 4);
-    celebration = Math.max(0, celebration - delta * .25);
-    bulbs.forEach((bulb, i) => {
-      const lit = (Math.floor(chase) + i) % 3 === 0 || celebration > 0 && Math.sin(time * 20 + i * 1.3) > 0;
-      (bulb.material as THREE.MeshStandardMaterial).emissiveIntensity = lit ? 3.4 : .35;
-    });
-  });
-  // Cell k of the strip sits (k + ½) steps above the front of the reel; turning the reel by that
-  // angle brings it to the window (and a turning reel rolls its symbols downward).
-  const facing = (k: number) => (k + .5) * step;
-
-  return {
-    async spin(prize: Prize) {
-      if (spinning) return;
-      spinning = true;
-      const symbol = symbolOf[prize.kind];
-      let targets: number[];
-      if (symbol) targets = [0, 1, 2].map(() => SYMBOLS.indexOf(symbol));
-      else {
-        const a = Math.floor(Math.random() * 6);
-        let b = Math.floor(Math.random() * 6); if (b === a) b = (a + 1) % 6;
-        let c = Math.floor(Math.random() * 6); if (c === a || c === b) c = (Math.max(a, b) + 1) % 6;
-        targets = [a, b, c];
-      }
-      await tween(stage, .45, t => { leverPivot.rotation.x = t * 1.1; }, ease.in);
-      const back = tween(stage, .7, t => { leverPivot.rotation.x = 1.1 * (1 - t); }, ease.elastic);
-      await Promise.all([back, ...reels.map((reel, i) => {
-        const from = reel.angle;
-        const turns = Math.PI * 2 * (4 + i * 2);
-        const target = from - (from % (Math.PI * 2)) + turns + facing(targets[i]!);
-        return tween(stage, 2.2 + i * .9, t => { reel.angle = from + (target - from) * t; }, ease.back);
-      })]);
-      spinning = false;
-      return new THREE.Vector3(0, 1.1, .5);
+      return new THREE.Vector3(0, 3, .8);
     },
     celebrate() { celebration = 1; },
   };
@@ -492,12 +324,17 @@ async function buildReels(stage: Stage) {
 
 // ---------- The scene ----------
 
-export async function createGambler(canvas: HTMLCanvasElement, options: { variant: GamblerVariant }) {
-  const stage = createStage(canvas, { fov: 30, bloom: .85 });
-  stage.frame([0, 2.6, 14], [0, 2.45, 0]);
-  room(stage);
-  const machine = options.variant === 'wheel' ? await buildWheel(stage) : await buildReels(stage);
-  const sign = banner(stage, 4.4, options.variant === 'wheel' ? .55 : 1.35, 1.6);
+export async function createGambler(canvas: HTMLCanvasElement) {
+  const stage = createStage(canvas, { fov: 30, bloom: .75 });
+  stage.frame([0, 3.2, 14.5], [0, 3, 0]);
+  stage.scene.fog = new THREE.Fog(0x050304, 12, 26);
+  stage.scene.background = new THREE.Color(0x050304);
+  keyLight(stage, [0, 3, 0], 50);
+  masonryWall(stage, { width: 16, height: 9, z: -1.2, frieze: 7.4, seed: 14 });
+  slabFloor(stage);
+  torches(stage, [[-4.4, 3.4, -1.05], [4.4, 3.4, -1.05]]);
+  const machine = await buildWheel(stage);
+  const sign = banner(stage, 4.4, .75, 1.8);
   const coins = coinShower(stage);
   const puff = smoke(stage);
   const SPARK = 90;

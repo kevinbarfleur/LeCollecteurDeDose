@@ -29,13 +29,12 @@ const pieces: Piece[] = [
     }),
   },
   {
-    id: 'gambler', name: 'La machine du Gambler', about: 'Une partie tire une ligne de la vraie table de gains : la machine doit rendre visible la chance, le suspense, puis le verdict.',
+    id: 'gambler', name: 'La machine du Gambler', about: 'Une partie tire une ligne de la vraie table de gains : la roue rend visible la chance, le suspense, puis le verdict.',
     variants: [
-      { id: 'wheel', name: 'A · La roue de Perandus', about: 'Chaque secteur a la taille réelle de sa chance. Les ampoules courent, le cliquet claque sur les tétons, la roue ralentit, et les pièces pleuvent au gros lot.' },
-      { id: 'reels', name: 'B · Le bandit de Perandus', about: 'Un cabinet laqué vert et or, trois rouleaux et un levier. Trois symboles identiques gagnent ; un désordre ne donne rien.' },
+      { id: 'sun', name: 'La pierre du soleil', about: 'Une roue taillée comme l’Autel, en pierre du soleil : serpents de feu sur le bord, rayons solaires, cartouches creusés à la taille réelle de chaque chance avec leur nom incrusté de bronze, anneau des jours, soleil en spirale au cœur. Une lame d’obsidienne claque sur les tétons ; les gemmes du bord s’allument en ronde.' },
     ],
     actions: [{ id: 'spin', label: 'Jouer (vrai tirage)' }, { id: 'jackpot', label: 'Forcer le gros lot' }, { id: 'loss', label: 'Forcer une perte' }, { id: 'nothing', label: 'Forcer « rien »' }],
-    load: async (canvas, query) => (await import('~/utils/labyrinth3d/gambler')).createGambler(canvas, { variant: query.variant === 'reels' ? 'reels' : 'wheel' }),
+    load: async canvas => (await import('~/utils/labyrinth3d/gambler')).createGambler(canvas),
   },
   {
     id: 'karui', name: 'Le bouclier Karui', about: 'Un bouclier des ancêtres, sans limite de temps, qui tient jusqu’à la première menace : la carte reste, le bouclier tombe.',
