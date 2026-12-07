@@ -13,7 +13,7 @@ import { createStage, glowTexture, motes, wait } from '~/utils/labyrinth3d/stage
 // friction; an orb at rest sleeps until something strikes it hard enough.
 
 const TOP = .62, STEP = .32, INNER = 3.15, OUTER = 3.7;
-const HEAP = { radius: 2.7, height: 2.2 };
+const HEAP = { radius: 2.95, height: 2.9 };
 
 export async function createHoard(canvas: HTMLCanvasElement) {
   const stage = createStage(canvas, { fov: 30, bloom: .8 });
@@ -153,7 +153,7 @@ export async function createHoard(canvas: HTMLCanvasElement) {
   const MAX_CONTACTS = 6000;
   const ci = new Int32Array(MAX_CONTACTS), cj = new Int32Array(MAX_CONTACTS), cn = new Float32Array(MAX_CONTACTS * 3), cpush = new Float32Array(MAX_CONTACTS);
   const fall = new Float32Array(CAPACITY), onStone = new Uint8Array(CAPACITY), touches = new Uint8Array(CAPACITY), pushed = new Float32Array(CAPACITY);
-  const MU = 1.1, BOUNCE = .32, ROLLING = 2.2, WAKE = 1.1;
+  const MU = .55, BOUNCE = .32, ROLLING = .7, WAKE = 1.1;
   /** One small step of position-based dynamics: move, separate, read the velocities back. */
   function step(dt: number) {
     for (let i = 0; i < CAPACITY; i++) {
@@ -211,11 +211,6 @@ export async function createHoard(canvas: HTMLCanvasElement) {
         const roll = Math.exp(-dt * ROLLING);
         vx[i]! *= roll; vz[i]! *= roll;
       }
-      if (touches[i]) {
-        // Orbs rolling over each other lose a little each time.
-        const rub = Math.exp(-dt * 1.6);
-        vx[i]! *= rub; vy[i]! *= vy[i]! > 0 ? rub : 1; vz[i]! *= rub;
-      }
     }
     // Friction between orbs: it takes away their sliding against each other, as much as the
     // pressure between them allows (Coulomb). Pressed orbs hold; loose ones on top roll away.
@@ -236,7 +231,7 @@ export async function createHoard(canvas: HTMLCanvasElement) {
       if (!alive[i] || !awake[i]) continue;
       const speed = Math.hypot(vx[i]!, vy[i]!, vz[i]!);
       const flat = Math.hypot(vx[i]!, vz[i]!);
-      if (flat > 6) { vx[i]! *= 6 / flat; vz[i]! *= 6 / flat; }
+      if (flat > 9) { vx[i]! *= 9 / flat; vz[i]! *= 9 / flat; }
       // An orb that moves lets go of the sleeping orbs it was holding up: they wake and may fall.
       if (speed > .3) {
         near(px[i]!, py[i]!, pz[i]!, j => {
