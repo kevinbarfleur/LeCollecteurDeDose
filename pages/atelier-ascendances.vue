@@ -7,12 +7,16 @@ import GamblerMachine from '~/components/ascendancy/GamblerMachine.vue'
 import ExplorerBook from '~/components/ascendancy/ExplorerBook.vue'
 import KaruiShield from '~/components/ascendancy/KaruiShield.vue'
 import PriestSpiral from '~/components/ascendancy/PriestSpiral.vue'
+import LabStage from '~/components/labyrinth3d/LabStage.vue'
+import AltarVaalSeal from '~/components/altar/AltarVaalSeal.vue'
 
 if (!import.meta.dev) throw createError({ statusCode: 404 })
 useHead({ title: 'Le Labyrinthe · atelier' })
 
 const route = useRoute()
 const scene = computed(() => String(route.query.scene ?? 'doors'))
+// ?relief=3d puts the 3D pieces of the lab (/atelier-labyrinthe-3d) where they would live.
+const relief = computed(() => route.query.relief === '3d')
 const unlocked = '2026-12-05T20:00:00Z'
 const current = computed<AscendancyId | null>(() => ({
   gambler: 'perandus_gambler', explorer: 'kalguuran_explorer', karui: 'karui_guardian', priest: 'vaal_priest', change: 'perandus_gambler',
@@ -92,6 +96,42 @@ const explorerResult = ref<EffectResult[] | null>([
   { id: 'echo', label: 'Rune d’écho', line: '', effect: 'rune', amount: 1, rune: 'echo' },
 ])
 const cardName = (uid: number) => cards.find(card => card.uid === uid)?.name ?? 'Carte'
+
+// ---- The 3D pieces in the page ----
+type Scene = import('~/components/labyrinth3d/LabStage.vue').LabScene
+const power3d = computed<null | { load: (canvas: HTMLCanvasElement) => Promise<Scene>, actions: { id: string, label: string }[] }>(() => {
+  if (!relief.value) return null
+  if (current.value === 'perandus_gambler') return {
+    load: async canvas => (await import('~/utils/labyrinth3d/gambler')).createGambler(canvas),
+    actions: [{ id: 'spin', label: 'Tirer le levier · 5 orbes' }, { id: 'jackpot', label: 'Gros lot (démo)' }],
+  }
+  if (current.value === 'kalguuran_explorer') return {
+    load: async canvas => (await import('~/utils/labyrinth3d/explorer')).createExplorer(canvas),
+    actions: [{ id: 'pack', label: 'Acheter un paquet · 5 orbes' }, { id: 'craft', label: 'Graver une recette' }, { id: 'reset', label: 'Recommencer' }],
+  }
+  if (current.value === 'karui_guardian') return {
+    load: async canvas => (await import('~/utils/labyrinth3d/karui')).createKarui(canvas),
+    actions: [{ id: 'raise', label: 'Lever le bouclier · 10 orbes' }, { id: 'strike', label: 'Une menace frappe (démo)' }, { id: 'reset', label: 'Recommencer' }],
+  }
+  return null
+})
+const powerStage = ref<InstanceType<typeof LabStage>>()
+const doorStage = ref<InstanceType<typeof LabStage>>()
+const busy = ref('')
+async function play(stage: InstanceType<typeof LabStage> | undefined, id: string) {
+  busy.value = id
+  try { await stage?.act(id) } finally { busy.value = '' }
+}
+const leaving = ref(false)
+async function traverse() {
+  await play(doorStage.value, 'traverse')
+  // The door hands over to the page: here, the Altar.
+  leaving.value = true
+  setTimeout(() => navigateTo('/atelier-autel-3d'), 900)
+}
+const loadDoor = async (canvas: HTMLCanvasElement) => (await import('~/utils/labyrinth3d/door')).createDoor(canvas, {
+  seal: document.querySelector<SVGSVGElement>('.atelier-labyrinth__seal svg.vaal-seal__stone'),
+})
 </script>
 
 <template>
@@ -99,14 +139,41 @@ const cardName = (uid: number) => cards.find(card => card.uid === uid)?.name ?? 
     <div class="atelier-labyrinth">
       <nav class="atelier-labyrinth__scenes" aria-label="Scènes de l’atelier">
         <NuxtLink v-for="name in ['sealed', 'doors', 'gambler', 'explorer', 'karui', 'priest', 'change']" :key="name"
-          :to="`/atelier-ascendances?scene=${name}`" :class="{ active: scene === name }">{{ name }}</NuxtLink>
+          :to="{ query: { ...route.query, scene: name } }" :class="{ active: scene === name }">{{ name }}</NuxtLink>
+        <span class="atelier-labyrinth__gap" />
+        <NuxtLink :to="{ query: { ...route.query, relief: relief ? undefined : '3d' } }" :class="{ active: relief }">3D dans la page</NuxtLink>
+        <NuxtLink :to="{ query: { scene: 'door', relief: '3d' } }" :class="{ active: scene === 'door' }">porte (transition)</NuxtLink>
       </nav>
-      <AscendancyHall :key="scene" :state="state" :card-name="cardName">
+
+      <!-- The trial door as a page transition: the whole container between header and footer. -->
+      <section v-if="scene === 'door'" class="atelier-labyrinth__door" :class="{ 'atelier-labyrinth__door--leaving': leaving }">
+        <ClientOnly><LabStage ref="doorStage" :create="loadDoor" /></ClientOnly>
+        <div class="atelier-labyrinth__actions atelier-labyrinth__actions--over">
+          <button v-for="action in [{ id: 'trial', label: 'Épreuve franchie' }, { id: 'open', label: 'Ouvrir la porte' }]" :key="action.id" type="button"
+            :disabled="Boolean(busy)" @click="play(doorStage, action.id)">{{ action.label }}</button>
+          <button type="button" :disabled="Boolean(busy)" @click="traverse">Traverser</button>
+        </div>
+        <div class="atelier-labyrinth__seal" aria-hidden="true">
+          <AltarVaalSeal :foil="false" :synthesised="false" :corrupting="false" carved-socket />
+        </div>
+      </section>
+
+      <AscendancyHall v-else :key="scene" :state="state" :card-name="cardName">
         <template #power>
-          <GamblerMachine v-if="current === 'perandus_gambler'" :state="gambler" :result="gamblerResult" :busy="spinning" @spin="spin" />
-          <ExplorerBook v-else-if="current === 'kalguuran_explorer'" :state="explorer" :cards="cards" :result="explorerResult" />
-          <KaruiShield v-else-if="current === 'karui_guardian'" :shield="state.shield" :cost="state.shieldCost" :orbs="state.orbs" />
-          <PriestSpiral v-else-if="current === 'vaal_priest'" :bonus="5" :minutes="10" :reprieve="state.reprieve" card-name="Headhunter" />
+          <div v-if="power3d" class="atelier-labyrinth__power3d">
+            <ClientOnly><LabStage :key="current ?? ''" ref="powerStage" :create="power3d.load" /></ClientOnly>
+            <div class="atelier-labyrinth__actions">
+              <button v-for="action in power3d.actions" :key="action.id" type="button" :disabled="Boolean(busy)" @click="play(powerStage, action.id)">
+                {{ busy === action.id ? '…' : action.label }}
+              </button>
+            </div>
+          </div>
+          <template v-else>
+            <GamblerMachine v-if="current === 'perandus_gambler'" :state="gambler" :result="gamblerResult" :busy="spinning" @spin="spin" />
+            <ExplorerBook v-else-if="current === 'kalguuran_explorer'" :state="explorer" :cards="cards" :result="explorerResult" />
+            <KaruiShield v-else-if="current === 'karui_guardian'" :shield="state.shield" :cost="state.shieldCost" :orbs="state.orbs" />
+            <PriestSpiral v-else-if="current === 'vaal_priest'" :bonus="5" :minutes="10" :reprieve="state.reprieve" card-name="Headhunter" />
+          </template>
         </template>
       </AscendancyHall>
     </div>
@@ -118,4 +185,18 @@ const cardName = (uid: number) => cards.find(card => card.uid === uid)?.name ?? 
 .atelier-labyrinth__scenes { display: flex; gap: 6px; justify-content: center; margin: 0 0 12px; font: 500 .72rem/1 ui-monospace, monospace; }
 .atelier-labyrinth__scenes a { padding: 5px 9px; color: #8f8576; border: 1px solid #2e261e; border-radius: 3px; text-decoration: none; }
 .atelier-labyrinth__scenes a.active { color: #ffdab5; border-color: #745333; }
+.atelier-labyrinth__gap { width: 18px; }
+.atelier-labyrinth__power3d { display: grid; gap: 14px; }
+.atelier-labyrinth__power3d > :first-child { height: min(62vh, 620px); border: 1px solid #3a2e23; border-radius: 4px; overflow: hidden; }
+.atelier-labyrinth__door { position: relative; height: calc(100vh - 190px); min-height: 520px; border: 1px solid #3a2e23; border-radius: 4px; overflow: hidden; transition: opacity .9s ease; }
+.atelier-labyrinth__door--leaving { opacity: 0; }
+.atelier-labyrinth__door > :first-child { position: absolute; inset: 0; }
+.atelier-labyrinth__seal { position: absolute; left: -9999px; top: 0; width: 360px; height: 450px; }
+.atelier-labyrinth__actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.atelier-labyrinth__actions--over { position: absolute; left: 0; right: 0; bottom: 18px; }
+.atelier-labyrinth__actions button {
+  padding: 10px 16px; cursor: pointer; color: #1a120c; background: linear-gradient(180deg, #f3d39a, #c38d4d);
+  border: 1px solid #f6e0b0; border-radius: 2px; font: 700 .76rem/1 "Cinzel", serif; letter-spacing: .1em; text-transform: uppercase;
+}
+.atelier-labyrinth__actions button:disabled { filter: grayscale(.8) brightness(.6); cursor: default; }
 </style>

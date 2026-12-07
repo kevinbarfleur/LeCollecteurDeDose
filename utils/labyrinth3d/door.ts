@@ -118,7 +118,7 @@ export async function createDoor(canvas: HTMLCanvasElement, options: { seal?: SV
   scene.add(key, key.target);
 
   // ---- The wall: masonry courses, a frieze of glyphs above the door ----
-  const wallW = 12, wallH = 7.5;
+  const wallW = 22, wallH = 7.5;
   const wallCarve = createEngraver(wallW, wallH, { resolution: 90, seed: 12 });
   {
     const p = at(-wallW / 2, wallH);

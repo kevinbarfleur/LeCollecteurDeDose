@@ -330,7 +330,7 @@ export async function createGambler(canvas: HTMLCanvasElement) {
   stage.scene.fog = new THREE.Fog(0x050304, 12, 26);
   stage.scene.background = new THREE.Color(0x050304);
   keyLight(stage, [0, 3, 0], 50);
-  masonryWall(stage, { width: 16, height: 9, z: -1.2, frieze: 7.4, seed: 14 });
+  masonryWall(stage, { width: 26, height: 9, z: -1.2, frieze: 7.4, seed: 14 });
   slabFloor(stage);
   torches(stage, [[-4.4, 3.4, -1.05], [4.4, 3.4, -1.05]]);
   const machine = await buildWheel(stage);

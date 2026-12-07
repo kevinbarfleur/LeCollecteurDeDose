@@ -143,7 +143,7 @@ export async function createExplorer(canvas: HTMLCanvasElement) {
   scene.fog = new THREE.Fog(0x050304, 9, 20);
   scene.background = new THREE.Color(0x050304);
   keyLight(stage, [0, 1.8, 0], 40);
-  masonryWall(stage, { width: 14, height: 8, z: -2.6, frieze: 6.2, seed: 22 });
+  masonryWall(stage, { width: 24, height: 8, z: -2.6, frieze: 6.2, seed: 22 });
   slabFloor(stage);
   torches(stage, [[-3.6, 2.8, -2.45], [3.6, 2.8, -2.45]]);
   const stone = sideStoneMaterial();

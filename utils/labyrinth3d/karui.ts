@@ -162,7 +162,7 @@ export async function createKarui(canvas: HTMLCanvasElement) {
   scene.fog = new THREE.Fog(0x050304, 11, 24);
   scene.background = new THREE.Color(0x050304);
   keyLight(stage, [0, 1.6, 0], 44);
-  masonryWall(stage, { width: 16, height: 8, z: -2.4, frieze: 6.4, seed: 18 });
+  masonryWall(stage, { width: 26, height: 8, z: -2.4, frieze: 6.4, seed: 18 });
   slabFloor(stage);
   torches(stage, [[-4.2, 3, -2.25], [4.2, 3, -2.25]]);
   const ancestral = new THREE.PointLight(JADE, 0, 8, 1.5);
