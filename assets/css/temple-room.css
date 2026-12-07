@@ -52,3 +52,9 @@
 .temple-room__chip--closed { color: #f2b98f; background: #241510; border-color: #9a5a35; }
 .temple-room__chip--resolved { color: #f0cf9a; background: #1d1712; border-color: #a37343; }
 .temple-room__chip--cancelled { color: #b9b0c4; background: #18161a; border-color: #5f5866; }
+
+/* A judged session: the verdict in the left column, no offering to choose, no empty-socket hint. */
+.temple-room--archive .altar-offering, .temple-room--archive .altar-empty__text { display: none; }
+@media (min-width: 1280px) {
+  .temple-room--archive .temple-archive__panel { grid-area: offering; align-self: start; }
+}

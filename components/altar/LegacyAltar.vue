@@ -77,7 +77,7 @@ const props = defineProps<{
   /** The card on the Altar can no longer change (the doors are closed). */
   seasonLocked?: boolean;
   /** The card to put back on the Altar when the page opens. */
-  seasonInitial?: { uid: number; foil: boolean };
+  seasonInitial?: { uid: number; foil: boolean; synthesised?: boolean };
   /** The outcome may be forced even on the live Altar (the Temple in development). */
   seasonForceLive?: boolean;
 }>();
@@ -2538,10 +2538,10 @@ async function showcaseRelease(outcome: AnyVaalOutcome) {
 }
 
 // The Temple: put a placed card back on the Altar, and play the verdict on it.
-function templeSelect(uid: number, foil: boolean) {
-  const card = localCollection.value.find(entry => Math.floor(entry.uid) === uid && Boolean(entry.foil) === foil && !entry.synthesised);
+function templeSelect(uid: number, foil: boolean, synthesised = false) {
+  const card = localCollection.value.find(entry => Math.floor(entry.uid) === uid && Boolean(entry.foil) === foil && Boolean(entry.synthesised) === synthesised);
   if (!card || isAnimating.value) return false;
-  preferredVariation = foil ? "foil" : "standard";
+  preferredVariation = synthesised ? "synthesised" : foil ? "foil" : "standard";
   selectedTier.value = card.tier as CardTier;
   selectedCardInTier.value = card.id;
   selectedCardId.value = card.id;
@@ -2553,7 +2553,7 @@ async function templePlay(outcome: AnyVaalOutcome, newCard?: import('~/types/vaa
   return true;
 }
 onMounted(() => {
-  if (props.seasonInitial) setTimeout(() => templeSelect(props.seasonInitial!.uid, props.seasonInitial!.foil), 400);
+  if (props.seasonInitial) setTimeout(() => templeSelect(props.seasonInitial!.uid, props.seasonInitial!.foil, Boolean(props.seasonInitial!.synthesised)), 400);
 });
 
 defineExpose({ showcaseState, showcaseSelect, showcasePick, showcaseMove, showcaseRelease, templeSelect, templePlay });

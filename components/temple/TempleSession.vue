@@ -20,12 +20,17 @@ type Temple = {
 type Room = { temple: Temple, viewer: string | null, canHost: boolean }
 type CatalogRow = { uid: number, tier: CardTier, normal: number, foil: number, reservedNormal?: number, reservedFoil?: number, descriptor: Card | null }
 
+// One session of the Temple: the live room on the real Altar while it is open or closed, a
+// frozen room (every satellite showing its fate) once judged, and a plain page for visitors who
+// are not signed in and for cancelled sessions. The page around it (pages/temple/[[id]].vue)
+// puts the door in front; `state` tells it what the session is.
+const props = defineProps<{ id: string }>()
+const emit = defineEmits<{ state: [state: { status: Temple['status'], signedIn: boolean, canHost: boolean, ready: boolean }] }>()
 const route = useRoute()
-const id = String(route.params.id)
+const id = props.id
 const dev = import.meta.dev
 const { data, error } = await useFetch<Room>(`/api/sets/temple/${id}`, { deep: false })
 if (error.value?.statusCode === 404) throw createError({ statusCode: 404, statusMessage: 'Cette session du Temple n’existe pas.' })
-useHead({ title: 'Le Temple' })
 
 const room = shallowRef<Room | undefined>(data.value ?? undefined)
 const temple = computed(() => room.value?.temple)
@@ -230,6 +235,25 @@ const hostAltar = computed(() => {
   }
 })
 const myCard = computed(() => mine.value ? cards.value.get(mine.value.uid) : undefined)
+
+// The judged session, as a frozen room: the streamer's card on the Altar as the verdict left it,
+// every participant around it showing the fate of their card.
+const hostFinal = computed<Card | null>(() => {
+  const view = temple.value?.host
+  if (!view || view.outcome === 'destroyed') return null
+  const base = view.outcome === 'transform' && view.resultUid ? cards.value.get(view.resultUid) : cards.value.get(view.uid)
+  if (!base) return null
+  const foil = view.outcome === 'foil' || view.outcome === 'synthesised' ? true : view.outcome === 'lose_foil' ? false : view.foil
+  return { ...base, foil, synthesised: view.outcome === 'synthesised' }
+})
+const archiveInitial = computed(() => hostFinal.value
+  ? { uid: hostFinal.value.uid, foil: Boolean(hostFinal.value.foil), synthesised: Boolean(hostFinal.value.synthesised) }
+  : undefined)
+
+// The page around tells the door what the session is.
+watchEffect(() => {
+  if (temple.value) emit('state', { status: temple.value.status, signedIn: Boolean(room.value?.viewer), canHost: host.value, ready: Boolean(collection.value) })
+})
 </script>
 
 <template>
@@ -284,7 +308,57 @@ const myCard = computed(() => mine.value ? cards.value.get(mine.value.uid) : und
       <div class="temple-opening" role="status">Le Temple s’ouvre…</div>
     </NuxtLayout>
 
-    <!-- Archive, or a visitor who is not signed in. -->
+    <!-- A judged session: the room frozen on its verdict. -->
+    <div v-else-if="temple && temple.status === 'resolved' && temple.host" class="temple-room temple-room--guest temple-room--archive">
+      <LegacyAltar season-practice carved-socket :seal3d="dev" header-title="Le Temple" header-subtitle=""
+        :season-cards="hostFinal ? [hostFinal] : []" :season-catalogue="seasonCards" season-hide-orbs season-locked
+        :season-initial="archiveInitial">
+        <template #banner>
+          <div class="temple-room__bar">
+            <h1 class="temple-room__title">Le Temple</h1>
+            <span class="temple-room__chip temple-room__chip--resolved">{{ templeStatusLabels.resolved }}</span>
+            <p>{{ templeTime(temple.resolvedAt, true) }} · {{ roomLine }}</p>
+            <span class="temple-room__spacer" />
+            <RunicButton size="sm" variant="secondary" @click="copyLink">{{ copied ? 'Lien copié' : 'Copier le lien' }}</RunicButton>
+            <RunicButton size="sm" variant="secondary" to="/temple?archives" :external="false">Toutes les sessions</RunicButton>
+          </div>
+        </template>
+        <template #side>
+          <RunicBox padding="md" class="temple-panel temple-archive__panel">
+            <p class="temple-kicker">Le sacrifice</p>
+            <div class="temple-offering">
+              <div class="temple-offering__card">
+                <GameCard v-if="cards.get(temple.host.uid)" :card="{ ...cards.get(temple.host.uid)!, foil: temple.host.foil }" owned />
+              </div>
+              <div>
+                <strong>@{{ temple.host.login }}</strong>
+                <p class="temple-muted">{{ cards.get(temple.host.uid)?.name }} · {{ temple.host.foil ? 'Foil' : 'Standard' }}</p>
+                <p class="temple-verdict" :class="`temple-verdict--${temple.host.outcome}`">{{ templeOutcomeLabels[temple.host.outcome] }}</p>
+                <p class="temple-muted">{{ movement?.label }}</p>
+              </div>
+            </div>
+            <p>{{ movement?.effect }}</p>
+            <ul v-if="tally.length" class="temple-tally">
+              <li v-for="[outcome, count] in tally" :key="outcome">{{ count }} × {{ templeOutcomeLabels[outcome] }}</li>
+            </ul>
+            <p v-if="mine && myCard" class="temple-muted">Ta carte : {{ myCard.name }} · {{ templeOutcomeLabels[mine.outcome ?? ''] ?? '' }}</p>
+            <p class="temple-muted">Aucune orbe dépensée par les participants.</p>
+          </RunicBox>
+        </template>
+        <template #altar-note>
+          <p v-if="!hostFinal" class="temple-archive__ashes">La carte du streamer est partie en cendres.</p>
+          <TempleSatellites :entries="assembly" status="resolved" />
+        </template>
+        <template #after>
+          <section class="temple-room__narrow temple-gallery" aria-label="Cartes posées dans le Temple">
+            <TempleAssembly :entries="assembly" status="resolved" />
+            <NuxtLink to="/temple?archives" class="temple-back">← Toutes les sessions du Temple</NuxtLink>
+          </section>
+        </template>
+      </LegacyAltar>
+    </div>
+
+    <!-- A cancelled session, or a visitor who is not signed in. -->
     <NuxtLayout v-else>
     <div class="temple-page">
       <RunicHeader title="Le Temple" subtitle="Pose ta carte sur l’Autel du streamer. Ce que subit la sienne, la tienne le subira." />
@@ -351,6 +425,10 @@ const myCard = computed(() => mine.value ? cards.value.get(mine.value.uid) : und
 </template>
 
 <style scoped>
+.temple-archive__ashes {
+  position: absolute; left: 50%; top: 50%; z-index: 61; margin: 0; width: 220px; transform: translate(-50%, -50%);
+  color: #c9a58a; font: italic 1.05rem/1.35 "Crimson Text", Georgia, serif; text-align: center; text-shadow: 0 1px 4px #000;
+}
 .temple-opening {
   display: grid; place-items: center; min-height: calc(100vh - 200px); color: #a2937c; font: italic 1.2rem/1.4 "Crimson Text", Georgia, serif;
 }

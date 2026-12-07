@@ -587,10 +587,101 @@ export async function createDoor(canvas: HTMLCanvasElement, options: { seal?: SV
     busy = false;
   }
 
+  // ---- The door resists: under the hand it shudders and sheds a little dust, as if insisting
+  // would make it give way. Each push shakes it harder and lights one more sigil. ----
+  const DUST = 260;
+  const dustPositions = new Float32Array(DUST * 3), dustColours = new Float32Array(DUST * 3);
+  const dustVelocity = new Float32Array(DUST * 3), dustLife = new Float32Array(DUST), dustSpan = new Float32Array(DUST);
+  const dustGeometry = new THREE.BufferGeometry();
+  dustGeometry.setAttribute('position', new THREE.BufferAttribute(dustPositions, 3));
+  dustGeometry.setAttribute('color', new THREE.BufferAttribute(dustColours, 3));
+  const dustCloud = new THREE.Points(dustGeometry, new THREE.PointsMaterial({
+    size: .028, map: stage.keep(glowTexture(64, .2)), vertexColors: true, transparent: true, depthWrite: false,
+    blending: THREE.AdditiveBlending, sizeAttenuation: true,
+  }));
+  dustCloud.frustumCulled = false;
+  scene.add(dustCloud);
+  let dustCursor = 0, tremor = 0;
+  const leafHome = leaves.map(leaf => leaf.position.clone());
+  /** Dust falls from the seam of the leaves and from under the arch. */
+  function shed(count: number, force: number) {
+    for (let k = 0; k < count; k++) {
+      const i = dustCursor;
+      dustCursor = (dustCursor + 1) % DUST;
+      const fromSeam = Math.random() < .55;
+      const x = fromSeam ? (Math.random() - .5) * .06 : (Math.random() - .5) * HALF * 1.9;
+      const y = fromSeam ? .25 + Math.random() * (SPRING + HALF * .6) : SPRING + Math.sqrt(Math.max(0, HALF * HALF - x * x)) - .04;
+      dustPositions.set([x, y, .02 + Math.random() * .05], i * 3);
+      dustVelocity.set([(Math.random() - .5) * .12 * force, -(.05 + Math.random() * .2) * force, (.03 + Math.random() * .12) * force], i * 3);
+      dustLife[i] = dustSpan[i] = 1.2 + Math.random() * 1.6;
+    }
+  }
+  stage.onTick((time, delta) => {
+    tremor = Math.max(0, tremor - delta * 1.8);
+    leaves.forEach((leaf, k) => {
+      if (open || busy) return;
+      leaf.position.z = leafHome[k]!.z + Math.sin(time * 61 + k * 2) * tremor * .008;
+      leaf.position.x = leafHome[k]!.x + Math.sin(time * 47 + k) * tremor * .004;
+    });
+    for (let i = 0; i < DUST; i++) {
+      if (dustLife[i]! <= 0) { dustColours.set([0, 0, 0], i * 3); continue; }
+      dustLife[i]! -= delta;
+      // Falling, slowing in the air, swaying a little; lit by the torches, then gone in the dark.
+      dustVelocity[i * 3 + 1]! -= delta * .18;
+      for (let a = 0; a < 3; a++) dustVelocity[i * 3 + a]! *= Math.exp(-delta * 1.4);
+      dustVelocity[i * 3]! += Math.sin(time * 2 + i) * delta * .02;
+      for (let a = 0; a < 3; a++) dustPositions[i * 3 + a]! += dustVelocity[i * 3 + a]! * delta;
+      const t = Math.max(0, dustLife[i]! / dustSpan[i]!);
+      const glow = Math.sin(Math.PI * t) * .55;
+      dustColours.set([.85 * glow, .66 * glow, .48 * glow], i * 3);
+    }
+    dustGeometry.attributes.position!.needsUpdate = true;
+    dustGeometry.attributes.color!.needsUpdate = true;
+  });
+  /** A light shudder and a trickle of dust: the door is there to be pushed. */
+  function tease() {
+    if (open || busy) return;
+    tremor = Math.max(tremor, .45);
+    shed(18, .6);
+  }
+  /** A push: the door shakes, dust falls, one more sigil lights. Returns the sigils lit. */
+  async function push() {
+    if (open || busy) return trials;
+    tremor = 1;
+    stage.shake(.32);
+    shed(70, 1.2);
+    await trial();
+    return trials;
+  }
+  /** Where the door is on the canvas, from 0 to 1 on both axes. */
+  function doorRect() {
+    const corner = (x: number, y: number) => new THREE.Vector3(x, y, 0).project(stage.camera);
+    const a = corner(-HALF - FRAME, 0), b = corner(HALF + FRAME, TOP + FRAME);
+    return { left: (a.x + 1) / 2, right: (b.x + 1) / 2, top: (1 - b.y) / 2, bottom: (1 - a.y) / 2 };
+  }
+
+  /** Sets the door at once in a state: 'lit' (the three trials passed), 'open' (and its leaves open). */
+  function pose(state: unknown) {
+    if (state !== 'lit' && state !== 'open') return;
+    for (const { gem, light } of gems) {
+      (gem.material as THREE.MeshStandardMaterial).emissiveIntensity = 3;
+      light.intensity = .8;
+    }
+    trials = 3;
+    if (state === 'open') {
+      leaves[0]!.rotation.y = 1.45;
+      leaves[1]!.rotation.y = -1.45;
+      open = true;
+    }
+  }
+
   await wait(stage, .05);
   return {
     stage,
     act(name: string, payload?: unknown) {
+      if (name === 'pose') return pose(payload);
+      if (name === 'tease') return tease();
+      if (name === 'push') return push();
       if (name === 'trial') return trial();
       if (name === 'open') return openDoor();
       if (name === 'traverse') return traverse(payload as Parameters<typeof traverse>[0]);
@@ -598,6 +689,9 @@ export async function createDoor(canvas: HTMLCanvasElement, options: { seal?: SV
     },
     /** Follows where the Altar stands on the canvas (overlay mode). */
     onAltar(listener: (projection: AltarProjection) => void) { listeners.add(listener); return () => listeners.delete(listener); },
+    /** Where the door stands on the canvas (0 to 1), to know when the pointer is over it. */
+    rect: doorRect,
+    get state() { return { trials, open, busy }; },
     pointer: stage.pointer,
     dispose: stage.dispose,
   };
