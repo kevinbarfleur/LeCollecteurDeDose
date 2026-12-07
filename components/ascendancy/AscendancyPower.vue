@@ -7,6 +7,7 @@
 import type { AscendancyId, AscendancyState, EffectResult, ExplorerState, GamblerState } from '~/types/ascendancy'
 import type { Card, CardTier } from '~/types/card'
 import LabStage, { type LabScene } from '~/components/labyrinth3d/LabStage.vue'
+import VaalOrbReservoir from '~/components/altar/VaalOrbReservoir.vue'
 import { ascendancyById } from '~/utils/ascendancies'
 import { describeEffect } from '~/utils/ascendancyEffects'
 import { cardByUid, resolveSeasonCard } from '~/utils/staticCardCatalog'
@@ -84,7 +85,6 @@ async function spin() {
 // ---- Kalguuran Explorer ----
 const explorer = shallowRef<ExplorerState>()
 const explorerResult = ref<EffectResult[] | null>(null)
-const bookOpen = ref(true)
 const chosen = reactive<Record<string, string>>({})
 async function loadExplorer() { explorer.value = await $fetch<ExplorerState>('/api/sets/explorer') }
 const runeName = computed(() => Object.fromEntries((explorer.value?.runes ?? []).map(rune => [rune.id, rune.name])))
@@ -98,6 +98,15 @@ const said = (item: EffectResult): string => item.then ? said(item.then)
   : item.outcome === 'foil' ? `${cardName(item.uid!)} devient foil`
   : item.missed ? 'Le destin n’a rien trouvé à prendre'
   : describeEffect(item.effect, item.amount, item.params)
+/** Where the book stands on screen: a Vaal Orb let go over it opens a pack. */
+function bookTarget() {
+  const canvas = stage.value?.canvas
+  const rect = stage.value?.act('rect') as unknown as { left: number, right: number, top: number, bottom: number } | undefined
+  if (!canvas || !rect) return null
+  const box = canvas.getBoundingClientRect()
+  return new DOMRect(box.left + rect.left * box.width, box.top + rect.top * box.height, (rect.right - rect.left) * box.width, (rect.bottom - rect.top) * box.height)
+}
+const approach = (level: number) => { void stage.value?.act('tremble', level) }
 async function pack() {
   if (busy.value || !explorer.value || explorer.value.orbs < explorer.value.packCost) return
   busy.value = true
@@ -237,11 +246,10 @@ const scene = computed<null | ((canvas: HTMLCanvasElement) => Promise<LabScene>)
 // ---- The hand on the scene: what it points at, what a click does ----
 const hint = reactive({ text: '', x: 0, y: 0, ready: false })
 const actions: Record<string, () => void> = {
-  spin: () => void spin(), book: () => { bookOpen.value = !bookOpen.value }, raise: () => void raise(), redeem: () => void redeem(),
+  spin: () => void spin(), raise: () => void raise(), redeem: () => void redeem(),
 }
 function hintFor(action: string | null) {
   if (action === 'spin' && gambler.value) return { text: canSpin.value ? `Tirer le levier · ${gambler.value.stake} orbes` : busy.value ? 'La roue tourne…' : `Il te faut ${gambler.value.stake} orbes`, ready: canSpin.value }
-  if (action === 'book') return { text: bookOpen.value ? 'Refermer le livre de recettes' : 'Ouvrir le livre de recettes', ready: true }
   if (action === 'raise') return { text: props.state.shield ? 'Le bouclier est levé' : canRaise.value ? `Lever le bouclier · ${props.state.shieldCost} orbes` : `Il te faut ${props.state.shieldCost} orbes`, ready: canRaise.value }
   if (action === 'redeem' && props.state.reprieve) return { text: busy.value ? 'La spirale tourne…' : canRedeem.value ? `Racheter · ${props.state.reprieve.cost} orbes` : `Il te faut ${props.state.reprieve.cost} orbes`, ready: canRedeem.value }
   return null
@@ -348,18 +356,16 @@ defineExpose({
               <span>{{ rune.name }}</span><b>× {{ rune.quantity }}</b>
             </li>
           </ul>
-          <details class="power__details">
-            <summary>Ce que contient un paquet</summary>
-            <ul class="power__table"><li v-for="odd in explorer.packOdds" :key="odd.id"><span>{{ odd.label }}</span><b>{{ odd.chance.toLocaleString('fr-FR') }} %</b></li></ul>
-          </details>
           <template v-if="explorer.wards.length">
             <h2 class="power__heading">Cartes gardées</h2>
             <p class="power__fine">{{ explorer.wards.map(ward => cardName(ward.uid) + (ward.foil ? ' · foil' : '')).join(' · ') }}</p>
           </template>
         </RunicBox>
+        <VaalOrbReservoir :count="explorer.orbs" :target="bookTarget" :disabled="busy || explorer.orbs < explorer.packCost"
+          :subtitle="`Une orbe sur le livre : ${plural(explorer.packSize, 'rune')} · ${explorer.packCost} orbes`" @approach="approach" @use="pack" />
       </aside>
       <Transition name="power-side">
-        <aside v-if="bookOpen" class="power__side power__side--right" @click.stop>
+        <aside class="power__side power__side--right" @click.stop>
           <RunicBox padding="sm">
             <h2 class="power__heading">Livre de recettes</h2>
             <article v-for="recipe in explorer.recipes" :key="recipe.id" class="power__recipe" :class="{ 'is-ready': recipe.craftable }">
@@ -380,15 +386,12 @@ defineExpose({
       <div class="power__dock" @click.stop>
         <div class="power__verdict" role="status" aria-live="polite">
           <template v-if="busy"><p class="power__caption">Les runes s’éveillent…</p></template>
-          <div v-else-if="explorerResult?.length" :key="spins" class="power__reveal is-win">
+          <div v-else-if="explorerResult?.length" :key="spins" class="power__reveal power__reveal--list is-win">
             <p class="power__reveal-eyebrow">Les runes ont parlé</p>
             <strong class="power__reveal-title">{{ explorerResult.map(said).join(' · ') }}</strong>
           </div>
-          <p v-else class="power__caption">Un paquet donne {{ plural(explorer.packSize, 'rune') }}. Grave-les dans le livre pour garder une carte, la dupliquer, ou provoquer le destin.</p>
-        </div>
-        <div class="power__actions">
-          <RunicButton :disabled="busy || explorer.orbs < explorer.packCost" @click="pack">Ouvrir un paquet · {{ explorer.packCost }} orbes</RunicButton>
-          <RunicButton variant="secondary" size="sm" @click="bookOpen = !bookOpen">{{ bookOpen ? 'Refermer le livre' : 'Ouvrir le livre' }}</RunicButton>
+          <p v-else-if="explorer.orbs < explorer.packCost" class="power__caption">Il te faut {{ explorer.packCost }} orbes pour un paquet de runes : tape <code>!vaals</code> dans le chat.</p>
+          <p v-else class="power__caption">Glisse une Vaal Orb sur le livre : il s’ouvre sur {{ plural(explorer.packSize, 'rune') }}. Grave-les ensuite pour garder une carte, la dupliquer, ou provoquer le destin.</p>
         </div>
         <p v-if="failure" class="power__failure" role="alert">{{ failure }}</p>
       </div>
@@ -472,6 +475,7 @@ defineExpose({
   background: var(--metal); -webkit-background-clip: text; background-clip: text; color: transparent;
   filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .9)) drop-shadow(0 0 18px color-mix(in srgb, var(--ink) 45%, transparent));
 }
+.power__reveal--list .power__reveal-title { font-size: clamp(1.05rem, 1.8vw, 1.4rem); }
 .power__reveal-gain { grid-column: 1 / -1; margin: 0; color: #efe0c6; font: 600 1.08rem/1.3 "Crimson Text", Georgia, serif; text-shadow: 0 1px 4px #000; }
 .power__reveal-line { grid-column: 1 / -1; margin: 0; color: #b8a68e; font: italic 1rem/1.35 "Crimson Text", Georgia, serif; text-shadow: 0 1px 4px #000; }
 @keyframes power-reveal {
@@ -487,7 +491,8 @@ defineExpose({
 .power__actions { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 12px; }
 /* The ledgers on the sides of the scene. */
 .power__side { position: absolute; z-index: 2; top: 150px; bottom: 170px; width: min(330px, 30vw); display: flex; flex-direction: column; overflow: hidden; }
-.power__side--left { left: 24px; }
+.power__side--left { left: 24px; gap: 14px; overflow: visible; }
+.power__side--left > :deep(.runic-box) { flex: none; }
 .power__side--right { right: 24px; }
 .power__side :deep(.runic-box) { max-height: 100%; overflow: auto; scrollbar-width: thin; scrollbar-color: #5c4630 transparent; }
 .power__side :deep(.runic-box__content) { display: grid; gap: 12px; }

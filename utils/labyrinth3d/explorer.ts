@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import { createCard } from '~/utils/labyrinth3d/card';
 import { altarPalette, chamfered, circle, createEngraver, cracks, glyph, polygon, rect, type Palette } from '~/utils/labyrinth3d/carving';
-import { keyLight, masonryWall, sideStoneMaterial, slabFloor, torches } from '~/utils/labyrinth3d/hall';
+import { keyLight, masonryWall, place, sideStoneMaterial, slabFloor, torches } from '~/utils/labyrinth3d/hall';
 import { goldMaterial, leatherMaterial, parchmentCanvas } from '~/utils/labyrinth3d/materials';
 import { createStage, ease, glowTexture, motes, tween, wait, type Stage } from '~/utils/labyrinth3d/stage';
 
 // The Kalguuran Explorer's grimoire, carved and illuminated like the Altar: a lectern of carved
 // stone, a book bound in tooled leather with bronze corners, pages written in ink and gold leaf
 // (a capital, lines of runes, a circle of glyphs, a table of runes). Rune stones carved with a
-// glowing glyph orbit above it. A pack bursts and adds its runes to the orbit; a recipe sends
+// glowing glyph orbit above it. A Vaal Orb sunk in the book riffles its pages and adds runes to the orbit; a recipe sends
 // them into the book, the pages turn, the circle of the page lights and the card rises, warded.
 // Actions: pack, craft, reset.
 
@@ -87,23 +87,63 @@ function inkPage(seed: number, side: 'left' | 'right') {
     }
   }
   for (let i = 0; i < 14; i++) { c.fillStyle = `rgba(110, 70, 30, ${random() * .08})`; c.beginPath(); c.arc(random() * 1024, random() * 1024, 10 + random() * 60, 0, Math.PI * 2); c.fill(); }
+  // The shadow of the gutter, toward the spine, and the darker fore-edge, thumbed by readers.
+  const gutterX = side === 'left' ? 1024 : 0;
+  const gutter = c.createLinearGradient(gutterX, 0, side === 'left' ? 820 : 204, 0);
+  gutter.addColorStop(0, 'rgba(40, 22, 10, .55)'); gutter.addColorStop(.35, 'rgba(60, 36, 16, .18)'); gutter.addColorStop(1, 'rgba(60, 36, 16, 0)');
+  c.fillStyle = gutter; c.fillRect(0, 0, 1024, 1024);
+  const foreX = side === 'left' ? 0 : 1024;
+  const fore = c.createLinearGradient(foreX, 0, side === 'left' ? 90 : 934, 0);
+  fore.addColorStop(0, 'rgba(90, 58, 28, .35)'); fore.addColorStop(1, 'rgba(90, 58, 28, 0)');
+  c.fillStyle = fore; c.fillRect(0, 0, 1024, 1024);
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 8;
   return map;
 }
 
-/** A page of the open book, curving away from the spine. `side` -1 left, 1 right. */
-function pageGeometry(side: -1 | 1) {
-  const geometry = new THREE.PlaneGeometry(1.1, 1.46, 32, 1);
-  const position = geometry.attributes.position!;
-  for (let i = 0; i < position.count; i++) {
-    const u = side > 0 ? position.getX(i) + .55 : .55 - position.getX(i);
-    position.setZ(i, Math.sin(u / 1.1 * Math.PI) * .05 + (1 - u / 1.1) * .06);
+const PAGE_W = 1.12, PAGE_D = 1.48;
+/** The height of a sheet above the cover, `u` from the spine (0) to the fore-edge (1): it rises
+ *  steeply out of the gutter, rounds over and settles, its edge drooping a little. */
+const sheetHeight = (u: number, lift: number) => lift * (Math.sin(Math.min(1, u * 1.7) * Math.PI / 2) ** .55) - .03 * u * u;
+
+/** One sheet of the open book, `side` -1 left, 1 right; `lift` its rise (lower sheets rise less).
+ *  UVs: the text reads upright from the reader. */
+function sheetGeometry(side: -1 | 1, lift: number, curl = 0) {
+  const SU = 40, SV = 12;
+  const positions: number[] = [], uvs: number[] = [], indices: number[] = [];
+  for (let j = 0; j <= SV; j++) {
+    const v = j / SV;
+    for (let i = 0; i <= SU; i++) {
+      const u = i / SU;
+      // The corners of the fore-edge lift a little, as paper does.
+      const corner = curl * u ** 3 * (Math.abs(v - .5) * 2) ** 2;
+      positions.push(side * (.012 + u * PAGE_W), sheetHeight(u, lift) + corner, (v - .5) * PAGE_D);
+      uvs.push(side > 0 ? u : 1 - u, 1 - v);
+    }
   }
+  for (let j = 0; j < SV; j++) for (let i = 0; i < SU; i++) {
+    const a = j * (SU + 1) + i, b = a + 1, c = a + SU + 1, d = c + 1;
+    if (side > 0) indices.push(a, c, b, b, c, d); else indices.push(a, b, c, b, d, c);
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geometry.setIndex(indices);
   geometry.computeVertexNormals();
-  geometry.translate(side * .55, 0, 0);
   return geometry;
+}
+
+/** Plain paper, aged at its edges, for the sheets under the written ones. */
+function paperTexture(seed: number) {
+  const canvas = parchmentCanvas(seed, 512);
+  const c = canvas.getContext('2d')!;
+  const edge = c.createLinearGradient(0, 0, 512, 0);
+  edge.addColorStop(0, 'rgba(90, 60, 30, .25)'); edge.addColorStop(.1, 'rgba(90, 60, 30, 0)'); edge.addColorStop(.9, 'rgba(90, 60, 30, 0)'); edge.addColorStop(1, 'rgba(90, 60, 30, .3)');
+  c.fillStyle = edge; c.fillRect(0, 0, 512, 512);
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  return map;
 }
 
 /** The circle of glyphs that lights on the page during a recipe. */
@@ -119,21 +159,6 @@ function glyphCircle(stage: Stage, radius: number) {
     map: stage.keep(new THREE.CanvasTexture(canvas)), color: BLUE.clone().multiplyScalar(2), transparent: true, opacity: 0,
     depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending,
   }));
-}
-
-function pouch() {
-  const group = new THREE.Group();
-  const leather = leatherMaterial(5, [96, 62, 38]);
-  const bag = new THREE.Mesh(new THREE.SphereGeometry(.24, 24, 16), leather);
-  bag.scale.set(1, .9, 1);
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(.08, .14, .14, 16), leather);
-  neck.position.y = .23;
-  const tie = new THREE.Mesh(new THREE.TorusGeometry(.09, .016, 8, 24), goldMaterial(3));
-  tie.rotation.x = Math.PI / 2;
-  tie.position.y = .21;
-  group.add(bag, neck, tie);
-  group.traverse(object => { object.castShadow = true; });
-  return group;
 }
 
 export async function createExplorer(canvas: HTMLCanvasElement) {
@@ -170,49 +195,68 @@ export async function createExplorer(canvas: HTMLCanvasElement) {
   desk.castShadow = desk.receiveShadow = true;
   scene.add(pedestal, foot, desk);
 
-  // ---- The book: tooled leather, bronze corners, a block of pages, two written pages ----
+  // ---- The book: tooled leather boards, bronze corners, sheets of paper that rise from the
+  // gutter and settle, their fore-edges stacked, two written pages, a ribbon ----
   const book = new THREE.Group();
   book.position.set(0, 1.64, 0);
-  // The page opens the recipes when the book is clicked.
-  book.userData.action = 'book';
   book.rotation.x = -.25;
   scene.add(book);
+  const body = new THREE.Group();
+  book.add(body);
   const coverCarve = createEngraver(2.5, 1.62, { resolution: 160, seed: 51, palette: leatherPalette });
   coverCarve.shape(rect(0, 0, 2.5, 1.62));
   coverCarve.engrave(rect(.05, .05, 2.4, 1.52), .008);
   coverCarve.line(rect(.1, .1, 2.3, 1.42), .012);
-  const cover = new THREE.Mesh(new THREE.BoxGeometry(2.5, .07, 1.62), [stone, stone, coverCarve.build().material(), stone, stone, stone]);
-  cover.castShadow = true;
-  book.add(cover);
-  for (const [x, z] of [[-1.17, -.73], [1.17, -.73], [-1.17, .73], [1.17, .73]]) {
-    const corner = new THREE.Mesh(new THREE.BoxGeometry(.18, .02, .18), goldMaterial(5, 0xb8894a, .4));
-    corner.position.set(x!, .045, z!);
-    corner.rotation.y = Math.PI / 4;
-    book.add(corner);
-  }
-  const edges = new THREE.MeshStandardMaterial({ color: 0xd8c49c, roughness: .9 });
+  const leatherSide = leatherMaterial(7, [70, 34, 26]);
   for (const side of [-1, 1]) {
-    const block = new THREE.Mesh(new THREE.BoxGeometry(1.06, .07, 1.42), edges);
-    block.position.set(side * .56, .07, 0);
-    block.castShadow = block.receiveShadow = true;
-    book.add(block);
+    // Each board a little tilted up from the spine, as an open book lies.
+    const board = new THREE.Mesh(new THREE.BoxGeometry(1.25, .06, 1.62), [leatherSide, leatherSide, place(coverCarve.build().material(), side < 0 ? 0 : -1.25, 0, 2.5, 1.62), leatherSide, leatherSide, leatherSide]);
+    board.position.set(side * .63, 0, 0);
+    board.rotation.z = side * .04;
+    board.castShadow = board.receiveShadow = true;
+    body.add(board);
+    for (const z of [-.73, .73]) {
+      const corner = new THREE.Mesh(new THREE.BoxGeometry(.2, .025, .2), goldMaterial(5, 0xb8894a, .4));
+      corner.position.set(side * 1.16, .03, z);
+      corner.rotation.y = Math.PI / 4;
+      body.add(corner);
+    }
   }
+  // The stack of sheets: lower ones rise less; their edges make the thickness of the block.
+  const paper = new THREE.MeshStandardMaterial({ map: stage.keep(paperTexture(17)), roughness: .92, side: THREE.DoubleSide, color: 0xe8dcc0 });
   for (const side of [-1, 1] as const) {
-    const page = new THREE.Mesh(pageGeometry(side), new THREE.MeshStandardMaterial({ map: stage.keep(inkPage(side < 0 ? 4 : 8, side < 0 ? 'left' : 'right')), roughness: .88, side: THREE.DoubleSide }));
-    page.rotation.x = -Math.PI / 2;
-    page.position.y = .11;
-    page.receiveShadow = true;
-    book.add(page);
+    for (let k = 0; k < 10; k++) {
+      const sheet = new THREE.Mesh(sheetGeometry(side, .15 - k * .011, .015), paper);
+      sheet.position.y = .04 - k * .005;
+      sheet.receiveShadow = true;
+      body.add(sheet);
+    }
   }
-  const spine = new THREE.Mesh(new THREE.CylinderGeometry(.035, .035, 1.5, 12), goldMaterial(4, 0xb8894a, .45));
+  const spine = new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, 1.62, 14), leatherSide);
   spine.rotation.x = Math.PI / 2;
-  spine.position.y = .1;
-  book.add(spine);
-  const leaf = new THREE.Mesh(pageGeometry(1), new THREE.MeshStandardMaterial({ map: stage.keep(inkPage(13, 'right')), roughness: .88, side: THREE.DoubleSide }));
-  leaf.rotation.x = -Math.PI / 2;
-  leaf.position.y = .14;
-  leaf.visible = false;
-  book.add(leaf);
+  spine.position.y = -.01;
+  body.add(spine);
+  // A ribbon of red silk laid in the gutter, its end hanging over the foot of the page.
+  const ribbonCurve = new THREE.CatmullRomCurve3([new THREE.Vector3(.02, .05, -.7), new THREE.Vector3(.04, .06, .1), new THREE.Vector3(.08, .045, .74), new THREE.Vector3(.11, -.02, .83), new THREE.Vector3(.13, -.1, .86)]);
+  const ribbon = new THREE.Mesh(new THREE.TubeGeometry(ribbonCurve, 40, .016, 4, false), new THREE.MeshStandardMaterial({ color: 0x7a1414, roughness: .55, metalness: .1 }));
+  ribbon.scale.set(1, 1, 1);
+  body.add(ribbon);
+  // Loose leaves, hinged at the spine: they flutter when a Vaal Orb comes near, and riffle.
+  const leaves = Array.from({ length: 4 }, (_, k) => {
+    const side: -1 | 1 = k % 2 ? 1 : -1;
+    // The two written pages on top (k 2, 3), a blank leaf under each.
+    const written = k >= 2;
+    const hinge = new THREE.Group();
+    hinge.position.y = written ? .05 : .046;
+    const sheet = new THREE.Mesh(sheetGeometry(side, written ? .158 : .15, .02), written
+      ? new THREE.MeshStandardMaterial({ map: stage.keep(inkPage(side < 0 ? 4 : 8, side < 0 ? 'left' : 'right')), roughness: .86, side: THREE.DoubleSide })
+      : paper);
+    sheet.castShadow = sheet.receiveShadow = true;
+    hinge.add(sheet);
+    body.add(hinge);
+    return { hinge, side, seed: k * 1.7 };
+  });
+  let tremble = 0;
   const circleMesh = glyphCircle(stage, .62);
   circleMesh.rotation.x = -Math.PI / 2 - .25;
   circleMesh.position.set(-.56, 1.83, .06);
@@ -267,6 +311,14 @@ export async function createExplorer(canvas: HTMLCanvasElement) {
     });
     motesBlue.update();
     circleMesh.rotation.z += delta * .25;
+    // The book trembles as a Vaal Orb comes near; its loose leaves lift and shiver.
+    body.position.set((Math.random() - .5) * tremble * .012, (Math.random() - .5) * tremble * .008, 0);
+    for (const entry of leaves) {
+      if (riffling) continue;
+      const shiver = tremble * (.08 + Math.sin(time * 23 + entry.seed * 9) * .06 + Math.sin(time * 37 + entry.seed) * .04);
+      entry.hinge.rotation.z = entry.side * Math.max(0, shiver) * (entry.seed > 3 ? 1 : .6);
+    }
+    runeLight.intensity = 1.2 + tremble * 2.4;
     wardRing.rotation.z += delta * .8;
     flame.scale.set(.11 + Math.sin(time * 13) * .01, .2 + Math.sin(time * 9) * .02, 1);
     candleLight.intensity = 2.1 + Math.sin(time * 11) * .2;
@@ -281,29 +333,42 @@ export async function createExplorer(canvas: HTMLCanvasElement) {
     }, ease.inOut);
   }
 
+  /** The leaves turn over one after another, from right to left, `count` times. */
+  let riffling = false;
+  async function riffle(count: number) {
+    riffling = true;
+    for (let k = 0; k < count; k++) {
+      const entry = leaves[k % 2 ? 1 : 3]!;
+      const from = entry.hinge.rotation.z;
+      await tween(stage, .32 - Math.min(.16, k * .03), t => { entry.hinge.rotation.z = from + (Math.PI - from) * t * (entry.side > 0 ? 1 : -1); }, ease.inOut);
+      entry.hinge.rotation.z = 0;
+    }
+    riffling = false;
+  }
+
   let busy = false;
+  /** A Vaal Orb sank into the book: the pages riffle, light bursts from them, runes rise. */
   async function openPack() {
     if (busy) return;
     busy = true;
-    const bag = pouch();
-    const at = new THREE.Vector3(1.75, 2.3, 1);
-    bag.position.copy(at);
-    bag.scale.setScalar(.001);
-    scene.add(bag);
-    await tween(stage, .5, t => bag.scale.setScalar(Math.max(.001, t)), ease.back);
-    await tween(stage, .5, t => { bag.rotation.z = Math.sin(t * 30) * .15 * (1 - t); });
+    tremble = 0;
+    const at = new THREE.Vector3(0, 2, .2);
+    stage.shake(.35);
+    const riffled = riffle(6);
+    await wait(stage, .5);
     const burst = new THREE.PointLight(BLUE, 24, 4, 1.5);
     burst.position.copy(at);
     scene.add(burst);
     stage.shake(.3);
     const fresh = [0, 1, 2].map(() => { const rune = makeRune(); rune.position.copy(at); scene.add(rune); return rune; });
-    void tween(stage, .5, t => { bag.scale.setScalar(Math.max(.001, 1 - t)); burst.intensity = 24 * (1 - t); });
+    void tween(stage, .6, t => { burst.intensity = 24 * (1 - t); });
     await Promise.all(fresh.map((rune, i) => {
       const angle = (orbit.length + i) / (orbit.length + 3) * Math.PI * 2;
       const target = new THREE.Vector3(Math.cos(angle) * 1.3, centreY, Math.sin(angle) * .78);
       return wait(stage, i * .18).then(() => fly(rune, target, 1.1, .9)).then(() => { orbit.push({ rune, angle, height: (i % 2) * .22 }); });
     }));
-    scene.remove(bag, burst);
+    await riffled;
+    scene.remove(burst);
     busy = false;
   }
 
@@ -315,9 +380,7 @@ export async function createExplorer(canvas: HTMLCanvasElement) {
     await Promise.all(used.map((entry, i) => wait(stage, i * .2).then(() => fly(entry.rune, into, .9, .5)).then(() => tween(stage, .2, t => entry.rune.scale.setScalar(Math.max(.001, 1 - t))))));
     used.forEach(entry => scene.remove(entry.rune));
     stage.shake(.4);
-    leaf.visible = true;
-    for (let k = 0; k < 5; k++) await tween(stage, .45 - k * .06, t => { leaf.rotation.y = -t * Math.PI; }, ease.inOut);
-    leaf.visible = false;
+    await riffle(5);
     await tween(stage, .8, t => { (circleMesh.material as THREE.MeshBasicMaterial).opacity = t; runeLight.intensity = 1.2 + t * 4; }, ease.out);
     await tween(stage, 1.6, t => {
       card.scale.setScalar(Math.max(.001, t));
@@ -336,11 +399,25 @@ export async function createExplorer(canvas: HTMLCanvasElement) {
     card.scale.setScalar(.001);
   }
 
+  /** Where the book stands on the canvas, from 0 to 1 on both axes. */
+  const bounds = new THREE.Box3();
+  function bookRect() {
+    bounds.setFromObject(body);
+    const xs: number[] = [], ys: number[] = [];
+    for (const x of [bounds.min.x, bounds.max.x]) for (const y of [bounds.min.y, bounds.max.y]) for (const z of [bounds.min.z, bounds.max.z]) {
+      const p = new THREE.Vector3(x, y, z).project(stage.camera);
+      xs.push((p.x + 1) / 2); ys.push((1 - p.y) / 2);
+    }
+    return { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys) - .06, bottom: Math.max(...ys) };
+  }
+
   await wait(stage, .05);
   return {
     stage,
-    act(name: string) {
+    act(name: string, payload?: unknown) {
       if (name === 'pack') return openPack();
+      if (name === 'tremble') { tremble = Math.max(0, Math.min(1, Number(payload) || 0)); return; }
+      if (name === 'rect') return bookRect() as unknown as void;
       if (name === 'craft') return craft();
       if (name === 'reset') return reset();
     },
