@@ -178,11 +178,12 @@ function onMove(event: PointerEvent) {
     clearInterval(teaseTimer)
     if (index >= 0 && doors.value[index]?.state !== 'active') { labyrinth?.act('tease', index); teaseTimer = setInterval(() => labyrinth?.act('tease', index), 1900) }
     hovered.value = index
-    labyrinth?.act('focus', index >= 0 ? index : focus.value ?? -1)
+    // The camera leans toward the door under the hand only, and comes back to the middle after.
+    labyrinth?.act('focus', index)
   }
   if (hall.value?.canvas) hall.value.canvas.style.cursor = index >= 0 ? 'pointer' : ''
 }
-function onLeave() { clearInterval(teaseTimer); hovered.value = -1; labyrinth?.act('focus', focus.value ?? -1) }
+function onLeave() { clearInterval(teaseTimer); hovered.value = -1; labyrinth?.act('focus', -1) }
 function onClick(event: MouseEvent) {
   const index = doorAt(event)
   if (index < 0) { focus.value = null; return }
@@ -229,7 +230,7 @@ async function open(index: number) {
   if (door.state !== 'open' || blocked.value || props.state.orbs < price.value) return
   const agreed = await new Promise<boolean>(resolve => { asking.value = { id: door.info.id, resolve } })
   asking.value = null
-  if (!agreed) return
+  if (!agreed) { focus.value = null; labyrinth?.act('focus', -1); return }
   travelling.value = true
   if (!await props.choose(door.info.id)) { travelling.value = false; return }
   await crossInto(index)

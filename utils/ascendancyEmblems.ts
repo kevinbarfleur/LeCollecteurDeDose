@@ -6,10 +6,14 @@
 // - gem: what burns in the ascendancy's colour (eyes, blood, the heart of a rune),
 // - glow: a line of light.
 // `fine` layers are details left out when the emblem is drawn small.
+// Over the doors, the emblem's light lives (utils/labyrinth3d/labyrinth.ts, emblemLight): its gems
+// beat or glint (channel r), `fx: 'g'` lines breathe, `fx: 'b'` layers carry the gesture of the
+// ascendancy (the Vaal's tear running, the Gambler's lamps chasing round the wheel, the Karui
+// ward rippling out, the light rising from the Explorer's book).
 import type { AscendancyId } from '~/types/ascendancy'
 import { glyphStrokes } from '~/utils/labyrinth3d/carving'
 
-export type EmblemLayer = { kind: 'plate' | 'line' | 'gem' | 'glow', d: string, fine?: boolean }
+export type EmblemLayer = { kind: 'plate' | 'line' | 'gem' | 'glow', d: string, fine?: boolean, fx?: 'g' | 'b' }
 
 const f = (n: number) => +n.toFixed(2)
 const poly = (points: [number, number][], closed = false) => `M${points.map(([x, y]) => `${f(x)} ${f(y)}`).join(' L')}${closed ? ' Z' : ''}`
@@ -43,7 +47,7 @@ const vaal: EmblemLayer[] = [
   { kind: 'line', d: poly([[41, 69], [59, 69], [56, 74], [44, 74]], true) },
   { kind: 'line', d: poly([[45.5, 69], [45.5, 74]]) + poly([[50, 69], [50, 74]]) + poly([[54.5, 69], [54.5, 74]]), fine: true },
   // The tear of blood under the left eye.
-  { kind: 'gem', d: 'M39 55 C39 55 35 61.5 35 64.2 A4 4 0 0 0 43 64.2 C43 61.5 39 55 39 55 Z' },
+  { kind: 'gem', d: 'M39 55 C39 55 35 61.5 35 64.2 A4 4 0 0 0 43 64.2 C43 61.5 39 55 39 55 Z', fx: 'b' },
 ]
 
 // ---- Perandus Gambler: the wheel of fortune struck as a Perandus coin, the gilded pointer ----
@@ -56,7 +60,7 @@ const beads = Array.from({ length: 20 }, (_, k) => { const a = k / 20 * Math.PI 
 const gambler: EmblemLayer[] = [
   { kind: 'plate', d: circle(...WHEEL, 37) },
   { kind: 'line', d: circle(...WHEEL, 31) },
-  { kind: 'gem', d: beads, fine: true },
+  { kind: 'gem', d: beads, fine: true, fx: 'b' },
   { kind: 'line', d: Array.from({ length: 10 }, (_, k) => spoke(k, 9, 31)).join('') },
   // The sectors of the house, one in two sunk a shade deeper.
   { kind: 'line', d: Array.from({ length: 5 }, (_, k) => {
@@ -75,8 +79,8 @@ const karui: EmblemLayer[] = [
   { kind: 'plate', d: 'M33 70 Q26 82 30 95 Q37 84 33 70 Z M67 70 Q74 82 70 95 Q63 84 67 70 Z', fine: true },
   { kind: 'line', d: poly([[32, 74], [30.5, 90]]) + poly([[68, 74], [69.5, 90]]), fine: true },
   { kind: 'plate', d: 'M50 8 C71 18 76 38 74 53 C72 70 62 82 50 91 C38 82 28 70 26 53 C24 38 29 18 50 8 Z' },
-  { kind: 'line', d: 'M50 16 C67.6 25 71.5 41.6 69.7 53.3 C67.9 67.3 59.4 77.3 50 84.5 C40.6 77.3 32.1 67.3 30.3 53.3 C28.5 41.6 32.4 25 50 16 Z' },
-  { kind: 'line', d: koru(40.5, 55, 8.5, 1.55, 1, [47, 22], [36, 34]) + koru(59.5, 55, 8.5, 1.55, -1, [53, 22], [64, 34]) },
+  { kind: 'line', d: 'M50 16 C67.6 25 71.5 41.6 69.7 53.3 C67.9 67.3 59.4 77.3 50 84.5 C40.6 77.3 32.1 67.3 30.3 53.3 C28.5 41.6 32.4 25 50 16 Z', fx: 'b' },
+  { kind: 'line', d: koru(40.5, 55, 8.5, 1.55, 1, [47, 22], [36, 34]) + koru(59.5, 55, 8.5, 1.55, -1, [53, 22], [64, 34]), fx: 'g' },
   { kind: 'line', d: poly([[50, 66], [50, 80]]) + poly([[46.5, 71], [50, 74.5], [53.5, 71]]), fine: true },
   { kind: 'gem', d: poly([[50, 40], [54, 47], [50, 54], [46, 47]], true) },
 ]
@@ -89,7 +93,7 @@ const explorer: EmblemLayer[] = [
   { kind: 'plate', d: 'M50 64 C41 58.5 28 58.5 15 62 L15 87 C28 84 41 84 50 89.5 C59 84 72 84 85 87 L85 62 C72 58.5 59 58.5 50 64 Z' },
   { kind: 'line', d: 'M50 64 L50 89.5' },
   { kind: 'line', d: 'M21 69 C30 67 39 67 45 69.5 M21 75 C30 73 39 73 45 75.5 M21 81 C30 79 39 79 45 81.5 M79 69 C70 67 61 67 55 69.5 M79 75 C70 73 61 73 55 75.5 M79 81 C70 79 61 79 55 81.5', fine: true },
-  { kind: 'glow', d: poly([[41, 57], [43.5, 51]]) + poly([[50, 58], [50, 52]]) + poly([[59, 57], [56.5, 51]]) },
+  { kind: 'glow', d: poly([[41, 57], [43.5, 51]]) + poly([[50, 58], [50, 52]]) + poly([[59, 57], [56.5, 51]]), fx: 'b' },
   { kind: 'plate', d: hexagon(R) },
   { kind: 'line', d: hexagon(R - 4), fine: true },
   { kind: 'glow', d: rune },

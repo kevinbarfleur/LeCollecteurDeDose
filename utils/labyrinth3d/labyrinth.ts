@@ -89,6 +89,111 @@ function archMaps() {
   return { maps: carve.build(), sockets, mid };
 }
 
+/** How much of its keystone an emblem covers (emblem units, 0..100, to the keystone's 0..1). */
+const EMBLEM_SCALE = .0068;
+/** The radius of a keystone. */
+const KEY_R = .58;
+const EMBLEM_KIND: Record<string, number> = { vaal_priest: 0, perandus_gambler: 1, karui_guardian: 2, kalguuran_explorer: 3 };
+
+/**
+ * The living light of an emblem, laid over its keystone: the emblem's own lines and gems drawn as
+ * masks (r: gems, g: lines that breathe, b: the gesture of the ascendancy, a: a faint rim of every
+ * plate so the emblem reads from the hall), lit by a shader in the ascendancy's hue.
+ */
+function emblemLight(id: string | null, hue: THREE.Color, size: number) {
+  const N = 512, canvas = document.createElement('canvas');
+  canvas.width = canvas.height = N;
+  const g = canvas.getContext('2d')!;
+  const k = EMBLEM_SCALE * N, o = (.5 - 50 * EMBLEM_SCALE) * N;
+  const layers = emblems[(id ?? 'sealed') as AscendancyId | 'sealed'];
+  const channel = (colour: string, pick: (layer: (typeof layers)[number]) => boolean, rim = false) => {
+    g.save();
+    g.globalCompositeOperation = 'lighter';
+    g.setTransform(k, 0, 0, k, o, o);
+    g.strokeStyle = g.fillStyle = colour;
+    g.lineCap = g.lineJoin = 'round';
+    for (const layer of layers.filter(pick)) {
+      const path = new Path2D(layer.d);
+      if (rim) { g.lineWidth = 1.4; g.stroke(path); continue; }
+      if (layer.kind === 'gem') g.fill(path);
+      else { g.lineWidth = layer.kind === 'glow' ? 3 : 2.2; g.stroke(path); }
+    }
+    g.restore();
+  };
+  g.fillStyle = '#000'; g.fillRect(0, 0, N, N);
+  channel('#f00', layer => layer.kind === 'gem' && !layer.fx);
+  channel('#0f0', layer => layer.fx === 'g' || (layer.kind === 'glow' && !layer.fx));
+  channel('#00f', layer => layer.fx === 'b');
+  // The rim goes in a second picture: the alpha of a canvas would not survive premultiplication.
+  const rimCanvas = document.createElement('canvas');
+  rimCanvas.width = rimCanvas.height = N;
+  const masks = new THREE.CanvasTexture(canvas), rim = new THREE.CanvasTexture((() => {
+    const h = rimCanvas.getContext('2d')!;
+    h.fillStyle = '#000'; h.fillRect(0, 0, N, N);
+    h.save(); h.setTransform(k, 0, 0, k, o, o); h.strokeStyle = '#fff'; h.lineWidth = 1.4; h.lineJoin = 'round';
+    for (const layer of layers.filter(layer => layer.kind === 'plate')) h.stroke(new Path2D(layer.d));
+    h.restore();
+    return rimCanvas;
+  })());
+  const uniforms = {
+    masks: { value: masks }, rim: { value: rim }, time: { value: 0 }, level: { value: 0 },
+    kind: { value: id ? EMBLEM_KIND[id] ?? 4 : 4 }, hue: { value: hue.clone() },
+    // Where the centre of the Gambler's wheel falls on the keystone (its lamps run round it).
+    wheel: { value: new THREE.Vector2(.5, 1 - (.5 + 6 * EMBLEM_SCALE)) },
+  };
+  const material = new THREE.ShaderMaterial({
+    uniforms, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `
+      uniform sampler2D masks, rim; uniform float time, level, kind; uniform vec3 hue; uniform vec2 wheel;
+      varying vec2 vUv;
+      float soft(vec2 uv, int c) {
+        // A little blur: the light spreads beyond the cut.
+        vec2 d = vec2(1.6 / 512.0);
+        vec4 s = texture2D(masks, uv) * .4 + (texture2D(masks, uv + d) + texture2D(masks, uv - d) + texture2D(masks, uv + vec2(d.x, -d.y)) + texture2D(masks, uv + vec2(-d.x, d.y))) * .15;
+        return c == 0 ? s.r : c == 1 ? s.g : s.b;
+      }
+      void main() {
+        float t = time, r = soft(vUv, 0), g = soft(vUv, 1), b = soft(vUv, 2);
+        float light = 0.0;
+        if (kind < .5) {
+          // Vaal Priest: the eyes beat like a heart (a double beat), the tear of blood runs down.
+          float ph = fract(t / 1.7);
+          float beat = exp(-pow((ph - .08) * 26.0, 2.0)) + .7 * exp(-pow((ph - .25) * 26.0, 2.0));
+          float run = fract(t / 3.4);
+          float drop = soft(vUv + vec2(0.0, run * .07), 2) * (1.0 - run) * 1.4;
+          light = r * (.45 + 1.4 * beat) + b * (.3 + .4 * beat) + drop;
+        } else if (kind < 1.5) {
+          // Perandus Gambler: lamps chase round the wheel, three at a time; the ruby and hub glint.
+          vec2 p = vUv - wheel;
+          float a = atan(p.y, p.x);
+          float chase = pow(max(0.0, cos(3.0 * a + t * 3.2)), 14.0);
+          light = b * (.18 + 1.9 * chase) + r * (.55 + .35 * pow(max(0.0, sin(t * 1.9)), 6.0));
+        } else if (kind < 2.5) {
+          // Karui Guardian: the korus breathe; a ward ripples out from the shield, again and again.
+          float breath = .5 + .5 * sin(t * 1.25);
+          float d = length(vUv - vec2(.5));
+          float wave = fract(t / 2.6);
+          float ring = exp(-pow((d - wave * .5) * 16.0, 2.0)) * (1.0 - wave);
+          light = g * (.35 + .6 * breath) + b * (.3 + .25 * breath + 1.6 * ring) + r * (.5 + .6 * breath);
+        } else if (kind < 3.5) {
+          // Kalguuran Explorer: the rune burns like a flame, light rises from the book.
+          float flame = .78 + .16 * sin(t * 11.0) * sin(t * 6.3) + .14 * sin(t * 1.9);
+          float rise = pow(.5 + .5 * sin(vUv.y * 70.0 - t * 5.0), 3.0);
+          light = g * flame * 1.25 + b * (.25 + 1.3 * rise) + r * .7;
+        } else {
+          // Sealed: the labyrinth of Izaro, barely there.
+          light = (g + b) * .25;
+        }
+        light += texture2D(rim, vUv).r * .22;
+        vec3 colour = mix(hue, vec3(1.0, .95, .85), .3);
+        gl_FragColor = vec4(colour * light * level, 1.0);
+      }`,
+  });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(size, size), material);
+  return { mesh, uniforms };
+}
+
 /** The emblem of an ascendancy carved in its keystone, glowing in its colour. */
 function keystoneMaterial(id: string | null, hue: THREE.ColorRepresentation) {
   const carve = createEngraver(1, 1, { resolution: 300, seed: 7 + (id?.length ?? 0) * 13 });
@@ -99,7 +204,7 @@ function keystoneMaterial(id: string | null, hue: THREE.ColorRepresentation) {
   // The emblem of the ascendancy (utils/ascendancyEmblems.ts), the one the page draws, carved:
   // plates lifted, lines inlaid in bronze, gems and lights burning in its hue. Unknown: the
   // labyrinth of Izaro.
-  const scale = .0062, offset = .5 - 50 * scale;
+  const scale = EMBLEM_SCALE, offset = .5 - 50 * scale;
   const place = (d: string) => { const path = new Path2D(); path.addPath(new Path2D(d), new DOMMatrix([scale, 0, 0, scale, offset, offset])); return path; };
   for (const layer of emblems[(id ?? 'sealed') as AscendancyId | 'sealed']) {
     const path = place(layer.d);
@@ -141,7 +246,7 @@ export async function createLabyrinth(canvas: HTMLCanvasElement, options: { door
 
   // ---- The wall: blocks cut around the four arches and their keystones, a frieze course ----
   const wallW = 26, wallH = 11, friezeY = TOP + FRAME + 1.62, friezeW = SPACING * 3 + 3, friezeH = .5;
-  const archOut = HALF + FRAME + .025, medallion = { r: .52, y: TOP + FRAME + .38 };
+  const archOut = HALF + FRAME + .025, medallion = { r: .62, y: TOP + FRAME + .46 };
   const floorOf = (x: number) => {
     let top = -Infinity;
     for (const cx of xs) {
@@ -277,7 +382,7 @@ export async function createLabyrinth(canvas: HTMLCanvasElement, options: { door
 
   type Door = {
     id: string, x: number, hue: THREE.Color, state: LabyrinthDoor['state'], trials: number,
-    pivots: THREE.Group[], keystone: THREE.Mesh, known: THREE.Material, gems: { mesh: THREE.Mesh, light: THREE.PointLight }[],
+    pivots: THREE.Group[], keystone: THREE.Mesh, known: THREE.Material, lights: Record<'known' | 'sealed', ReturnType<typeof emblemLight>>, gems: { mesh: THREE.Mesh, light: THREE.PointLight }[],
     inside: THREE.PointLight,
     open: number, light: number, lit: number, tremor: number, focus: number,
   };
@@ -302,7 +407,7 @@ export async function createLabyrinth(canvas: HTMLCanvasElement, options: { door
       return pivot;
     });
     const known = keystoneMaterial(entry.id, hue);
-    const keystoneShape = new THREE.CylinderGeometry(.48, .5, .16, 64);
+    const keystoneShape = new THREE.CylinderGeometry(KEY_R, KEY_R + .02, .16, 64);
     // Turned on its axis so the carving stands upright once the disc faces the hall.
     keystoneShape.rotateY(Math.PI / 2);
     const keystone = new THREE.Mesh(keystoneShape, [sideStone, unknownKeystone, sideStone]);
@@ -310,6 +415,12 @@ export async function createLabyrinth(canvas: HTMLCanvasElement, options: { door
     keystone.position.set(x, medallion.y, .14);
     keystone.castShadow = true;
     scene.add(keystone);
+    // The emblem's light over it, and the sealed labyrinth's, as the door is known or not.
+    const lights = { known: emblemLight(entry.id, hue, 2 * KEY_R), sealed: emblemLight(null, new THREE.Color(0xd08040), 2 * KEY_R) };
+    for (const light of [lights.known, lights.sealed]) {
+      light.mesh.position.set(x, medallion.y, .14 + .08 + .012);
+      scene.add(light.mesh);
+    }
     const gems = arch.sockets.map(a => {
       const mesh = new THREE.Mesh(new THREE.OctahedronGeometry(.045), new THREE.MeshStandardMaterial({ color: 0x241612, emissive: hue, emissiveIntensity: 0, roughness: .25, metalness: .2 }));
       mesh.scale.set(1, .75, .55);
@@ -330,7 +441,7 @@ export async function createLabyrinth(canvas: HTMLCanvasElement, options: { door
     inside.position.set(x, SPRING + .35, -1.5);
     scene.add(inside);
     return {
-      id: entry.id, x, hue, state: entry.state, trials: entry.trials, pivots, keystone, known, gems, inside,
+      id: entry.id, x, hue, state: entry.state, trials: entry.trials, pivots, keystone, known, lights, gems, inside,
       open: 0, light: 0, lit: 0, tremor: 0, focus: 0,
     };
   });
@@ -401,6 +512,13 @@ export async function createLabyrinth(canvas: HTMLCanvasElement, options: { door
       materials[1] = door.state === 'sealed' ? unknownKeystone : door.known;
       const keyMaterial = materials[1] as THREE.MeshStandardMaterial;
       keyMaterial.emissiveIntensity = (door.state === 'sealed' ? .35 : .9 + door.light * .8) * (1 + Math.sin(time * 2.2 + index) * .15) + door.focus * .4;
+      // The emblem lives: brighter on the door worn and under the hand.
+      const known = door.state !== 'sealed';
+      door.lights.known.mesh.visible = known;
+      door.lights.sealed.mesh.visible = !known;
+      const live = known ? door.lights.known : door.lights.sealed;
+      live.uniforms.time.value = time + index * 1.3;
+      live.uniforms.level.value = known ? .75 + door.light * .35 + door.focus * .5 : .5 + door.focus * .4;
       door.gems.forEach((gem, k) => {
         const on = Math.max(0, Math.min(1, door.lit - k));
         (gem.mesh.material as THREE.MeshStandardMaterial).emissiveIntensity = on * (2.6 + Math.sin(time * 3 + k) * .3);
