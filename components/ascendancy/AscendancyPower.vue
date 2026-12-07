@@ -279,7 +279,7 @@ onBeforeUnmount(() => clearInterval(tick))
 defineExpose({
   /** The scene is built and drawing. */
   ready: computed(() => Boolean(stage.value?.ready)),
-  travel: (to: number, seconds: number) => stage.value?.travel(to, seconds) ?? Promise.resolve(),
+  travel: (to: number, seconds: number, curve?: (t: number) => number) => stage.value?.travel(to, seconds, curve) ?? Promise.resolve(),
   setReach: (value: number) => stage.value?.setReach(value),
 })
 </script>
@@ -475,8 +475,15 @@ defineExpose({
 .power__side--left { left: 24px; gap: 14px; overflow: visible; }
 .power__side--left > :deep(.runic-box) { flex: none; }
 .power__side--right { right: 24px; }
-.power__side :deep(.runic-box) { max-height: 100%; overflow: auto; scrollbar-width: thin; scrollbar-color: #5c4630 transparent; }
-.power__side :deep(.runic-box__content) { display: grid; gap: 12px; }
+.power__side :deep(.runic-box) { display: flex; flex-direction: column; max-height: 100%; min-height: 0; overflow: hidden; }
+/* Only the inside scrolls, downward: the frame and its corner ornaments stay put, and the lines
+   fade under the lower edge rather than being cut. */
+.power__side :deep(.runic-box__content) {
+  display: grid; align-content: start; gap: 12px; min-height: 0; min-width: 0; overflow: hidden auto; overscroll-behavior: contain;
+  margin-right: -6px; padding-right: 6px; padding-bottom: 18px; scrollbar-width: thin; scrollbar-color: #5c4630 transparent; scrollbar-gutter: stable;
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent);
+}
+.power__side :deep(.runic-box__content) > * { min-width: 0; }
 .power__heading { margin: 0; color: #daa158; font: 700 .78rem/1.4 "Cinzel", Georgia, serif; letter-spacing: .14em; text-transform: uppercase; }
 .power__table { display: grid; margin: 0; padding: 0; list-style: none; }
 .power__table li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid #2a221b; color: #d9c9b2; font-size: .95rem; }
@@ -486,7 +493,8 @@ defineExpose({
 .power__entry img { flex: none; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .6)); }
 .power__table li { align-items: center; }
 .power__table b { color: #f1e2cc; font: 600 .88rem/1.4 "Cinzel", serif; white-space: nowrap; }
-.power__table small { color: #a8977f; text-align: right; }
+.power__table small { flex: 0 1 46%; min-width: 0; color: #a8977f; text-align: right; overflow-wrap: anywhere; }
+.power__table li > span, .power__entry span { min-width: 0; overflow-wrap: anywhere; }
 .power__table .is-win .power__entry span { color: #f0d8a8; }
 .power__table .is-loss .power__entry span { color: #e9a08a; }
 .power__table .is-nothing .power__entry span { color: #a8977f; }

@@ -3,7 +3,7 @@
 // (thirds, like Izaro's three Aspirant's Trials). Open: the light of the ascendancy, its emblem,
 // its power. Crowned: the ascendancy the player wears.
 import type { AscendancyId } from '~/types/ascendancy'
-import AscendancySigil from '~/components/ascendancy/AscendancySigil.vue'
+import AscendancyEmblem from '~/components/ascendancy/AscendancyEmblem.vue'
 import { ascendancyById } from '~/utils/ascendancies'
 
 const props = defineProps<{
@@ -29,8 +29,8 @@ const trialNames = ['Aucune épreuve franchie', 'Première épreuve franchie', '
     :aria-label="state === 'sealed' ? 'Porte scellée' : info.name">
     <div v-if="!bare" class="door__arch">
       <div class="door__light" aria-hidden="true" />
-      <div class="door__sigil" :style="{ '--sigil-hue': info.hue }">
-        <AscendancySigil :id="id" :hidden="state === 'sealed'" />
+      <div class="door__sigil">
+        <AscendancyEmblem :id="id" :hidden="state === 'sealed'" :size="120" fluid />
       </div>
       <div class="door__leaf door__leaf--left" aria-hidden="true" />
       <div class="door__leaf door__leaf--right" aria-hidden="true" />

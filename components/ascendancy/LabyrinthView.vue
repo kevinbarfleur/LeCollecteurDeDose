@@ -6,15 +6,18 @@
 //   door worn, the camera goes back in; on another door known, the crown is offered (a change
 //   asks to confirm); on a sealed door, it shudders and its riddle is read.
 // - behind the door worn: the scene of its power (AscendancyPower), full screen too.
-// Going in: the camera walks to the door, its leaves swing, it stops on the threshold where the
-// light of the door fills the view; the hall then fades into the scene beyond, whose camera keeps
-// walking forward to its place. Coming out is the same, backward. A player who wears an
+// Going in, as through the door of the Temple: the leaves swing, the camera walks through the door
+// and down its passage, lit by the fire of the ascendancy, until the dark closes over it; the
+// scene beyond rises out of that dark while its camera keeps walking forward to its place. Coming
+// out is the same, backward. A player who wears an
 // ascendancy lands directly behind its door.
 import type { AscendancyId, AscendancyState } from '~/types/ascendancy'
 import LabStage, { type LabScene } from '~/components/labyrinth3d/LabStage.vue'
 import AscendancyPower from '~/components/ascendancy/AscendancyPower.vue'
 import CrownDialog from '~/components/ascendancy/CrownDialog.vue'
+import AscendancyEmblem from '~/components/ascendancy/AscendancyEmblem.vue'
 import type { Labyrinth } from '~/utils/labyrinth3d/labyrinth'
+import { ease } from '~/utils/labyrinth3d/stage'
 import { ascendancies, ascendancyById } from '~/utils/ascendancies'
 
 const props = defineProps<{
@@ -83,28 +86,30 @@ async function crossInto(index: number) {
   travelling.value = true
   focus.value = null
   hovered.value = -1
-  // The door worn until now closes; the scene beyond starts building at once, unseen under the hall.
+  // The door worn until now closes; the scene beyond starts building at once, unseen.
   labyrinth?.act('pose', labyrinthDoors.value.map(entry => ({ ...entry })))
   powerLayer.mounted = true
   powerLayer.shown = true
-  powerLayer.opacity = 1
+  powerLayer.opacity = 0
+  hallLayer.shown = true
+  hallLayer.opacity = 1
   hallLayer.top = true
+  // The camera walks through the door and down its passage until the dark closes over it.
   const walk = labyrinth?.act('enter', index)
   await nextTick()
   await until(powerReady)
-  // Beyond the light, the camera is still walking: it starts back and comes forward to its place.
-  power.value?.setReach(1.45)
+  power.value?.setReach(1.5)
   await walk
-  void power.value?.travel(1, 2.8)
-  hallLayer.opacity = 0
-  await sleep(FADE)
+  // In the dark, the hall gives way; the scene beyond rises out of it, its camera still walking.
   hallLayer.shown = false
+  powerLayer.opacity = 1
+  await power.value?.travel(1, 2.6, ease.out)
   labyrinth?.act('rest')
   mode.value = 'power'
   travelling.value = false
 }
 
-/** Back out through the door, into the hall. */
+/** Back out through the door, into the hall: the same crossing, backward. */
 async function leave() {
   if (travelling.value || !props.state.current) return
   travelling.value = true
@@ -117,14 +122,15 @@ async function leave() {
   await until(hallReady)
   labyrinth?.act('pose', labyrinthDoors.value.map(door => ({ ...door })))
   labyrinth?.act('threshold', index)
-  // The camera steps back from the scene, and the doorway, full of light, takes its place.
-  const back = power.value?.travel(1.45, 2.2)
-  await sleep(500)
-  hallLayer.opacity = 1
+  // The camera steps back from the scene, which sinks into the dark…
+  const back = power.value?.travel(1.5, 2.2, ease.in)
+  powerLayer.opacity = 0
   await Promise.all([back, sleep(FADE)])
   powerLayer.shown = false
   powerLayer.mounted = false
   mode.value = 'hall'
+  // …and keeps backing out of the passage, over the threshold, into the hall.
+  hallLayer.opacity = 1
   await labyrinth?.act('emerge', index)
   travelling.value = false
 }
@@ -239,10 +245,13 @@ async function open(index: number) {
       <div v-if="powerLayer.mounted && state.current" v-show="powerLayer.shown" class="maze__place maze__place--power" :style="{ opacity: powerLayer.opacity }">
         <AscendancyPower ref="power" :current="state.current" :state="state" :hud="mode === 'power' && !travelling" @changed="emit('changed')" />
         <div class="maze__crest" :class="{ 'maze__hud--hidden': travelling || mode !== 'power' }" :style="{ '--hue': current?.hue }">
-          <div>
-            <p class="maze__eyebrow">Ton ascendance</p>
-            <h1>{{ current?.name }}</h1>
-            <p class="maze__epithet">{{ current?.epithet }}</p>
+          <div class="maze__crest-id">
+            <AscendancyEmblem :id="state.current" :size="76" />
+            <div>
+              <p class="maze__eyebrow">Ton ascendance</p>
+              <h1>{{ current?.name }}</h1>
+              <p class="maze__epithet">{{ current?.epithet }}</p>
+            </div>
           </div>
           <div class="maze__crest-actions">
             <span class="maze__orbs" :aria-label="`${state.orbs} orbes`"><i class="maze__gem" aria-hidden="true" />{{ state.orbs }} orbes</span>
@@ -262,7 +271,7 @@ async function open(index: number) {
             <h1>Le Labyrinthe</h1>
             <p v-if="state.visible" class="maze__status">
               <span>Orbes <b>{{ state.orbs }}</b></span>
-              <span v-if="current">Tu portes <b>{{ current.name }}</b> · changer coûte {{ state.changeCost }} orbes</span>
+              <span v-if="current" class="maze__worn">Tu portes <AscendancyEmblem :id="current.id" :size="22" /><b>{{ current.name }}</b> · changer coûte {{ state.changeCost }} orbes</span>
               <span v-else>Aucune ascendance · <b>le premier choix est gratuit</b></span>
             </p>
           </header>
@@ -294,7 +303,7 @@ async function open(index: number) {
             </template>
             <template v-else-if="reading">
               <p class="maze__dock-eyebrow" :style="{ '--hue': reading.info.hue }">{{ reading.state === 'sealed' ? 'Épreuve scellée' : reading.info.epithet }}</p>
-              <h2 class="maze__dock-name">{{ reading.state === 'sealed' ? 'Porte sans nom' : reading.info.name }}</h2>
+              <h2 class="maze__dock-name"><AscendancyEmblem :id="reading.info.id" :hidden="reading.state === 'sealed'" :size="36" />{{ reading.state === 'sealed' ? 'Porte sans nom' : reading.info.name }}</h2>
               <template v-if="reading.state === 'sealed'">
                 <p class="maze__caption">« {{ reading.info.hint }} »</p>
                 <div class="maze__registry" role="img" :aria-label="`${reading.feat.value} sur ${reading.feat.target} ${reading.info.unit(reading.feat.target)}`">
@@ -350,6 +359,10 @@ async function open(index: number) {
   text-align: center; background: linear-gradient(180deg, transparent, rgba(5, 3, 4, .74) 42%, rgba(5, 3, 4, .92)); pointer-events: none;
 }
 .maze__dock > * { pointer-events: auto; }
+.maze__crest-id { display: flex; align-items: center; gap: 16px; }
+.maze__crest-id > .emblem { filter: drop-shadow(0 0 18px color-mix(in srgb, var(--hue) 45%, transparent)); }
+.maze__worn { display: inline-flex; align-items: center; gap: 6px; }
+.maze__dock-name { display: inline-flex; align-items: center; gap: 12px; }
 .maze__dock-eyebrow { margin: 0; color: color-mix(in srgb, var(--hue, #c48a5a) 70%, #f1e2cc); font: 600 .74rem/1 "Cinzel", serif; letter-spacing: .18em; text-transform: uppercase; text-shadow: 0 1px 4px #000; }
 .maze__dock-name { margin: 0; color: #f6e3c4; font: 700 clamp(1.3rem, 2.4vw, 1.8rem)/1.15 "Cinzel", serif; text-shadow: 0 2px 6px #000; }
 .maze__caption { margin: 0; color: #e8d6b8; font: italic 1.12rem/1.45 "Crimson Text", Georgia, serif; text-shadow: 0 1px 4px #000, 0 0 12px #000; }

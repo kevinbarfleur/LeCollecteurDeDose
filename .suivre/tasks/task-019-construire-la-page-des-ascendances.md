@@ -21,7 +21,7 @@ Page des ascendances. Spec : docs/ASCENDANCES.md (indices de chaque section : do
 **7 décembre 2026 · première maquette**, choisie par l'utilisateur : le Labyrinthe d'Izaro, avec les pouvoirs sur la page, sous l'ascendance active.
 - **Maquette** : `design/ascendances.design`, 9 écrans : page scellée, quatre portes, Gambler, Explorer, Karui, Priest, changement, mobile portes, mobile machine.
 - **Prototype jouable** : `/atelier-ascendances?scene=…` (dev seulement), avec des données simulées.
-- **Composants** : `components/ascendancy/` (`AscendancyHall`, `AscendancyDoor`, `AscendancySigil`, `GamblerMachine`, `ExplorerBook`, `KaruiShield`, `PriestSpiral`), `types/ascendancy.ts`, `utils/ascendancies.ts`.
+- **Composants** : `components/ascendancy/` (`AscendancyHall`, `AscendancyDoor`, `AscendancyEmblem` (tracés : `utils/ascendancyEmblems.ts`), `GamblerMachine`, `ExplorerBook`, `KaruiShield`, `PriestSpiral`), `types/ascendancy.ts`, `utils/ascendancies.ts`.
 
 **Reste** :
 1. Les retours de l'utilisateur sur la maquette.

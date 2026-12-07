@@ -1,10 +1,8 @@
 <script setup lang="ts">
-// Development workshop: the emblems of the ascendancies (utils/ascendancyEmblems.ts), old and new,
-// large, small and in place, for the Hideout proposal (design/ascendances-emblemes.design).
-// ?vue=comparaison|planche|tailles|contexte
+// Development workshop: the emblems of the ascendancies (utils/ascendancyEmblems.ts),
+// large, small and in place (design/ascendances-emblemes.design). ?vue=planche|tailles|contexte
 import type { AscendancyId } from '~/types/ascendancy'
 import AscendancyEmblem from '~/components/ascendancy/AscendancyEmblem.vue'
-import AscendancySigil from '~/components/ascendancy/AscendancySigil.vue'
 import { ascendancies } from '~/utils/ascendancies'
 import { emblemNotes } from '~/utils/ascendancyEmblems'
 
@@ -19,27 +17,8 @@ const ids = ascendancies.map(entry => entry.id) as AscendancyId[]
 
 <template>
   <main class="sheet">
-    <!-- Old and new, side by side -->
-    <section v-if="view === 'comparaison'" class="compare">
-      <h1 class="sheet__title">Avant · après</h1>
-      <div class="compare__row">
-        <p class="compare__label">Aujourd’hui</p>
-        <div v-for="entry in ascendancies" :key="entry.id" class="compare__cell" :style="{ '--sigil-hue': entry.hue }">
-          <div class="compare__old"><AscendancySigil :id="entry.id" /></div>
-          <span>{{ entry.name }}</span>
-        </div>
-      </div>
-      <div class="compare__row">
-        <p class="compare__label compare__label--new">Proposition</p>
-        <div v-for="entry in ascendancies" :key="entry.id" class="compare__cell">
-          <AscendancyEmblem :id="entry.id" :size="150" />
-          <span>{{ entry.name }}</span>
-        </div>
-      </div>
-    </section>
-
     <!-- One plate per emblem -->
-    <section v-else-if="view === 'planche'" class="plates">
+    <section v-if="view === 'planche'" class="plates">
       <article v-for="entry in ascendancies" :key="entry.id" class="plate" :style="{ '--hue': entry.hue }">
         <div class="plate__halo"><AscendancyEmblem :id="entry.id" :size="250" /></div>
         <p class="plate__eyebrow">{{ entry.epithet }}</p>
@@ -92,13 +71,6 @@ const ids = ascendancies.map(entry => entry.id) as AscendancyId[]
 <style scoped>
 .sheet { min-height: 100vh; padding: 56px 64px; background: radial-gradient(ellipse at 50% 20%, #1d1611 0%, #0b0908 70%); color: #d9c9b2; font-family: "Crimson Text", Georgia, serif; box-sizing: border-box; }
 .sheet__title { margin: 0 0 40px; color: #daa158; font: 700 1.1rem/1 "Cinzel", serif; letter-spacing: .22em; text-transform: uppercase; }
-
-.compare__row { display: grid; grid-template-columns: 160px repeat(4, 1fr); align-items: center; gap: 24px; padding: 28px 0; border-bottom: 1px solid #2a221b; }
-.compare__label { margin: 0; color: #8f7a62; font: 600 .8rem/1.3 "Cinzel", serif; letter-spacing: .16em; text-transform: uppercase; }
-.compare__label--new { color: #daa158; }
-.compare__cell { display: grid; justify-items: center; gap: 14px; }
-.compare__cell span { color: #f1e2cc; font: 600 .95rem/1 "Cinzel", serif; letter-spacing: .06em; }
-.compare__old { width: 150px; height: 150px; }
 
 .plates { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 22px; }
 .plate { display: grid; justify-items: center; align-content: start; gap: 10px; padding: 28px 22px 26px; border: 1px solid #3a2e24; border-radius: 6px; background: linear-gradient(180deg, #17120e, #0d0a08); text-align: center; }

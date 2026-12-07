@@ -12,6 +12,8 @@ import SeasonAdminOverview from './SeasonAdminOverview.vue'
 import SeasonEventQueue from './SeasonEventQueue.vue'
 import SeasonBotConnection from './SeasonBotConnection.vue'
 import SeasonDesktopBot from './SeasonDesktopBot.vue'
+import AscendancyEmblem from '~/components/ascendancy/AscendancyEmblem.vue'
+import type { AscendancyId } from '~/types/ascendancy'
 
 const SeasonAltarTest = defineAsyncComponent(() => import('~/components/admin/SeasonAltarTest.vue'))
 const SeasonBalance = defineAsyncComponent(() => import('~/components/admin/SeasonBalance.vue'))
@@ -666,8 +668,11 @@ async function toggleMaintenance() {
                 </div>
                 <div class="admin-settings-row">
                   <div><h3>Ascendance</h3><p>Débloque et porte aussitôt l’ascendance choisie, sans exploit ni coût. Utile pour tester chaque pouvoir.</p></div>
-                  <RunicSelect aria-label="Ascendance du joueur" :options="ascendancyOptions" size="sm" :disabled="saving"
-                    :model-value="player.ascendancy ?? 'none'" @update:model-value="assignAscendancy" />
+                  <div style="display: flex; align-items: center; gap: 10px">
+                    <AscendancyEmblem v-if="player.ascendancy" :id="player.ascendancy as AscendancyId" :size="30" />
+                    <RunicSelect aria-label="Ascendance du joueur" :options="ascendancyOptions" size="sm" :disabled="saving"
+                      :model-value="player.ascendancy ?? 'none'" @update:model-value="assignAscendancy" />
+                  </div>
                 </div>
                 <div class="admin-settings-row">
                   <div><h3>Restaurer la collection</h3><p>Réintègre les cartes de la sauvegarde et conserve les acquis récents.</p></div>

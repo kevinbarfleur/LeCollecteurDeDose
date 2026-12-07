@@ -4,6 +4,7 @@
 // given up) and two clear answers. Escape or the veil says "not yet".
 import type { AscendancyId } from '~/types/ascendancy'
 import { ascendancyById } from '~/utils/ascendancies'
+import AscendancyEmblem from '~/components/ascendancy/AscendancyEmblem.vue'
 
 const props = defineProps<{
   id: AscendancyId
@@ -33,6 +34,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
       <div class="crown__veil" @click="emit('cancel')" />
       <RunicBox padding="lg" class="crown__card">
         <header class="crown__head">
+          <AscendancyEmblem :id="id" :size="92" class="crown__emblem" />
           <p class="crown__eyebrow">{{ previous ? 'Changer d’ascendance' : 'Prendre une couronne' }}</p>
           <h2 id="crown-title" class="crown__name">{{ info.name }}</h2>
           <p class="crown__epithet">{{ info.epithet }}</p>
@@ -48,7 +50,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
           </div>
           <div v-if="previous" class="crown__entry">
             <dt>Tu laisses</dt>
-            <dd><b>{{ previous.name }}</b><small>et son pouvoir{{ shieldLost ? ', avec ton bouclier levé, sans remboursement' : '' }}</small></dd>
+            <dd><b class="crown__worn"><AscendancyEmblem :id="previous.id" :size="22" />{{ previous.name }}</b><small>et son pouvoir{{ shieldLost ? ', avec ton bouclier levé, sans remboursement' : '' }}</small></dd>
           </div>
           <div v-if="previous" class="crown__entry">
             <dt>Retour</dt>
@@ -71,6 +73,8 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
 .crown__card { width: min(560px, 100%) !important; animation: crown-rise .5s cubic-bezier(.2, .8, .2, 1) both; }
 .crown__card :deep(.runic-box__content) { display: grid; justify-items: center; text-align: center; }
 .crown__head { display: grid; justify-items: center; gap: 2px; }
+.crown__emblem { margin-bottom: 10px; filter: drop-shadow(0 0 22px color-mix(in srgb, var(--hue) 45%, transparent)); }
+.crown__worn { display: inline-flex; align-items: center; gap: 7px; }
 .crown__eyebrow { margin: 0; color: color-mix(in srgb, var(--hue) 55%, #e0b77e); font: 700 .72rem/1 "Cinzel", serif; letter-spacing: .24em; text-transform: uppercase; }
 .crown__name { margin: 10px 0 0; color: #f6e8d2; font: 700 clamp(1.6rem, 4vw, 2.1rem)/1.1 "Cinzel", serif; letter-spacing: .04em;
   text-shadow: 0 0 22px color-mix(in srgb, var(--hue) 40%, transparent), 0 2px 4px #000; }

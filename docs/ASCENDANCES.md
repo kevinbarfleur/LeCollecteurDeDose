@@ -124,7 +124,9 @@ La page fonctionne comme la porte du Temple : une scène 3D plein écran entre l
 
 - **La salle des portes.** Quatre portes gravées dans un mur maçonné (`utils/labyrinth3d/labyrinth.ts`). Sous chaque porte, son inscription : son nom une fois l'exploit accompli, ou « Porte scellée », et trois sigils pour les tiers de l'exploit. La porte survolée frémit et perd un peu de poussière. La porte lue (survolée ou cliquée) se raconte dans le bandeau du bas : l'indice ou le pouvoir, la progression, et le bouton pour prendre la couronne. Le cadrage s'adapte au format de l'écran pour que les quatre portes tiennent toujours en largeur.
 - **Le registre.** Sous le seuil du registre, les quatre portes restent scellées, et le bandeau montre la barre du registre avec un lien vers le Coffre.
-- **Prendre une couronne.** La confirmation passe par la modale du design system. Ensuite, la caméra entre dans la porte, traverse sa lumière, et ressort dans la scène du pouvoir, qui recule jusqu'à son cadre.
+- **Les emblèmes.** Chaque ascendance a un emblème, le même partout (`utils/ascendancyEmblems.ts`, rendu par `components/ascendancy/AscendancyEmblem.vue`) : le masque du grand prêtre Vaal (pyramide à degrés, larme de sang), la roue de fortune frappée en pièce de Perandus (pointeur doré), le bouclier de guerre karui (deux korus, plumes), le livre de Kalguur d'où monte une rune. Les mêmes tracés sont gravés dans la clé de voûte de chaque porte. On les retrouve dans le blason derrière la porte, le bandeau de lecture, la modale de changement, la popup de la spirale, la note sous l'Autel et la fiche joueur de l'admin. Maquette : `design/ascendances-emblemes.design`, atelier `/atelier-emblemes`.
+- **Derrière chaque porte, un passage.** Un couloir voûté de la même pierre, éclairé près de l'entrée par un feu à la couleur de l'ascendance, se perd dans le noir. Une porte connue le laisse deviner par sa fente ; la porte portée, grande ouverte, en répand la lumière sur ses battants et sur le sol de la salle.
+- **Prendre une couronne.** La confirmation passe par la modale du design system. Ensuite, comme à la porte du Temple, la caméra traverse la porte d'un seul mouvement et s'enfonce dans le passage jusqu'à ce que le noir se referme. La scène du pouvoir sort de ce noir, sa caméra toujours en marche jusqu'à son cadre. La sortie est le même trajet, à l'envers.
 - **Derrière la porte.** Le joueur qui porte une ascendance arrive directement dans la scène de son pouvoir, en plein écran (`components/ascendancy/AscendancyPower.vue`) :
   - en haut, le blason : le nom, l'épithète, les orbes, et le bouton « Changer d'ascendance », qui fait ressortir la caméra par la porte ;
   - en bas, le bandeau : l'état, le verdict et l'action principale.
@@ -133,7 +135,7 @@ La page fonctionne comme la porte du Temple : une scène 3D plein écran entre l
   - le livre de l'Explorer : ouvrir ou fermer les recettes ;
   - les gardiens du Karui : lever le bouclier ;
   - le sablier du Priest : racheter la carte.
-- **Les registres latéraux.** Le Gambler a une table des gains repliable ; l'Explorer a ses runes à gauche et son livre de recettes à droite. Les deux sont faits de `RunicBox`, `RunicButton` et `RunicSelect`.
+- **Les registres latéraux.** Le Gambler a sa table des gains, toujours visible, chaque ligne précédée de l'icône de sa case sur la roue (`utils/prizeIcons.ts`) ; seul l'intérieur des boîtes défile, leur cadre et ses ornements restent fixes ; l'Explorer a ses runes à gauche et son livre de recettes à droite. Les deux sont faits de `RunicBox`, `RunicButton` et `RunicSelect`.
 - **Le Priest.** Le sable du sablier suit le vrai temps restant du sursis. Une carte rachetée est rendue, puis le sablier se reforme ; une carte que le sursis laisse filer tombe en cendres.
 
 ## Sur l'Autel

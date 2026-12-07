@@ -89,90 +89,27 @@ function archMaps() {
   return { maps: carve.build(), sockets, mid };
 }
 
-/** The seal of an ascendancy carved in its keystone, glowing in its colour. */
+/** The emblem of an ascendancy carved in its keystone, glowing in its colour. */
 function keystoneMaterial(id: string | null, hue: THREE.ColorRepresentation) {
   const carve = createEngraver(1, 1, { resolution: 300, seed: 7 + (id?.length ?? 0) * 13 });
   carve.shape(circle(.5, .5, .48));
   carve.plate(circle(.5, .5, .36), 1.2);
   carve.engrave(circle(.5, .5, .36), .008);
   for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; carve.engrave(glyph(i + 2, .5 + Math.cos(a) * .42, .5 + Math.sin(a) * .42, .055, a + Math.PI / 2), .006); }
-  const ring = (r: number, from: number, to: number) => carve.glowLine(arc(.5, .5, r, from, to), .012);
-  // The emblem of the page (utils/ascendancyEmblems.ts), carved: plates lifted, lines inlaid in
-  // bronze, gems and lights burning in the ascendancy's hue. Proposal, seen with ?emblemes=1.
-  const carved = import.meta.dev && typeof location !== 'undefined' && location.search.includes('emblemes=1');
-  if (carved && id) {
-    const scale = .0062, offset = .5 - 50 * scale;
-    const place = (d: string) => { const path = new Path2D(); path.addPath(new Path2D(d), new DOMMatrix([scale, 0, 0, scale, offset, offset])); return path; };
-    for (const layer of emblems[id as AscendancyId]) {
-      const path = place(layer.d);
-      if (layer.kind === 'plate') { carve.plate(path, 1.5); carve.engrave(path, .006); }
-      else if (layer.kind === 'line') carve.engrave(path, .009);
-      else if (layer.kind === 'gem') carve.gem(path);
-      else carve.glowLine(path, .013);
-    }
-  } else if (id === 'vaal_priest') {
-    // A Vaal ziggurat and its eye.
-    const steps: [number, number][] = [[.24, .7], [.24, .63], [.3, .63], [.3, .55], [.36, .55], [.36, .47], [.42, .47], [.42, .38], [.58, .38], [.58, .47], [.64, .47], [.64, .55], [.7, .55], [.7, .63], [.76, .63], [.76, .7]];
-    carve.glowLine(polyline([...steps, [.24, .7]]), .014);
-    carve.engrave(polyline([[.36, .63], [.64, .63]]), .008);
-    carve.glowLine(circle(.5, .3, .045), .012);
-    carve.gem(circle(.5, .3, .02));
-  } else if (id === 'perandus_gambler') {
-    // A sun: a disc, its rays, the coin of Perandus at its heart.
-    carve.glowLine(circle(.5, .5, .15), .014);
-    for (let i = 0; i < 12; i++) {
-      const a = i / 12 * Math.PI * 2, long = i % 2 ? .27 : .31;
-      carve.glowLine(polyline([[.5 + Math.cos(a) * .19, .5 + Math.sin(a) * .19], [.5 + Math.cos(a) * long, .5 + Math.sin(a) * long]]), .012);
-    }
-    carve.engrave(circle(.5, .5, .09), .008);
-    carve.gem(circle(.5, .5, .04));
-  } else if (id === 'karui_guardian') {
-    // A koru unrolling from its eye, and a fern leaf.
-    const koru: [number, number][] = [];
-    for (let k = 0; k <= 60; k++) { const t = k / 60, a = t * 2.4 * Math.PI * 2, r = .27 * (.12 + t * .88); koru.push([.5 + Math.cos(a) * r, .5 + Math.sin(a) * r]); }
-    carve.glowLine(polyline(koru), .015);
-    carve.gem(circle(.5, .5, .03));
-  } else if (id === 'kalguuran_explorer') {
-    // A compass star in a hexagon of runes.
-    const hexagon = polygon(Array.from({ length: 6 }, (_, k) => { const a = k / 6 * Math.PI * 2 + Math.PI / 6; return [.5 + Math.cos(a) * .27, .5 + Math.sin(a) * .27] as [number, number]; }));
-    carve.engrave(hexagon, .009);
-    const star: [number, number][] = [];
-    for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2 - Math.PI / 2, r = k % 2 ? .08 : k % 4 === 0 ? .25 : .16; star.push([.5 + Math.cos(a) * r, .5 + Math.sin(a) * r]); }
-    carve.glowLine(polyline([...star, star[0]!]), .012);
-    carve.gem(circle(.5, .5, .03));
-  } else {
-    // Unknown: the labyrinth of Izaro, broken rings around a dark heart.
-    ring(.28, -1.2, 4.3); ring(.21, 1.9, 7.4); ring(.14, -2.6, 2.9); ring(.07, .6, 5.6);
-    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; carve.engrave(polyline([[.5 + Math.cos(a) * .07, .5 + Math.sin(a) * .07], [.5 + Math.cos(a) * .14, .5 + Math.sin(a) * .14]]), .007); }
+  // The emblem of the ascendancy (utils/ascendancyEmblems.ts), the one the page draws, carved:
+  // plates lifted, lines inlaid in bronze, gems and lights burning in its hue. Unknown: the
+  // labyrinth of Izaro.
+  const scale = .0062, offset = .5 - 50 * scale;
+  const place = (d: string) => { const path = new Path2D(); path.addPath(new Path2D(d), new DOMMatrix([scale, 0, 0, scale, offset, offset])); return path; };
+  for (const layer of emblems[(id ?? 'sealed') as AscendancyId | 'sealed']) {
+    const path = place(layer.d);
+    if (layer.kind === 'plate') { carve.plate(path, 1.5); carve.engrave(path, .006); }
+    else if (layer.kind === 'line') carve.engrave(path, .009);
+    else if (layer.kind === 'gem') carve.gem(path);
+    else carve.glowLine(path, .013);
   }
   carve.crack(cracks(31 + (id?.length ?? 0), 3, [0, 0, 1, 1], .25), .006);
   return carve.build().material({ glowColour: hue, glowIntensity: id ? 1.4 : .25 });
-}
-
-/** A soft radial light, for what shines behind an open door. */
-function beyondTexture(hue: THREE.Color) {
-  const canvas = document.createElement('canvas');
-  canvas.width = 128; canvas.height = 256;
-  const context = canvas.getContext('2d')!;
-  // The doorway filled with light, brighter low and in the middle, fading to its edges.
-  const c = (a: number) => `rgba(${Math.round(hue.r * 255)}, ${Math.round(hue.g * 255)}, ${Math.round(hue.b * 255)}, ${a})`;
-  context.save();
-  context.scale(1, 2.1);
-  const gradient = context.createRadialGradient(64, 76, 2, 64, 76, 76);
-  gradient.addColorStop(0, c(1));
-  gradient.addColorStop(.45, c(.7));
-  gradient.addColorStop(1, c(0));
-  context.fillStyle = gradient;
-  context.fillRect(0, 0, 128, 128);
-  context.restore();
-  const floorGlow = context.createLinearGradient(0, 256, 0, 150);
-  floorGlow.addColorStop(0, 'rgba(255, 240, 210, .55)');
-  floorGlow.addColorStop(1, 'rgba(255, 240, 210, 0)');
-  context.fillStyle = floorGlow;
-  context.fillRect(0, 150, 128, 106);
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  return texture;
 }
 
 export async function createLabyrinth(canvas: HTMLCanvasElement, options: { doors: LabyrinthDoor[] }) {
@@ -251,10 +188,6 @@ export async function createLabyrinth(canvas: HTMLCanvasElement, options: { door
   const back = new THREE.Mesh(new THREE.ExtrudeGeometry(backShape, { depth: .8, bevelEnabled: false, curveSegments: 40 }), mortar);
   back.position.z = -.85;
   scene.add(back);
-  // Darkness behind the doors: nothing but what their light will show.
-  const void_ = new THREE.Mesh(new THREE.PlaneGeometry(wallW, 6), new THREE.MeshBasicMaterial({ color: 0x030202 }));
-  void_.position.set(0, 3, -1.9);
-  scene.add(void_);
 
   // ---- The frieze: a long carved slab above the four doors ----
   {
@@ -329,11 +262,23 @@ export async function createLabyrinth(canvas: HTMLCanvasElement, options: { door
     return new THREE.ExtrudeGeometry(shape, { depth: .14, bevelEnabled: true, bevelSize: .012, bevelThickness: .012, bevelSegments: 2, curveSegments: 40 });
   });
   const unknownKeystone = keystoneMaterial(null, 0xd08040);
+  // The passage behind every door: the opening extruded deep into the wall, seen from inside.
+  const passageGeometry = (() => {
+    const shape = new THREE.Shape();
+    shape.moveTo(-HALF, 0); shape.lineTo(-HALF, SPRING);
+    shape.absarc(0, SPRING, HALF, Math.PI, 0, true);
+    shape.lineTo(HALF, 0); shape.closePath();
+    const geometry = new THREE.ExtrudeGeometry(shape, { depth: 7, bevelEnabled: false, curveSegments: 32 });
+    geometry.translate(0, 0, -7.45);
+    return geometry;
+  })();
+  const hiddenCap = new THREE.MeshBasicMaterial({ visible: false });
+  const passageMaterial = new THREE.MeshStandardMaterial({ map: floorStone.map, normalMap: floorStone.normalMap, roughnessMap: floorStone.roughnessMap, color: 0x8a7a70, roughness: 1, side: THREE.DoubleSide });
 
   type Door = {
     id: string, x: number, hue: THREE.Color, state: LabyrinthDoor['state'], trials: number,
     pivots: THREE.Group[], keystone: THREE.Mesh, known: THREE.Material, gems: { mesh: THREE.Mesh, light: THREE.PointLight }[],
-    beyond: THREE.Mesh, glow: THREE.PointLight,
+    inside: THREE.PointLight,
     open: number, light: number, lit: number, tremor: number, focus: number,
   };
   const doors: Door[] = options.doors.map((entry, index) => {
@@ -374,17 +319,18 @@ export async function createLabyrinth(canvas: HTMLCanvasElement, options: { door
       scene.add(mesh, light);
       return { mesh, light };
     });
-    // What shines behind the door: a light in its colour, and its glow in the doorway.
-    const beyond = new THREE.Mesh(new THREE.PlaneGeometry(2 * HALF + .1, TOP + .1), new THREE.MeshBasicMaterial({
-      map: stage.keep(beyondTexture(hue)), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false,
-    }));
-    beyond.position.set(x, TOP / 2, -.6);
-    scene.add(beyond);
-    const glow = new THREE.PointLight(hue, 0, 7, 1.6);
-    glow.position.set(x, 1.3, .9);
-    scene.add(glow);
+    // Behind the door, a vaulted passage of the same stone running into the dark, lit near its
+    // mouth by a fire of the ascendancy's colour: it shows through the seam of a door known, lights
+    // the inner faces of the leaves and spills on the floor of the hall when the door stands open.
+    const passage = new THREE.Mesh(passageGeometry, [hiddenCap, passageMaterial]);
+    passage.position.x = x;
+    passage.receiveShadow = true;
+    scene.add(passage);
+    const inside = new THREE.PointLight(hue, 0, 7, 1.3);
+    inside.position.set(x, SPRING + .35, -1.5);
+    scene.add(inside);
     return {
-      id: entry.id, x, hue, state: entry.state, trials: entry.trials, pivots, keystone, known, gems, beyond, glow,
+      id: entry.id, x, hue, state: entry.state, trials: entry.trials, pivots, keystone, known, gems, inside,
       open: 0, light: 0, lit: 0, tremor: 0, focus: 0,
     };
   });
@@ -418,16 +364,31 @@ export async function createLabyrinth(canvas: HTMLCanvasElement, options: { door
 
   // ---- Each frame: every door eases toward its state ----
   let focused = -1;
-  // The camera through a door: from the hall to the doorway and into the light (0 → 1).
+  // The camera through a door (0 → 1): from the hall, lined up with the door, over the threshold
+  // and down the passage until the dark closes over it.
   let flight: { door: Door, t: number } | null = null;
-  let flare = 0;
-  const ease_ = (t: number) => t * t * (3 - 2 * t);
+  const fog = scene.fog as THREE.Fog;
+  const smooth = (from: number, to: number, t: number) => { const k = Math.max(0, Math.min(1, (t - from) / (to - from))); return k * k * (3 - 2 * k); };
+  /** The pace of a crossing: from rest, then a steady walk that does not slow at the end, so the
+   *  scene beyond takes it over still moving. Played backward, a step back that comes to rest. */
+  const stride = (t: number) => t * t * (2 - t);
+  function takeOff(door: Door, t: number) { flight = { door, t }; }
+  /** The way through a door, from where the camera rests now (it follows the size of the screen). */
+  function pathThrough(door: Door) {
+    return new THREE.CatmullRomCurve3([
+      home.position.clone(),
+      new THREE.Vector3(door.x * .55 + home.position.x * .45, 1.55, Math.min(6.2, home.position.z - 3)),
+      new THREE.Vector3(door.x, 1.32, 2.6),
+      new THREE.Vector3(door.x, 1.22, .3),
+      new THREE.Vector3(door.x, 1.16, -2.8),
+    ], false, 'centripetal');
+  }
   stage.onTick((time, delta) => {
     const ease = (rate: number) => 1 - Math.exp(-delta * rate);
     for (const [index, door] of doors.entries()) {
       const open = door.state === 'active' ? 1.2 : door.state === 'open' ? .07 : 0;
       const light = door.state === 'active' ? 1 : door.state === 'open' ? .4 : 0;
-      door.open += (open - door.open) * ease(door.state === 'active' ? 1.6 : 3);
+      door.open += (open - door.open) * ease(flight?.door === door ? 2.8 : door.state === 'active' ? 1.6 : 3);
       door.light += (light - door.light) * ease(2);
       door.lit += (door.trials - door.lit) * ease(3);
       door.focus += ((index === focused ? 1 : 0) - door.focus) * ease(5);
@@ -445,10 +406,8 @@ export async function createLabyrinth(canvas: HTMLCanvasElement, options: { door
         (gem.mesh.material as THREE.MeshStandardMaterial).emissiveIntensity = on * (2.6 + Math.sin(time * 3 + k) * .3);
         gem.light.intensity = on * .6;
       });
-      (door.beyond.material as THREE.MeshBasicMaterial).opacity = door.light * (.85 + Math.sin(time * 1.7 + index) * .08);
-      const flaring = flight?.door === door ? flare : 0;
-      door.glow.intensity = door.light * 9 + door.focus * .8 + flaring * 6;
-      if (flaring) (door.beyond.material as THREE.MeshBasicMaterial).opacity = Math.min(1, door.light + flaring);
+      // The fire in the passage breathes; a door known glows at its seam, the door worn spills it.
+      door.inside.intensity = (door.light * 34 + door.focus * 3) * (1 + Math.sin(time * 7.3 + index) * .05 + Math.sin(time * 2.1 + index * 2) * .07);
     }
     for (let i = 0; i < DUST; i++) {
       if (dustLife[i]! <= 0) { dustColours.set([0, 0, 0], i * 3); continue; }
@@ -465,18 +424,22 @@ export async function createLabyrinth(canvas: HTMLCanvasElement, options: { door
     // The four doors always fit the width of the screen: the camera stands back on narrow formats.
     const across = Math.tan(THREE.MathUtils.degToRad(stage.camera.fov / 2)) * stage.camera.aspect;
     const stand = Math.max(11.6, (SPACING * 2 + HALF + FRAME + 1.1) / across);
-    home.position.z += (stand - home.position.z) * (flight ? 0 : 1);
+    home.position.z = stand;
     home.position.y = 2.1 + (stand - 11.6) * .06;
     home.look.y = 1.95 - (stand - 11.6) * .09;
     if (flight) {
-      // Hall → doorway → into the light: a curve that lines up with the door, then goes through.
+      // Along the curve; the eyes leave the hall for the depth of the passage early, and past the
+      // threshold the dark closes in (the fog shrinks onto the camera) until nothing is left.
       const t = flight.t, x = flight.door.x;
-      const a = home.position, b = new THREE.Vector3(x, 1.35, 4.2), c = new THREE.Vector3(x, 1.22, 1.9);
-      const position = a.clone().multiplyScalar((1 - t) ** 2).add(b.clone().multiplyScalar(2 * t * (1 - t))).add(c.clone().multiplyScalar(t * t));
-      const look = home.look.clone().lerp(new THREE.Vector3(x, 1.18, -6), ease_(Math.min(1, t * 1.25)));
+      const position = pathThrough(flight.door).getPointAt(t);
+      const look = home.look.clone().lerp(new THREE.Vector3(x, 1.12, -12), smooth(0, .55, t));
       stage.frame(position.toArray(), look.toArray());
+      const dark = smooth(.6, .97, t);
+      fog.near = 13 * (1 - dark);
+      fog.far = 30 * (1 - dark) + .3 * dark;
       return;
     }
+    fog.near = 13; fog.far = 30;
     // The camera leans a little toward the door in focus.
     const target = focused < 0 ? 0 : doors[focused]!.x * .18;
     home.position.x += (target - home.position.x) * ease(2);
@@ -484,35 +447,33 @@ export async function createLabyrinth(canvas: HTMLCanvasElement, options: { door
     stage.frame(home.position.toArray(), home.look.toArray());
   });
 
-  /** The camera walks to a door: its leaves swing wide, its light swells, the camera stops on the
-   *  threshold, the doorway filling the view with its light. The page then fades to the scene beyond. */
+  /** The camera walks to a door and through it, its leaves swinging wide before it, down the
+   *  passage lit by its fire, into the dark: the page then raises the scene beyond out of it. */
   async function enter(door: Door) {
     stage.setLean(0);
     focused = -1;
     door.state = 'active';
     door.tremor = .6;
+    stage.shake(.2);
     shed(door, 50, 1);
-    flight = { door, t: 0 };
-    await tween(stage, 2.4, t => { flight!.t = t; flare = ease.inOut(Math.max(0, (t - .35) / .65)); }, ease.inOut);
+    takeOff(door, 0);
+    await tween(stage, 3.2, t => { flight!.t = stride(t); }, t => t);
   }
-  /** The camera stands at once on the threshold of a door, its light full (before coming back out). */
+  /** The camera stands at once in the dark of a door's passage, its leaves wide (before coming out). */
   function threshold(door: Door) {
     stage.setLean(0);
     focused = -1;
     door.state = 'active';
     door.open = 1.2;
     door.light = 1;
-    flight = { door, t: 1 };
-    flare = 1;
+    takeOff(door, 1);
   }
-  /** The camera steps back out of the doorway, into the hall. */
+  /** The camera backs out of the passage, over the threshold, into the hall. */
   async function emerge(door: Door) {
     stage.setLean(0);
-    flight = { door, t: 1 };
-    flare = 1;
-    await tween(stage, 2.4, t => { flight!.t = 1 - t; flare = 1 - ease.inOut(Math.min(1, t * 1.6)); }, ease.inOut);
+    if (!flight) takeOff(door, 1);
+    await tween(stage, 3, t => { flight!.t = stride(1 - t); }, t => t);
     flight = null;
-    flare = 0;
     stage.setLean(1);
   }
 
@@ -541,7 +502,7 @@ export async function createLabyrinth(canvas: HTMLCanvasElement, options: { door
       }
       const door = doors[payload as number];
       if (name === 'focus') { focused = typeof payload === 'number' ? payload : -1; return; }
-      if (name === 'rest') { flight = null; flare = 0; stage.setLean(1); return; }
+      if (name === 'rest') { flight = null; stage.setLean(1); return; }
       if (!door) return;
       if (name === 'enter') return enter(door);
       if (name === 'threshold') return threshold(door);

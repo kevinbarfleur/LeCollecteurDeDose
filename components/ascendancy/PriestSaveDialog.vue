@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AscendancyEmblem from '~/components/ascendancy/AscendancyEmblem.vue'
 // Vaal Priest, on the Altar: the Vaal has just destroyed one of the player's cards, and the spiral
 // holds it a moment. Two answers: let it go (the destruction is final), or save it for a price;
 // it then comes back onto the Altar, and it alone may go under the Vaal until it has.
@@ -29,6 +30,7 @@ const affordable = computed(() => props.orbs >= props.cost + 1)
       <div class="spiral__veil" />
       <RunicBox padding="lg" class="spiral__card">
         <header class="spiral__head">
+          <AscendancyEmblem id="vaal_priest" :size="84" class="spiral__emblem" />
           <p class="spiral__eyebrow">La spirale du Vaal Priest</p>
           <h2 id="spiral-title" class="spiral__name">{{ name }}<span v-if="foil"> · foil</span></h2>
           <p class="spiral__epithet">vient d’être détruite… mais la spirale la retient encore.</p>
@@ -63,6 +65,7 @@ const affordable = computed(() => props.orbs >= props.cost + 1)
 .spiral__veil { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 40%, rgba(40, 6, 5, .55), rgba(4, 2, 2, .9)); backdrop-filter: blur(3px); animation: spiral-fade .4s ease both; }
 .spiral__card { width: min(560px, 100%) !important; animation: spiral-rise .55s cubic-bezier(.2, .8, .2, 1) both; }
 .spiral__card :deep(.runic-box__content) { display: grid; justify-items: center; text-align: center; }
+.spiral__emblem { margin-bottom: 10px; filter: drop-shadow(0 0 22px rgba(196, 71, 58, .45)); }
 .spiral__head { display: grid; justify-items: center; gap: 2px; }
 .spiral__eyebrow { margin: 0; color: #e0806a; font: 700 .72rem/1 "Cinzel", serif; letter-spacing: .24em; text-transform: uppercase; }
 .spiral__name { margin: 10px 0 0; color: #f6e8d2; font: 700 clamp(1.5rem, 4vw, 2rem)/1.15 "Cinzel", serif; letter-spacing: .04em; text-shadow: 0 0 22px rgba(196, 71, 58, .45), 0 2px 4px #000; }

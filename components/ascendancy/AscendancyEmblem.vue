@@ -1,11 +1,12 @@
 <script setup lang="ts">
 // The emblem of an ascendancy (utils/ascendancyEmblems.ts), struck in gold over an enamel of its
 // colour, its gems burning. Drawn small (under 48 px) it drops its fine details and thickens.
+// `fluid` fills its box (then `size` only says how much detail it keeps).
 import type { AscendancyId } from '~/types/ascendancy'
 import { ascendancyById } from '~/utils/ascendancies'
 import { emblems } from '~/utils/ascendancyEmblems'
 
-const props = withDefaults(defineProps<{ id: AscendancyId | null, size?: number, hidden?: boolean, dim?: boolean }>(), { size: 64, hidden: false, dim: false })
+const props = withDefaults(defineProps<{ id: AscendancyId | null, size?: number, hidden?: boolean, dim?: boolean, fluid?: boolean }>(), { size: 64, hidden: false, dim: false, fluid: false })
 
 const uid = useId()
 const small = computed(() => props.size < 48)
@@ -21,7 +22,7 @@ const mix = (a: string, amount: number, b: string) => {
 </script>
 
 <template>
-  <svg class="emblem" :class="{ 'emblem--dim': dim }" :width="size" :height="size" viewBox="-4 -4 108 108" aria-hidden="true" focusable="false">
+  <svg class="emblem" :class="{ 'emblem--dim': dim }" :width="fluid ? '100%' : size" :height="fluid ? '100%' : size" viewBox="-4 -4 108 108" aria-hidden="true" focusable="false">
     <defs>
       <linearGradient :id="`${uid}-gold`" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="100">
         <stop offset="0" stop-color="#fff0c4" />

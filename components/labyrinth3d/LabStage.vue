@@ -30,7 +30,7 @@ function onPointer(event: PointerEvent) {
   scene?.pointer((event.clientX - box.left) / box.width * 2 - 1, (event.clientY - box.top) / box.height * 2 - 1)
 }
 // The Three.js stage of the scene, when the scene module returns it (every scene of the Labyrinth does).
-type StageLike = { scene: import('three').Scene, camera: import('three').Camera, travel(to: number, seconds: number): Promise<void>, setReach(value: number): void }
+type StageLike = { scene: import('three').Scene, camera: import('three').Camera, travel(to: number, seconds: number, curve?: (t: number) => number): Promise<void>, setReach(value: number): void }
 const stageOf = () => (scene as { stage?: StageLike } | undefined)?.stage
 let raycaster: import('three').Raycaster | undefined
 /** What the pointer is over, at a client position: the `userData.action` of the nearest tagged object. */
@@ -51,7 +51,7 @@ async function pick(clientX: number, clientY: number): Promise<string | null> {
 defineExpose({
   act: (name: string, payload?: unknown) => scene?.act(name, payload), canvas, ready, pick,
   /** The camera along its line of sight (1: its rest), for the travelling through a door. */
-  travel: (to: number, seconds: number) => stageOf()?.travel(to, seconds) ?? Promise.resolve(),
+  travel: (to: number, seconds: number, curve?: (t: number) => number) => stageOf()?.travel(to, seconds, curve) ?? Promise.resolve(),
   setReach: (value: number) => stageOf()?.setReach(value),
 })
 </script>

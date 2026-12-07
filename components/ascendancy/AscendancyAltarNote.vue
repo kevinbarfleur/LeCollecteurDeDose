@@ -4,6 +4,7 @@
 // card held for the Vaal (the choice itself is asked by PriestSaveDialog). Nothing in practice mode.
 import type { AscendancyState } from '~/types/ascendancy'
 import { ascendancyById } from '~/utils/ascendancies'
+import AscendancyEmblem from '~/components/ascendancy/AscendancyEmblem.vue'
 
 export type AltarPowerEcho = { outcome: string, shielded?: string | null, warded?: boolean, reprieveId?: string | null, redeemed?: boolean }
 
@@ -32,35 +33,39 @@ const blockedLabel = (outcome?: string | null) => outcome === 'lose_foil' ? 'La 
   <div v-if="state && current" class="power-note" :style="{ '--hue': info?.hue }" role="status" aria-live="polite">
     <!-- The Priest's saved card: it alone may go under the Vaal, until it has. -->
     <section v-if="current === 'vaal_priest' && held && !echo?.shielded" class="power-note__reprieve">
-      <p class="power-note__title"><span class="power-note__glyph" aria-hidden="true">✦</span> Sauvée de la spirale</p>
+      <p class="power-note__title"><AscendancyEmblem :id="current" :size="22" class="power-note__emblem" /> Sauvée de la spirale</p>
       <p class="power-note__line"><strong>{{ held.name }}</strong> attend la Vaal.</p>
       <p class="power-note__help">C’est la seule carte que tu peux vaaler tant qu’elle n’est pas repassée sous la Vaal : glisse une orbe sur elle.</p>
     </section>
 
     <!-- After a verdict: what the power did. -->
     <p v-else-if="echo?.shielded && !echo.warded" class="power-note__echo">
+      <AscendancyEmblem :id="current" :size="22" class="power-note__emblem" />
       <strong>Le bouclier des ancêtres a tenu.</strong> {{ blockedLabel(echo.shielded) }} devient « rien », et le bouclier tombe.
       <NuxtLink to="/ascendances">En lever un autre</NuxtLink>
     </p>
     <p v-else-if="echo?.warded" class="power-note__echo">
+      <AscendancyEmblem :id="current" :size="22" class="power-note__emblem" />
       <strong>Le sceau de garde a tenu.</strong> {{ blockedLabel(echo.shielded) }} devient « rien » ; le sceau s’est brisé.
     </p>
     <p v-else-if="echo?.outcome === 'released'" class="power-note__echo">
+      <AscendancyEmblem :id="current" :size="22" class="power-note__emblem" />
       Tu l’as laissée partir : la destruction est définitive.
     </p>
     <p v-else-if="echo && echo.outcome === 'destroyed' && current === 'vaal_priest' && !echo.reprieveId" class="power-note__echo">
+      <AscendancyEmblem :id="current" :size="22" class="power-note__emblem" />
       La spirale n’a rien retenu cette fois : la destruction est définitive.
     </p>
 
     <!-- Before the orb: the protection that stands. -->
     <p v-else-if="!echo && card && current === 'karui_guardian' && state.shield" class="power-note__guard">
-      <span class="power-note__glyph" aria-hidden="true">◈</span> Bouclier levé : une destruction ou une perte de brillance deviendra « rien ».
+      <AscendancyEmblem :id="current" :size="22" class="power-note__emblem" /> Bouclier levé : une destruction ou une perte de brillance deviendra « rien ».
     </p>
     <p v-else-if="!echo && card && current === 'kalguuran_explorer' && warded" class="power-note__guard">
-      <span class="power-note__glyph" aria-hidden="true">ᚱ</span> Sceau de garde : cette carte survivra à sa prochaine destruction.
+      <AscendancyEmblem :id="current" :size="22" class="power-note__emblem" /> Sceau de garde : cette carte survivra à sa prochaine destruction.
     </p>
     <p v-else-if="!echo && card && current === 'vaal_priest'" class="power-note__guard">
-      <span class="power-note__glyph" aria-hidden="true">✦</span> Si la Vaal la détruit, elle passe en sursis : tu pourras la racheter.
+      <AscendancyEmblem :id="current" :size="22" class="power-note__emblem" /> Si la Vaal la détruit, elle passe en sursis : tu pourras la racheter.
     </p>
   </div>
 </template>
@@ -68,7 +73,7 @@ const blockedLabel = (outcome?: string | null) => outcome === 'lose_foil' ? 'La 
 <style scoped>
 .power-note { display: grid; justify-items: center; margin-top: 10px; text-align: center; font-family: "Crimson Text", Georgia, serif; }
 .power-note p { margin: 0; }
-.power-note__glyph { color: var(--hue); text-shadow: 0 0 10px color-mix(in srgb, var(--hue) 60%, transparent); }
+.power-note__emblem { display: inline-block; margin: -4px 6px -6px 0; vertical-align: middle; }
 .power-note__guard, .power-note__echo { max-width: 360px; color: #cdbca5; font-size: .92rem; line-height: 1.35; }
 .power-note__echo strong { color: color-mix(in srgb, var(--hue) 55%, #f1e2cc); font-weight: 600; }
 .power-note__echo a { display: inline-block; margin-left: 4px; color: #e4c28c; }
