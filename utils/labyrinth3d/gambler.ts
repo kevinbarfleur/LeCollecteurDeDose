@@ -61,6 +61,33 @@ export const kindColours: Record<Prize['kind'], { band: string, ink: string, sig
   dull: { band: '#7a5a6a', ink: '#e2c8d2', sign: ['#f0dce4', '#8a6a7a'], glow: 0xd0a0c0 },
 };
 
+/** Where a prize's icon sits in its cartouche, and how large: in the middle of a wide one,
+ *  toward the rim of a narrow one, where the arc leaves it more room. */
+function prizeSlot(span: number) {
+  const r = span > .45 ? 1.1 : span > .25 ? 1.2 : 1.32;
+  return { r, radius: Math.min(.34, span * r * .45) };
+}
+
+/** A prize's icon (utils/prizeIcons.ts) cut out as an inlay of its own, to rise from the enamel. */
+function prizeToken(kind: PrizeKind, radius: number, pics: Awaited<ReturnType<typeof prizePictures>>) {
+  const N = 256, canvas = document.createElement('canvas');
+  canvas.width = canvas.height = N;
+  const g = canvas.getContext('2d')!;
+  g.translate(N / 2, N / 2);
+  paintPrizeIcon(g, kind, N * .45, pics);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 8;
+  const token = new THREE.Group();
+  const inlay = new THREE.Mesh(new THREE.PlaneGeometry(2 * radius, 2 * radius), new THREE.MeshStandardMaterial({
+    map: texture, transparent: true, alphaTest: .35, roughness: .5, metalness: .1, emissive: 0xffffff, emissiveMap: texture, emissiveIntensity: .12,
+  }));
+  inlay.position.z = .004;
+  inlay.castShadow = true;
+  token.add(inlay);
+  return { token, face: inlay.material as THREE.MeshStandardMaterial };
+}
+
 /** The painted ring of prizes, as a texture for a ring of radii INNER to 1.62 (UVs over its square). */
 const RING_INNER = .6;
 function prizeRing(sectors: { prize: Prize, from: number, to: number }[], pics: Awaited<ReturnType<typeof prizePictures>>) {
@@ -84,7 +111,7 @@ function prizeRing(sectors: { prize: Prize, from: number, to: number }[], pics: 
     const middle = (from + to) / 2, span = to - from;
     // The icon's place: in the middle of a wide cartouche; toward the rim in a narrow one, where
     // the arc leaves it more room.
-    const iconR = span > .45 ? 1.1 : span > .25 ? 1.2 : 1.32, [ix, iy] = at(middle, iconR);
+    const [ix, iy] = at(middle, prizeSlot(span).r);
     g.save();
     cartouche();
     g.clip();
@@ -109,12 +136,6 @@ function prizeRing(sectors: { prize: Prize, from: number, to: number }[], pics: 
       const a = from + span * i / rays;
       g.beginPath(); g.moveTo(...at(a, inner + .05)); g.lineTo(...at(a, outer - .1)); g.stroke();
     }
-    // A soft light behind the icon, as a medallion struck in the enamel.
-    const halo = g.createRadialGradient(ix, iy, 0, ix, iy, .34 * k);
-    halo.addColorStop(0, 'rgba(255, 222, 170, .13)');
-    halo.addColorStop(1, 'rgba(255, 222, 170, 0)');
-    g.fillStyle = halo;
-    g.fillRect(0, 0, N, N);
     // Grain of old enamel.
     for (let i = 0; i < 260; i++) {
       const a = from + Math.random() * span, r = inner + Math.random() * (outer - inner);
@@ -138,12 +159,6 @@ function prizeRing(sectors: { prize: Prize, from: number, to: number }[], pics: 
     g.stroke();
     g.restore();
     g.save(); cartouche(); g.lineWidth = 5; g.strokeStyle = 'rgba(6, 4, 3, .85)'; g.stroke(); g.restore();
-    // The icon alone (the table of the house says the rest), upright toward the rim.
-    g.save();
-    g.translate(ix, iy);
-    g.rotate(middle);
-    paintPrizeIcon(g, prize.kind, Math.min(.34, span * iconR * .45) * k, pics);
-    g.restore();
   });
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
@@ -236,10 +251,12 @@ async function buildWheel(stage: Stage, prizes: Prize[]) {
   }));
   (ring.material as THREE.MeshStandardMaterial).emissiveMap = (ring.material as THREE.MeshStandardMaterial).map;
   ring.position.z = .205;
+  ring.receiveShadow = true;
   spinner.add(ring);
   // Bronze spokes between the prizes, and a gilded peg at each, for the pointer to tick on.
   const spokeMaterial = bronzeMaterial(8);
   const pegMaterial = goldMaterial(12, 0xd8a85a, .3);
+  const pegs: THREE.MeshStandardMaterial[] = [];
   for (const sector of sectors) {
     const a = sector.from;
     const spoke = new THREE.Mesh(new THREE.BoxGeometry(.035, 1.05, .05), spokeMaterial);
@@ -247,21 +264,28 @@ async function buildWheel(stage: Stage, prizes: Prize[]) {
     spoke.rotation.z = -a;
     spoke.castShadow = true;
     spinner.add(spoke);
-    const peg = new THREE.Mesh(new THREE.CylinderGeometry(.035, .042, .16, 14), pegMaterial);
+    const pegFinish = pegMaterial.clone();
+    pegs.push(pegFinish);
+    const peg = new THREE.Mesh(new THREE.CylinderGeometry(.035, .042, .16, 14), pegFinish);
     peg.rotation.x = Math.PI / 2;
     peg.position.set(Math.sin(a) * 1.7, Math.cos(a) * 1.7, .27);
     peg.castShadow = true;
     spinner.add(peg);
   }
-  // The prize won lights up in its colour.
-  const glowRing = new THREE.Mesh(new THREE.RingGeometry(RING_INNER, 1.62, 96, 1, 0, 1), new THREE.MeshBasicMaterial({
-    color: 0xffd27a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
-  }));
-  glowRing.position.z = .21;
-  spinner.add(glowRing);
-  let glowLevel = 0;
+  // The icons of the prizes, inlaid in the enamel: the hand pointing at one raises it from the
+  // wheel, its shadow under it; the prize won rises and stays up.
+  const pics = await prizePictures();
+  const tokens = sectors.map(sector => {
+    const middle = (sector.from + sector.to) / 2, slot = prizeSlot(sector.to - sector.from);
+    const { token, face } = prizeToken(sector.prize.kind, slot.radius, pics);
+    token.position.set(Math.sin(middle) * slot.r, Math.cos(middle) * slot.r, .205);
+    token.rotation.z = -middle;
+    spinner.add(token);
+    return { id: sector.prize.id, token, face, middle, lift: 0, target: 0 };
+  });
+  let won: string | null = null;
   // What the hand can point at: each cartouche (the page shows its line of the table), and the
-  // island at the heart of the wheel, which spins it.
+  // boss at the heart of the wheel, which spins it.
   const unseen = new THREE.MeshBasicMaterial({ visible: false });
   for (const sector of sectors) {
     const area = new THREE.Mesh(new THREE.RingGeometry(RING_INNER, 1.62, 24, 1, Math.PI / 2 - sector.to, sector.to - sector.from), unseen);
@@ -269,22 +293,39 @@ async function buildWheel(stage: Stage, prizes: Prize[]) {
     area.userData.action = `prize:${sector.prize.id}`;
     spinner.add(area);
   }
+  // The boss: the heart of the stone (its ring of days, its spiral, its sun) cut out as a button of
+  // its own. Under the hand it rises from the wheel and its sun wakes; pressed, it sinks, and the
+  // wheel goes.
+  const BOSS = RING_INNER - .03;
+  const bossFace = maps.material({ glowColour: 0xff5a20, glowIntensity: .9 });
+  for (const key of ['map', 'normalMap', 'aoMap', 'roughnessMap', 'metalnessMap', 'emissiveMap'] as const) {
+    const map = bossFace[key];
+    if (!map) continue;
+    const part = map.clone();
+    part.repeat.set(2 * BOSS / D, 2 * BOSS / D);
+    part.offset.set((c - BOSS) / D, (c - BOSS) / D);
+    part.needsUpdate = true;
+    bossFace[key] = part;
+  }
+  const boss = new THREE.Group();
+  const bossTop = new THREE.Mesh(new THREE.CircleGeometry(BOSS, 96), bossFace);
+  const bossSide = new THREE.Mesh(new THREE.CylinderGeometry(BOSS, BOSS, .14, 96, 1, true), stone);
+  bossSide.rotation.x = Math.PI / 2;
+  bossSide.position.z = -.07;
+  bossTop.castShadow = bossSide.castShadow = true;
+  boss.add(bossTop, bossSide);
+  boss.position.z = .206;
+  spinner.add(boss);
+  // The sun at its heart is a real fire: woken, it lights the stone around the boss.
+  const sun = new THREE.PointLight(0xff7a30, 0, 1.6, 1.6);
+  sun.position.z = .5;
+  wheel.add(sun);
+  const bossGlow = bossFace.emissiveIntensity;
   const island = new THREE.Mesh(new THREE.CircleGeometry(RING_INNER, 48), unseen);
-  island.position.z = .3;
+  island.position.z = .34;
   island.userData.action = 'spin';
   wheel.add(island);
-  // The cartouche pointed at, softly lit; the island glows under the hand.
-  const pointRing = new THREE.Mesh(new THREE.RingGeometry(RING_INNER, 1.62, 48, 1, 0, 1), new THREE.MeshBasicMaterial({
-    color: 0xffd27a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
-  }));
-  pointRing.position.z = .215;
-  spinner.add(pointRing);
-  const islandGlow = new THREE.Mesh(new THREE.RingGeometry(RING_INNER - .07, RING_INNER + .005, 64), new THREE.MeshBasicMaterial({
-    color: 0xff8a3a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
-  }));
-  islandGlow.position.z = .22;
-  wheel.add(islandGlow);
-  let pointed: string | null = null, pointLevel = 0, islandLevel = 0;
+  let pointed: string | null = null, bossLift = 0, bossPress = 0;
   // Ember gems set in the serpent band, lit in a chase.
   const gems: THREE.Mesh[] = [];
   for (let i = 0; i < 12; i++) {
@@ -386,13 +427,37 @@ async function buildWheel(stage: Stage, prizes: Prize[]) {
     bladePivot.rotation.z = -clap * .45;
     chase += delta * (spinning ? 12 : 2);
     celebration = Math.max(0, celebration - delta * .25);
-    (glowRing.material as THREE.MeshBasicMaterial).opacity = glowLevel * (.32 + Math.sin(time * 5) * .1);
-    pointLevel += ((pointed && pointed !== 'spin' && !spinning ? 1 : 0) - pointLevel) * (1 - Math.exp(-delta * 10));
-    islandLevel += ((pointed === 'spin' && !spinning ? 1 : 0) - islandLevel) * (1 - Math.exp(-delta * 10));
-    (pointRing.material as THREE.MeshBasicMaterial).opacity = pointLevel * (.08 + Math.sin(time * 4) * .02);
-    (islandGlow.material as THREE.MeshBasicMaterial).opacity = islandLevel * (.55 + Math.sin(time * 6) * .15);
+    const follow = (rate: number) => 1 - Math.exp(-delta * rate);
+    // The icon pointed at (or won) rises from the enamel.
+    const shown = pointed && pointed !== 'spin' && !spinning ? pointed : null;
+    for (const entry of tokens) {
+      entry.target = entry.id === won ? 1 : entry.id === shown ? .75 : 0;
+      entry.lift += (entry.target - entry.lift) * follow(9);
+      entry.token.position.z = .206 + entry.lift * .12;
+      entry.token.scale.setScalar(1 + entry.lift * .14);
+      entry.face.emissiveIntensity = .1 + entry.lift * .35 + (entry.id === won ? Math.sin(time * 4) * .08 : 0);
+    }
+    // The gilded pegs on each side of that cartouche warm up.
+    const lit = sectors.findIndex(sector => sector.prize.id === (shown ?? won));
+    pegs.forEach((peg, i) => {
+      const on = lit >= 0 && (i === lit || i === (lit + 1) % sectors.length) ? 1 : 0;
+      peg.emissive.set(0xffa040);
+      peg.emissiveIntensity += (on * 1.6 - peg.emissiveIntensity) * follow(8);
+    });
+    // The boss rises under the hand, sinks when pressed.
+    bossLift += ((pointed === 'spin' && !spinning ? 1 : 0) - bossLift) * follow(10);
+    bossPress = Math.max(0, bossPress - delta * 2.2);
+    const pressed = Math.sin(Math.min(1, bossPress) * Math.PI);
+    boss.position.z = .206 + bossLift * .08 - pressed * .06;
+    boss.scale.setScalar(1 + bossLift * .045 - pressed * .03);
+    sun.intensity = bossLift * (1.1 + Math.sin(time * 5) * .2) + pressed * 2;
+    bossFace.emissiveIntensity = bossGlow * (1 + bossLift * (.9 + Math.sin(time * 5) * .2));
+    // The lamps: a chase while the wheel waits or turns; pointed at a prize, they gather on it.
+    const aim = lit >= 0 && !spinning ? (sectors[lit]!.from + sectors[lit]!.to) / 2 : null;
     gems.forEach((gem, i) => {
-      const lit = (Math.floor(chase) - i) % 4 === 0 || (celebration > 0 && Math.sin(time * 18 + i) > 0);
+      const at = i / gems.length * Math.PI * 2 + Math.PI / 84;
+      const near = aim === null ? false : Math.abs(((at - aim + Math.PI * 3) % (Math.PI * 2)) - Math.PI) < Math.PI / 7;
+      const lit = aim !== null ? near : (Math.floor(chase) - i) % 4 === 0 || (celebration > 0 && Math.sin(time * 18 + i) > 0);
       (gem.material as THREE.MeshStandardMaterial).emissiveIntensity = lit ? 3.4 : .35;
     });
   });
@@ -401,7 +466,9 @@ async function buildWheel(stage: Stage, prizes: Prize[]) {
     async spin(prize: Prize) {
       if (spinning) return;
       spinning = true;
-      glowLevel = 0;
+      won = null;
+      bossPress = 1;
+      await wait(stage, .22);
       const sector = sectors.find(entry => entry.prize.id === prize.id)!;
       const inside = sector.from + (.2 + Math.random() * .6) * (sector.to - sector.from);
       const base = angle - (angle % (Math.PI * 2));
@@ -410,25 +477,13 @@ async function buildWheel(stage: Stage, prizes: Prize[]) {
       const from = angle;
       await tween(stage, 6, t => { angle = from + (target - from) * t; }, t => 1 - Math.pow(1 - t, 4));
       spinning = false;
-      // The prize under the pointer lights up in its colour.
-      const geometry = new THREE.RingGeometry(RING_INNER, 1.62, 96, 1, Math.PI / 2 - sector.to, sector.to - sector.from);
-      glowRing.geometry.dispose();
-      glowRing.geometry = geometry;
-      (glowRing.material as THREE.MeshBasicMaterial).color.set(kindColours[prize.kind].glow);
-      void tween(stage, .5, t => { glowLevel = t; });
+      // The icon of the prize won rises from the enamel and stays up.
+      won = prize.id;
       return new THREE.Vector3(0, 3, .8);
     },
     celebrate() { celebration = 1; },
     /** The hand points at a prize (its id), at the island ('spin'), or at nothing. */
-    point(id: string | null) {
-      if (id === pointed) return;
-      pointed = id;
-      const sector = sectors.find(entry => entry.prize.id === id);
-      if (!sector) return;
-      pointRing.geometry.dispose();
-      pointRing.geometry = new THREE.RingGeometry(RING_INNER, 1.62, 48, 1, Math.PI / 2 - sector.to, sector.to - sector.from);
-      (pointRing.material as THREE.MeshBasicMaterial).color.set(kindColours[sector.prize.kind].glow);
-    },
+    point(id: string | null) { pointed = id; },
   };
 }
 
