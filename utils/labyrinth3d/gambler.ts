@@ -2,13 +2,13 @@ import * as THREE from 'three';
 import { bronzeMaterial, goldMaterial, canvasTexture } from '~/utils/labyrinth3d/materials';
 import { chamfered, circle, createEngraver, cracks, glyph, polygon, polyline } from '~/utils/labyrinth3d/carving';
 import { keyLight, masonryWall, sideStoneMaterial, slabFloor, torches } from '~/utils/labyrinth3d/hall';
-import { createStage, ease, glowTexture, motes, tween, wait, type Stage } from '~/utils/labyrinth3d/stage';
+import { createStage, tween, wait, type Stage } from '~/utils/labyrinth3d/stage';
 import { paintPrizeIcon, prizeKind, prizePictures, type PrizeKind } from '~/utils/prizeIcons';
 
 // The Perandus Gambler's machine: a Sun Stone carved like the Altar. Each prize has a sunk
 // cartouche as wide as its true chance, its name inlaid in bronze; fire serpents run round the
 // rim, sun rays and the ring of days frame the turning stone; an obsidian blade ticks on its
-// studs; coins rain on the jackpot.
+// studs; the winning cartouche lights up.
 // Actions: spin (a real weighted draw), jackpot, loss, nothing.
 
 export type Prize = { id: string, label: string, short: string, chance: number, kind: PrizeKind }
@@ -45,64 +45,7 @@ const draw = () => {
   return prizes.find(prize => (roll -= prize.chance) < 0) ?? prizes[0]!;
 };
 
-// ---------- Shared: the colours of the prizes, the coins, the smoke ----------
-
-/** Perandus coins: a fountain that rains and bounces on the floor. */
-function coinShower(stage: Stage, count = 160) {
-  const coin = new THREE.CylinderGeometry(.09, .09, .018, 20);
-  const mesh = new THREE.InstancedMesh(coin, goldMaterial(14, 0xf0c060, .25), count);
-  mesh.castShadow = true;
-  mesh.count = 0;
-  stage.scene.add(mesh);
-  const state = Array.from({ length: count }, () => ({ p: new THREE.Vector3(), v: new THREE.Vector3(), r: new THREE.Euler(), s: new THREE.Vector3(), alive: false, age: 0 }));
-  const dummy = new THREE.Object3D();
-  stage.onTick((_, delta) => {
-    let live = 0;
-    for (const c of state) {
-      if (!c.alive) continue;
-      // After a while the coins sink into the floor and leave.
-      c.age += delta;
-      if (c.age > 7) { c.p.y -= delta * .05; if (c.age > 9) { c.alive = false; continue; } }
-      else c.v.y -= 9 * delta;
-      c.p.addScaledVector(c.v, delta);
-      if (c.p.y < .01) { c.p.y = .01; c.v.y = Math.abs(c.v.y) * .35; c.v.x *= .6; c.v.z *= .6; c.s.multiplyScalar(.6); }
-      c.r.x += c.s.x * delta; c.r.z += c.s.z * delta;
-      dummy.position.copy(c.p); dummy.rotation.copy(c.r); dummy.updateMatrix();
-      mesh.setMatrixAt(live++, dummy.matrix);
-    }
-    mesh.count = live;
-    mesh.instanceMatrix.needsUpdate = true;
-  });
-  return (origin: THREE.Vector3, amount = count) => {
-    state.slice(0, amount).forEach(c => {
-      c.alive = true;
-      c.age = 0;
-      c.p.copy(origin);
-      const a = Math.random() * Math.PI * 2, s = 1.5 + Math.random() * 3;
-      c.v.set(Math.cos(a) * s * .6, 3 + Math.random() * 5, Math.sin(a) * s * .3 + 1.5);
-      c.s.set((Math.random() - .5) * 20, 0, (Math.random() - .5) * 20);
-    });
-  };
-}
-
-/** Dark smoke for the losses. */
-function smoke(stage: Stage) {
-  const map = stage.keep(glowTexture(128));
-  const puffs = Array.from({ length: 18 }, () => {
-    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map, color: 0x2a1410, transparent: true, opacity: 0, depthWrite: false }));
-    stage.scene.add(sprite);
-    return sprite;
-  });
-  return async (origin: THREE.Vector3) => {
-    const seeds = puffs.map(() => [Math.random() - .5, Math.random(), Math.random() - .5]);
-    await tween(stage, 2.2, t => puffs.forEach((puff, i) => {
-      const [x, y, z] = seeds[i]!;
-      puff.position.set(origin.x + x! * (.5 + t * 2), origin.y + y! * .4 + t * 2.2, origin.z + z! + .4);
-      puff.scale.setScalar(.4 + t * 2);
-      puff.material.opacity = Math.sin(t * Math.PI) * .75;
-    }), ease.out);
-  };
-}
+// ---------- Shared: the colours of the prizes ----------
 
 /** The family of each prize: the fine band at the rim of its cartouche, its sign, its letters, its light. */
 export const kindColours: Record<Prize['kind'], { band: string, ink: string, sign: [string, string], glow: number }> = {
@@ -463,11 +406,6 @@ export async function createGambler(canvas: HTMLCanvasElement, options: { prizes
   slabFloor(stage, { from: -1.4, seed: 35 });
   torches(stage, [[-4.4, 3.4, -1.05], [4.4, 3.4, -1.05]]);
   const machine = await buildWheel(stage, table);
-  const coins = coinShower(stage);
-  const puff = smoke(stage);
-  const SPARK = 90;
-  const sparks = motes(stage, SPARK, { size: .06, colour: 0xffd38a, opacity: 0 });
-  stage.scene.add(sparks.points);
   let busy = false;
 
   async function play(prize: Prize) {
@@ -475,27 +413,9 @@ export async function createGambler(canvas: HTMLCanvasElement, options: { prizes
     busy = true;
     const origin = await machine.spin(prize);
     if (!origin) { busy = false; return; }
-    if (prize.kind === 'jackpot') {
-      machine.celebrate();
-      stage.shake(.6);
-      coins(origin);
-      await tween(stage, 1.2, t => { stage.bloom.strength = .85 + Math.sin(t * Math.PI) * 1.4; });
-    } else if (prize.kind === 'loss' || prize.kind === 'burn' || prize.kind === 'burn_duplicate' || prize.kind === 'dull') {
-      stage.shake(.4);
-      await puff(origin);
-    } else if (prize.kind !== 'nothing') {
-      machine.celebrate();
-      coins(origin, prize.kind === 'orbs' ? 30 : 12);
-      const seeds = Array.from({ length: SPARK }, () => [Math.random() * Math.PI * 2, .5 + Math.random()]);
-      sparks.material.opacity = 1;
-      await tween(stage, 1.2, t => {
-        seeds.forEach(([a, r], i) => sparks.positions.set([origin.x + Math.cos(a!) * r! * t * 2, origin.y + 1 + Math.sin(a!) * r! * t * 1.6, origin.z], i * 3));
-        sparks.update();
-        sparks.material.opacity = 1 - t;
-      }, ease.out);
-    } else {
-      await wait(stage, .6);
-    }
+    // The stone speaks alone: its winning cartouche lights up, its lamps blink on a win.
+    if (!['nothing', 'loss', 'burn', 'burn_duplicate', 'dull'].includes(prize.kind)) machine.celebrate();
+    await wait(stage, .6);
     busy = false;
   }
 
