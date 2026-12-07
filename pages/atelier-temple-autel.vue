@@ -4,7 +4,7 @@
 // Centre: the Altar. Right: the assembly, every participant and their card, small.
 // Proposal B: the participants are small Altars orbiting the main one (TempleSatellites).
 // ?proposition=a|b  ?vue=joueur|streamer  ?etat=ouvert|ferme  ?inspecter=<index>  ?ouvrir=<index>
-// ?n=<participants>  ?arrivee=1 (a newcomer joins after four seconds)
+// ?n=<participants>  ?foil=1 (every placed card foil)  ?arrivee=1 (a newcomer joins after four seconds)
 // ?verdict=<outcome of the streamer> (closed doors, then the verdict after six seconds; also
 // window.__templeVerdict('destroyed') at any time): the main Altar and every satellite play it.
 import LegacyAltar from '~/components/altar/LegacyAltar.vue'
@@ -62,7 +62,7 @@ const more = ['Oshabi_jr', 'tisane_de_kitava', 'Doryani42', 'Hinekora', 'le_vrai
 const pool = seasonCards.filter((card: Card) => card.gameData?.img).slice(0, 80)
 const entries = computed<AssemblyEntry[]>(() => [...logins, ...more].slice(0, count.value + (newcomer.value ? 1 : 0)).map((login, index) => {
   const card = pool[(index * 7 + 3) % pool.length]
-  const foil = index % 5 === 2
+  const foil = route.query.foil === '1' || index % 5 === 2
   const outcome = verdict.value ? follow(verdict.value, foil) : undefined
   const result = outcome === 'transform' ? pool[(index * 11 + 5) % pool.length] : undefined
   if (!host.value && index === 4) return { login, card: mine, foil: false, mine: true, outcome }

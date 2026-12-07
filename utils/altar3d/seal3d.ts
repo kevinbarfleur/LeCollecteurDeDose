@@ -8,6 +8,7 @@ import polygonClipping, { type MultiPolygon, type Pair, type Ring } from 'polygo
 import { VAAL_SYNTHESIS_CHARGE_MS } from '~/utils/vaalScreenGlitch';
 import { seeded, shatter } from './shatter';
 import { MAP_HEIGHT, MAP_WIDTH, boundsOf, buildRelief, edgeDistance, partMap, sideStone, type Sigil } from './stoneMaps';
+import { breathe, signalSeal } from './signals';
 
 // The 3D seal is built from the 2D seal's own SVG: same outline, same engraving, same cuts.
 // Every light has a visible source: the sigil stones and the card for the corruption,
@@ -103,7 +104,7 @@ async function rasterize(source: SVGSVGElement, body: string, width: number, hei
     const canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = height;
-    canvas.getContext('2d')!.drawImage(image, 0, 0);
+    canvas.getContext('2d', { willReadFrequently: true })!.drawImage(image, 0, 0);
     return canvas;
   } finally {
     URL.revokeObjectURL(url);
@@ -230,14 +231,18 @@ export async function createSeal3D(canvas: HTMLCanvasElement, source: SVGSVGElem
     rasterize(source, `${black}<use href="#${id('traces')}" stroke="#fff" stroke-width="1.25"/>${socketMask}`, MAP_WIDTH, MAP_HEIGHT),
     rasterize(source, `${black}<path d="${cracks}" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="bevel"/>`, MAP_WIDTH, MAP_HEIGHT),
   ]);
-  const relief = buildRelief({ face, plate, rim, floor: floorRing, sigils, grooves, inlay, cracks: crackLines, top: TOP, floorHeight: FLOOR, gem: GEM });
+  await breathe();
+  const relief = await buildRelief({ face, plate, rim, floor: floorRing, sigils, grooves, inlay, cracks: crackLines, top: TOP, floorHeight: FLOOR, gem: GEM });
 
   // Six shards for the corruption. For the synthesis, the twelve pieces of the 2D seal,
   // each broken again into a large slab and smaller chips.
   const shardCuts = shardRings.map(ring => polygonClipping.intersection([ring], [plate]));
   const pieceCuts = pieceRings.map(ring => polygonClipping.intersection([ring], [plate]));
+  await breathe();
   const chipSets = pieceCuts.map((cut, i) => shatter(cut, 401 + i * 97));
-  const owners = partMap(shardCuts, chipSets.flat().map(chip => chip.polygons));
+  await breathe();
+  const owners = await partMap(shardCuts, chipSets.flat().map(chip => chip.polygons));
+  await breathe();
 
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
   renderer.setClearColor(0x000000, 0);
@@ -1388,6 +1393,12 @@ export async function createSeal3D(canvas: HTMLCanvasElement, source: SVGSVGElem
     impactTime += seconds;
   } } });
 
+  // The shaders are compiled in the background (where the browser allows it), not on the first
+  // frame: the page goes on moving while the GPU prepares the stone.
+  await breathe();
+  await renderer.compileAsync(scene, camera).catch(() => undefined);
+  await breathe();
+
   return {
     /** Burns the card on the altar. Resolves once the stone has closed over its ashes. */
     async sacrifice(card: HTMLElement) {
@@ -1397,15 +1408,19 @@ export async function createSeal3D(canvas: HTMLCanvasElement, source: SVGSVGElem
         ritual.startedAt = -Infinity;
         return false;
       }
+      signalSeal({ kind: 'sacrifice', prelude: PRELUDE, burn: BURN, hold: HOLD, slam: SLAM });
       schedule();
       await new Promise<void>(resolve => { ritual.done = resolve; });
       return true;
     },
     update(next: SealState) {
-      if (next.foil && !state.foil) foilArrival = 1;
-      if (next.synthesising && !state.synthesising) chargeStarted = performance.now();
+      if (next.foil && !state.foil) { foilArrival = 1; signalSeal({ kind: 'foil' }); }
+      if (next.synthesising && !state.synthesising) { chargeStarted = performance.now(); signalSeal({ kind: 'charge', ms: VAAL_SYNTHESIS_CHARGE_MS }); }
       if (!next.synthesising && state.synthesising) chargeEndedAt = performance.now();
-      if (next.synthesised && !state.synthesised && (state.synthesising || next.synthesising || performance.now() - chargeEndedAt < 1500)) burstPending = true;
+      if (next.synthesised && !state.synthesised && (state.synthesising || next.synthesising || performance.now() - chargeEndedAt < 1500)) {
+        burstPending = true;
+        signalSeal({ kind: 'burst' });
+      }
       state = next;
       schedule();
     },

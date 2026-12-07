@@ -2,6 +2,7 @@
 import GameCard from '~/components/card/GameCard.vue'
 import { TIER_CONFIG, type Card } from '~/types/card'
 import type { AssemblyEntry } from '~/components/temple/TempleAssembly.vue'
+import { onSeal, sealIsReady } from '~/utils/altar3d/signals'
 
 // The participants of the Temple as small Altars orbiting the main one, like satellites.
 //
@@ -12,22 +13,28 @@ import type { AssemblyEntry } from '~/components/temple/TempleAssembly.vue'
 // A newcomer goes to the ring that is the least full (an outer ring opens once the inner ones are
 // well filled), at the most forward place of that ring that the main Altar does not hide; the
 // others glide aside so that every ring stays evenly spaced. Hovering a satellite holds the orbits
-// still and tells its card; clicking shows the card.
+// still and tells its card; clicking shows the card. Each small Altar holds the real card, in
+// miniature, with its real foil or synthesised rendering.
 //
 // For a player the main Altar is their own: the streamer's Altar then hovers above it, larger,
 // still, its socket empty until the sacrifice reveals his card.
 //
-// The verdict reaches every satellite, in step with the main Altar:
-// - foil, synthesised: a curved ray of light leaves the stone and blesses each Altar, which then
-//   shines in the colour of its card's tier (cyan for a synthesis);
-// - lose_foil, nothing: a wave spreads from the stone; the shine goes out, or nothing moves;
-// - transform: each small Altar turns its card over and shows the new one;
-// - duplicate: a second card rises behind each card;
-// - destroyed: each card crumbles, and its dust is drawn into the main Altar, where the
-//   streamer's card is turning to ash, and vanishes into the stone.
-// Performance: positions are written straight to the elements every frame (no rendering by
-// Vue), the orbits are traced only on resize, and the rays and the dust share one canvas that
-// only draws during the verdict.
+// Nothing moves before the main Altar is built (utils/altar3d/signals): the satellites then
+// appear one after the other. The verdict follows the main Altar's own moments and language:
+// - destroyed: when the stone opens, every card burns the same way as the streamer's (from one
+//   corner across, in flakes, greying just before it goes); each flake becomes a grain of dust of
+//   its colour, blown by a breath, then drawn in a spiral into the opening stone, gone when it
+//   slams shut;
+// - synthesised: while the stone charges, the small Altars tremble; when it bursts, real lightning
+//   (white core, blue glow, branches, flicker) strikes each of them: it breaks into floating
+//   shards in a blue haze, its card turns synthesised, and static arcs keep crackling around it;
+// - foil: when the card turns foil, a curved beam of the tier's light blesses each small Altar,
+//   which flares and keeps the glow, its card turned foil;
+// - transform: each card turns over and shows the new one; duplicate: a second card rises behind;
+//   lose_foil, nothing: a wave from the stone; the shine goes out, or nothing moves.
+// Performance: positions are written straight to the elements (no rendering by Vue), the orbits
+// are traced on resize only, every effect shares one canvas that only draws while needed, and the
+// dust lives in typed arrays.
 
 const props = defineProps<{
   entries: AssemblyEntry[]
@@ -40,9 +47,10 @@ const props = defineProps<{
   host?: { login: string, card?: Card, foil?: boolean, outcome?: string | null, result?: Card }
 }>()
 
-type Member = { key: string, offset: number, born: number }
+type Member = { key: string, offset: number, born: number, intro: boolean }
 type Ring = { rx: number, ry: number, tilt: number, lift: number, capacity: number, speed: number, phase: number, members: Member[] }
 
+const ALTAR_W = 76, ALTAR_H = 95
 const layer = ref<HTMLElement>()
 const canvas = ref<HTMLCanvasElement>()
 const seal = ref<{ url: string, socket: { x: number, y: number, w: number, h: number } }>()
@@ -54,12 +62,39 @@ const HOST = '\u0000host'
 const hostEntry = computed<AssemblyEntry | null>(() => props.host
   ? { login: props.host.login, card: props.host.card, foil: Boolean(props.host.foil), outcome: props.host.outcome, result: props.host.result }
   : null)
+const entryOf = (key: string) => key === HOST ? hostEntry.value ?? undefined : byKey.value.get(key)
 const finish = (entry: AssemblyEntry) => entry.foil ? 'Foil' : 'Standard'
-const art = (card?: Card) => card?.gameData?.img || ''
 const tierColour = (card?: Card) => card ? TIER_CONFIG[card.tier].glowColor : '#daa158'
 const socketStyle = computed(() => seal.value ? {
   left: `${seal.value.socket.x * 100}%`, top: `${seal.value.socket.y * 100}%`, width: `${seal.value.socket.w * 100}%`, height: `${seal.value.socket.h * 100}%`,
 } : {})
+// The real card, 150 × 210, brought down to the socket.
+const cardScale = computed(() => seal.value ? Math.min(seal.value.socket.w * ALTAR_W / 150, seal.value.socket.h * ALTAR_H / 210) : .2)
+
+// ---- What each small Altar shows: its card before the verdict, its fate once struck ----
+const struck = ref<Record<string, boolean>>({})
+const burning = ref<Record<string, boolean>>({})
+// A verdict seen happening plays out; one that was already given (archive, reload) is simply shown.
+const witnessed = ref(false)
+const isStruck = (key: string) => props.status === 'resolved' && (struck.value[key] || !witnessed.value)
+function shownCard(key: string): Card | undefined {
+  const entry = entryOf(key)
+  if (!entry?.card) return undefined
+  const outcome = isStruck(key) ? entry.outcome : undefined
+  if (outcome === 'foil') return { ...entry.card, foil: true }
+  if (outcome === 'synthesised') return { ...entry.card, foil: true, synthesised: true }
+  if (outcome === 'lose_foil') return { ...entry.card, foil: false }
+  return { ...entry.card, foil: entry.foil }
+}
+const fate = (key: string) => isStruck(key) ? entryOf(key)?.outcome ?? '' : ''
+
+// The stone of a synthesised Altar breaks into six shards, cut from its centre.
+const SHARDS = Array.from({ length: 6 }, (_, i) => {
+  const a = (i / 6) * Math.PI * 2 - Math.PI / 2, b = ((i + 1) / 6) * Math.PI * 2 - Math.PI / 2
+  const point = (angle: number) => `${(50 + Math.cos(angle) * 80).toFixed(1)}% ${(50 + Math.sin(angle) * 80).toFixed(1)}%`
+  const mid = (a + b) / 2
+  return { clip: `polygon(50% 50%, ${point(a)}, ${point(mid)}, ${point(b)})`, dx: Math.cos(mid) * 9, dy: Math.sin(mid) * 9, spin: (i % 2 ? 1 : -1) * (5 + i * 2) }
+})
 
 // ---- The stage: the main Altar's centre and size, the room around it ----
 const stage = reactive({ width: 0, height: 0, cx: 0, cy: 0, altarW: 0, altarH: 0 })
@@ -79,10 +114,10 @@ function measure() {
   })
   // Concentric orbits seen in the same perspective (height = .56 of width), from just outside the
   // Altar's silhouette to the edges of the room; each tilted a little, the other way from the next.
-  const reachX = Math.min(stage.cx, stage.width - stage.cx) - 50
-  const reachY = (Math.min(stage.cy, stage.height - stage.cy) - 46) / .56
+  const reachX = Math.min(stage.cx, stage.width - stage.cx) - 56
+  const reachY = (Math.min(stage.cy, stage.height - stage.cy) - 54) / .56
   const reach = Math.min(reachX, reachY)
-  const inner = Math.min(reach, stage.altarW * .5 + 135)
+  const inner = Math.min(reach, stage.altarW * .5 + 140)
   const count = reach - inner > 160 ? 3 : reach - inner > 70 ? 2 : 1
   const shapes = [{ tilt: -.05, speed: 1 }, { tilt: .06, speed: -.8 }, { tilt: -.035, speed: .64 }]
   for (let k = 0; k < count; k++) {
@@ -91,12 +126,10 @@ function measure() {
     const perimeter = Math.PI * (3 * (rx + ry) - Math.sqrt((3 * rx + ry) * (rx + 3 * ry)))
     const shape = shapes[k]!
     const ring = rings[k] ?? { members: [], phase: k * 1.3 } as unknown as Ring
-    Object.assign(ring, { rx, ry, tilt: shape.tilt, lift: 0, capacity: Math.max(4, Math.floor(perimeter / 86)), speed: shape.speed * 2 * Math.PI / 160 })
+    Object.assign(ring, { rx, ry, tilt: shape.tilt, lift: 0, capacity: Math.max(4, Math.floor(perimeter / 96)), speed: shape.speed * 2 * Math.PI / 160 })
     rings[k] = ring
   }
-  // A ring that no longer fits hands its members to the others.
   for (const extra of rings.splice(count)) for (const member of extra.members) place(member.key)
-  // The orbits themselves, faint, traced once.
   orbits.value = rings.map(ring => {
     const points: string[] = []
     for (let s = 0; s <= 96; s++) {
@@ -115,14 +148,13 @@ function measure() {
   return true
 }
 
-/** A point of an orbit, on the page. */
 function orbitPoint(ring: Ring, theta: number): [number, number] {
   const ex = ring.rx * Math.cos(theta), ey = ring.ry * Math.sin(theta)
   return [stage.cx + ex * Math.cos(ring.tilt) - ey * Math.sin(ring.tilt), stage.cy + ring.lift + ex * Math.sin(ring.tilt) + ey * Math.cos(ring.tilt)]
 }
 
-/** Where a newcomer goes: the least full of the open rings, nearest the viewer. */
-function place(key: string, born = 0) {
+/** Where a newcomer goes: the least full of the open rings, at its most visible place. */
+function place(key: string, born = 0, intro = false) {
   if (!rings.length) return
   let chosen = rings[0]!
   for (let k = 0; k < rings.length; k++) {
@@ -131,12 +163,10 @@ function place(key: string, born = 0) {
     const open = !before.length || before.reduce((n, r) => n + r.members.length, 0) >= .7 * before.reduce((n, r) => n + r.capacity, 0)
     if (open && ring.members.length / ring.capacity < chosen.members.length / chosen.capacity - 1e-9) chosen = ring
   }
-  // The slot that is the most in front while still clear of the main Altar's silhouette: the
-  // newcomer arrives where everyone sees it.
   const n = chosen.members.length
   const score = (angle: number) => {
     const [x, y] = orbitPoint(chosen, angle)
-    const clear = ((x - stage.cx) / (stage.altarW / 2 + 44)) ** 2 + ((y - stage.cy) / (stage.altarH / 2 + 34)) ** 2 > 1
+    const clear = ((x - stage.cx) / (stage.altarW / 2 + 48)) ** 2 + ((y - stage.cy) / (stage.altarH / 2 + 38)) ** 2 > 1
     return clear ? Math.sin(angle) : Math.sin(angle) - 3
   }
   let index = 0, offset = 0, best = -Infinity
@@ -149,61 +179,390 @@ function place(key: string, born = 0) {
       if (value > best) { best = value; index = j; offset = candidate }
     }
   }
-  chosen.members.splice(index, 0, { key, offset, born })
+  chosen.members.splice(index, 0, { key, offset, born, intro })
 }
 
 let primed = false, signature = ''
 function sync(now: number) {
-  // Those already there when the page opens are simply there; only newcomers arrive.
-  const born = primed ? now : 0
-  primed = true
+  // Those already there when the room opens appear one after the other; later ones arrive.
   const present = new Set(props.entries.map(entry => entry.login))
   for (const ring of rings) ring.members = ring.members.filter(member => present.has(member.key))
   const known = new Set(rings.flatMap(ring => ring.members.map(member => member.key)))
-  for (const entry of props.entries) if (!known.has(entry.login)) place(entry.login, born)
-  // Vue only renders again when someone arrives or leaves.
+  let order = 0
+  for (const entry of props.entries) {
+    if (known.has(entry.login)) continue
+    if (primed) place(entry.login, now, false)
+    else place(entry.login, now + 120 + order++ * 70, true)
+  }
+  primed = true
   const next = rings.flatMap(ring => ring.members.map(member => member.key))
   const joined = next.join('\n')
   if (joined !== signature) { signature = joined; keys.value = next }
 }
 
-// ---- The verdict: when each satellite is struck, and what it then becomes ----
-type Strike = { launch: number, hit: number, side: number }
-const strikes = new Map<string, Strike>()
+// ---- The verdict, on the main Altar's clock ----
+let clock = 0
 let verdictAt = 0
-type Grain = { x0: number, y0: number, cx: number, cy: number, tx: number, ty: number, born: number, travel: number, size: number, colour: string, hot: boolean }
-let grains: Grain[] = []
-const dusted = new Set<string>()
-const sootColours = ['#1a1416', '#2c2328', '#433639', '#5e4a4c', '#8a6a66']
-const emberColours = ['#8a2e2a', '#b7493c', '#ec6a50', '#ffb070']
+const moments = { ritual: 0, ritualTimes: { prelude: .7, burn: 1.6, hold: .22, slam: .12 }, charge: 0, chargeMs: 1240, burst: 0, foil: 0 }
+type Plan = { hit: number, launch: number, side: number, rank: number }
+const plans = new Map<string, Plan>()
+const sink = { x: 0, y: 0 }
 
 function planVerdict(now: number) {
   verdictAt = now
-  strikes.clear()
-  dusted.clear()
-  grains = []
-  const order = keys.value.slice()
-  const n = Math.max(1, order.length)
-  // Around the circle, from the front, so the effect sweeps the room.
-  order.forEach((key, rank) => {
-    const outcome = byKey.value.get(key)?.outcome
-    const step = (span: number) => rank * Math.min(70, span / n)
-    let launch = now, hit = now
-    if (outcome === 'foil' || outcome === 'synthesised') { launch = now + 750 + step(1300); hit = launch + 820 + Math.random() * 260 }
-    // In step with the 3D ritual: the stone opens at .7 s, draws the card in until 2.3 s and slams
-    // shut at 2.5 s. The cards crumble at once and their dust reaches the stone before it closes.
-    else if (outcome === 'destroyed') { hit = now + 250 + step(450); launch = hit }
-    else if (outcome === 'transform') { hit = now + 1250 + step(1500); launch = hit }
-    else if (outcome === 'duplicate') { hit = now + 1050 + step(1500); launch = hit }
-    else { hit = now + 900 + step(900); launch = hit }
-    strikes.set(key, { launch, hit, side: rank % 2 ? 1 : -1 })
-  })
-  strikes.set(HOST, { launch: now + 500, hit: now + 500, side: 1 })
+  witnessed.value = true
+  plans.clear()
+  struck.value = {}
+  burning.value = {}
+  burners.clear()
+  grainCount = 0
+  bolts.length = 0
+  keys.value.forEach((key, rank) => plans.set(key, { hit: Infinity, launch: Infinity, side: rank % 2 ? 1 : -1, rank }))
+  plans.set(HOST, { hit: now + 600, launch: now + 600, side: 1, rank: 0 })
+  // The heart of the main Altar: where the dust goes, where the light comes from.
+  const area = layer.value?.parentElement, slot = area?.querySelector('.altar-card-slot')
+  if (area && slot) {
+    const a = area.getBoundingClientRect(), b = slot.getBoundingClientRect()
+    sink.x = b.left + b.width / 2 - a.left
+    sink.y = b.top + b.height / 2 - a.top
+  } else { sink.x = stage.cx; sink.y = stage.cy }
 }
-
 watch(() => props.status, (status, previous) => {
   if (status === 'resolved' && (previous === 'closed' || previous === 'open')) planVerdict(clock || 1)
 })
+const stopSignals = onSeal(signal => {
+  if (signal.kind === 'sacrifice') { moments.ritual = clock; moments.ritualTimes = { prelude: signal.prelude, burn: signal.burn, hold: signal.hold, slam: signal.slam } }
+  if (signal.kind === 'charge') { moments.charge = clock; moments.chargeMs = signal.ms }
+  if (signal.kind === 'burst') moments.burst = clock
+  if (signal.kind === 'foil') moments.foil = clock
+})
+/** The moment of the main Altar, or a fallback when it does not tell (2D seal, empty Altar). */
+function moment(name: 'ritual' | 'burst' | 'foil', fallback: number, wait: number) {
+  if (moments[name] >= verdictAt - 200) return moments[name]
+  return clock - verdictAt > wait ? verdictAt + fallback : Infinity
+}
+
+/** Decides, frame by frame, when each satellite is struck. */
+function schedule(now: number) {
+  const n = Math.max(1, keys.value.length)
+  for (const [key, plan] of plans) {
+    if (Number.isFinite(plan.hit) || key === HOST) continue
+    const outcome = entryOf(key)?.outcome
+    const step = (span: number) => plan.rank * Math.min(60, span / n)
+    if (outcome === 'destroyed') {
+      const start = moment('ritual', 0, 400)
+      if (Number.isFinite(start)) { plan.launch = start + moments.ritualTimes.prelude * 1000 + step(350); plan.hit = plan.launch }
+    } else if (outcome === 'synthesised') {
+      const burst = moment('burst', 1400, 1600)
+      if (Number.isFinite(burst)) { plan.launch = burst + step(480); plan.hit = plan.launch }
+    } else if (outcome === 'foil') {
+      const foil = moment('foil', 300, 500)
+      if (Number.isFinite(foil)) { plan.launch = foil + 250 + step(1100); plan.hit = plan.launch + 760 + Math.random() * 220 }
+    } else if (outcome === 'transform') { plan.hit = verdictAt + 1250 + step(1400); plan.launch = plan.hit }
+    else if (outcome === 'duplicate') { plan.hit = verdictAt + 1050 + step(1400); plan.launch = plan.hit }
+    else {
+      const at = positions.get(key)
+      const distance = at ? Math.hypot(at.x - sink.x, at.y - sink.y) : 300
+      plan.hit = verdictAt + 800 + distance * 2.2; plan.launch = plan.hit
+    }
+  }
+  for (const [key, plan] of plans) {
+    if (now < plan.hit || struck.value[key]) continue
+    const outcome = entryOf(key)?.outcome
+    // A burning card is struck when its ash is gone; lightning strikes on the canvas; the others
+    // the moment they are reached.
+    if (outcome === 'destroyed') { if (!burning.value[key]) startBurn(key, now) }
+    else if (outcome !== 'synthesised' || key === HOST) struck.value = { ...struck.value, [key]: true }
+  }
+}
+
+// ---- Effects: one canvas under the main Altar (z 60), over the satellites ----
+// Dust and embers, in typed arrays.
+const CAPACITY = 16000
+const gx = new Float32Array(CAPACITY), gy = new Float32Array(CAPACITY), gvx = new Float32Array(CAPACITY), gvy = new Float32Array(CAPACITY)
+const glife = new Float32Array(CAPACITY), gspan = new Float32Array(CAPACITY), gsize = new Float32Array(CAPACITY)
+const gr = new Uint8Array(CAPACITY), gg = new Uint8Array(CAPACITY), gb = new Uint8Array(CAPACITY), ghot = new Uint8Array(CAPACITY)
+let grainCount = 0, grainCursor = 0
+function emitGrain(x: number, y: number, vx: number, vy: number, span: number, size: number, r: number, g: number, b: number, hot: boolean) {
+  const i = grainCursor
+  grainCursor = (grainCursor + 1) % CAPACITY
+  grainCount = Math.min(CAPACITY, grainCount + 1)
+  gx[i] = x; gy[i] = y; gvx[i] = vx; gvy[i] = vy; glife[i] = gspan[i] = span; gsize[i] = size
+  gr[i] = r; gg[i] = g; gb[i] = b; ghot[i] = hot ? 1 : 0
+}
+
+// A burning card, as the main Altar burns its own (createBurner in utils/altar3d/seal3d.ts).
+type Burner = { x: number, y: number, w: number, h: number, start: number, field: Float32Array, colours: Uint8ClampedArray, image: ImageData, surface: HTMLCanvasElement, previous: number, chance: number }
+const burners = new Map<string, Burner>()
+const BW = 54, BH = 76
+function startBurn(key: string, now: number) {
+  const element = elements.get(key)?.querySelector<HTMLElement>('.satellite__socket:not(.satellite__twin) .satellite__card')
+  const area = layer.value
+  burning.value = { ...burning.value, [key]: true }
+  if (!element || !area) { struck.value = { ...struck.value, [key]: true }; return }
+  const box = element.getBoundingClientRect(), base = area.getBoundingClientRect()
+  // The card's colours, read from its own pictures.
+  const surface = document.createElement('canvas')
+  surface.width = BW; surface.height = BH
+  const context = surface.getContext('2d', { willReadFrequently: true })!
+  context.fillStyle = '#21160f'
+  context.fillRect(0, 0, BW, BH)
+  for (const image of Array.from(element.querySelectorAll('img'))) {
+    const rect = image.getBoundingClientRect()
+    if (!image.complete || !rect.width || !box.width) continue
+    try { context.drawImage(image, (rect.left - box.left) / box.width * BW, (rect.top - box.top) / box.height * BH, rect.width / box.width * BW, rect.height / box.height * BH) } catch { /* keeps the background */ }
+  }
+  context.strokeStyle = tierColour(entryOf(key)?.card)
+  context.lineWidth = 2
+  context.strokeRect(1, 1, BW - 2, BH - 2)
+  let colours: Uint8ClampedArray
+  try { colours = context.getImageData(0, 0, BW, BH).data } catch { colours = new Uint8ClampedArray(BW * BH * 4).fill(90) }
+  // From the top right corner to the bottom left, broken into chunky flakes.
+  const lattice = Array.from({ length: 33 * 33 }, Math.random)
+  const value = (x: number, y: number) => {
+    const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy
+    const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy)
+    const at = (i: number, j: number) => lattice[(j & 31) * 33 + (i & 31)]!
+    return (at(ix, iy) * (1 - sx) + at(ix + 1, iy) * sx) * (1 - sy) + (at(ix, iy + 1) * (1 - sx) + at(ix + 1, iy + 1) * sx) * sy
+  }
+  const aspect = BH / BW
+  const field = new Float32Array(BW * BH)
+  for (let y = 0; y < BH; y++) for (let x = 0; x < BW; x++) {
+    const u = (x + .5) / BW, v = (y + .5) / BH
+    const flakes = value(u * 9, v * 9 * aspect) * .5 + value(u * 24, v * 24 * aspect) * .3 + value(u * 60, v * 60 * aspect) * .2
+    field[y * BW + x] = ((1 - u) * .55 + v * .45) * .82 + flakes * .38
+  }
+  const destroyed = [...plans.keys()].filter(other => entryOf(other)?.outcome === 'destroyed').length
+  burners.set(key, {
+    x: box.left - base.left, y: box.top - base.top, w: box.width, h: box.height, start: now, field, colours,
+    image: context.createImageData(BW, BH), surface, previous: -Infinity,
+    // Enough grains to read as dust, never more than the canvas can carry.
+    chance: Math.min(.42, (CAPACITY * .8) / (BW * BH * Math.max(1, destroyed))),
+  })
+}
+
+// Lightning: a jagged line by midpoint displacement, with a branch or two.
+type Bolt = { points: Float32Array, born: number, life: number, width: number }
+const bolts: Bolt[] = []
+function lightning(ax: number, ay: number, bx: number, by: number, roughness: number, levels: number, born: number, life: number, width: number) {
+  let points = [ax, ay, bx, by]
+  let spread = Math.hypot(bx - ax, by - ay) * roughness
+  for (let level = 0; level < levels; level++) {
+    const next: number[] = []
+    for (let i = 0; i < points.length - 2; i += 2) {
+      const x1 = points[i]!, y1 = points[i + 1]!, x2 = points[i + 2]!, y2 = points[i + 3]!
+      const length = Math.hypot(x2 - x1, y2 - y1) || 1
+      const offset = (Math.random() - .5) * spread
+      next.push(x1, y1, (x1 + x2) / 2 - (y2 - y1) / length * offset, (y1 + y2) / 2 + (x2 - x1) / length * offset)
+    }
+    next.push(points[points.length - 2]!, points[points.length - 1]!)
+    points = next
+    spread *= .55
+  }
+  bolts.push({ points: new Float32Array(points), born, life, width })
+  // A branch from somewhere along the bolt, shorter and thinner.
+  if (width > .8 && Math.random() < .7) {
+    const from = 2 * Math.floor(points.length / 2 * (.3 + Math.random() * .4))
+    const x = points[from]!, y = points[from + 1]!, angle = Math.atan2(by - ay, bx - ax) + (Math.random() - .5) * 1.6
+    const reach = Math.hypot(bx - ax, by - ay) * (.15 + Math.random() * .2)
+    lightning(x, y, x + Math.cos(angle) * reach, y + Math.sin(angle) * reach, roughness * 1.2, Math.max(2, levels - 2), born, life, width * .5)
+  }
+}
+
+function drawBolt(context: CanvasRenderingContext2D, bolt: Bolt, alpha: number) {
+  context.beginPath()
+  context.moveTo(bolt.points[0]!, bolt.points[1]!)
+  for (let i = 2; i < bolt.points.length; i += 2) context.lineTo(bolt.points[i]!, bolt.points[i + 1]!)
+  // A blue glow, then a white core, as the arcs of the main Altar.
+  context.strokeStyle = `rgba(61, 139, 255, ${(.28 * alpha).toFixed(3)})`
+  context.lineWidth = 7 * bolt.width
+  context.stroke()
+  context.strokeStyle = `rgba(110, 170, 255, ${(.5 * alpha).toFixed(3)})`
+  context.lineWidth = 3 * bolt.width
+  context.stroke()
+  context.strokeStyle = `rgba(228, 242, 255, ${alpha.toFixed(3)})`
+  context.lineWidth = 1.3 * Math.sqrt(bolt.width)
+  context.stroke()
+}
+
+let staticDebt = 0, drawn = false
+function drawEffects(now: number, dt: number) {
+  const context = canvas.value?.getContext('2d')
+  if (!context) return
+  const broken = props.status === 'resolved' ? [...plans.keys()].filter(key => key !== HOST && struck.value[key] && entryOf(key)?.outcome === 'synthesised') : []
+  const active = verdictAt && (now - verdictAt < 9000 || broken.length)
+  if (!active) {
+    if (drawn) { context.clearRect(0, 0, stage.width, stage.height); drawn = false }
+    return
+  }
+  drawn = true
+  context.clearRect(0, 0, stage.width, stage.height)
+  const seconds = (now - (moments.ritual >= verdictAt - 200 ? moments.ritual : verdictAt)) / 1000
+  const times = moments.ritualTimes
+  const slamAt = times.prelude + times.burn + times.hold + times.slam
+
+  // -- Burning cards --
+  context.globalCompositeOperation = 'source-over'
+  for (const [key, burner] of burners) {
+    const progress = Math.max(0, Math.min(1, (now - burner.start) / 1050))
+    if (progress >= 1) {
+      if (!struck.value[key]) struck.value = { ...struck.value, [key]: true }
+      continue
+    }
+    const smooth = progress * progress * (3 - 2 * progress)
+    const burn = -.02 + smooth * 1.27
+    const data = burner.image.data
+    for (let i = 0; i < burner.field.length; i++) {
+      const f = burner.field[i]! - burn
+      const alive = f > 0
+      // Just before it goes, the card greys and loses its colour.
+      const fade = alive ? Math.max(0, 1 - f / .07) : 0
+      const grey = fade * fade * .78
+      data[i * 4] = burner.colours[i * 4]! * (1 - grey) + 58 * grey
+      data[i * 4 + 1] = burner.colours[i * 4 + 1]! * (1 - grey) + 52 * grey
+      data[i * 4 + 2] = burner.colours[i * 4 + 2]! * (1 - grey) + 50 * grey
+      data[i * 4 + 3] = alive ? Math.min(255, f / .006 * 255) : 0
+      if (!alive && burner.field[i]! > burner.previous && Math.random() < burner.chance) {
+        const u = (i % BW + .5) / BW, v = (Math.floor(i / BW) + .5) / BH
+        const x = burner.x + u * burner.w, y = burner.y + v * burner.h
+        // Blown away to the right and up, as if by a breath, with a little turbulence.
+        emitGrain(x, y, 22 + Math.random() * 46, -(10 + Math.random() * 30), 1.6 + Math.random() * 1.4, .9 + Math.random() * 1.3,
+          burner.colours[i * 4]!, burner.colours[i * 4 + 1]!, burner.colours[i * 4 + 2]!, false)
+        if (Math.random() < .08) emitGrain(x, y, (Math.random() - .5) * 30, -(30 + Math.random() * 50), .4 + Math.random() * .5, 1.1, 255, 138 + Math.random() * 80, 58, true)
+      }
+    }
+    burner.previous = burn
+    burner.surface.getContext('2d')!.putImageData(burner.image, 0, 0)
+    context.drawImage(burner.surface, burner.x, burner.y, burner.w, burner.h)
+  }
+
+  // -- Dust: a breath, then the pull of the opening stone, then swallowed when it slams --
+  const pull = burners.size ? Math.max(0, Math.min(1, (seconds - (times.prelude + .45)) / (times.burn * .55))) : 0
+  const swallow = burners.size > 0 && seconds >= slamAt
+  for (let i = 0; i < grainCount; i++) {
+    if (glife[i]! <= 0) continue
+    glife[i]! -= dt
+    if (swallow) glife[i] = Math.min(glife[i]!, .06)
+    let vx = gvx[i]!, vy = gvy[i]!
+    if (pull > 0) {
+      const dx = sink.x - gx[i]!, dy = sink.y - gy[i]!, distance = Math.hypot(dx, dy) || 1
+      // Everything spirals into the opening crack.
+      vx += (dx / distance * 1500 - dy / distance * 380) * pull * dt
+      vy += (dy / distance * 1500 + dx / distance * 380) * pull * dt
+      if (distance < 22) glife[i] = 0
+    }
+    const drag = Math.exp(-dt * (.35 + pull * 2.4))
+    vx = vx * drag + Math.sin(now / 330 + i) * dt * 12
+    vy = vy * drag + Math.cos(now / 430 + i * 1.7) * dt * 12
+    gvx[i] = vx; gvy[i] = vy
+    gx[i]! += vx * dt; gy[i]! += vy * dt
+  }
+  for (let pass = 0; pass < 2; pass++) {
+    context.globalCompositeOperation = pass ? 'lighter' : 'source-over'
+    for (let i = 0; i < grainCount; i++) {
+      if (glife[i]! <= 0 || ghot[i] !== pass) continue
+      const t = glife[i]! / gspan[i]!
+      // Its own colour, turning to grey ash as it drifts.
+      const ash = pass ? 0 : Math.min(1, (1 - t) * 1.6)
+      context.globalAlpha = Math.min(1, t * 4)
+      context.fillStyle = `rgb(${Math.round(gr[i]! * (1 - ash) + 74 * ash)}, ${Math.round(gg[i]! * (1 - ash) + 68 * ash)}, ${Math.round(gb[i]! * (1 - ash) + 64 * ash)})`
+      const size = gsize[i]! * (.5 + t * .6) * (pass ? 1.6 : 1)
+      context.fillRect(gx[i]! - size / 2, gy[i]! - size / 2, size, size)
+    }
+  }
+  context.globalAlpha = 1
+
+  // -- Synthesis: the lightning of the burst, then the static around the broken Altars --
+  context.globalCompositeOperation = 'lighter'
+  for (const [key, plan] of plans) {
+    if (key === HOST || entryOf(key)?.outcome !== 'synthesised' || !Number.isFinite(plan.launch)) continue
+    const at = positions.get(key)
+    if (!at) continue
+    // Three strikes in a quarter of a second, a new path each time.
+    for (const delay of [0, 95, 190]) {
+      const strikeAt = plan.launch + delay
+      if (now >= strikeAt && now - dt * 1000 < strikeAt) {
+        lightning(sink.x + (Math.random() - .5) * 30, sink.y - stage.altarH * .12, at.x, at.y - 6 * at.scale, .32, 6, now, .075, delay ? .8 : 1.25)
+        if (!delay) struck.value = { ...struck.value, [key]: true }
+      }
+    }
+  }
+  if (broken.length && !document.hidden) {
+    staticDebt += dt * Math.min(16, broken.length * .9)
+    while (staticDebt >= 1) {
+      staticDebt -= 1
+      const at = positions.get(broken[Math.floor(Math.random() * broken.length)]!)
+      if (!at) continue
+      const radius = 32 * at.scale, a = Math.random() * Math.PI * 2, span = (.5 + Math.random() * 1.1) * (Math.random() < .5 ? -1 : 1)
+      lightning(at.x + Math.cos(a) * radius, at.y + Math.sin(a) * radius * .9, at.x + Math.cos(a + span) * radius, at.y + Math.sin(a + span) * radius * .9,
+        .45, 4, now, .07 + Math.random() * .09, .55)
+    }
+  }
+  for (let i = bolts.length - 1; i >= 0; i--) {
+    const bolt = bolts[i]!
+    const age = (now - bolt.born) / 1000
+    if (age > bolt.life) { bolts.splice(i, 1); continue }
+    // Strike, flicker, fade.
+    const flicker = Math.random() > .2 ? 1 : .35
+    drawBolt(context, bolt, Math.min(1, (bolt.life - age) / (bolt.life * .5)) * flicker)
+  }
+
+  // -- Foil: a curved beam of the tier's light from the stone to each small Altar --
+  for (const [key, plan] of plans) {
+    const entry = entryOf(key)
+    if (key === HOST || entry?.outcome !== 'foil' || now < plan.launch || now > plan.hit + 80) continue
+    const target = positions.get(key)
+    if (!target) continue
+    const p = Math.min(1, (now - plan.launch) / (plan.hit - plan.launch))
+    const ease = p < .5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2
+    const source = { x: sink.x, y: sink.y - stage.altarH * .05 }
+    const dx = target.x - source.x, dy = target.y - source.y, length = Math.hypot(dx, dy) || 1
+    const bend = length * .36 * plan.side
+    const control = { x: (source.x + target.x) / 2 - dy / length * bend, y: (source.y + target.y) / 2 + dx / length * bend - length * .22 }
+    const point = (t: number) => ({
+      x: (1 - t) ** 2 * source.x + 2 * (1 - t) * t * control.x + t * t * target.x,
+      y: (1 - t) ** 2 * source.y + 2 * (1 - t) * t * control.y + t * t * target.y,
+    })
+    const colour = hexToRgb(tierColour(entry.card))
+    const head = point(ease), tailStart = point(Math.max(0, ease - .34))
+    for (const [width, alpha] of [[10, .12], [4.5, .3], [1.6, .95]] as const) {
+      context.beginPath()
+      context.moveTo(tailStart.x, tailStart.y)
+      for (let s = 1; s <= 22; s++) { const q = point(Math.max(0, ease - .34 * (1 - s / 22))); context.lineTo(q.x, q.y) }
+      const tail = context.createLinearGradient(tailStart.x, tailStart.y, head.x, head.y)
+      tail.addColorStop(0, `rgba(${colour}, 0)`)
+      tail.addColorStop(1, alpha > .9 ? 'rgba(255, 250, 235, .95)' : `rgba(${colour}, ${alpha})`)
+      context.strokeStyle = tail
+      context.lineWidth = width
+      context.stroke()
+    }
+    const glow = context.createRadialGradient(head.x, head.y, 0, head.x, head.y, 22)
+    glow.addColorStop(0, 'rgba(255, 255, 255, .95)')
+    glow.addColorStop(.25, `rgba(${colour}, .75)`)
+    glow.addColorStop(1, `rgba(${colour}, 0)`)
+    context.fillStyle = glow
+    context.beginPath(); context.arc(head.x, head.y, 22, 0, Math.PI * 2); context.fill()
+  }
+
+  // -- The wave of lose_foil and nothing --
+  const waveOutcome = props.entries.find(entry => entry.outcome === 'lose_foil' || entry.outcome === 'nothing')?.outcome
+  const wave = (now - verdictAt - 700) / 1700
+  if (waveOutcome && wave > 0 && wave < 1) {
+    context.globalCompositeOperation = 'source-over'
+    const radius = stage.altarW * .5 + wave * Math.max(stage.width, stage.height) * .62
+    context.strokeStyle = waveOutcome === 'lose_foil' ? `rgba(180, 170, 160, ${(.45 * (1 - wave)).toFixed(3)})` : `rgba(218, 161, 88, ${(.3 * (1 - wave)).toFixed(3)})`
+    context.lineWidth = 2 + 6 * (1 - wave)
+    context.beginPath(); context.ellipse(sink.x, sink.y, radius, radius * .56, 0, 0, Math.PI * 2); context.stroke()
+  }
+  context.globalCompositeOperation = 'source-over'
+}
+
+function hexToRgb(colour: string) {
+  const value = colour.replace('#', '')
+  const full = value.length === 3 ? value.split('').map(c => c + c).join('') : value.slice(0, 6)
+  const number = Number.parseInt(full, 16)
+  return Number.isNaN(number) ? '255, 214, 150' : `${(number >> 16) & 255}, ${(number >> 8) & 255}, ${number & 255}`
+}
 
 // ---- Each frame ----
 const elements = new Map<string, HTMLElement>()
@@ -211,11 +570,9 @@ function bind(key: string, element: unknown) {
   if (element instanceof HTMLElement) elements.set(key, element)
   else elements.delete(key)
 }
-let raf = 0, last = 0, hold = 0, drawn = false
-// The component's own clock, in milliseconds: tests may slow it down (window.__templeSlow).
-let clock = 0
+const positions = new Map<string, { x: number, y: number, scale: number }>()
+let raf = 0, last = 0, hold = 0
 const still = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
-const resolved = () => props.status === 'resolved'
 
 function tick(frameTime: number) {
   raf = requestAnimationFrame(tick)
@@ -227,11 +584,12 @@ function tick(frameTime: number) {
   const dt = Math.min(.05, real) * pace
   if (!measured && !measure()) return
   sync(now)
-  // The orbits slow to a stop under the pointer, and when the doors are closed.
-  const wanted = hovered.value || props.inspect !== undefined || still ? 0 : props.status === 'open' ? 1 : .25
+  // The orbits slow to a stop under the pointer, while the verdict plays, and when the doors close.
+  const verdictPlaying = verdictAt && now - verdictAt < 6000
+  const wanted = hovered.value || props.inspect !== undefined || still || verdictPlaying ? 0 : props.status === 'open' ? 1 : .25
   hold += (wanted - hold) * Math.min(1, dt * 3)
   const tip = tipKey.value
-  const positions = new Map<string, { x: number, y: number, scale: number }>()
+  const charging = moments.charge && moments.charge >= verdictAt - 200 && now - moments.charge < moments.chargeMs ? (now - moments.charge) / moments.chargeMs : 0
   for (const ring of rings) {
     ring.phase += ring.speed * dt * hold
     const n = ring.members.length
@@ -243,265 +601,162 @@ function tick(frameTime: number) {
       const theta = ring.phase + member.offset
       let [x, y] = orbitPoint(ring, theta)
       const depth = Math.sin(theta), near = (depth + 1) / 2
-      // A newcomer comes down from above with a flash.
-      const age = member.born ? (now - member.born) / 1000 : 9
-      const arrive = Math.min(1, age / .9)
-      y -= (1 - arrive) ** 2 * 70
-      const scale = (.62 + .38 * near) * (.75 + .25 * crowd) * (.35 + .65 * arrive)
+      const age = (now - member.born) / 1000
+      const arrive = Math.max(0, Math.min(1, age / (member.intro ? .8 : .9)))
+      const eased = 1 - (1 - arrive) ** 3
+      // A newcomer comes down from above with a flash; those of the opening simply fade in.
+      if (!member.intro) y -= (1 - arrive) ** 2 * 70
+      // While the stone charges for a synthesis, the Altars that will break tremble.
+      if (charging && entryOf(member.key)?.outcome === 'synthesised') {
+        x += Math.sin(now * .09 + i) * 1.6 * charging
+        y += Math.cos(now * .11 + i * 2) * 1.2 * charging
+      }
+      const scale = (.62 + .38 * near) * (.75 + .25 * crowd) * (member.intro ? .82 + .18 * eased : .35 + .65 * arrive)
       positions.set(member.key, { x, y, scale })
       const element = elements.get(member.key)
       if (!element) return
       element.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%) scale(${scale.toFixed(3)})`
-      element.style.opacity = ((.42 + .58 * near) * arrive).toFixed(3)
-      // All behind the main Altar (z 60): the near ones over the far ones.
+      element.style.opacity = ((.42 + .58 * near) * eased).toFixed(3)
       element.style.zIndex = member.key === tip ? '200' : String(10 + Math.round(near * 40))
-      element.style.setProperty('--flash', Math.max(0, 1 - age / 2.4).toFixed(3))
-      // States written as attributes: Vue rewrites the class list whenever it renders.
+      const flash = member.intro ? 0 : Math.max(0, 1 - age / 2.4)
+      element.style.setProperty('--flash', flash.toFixed(3))
       element.toggleAttribute('data-far', depth < -.3)
-      element.toggleAttribute('data-fresh', age < 2.4)
-      paintVerdict(member.key, element, now)
+      element.toggleAttribute('data-fresh', flash > 0)
+      paintVerdict(member.key, element, now, charging)
     })
   }
-  // The streamer's Altar: above the main one if there is room, else beside its shoulder.
   const hostElement = elements.get(HOST)
   if (hostElement) {
-    const above = stage.cy - stage.altarH / 2 - 64
+    const above = stage.cy - stage.altarH / 2 - 76
     const bob = Math.sin(frameTime / 1400) * 4
-    const at = above > 56 ? { x: stage.cx, y: above + bob } : { x: stage.cx - stage.altarW / 2 - 96, y: stage.cy - stage.altarH * .3 + bob }
+    const at = above > 66 ? { x: stage.cx, y: above + bob } : { x: stage.cx - stage.altarW / 2 - 104, y: stage.cy - stage.altarH * .3 + bob }
     hostElement.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px) translate(-50%, -50%)`
     hostElement.style.zIndex = tip === HOST ? '200' : '55'
     hostElement.style.opacity = '1'
-    paintVerdict(HOST, hostElement, now)
+    paintVerdict(HOST, hostElement, now, 0)
   }
-  drawEffects(now, positions)
+  if (verdictAt) schedule(now)
+  drawEffects(now, dt)
 }
 
-/** The look of a satellite at this moment of the verdict: before its strike, struck, after. */
-function paintVerdict(key: string, element: HTMLElement, now: number) {
-  const entry = key === HOST ? hostEntry.value : byKey.value.get(key)
-  const outcome = resolved() ? entry?.outcome : undefined
-  const strike = strikes.get(key)
-  const after = Boolean(outcome) && (!strike || now >= strike.hit)
-  const since = strike ? (now - strike.hit) / 1000 : 9
-  element.dataset.outcome = after ? outcome! : ''
-  element.style.setProperty('--impact', after ? Math.max(0, 1 - since / 1.1).toFixed(3) : '0')
-  // A transformation turns the card over: the new face shows from the middle of the turn.
+/** The parts of the look that move every frame: the strike's flare, the turn, the charge. */
+function paintVerdict(key: string, element: HTMLElement, now: number, charging: number) {
+  const plan = plans.get(key)
+  const since = plan && Number.isFinite(plan.hit) ? (now - plan.hit) / 1000 : -1
+  element.style.setProperty('--impact', since >= 0 ? Math.max(0, 1 - since / 1.2).toFixed(3) : '0')
+  element.style.setProperty('--charge', charging && entryOf(key)?.outcome === 'synthesised' ? charging.toFixed(3) : '0')
+  const outcome = entryOf(key)?.outcome
   element.toggleAttribute('data-turning', outcome === 'transform' && since >= 0 && since < .7)
-  element.toggleAttribute('data-turned', outcome === 'transform' && since >= .35)
+  element.toggleAttribute('data-turned', outcome === 'transform' && props.status === 'resolved' && (since >= .35 || !witnessed.value))
 }
 
-/** Rays and dust, on one canvas below the main Altar: what reaches it vanishes into the stone. */
-function drawEffects(now: number, positions: Map<string, { x: number, y: number, scale: number }>) {
-  const context = canvas.value?.getContext('2d')
-  if (!context) return
-  const active = verdictAt && now - verdictAt < 6500
-  if (!active) {
-    if (drawn) { context.clearRect(0, 0, stage.width, stage.height); drawn = false }
-    return
-  }
-  drawn = true
-  context.clearRect(0, 0, stage.width, stage.height)
-  context.globalCompositeOperation = 'lighter'
-  const source = { x: stage.cx, y: stage.cy - stage.altarH * .04 }
-  for (const [key, strike] of strikes) {
-    const entry = byKey.value.get(key)
-    const outcome = entry?.outcome
-    const target = positions.get(key)
-    if (!target || !outcome) continue
-    if (outcome === 'foil' || outcome === 'synthesised') {
-      // A blessing: a curved ray from the stone to the small Altar, a bright head and a long tail.
-      if (now < strike.launch || now > strike.hit + 120) continue
-      const p = Math.min(1, (now - strike.launch) / (strike.hit - strike.launch))
-      const ease = p < .5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2
-      const mx = (source.x + target.x) / 2, my = (source.y + target.y) / 2
-      const dx = target.x - source.x, dy = target.y - source.y, length = Math.hypot(dx, dy) || 1
-      const bend = length * .38 * strike.side
-      const control = { x: mx - dy / length * bend, y: my + dx / length * bend - length * .25 }
-      const point = (t: number) => ({
-        x: (1 - t) ** 2 * source.x + 2 * (1 - t) * t * control.x + t * t * target.x,
-        y: (1 - t) ** 2 * source.y + 2 * (1 - t) * t * control.y + t * t * target.y,
-      })
-      const colour = outcome === 'synthesised' ? '120, 225, 240' : hexToRgb(tierColour(entry.result ?? entry.card))
-      const tail = 14
-      for (let s = 0; s < tail; s++) {
-        const a = Math.max(0, ease - .26 * (s + 1) / tail), b = Math.max(0, ease - .26 * s / tail)
-        const from = point(a), to = point(b)
-        context.strokeStyle = `rgba(${colour}, ${(.75 * (1 - s / tail)).toFixed(3)})`
-        context.lineWidth = 3.2 * (1 - s / tail) + .4
-        context.beginPath(); context.moveTo(from.x, from.y); context.lineTo(to.x, to.y); context.stroke()
-      }
-      const head = point(ease)
-      const glow = context.createRadialGradient(head.x, head.y, 0, head.x, head.y, 16)
-      glow.addColorStop(0, 'rgba(255, 255, 255, .95)')
-      glow.addColorStop(.25, `rgba(${colour}, .8)`)
-      glow.addColorStop(1, `rgba(${colour}, 0)`)
-      context.fillStyle = glow
-      context.beginPath(); context.arc(head.x, head.y, 16, 0, Math.PI * 2); context.fill()
-    } else if (outcome === 'destroyed' && now >= strike.hit && !dusted.has(key)) {
-      // The card crumbles: its grains are drawn to the main Altar along a slow curve.
-      dusted.add(key)
-      spawnDust(target, now)
-    }
-  }
-  // The waves of lose_foil and nothing: one ring in the orbits' perspective, from the stone out.
-  const wave = (now - verdictAt - 700) / 1600
-  const waveOutcome = props.entries.find(entry => entry.outcome === 'lose_foil' || entry.outcome === 'nothing')?.outcome
-  if (waveOutcome && wave > 0 && wave < 1) {
-    context.globalCompositeOperation = 'source-over'
-    const radius = stage.altarW * .5 + wave * Math.max(stage.width, stage.height) * .62
-    context.strokeStyle = waveOutcome === 'lose_foil' ? `rgba(180, 170, 160, ${(.45 * (1 - wave)).toFixed(3)})` : `rgba(218, 161, 88, ${(.3 * (1 - wave)).toFixed(3)})`
-    context.lineWidth = 2 + 6 * (1 - wave)
-    context.beginPath(); context.ellipse(stage.cx, stage.cy, radius, radius * .56, 0, 0, Math.PI * 2); context.stroke()
-  }
-  // The dust: a short burst outward, then the pull of the stone, faster and faster.
-  context.globalCompositeOperation = 'source-over'
-  for (const grain of grains) {
-    const age = (now - grain.born) / 1000
-    if (age < 0) continue
-    const t = Math.min(1, Math.max(0, (age - .18) / grain.travel))
-    if (t >= 1) continue
-    const pull = t * t * t
-    const burst = Math.min(1, age / .18)
-    const x0 = grain.x0 + (grain.cx - grain.x0) * .25 * burst, y0 = grain.y0 + (grain.cy - grain.y0) * .25 * burst
-    const x = (1 - pull) ** 2 * x0 + 2 * (1 - pull) * pull * grain.cx + pull * pull * grain.tx
-    const y = (1 - pull) ** 2 * y0 + 2 * (1 - pull) * pull * grain.cy + pull * pull * grain.ty
-    context.globalAlpha = Math.min(1, age * 8) * (t > .85 ? (1 - t) / .15 : 1)
-    context.fillStyle = grain.colour
-    context.fillRect(x, y, grain.size, grain.size)
-    // Embers glow as they fly.
-    if (grain.hot) {
-      context.globalAlpha *= .35
-      context.fillRect(x - grain.size, y - grain.size, grain.size * 3, grain.size * 3)
-    }
-  }
-  context.globalAlpha = 1
-}
-
-function spawnDust(at: { x: number, y: number, scale: number }, born: number) {
-  const count = 64
-  for (let i = 0; i < count; i++) {
-    const x0 = at.x + (Math.random() - .5) * 30 * at.scale, y0 = at.y + (Math.random() - .65) * 38 * at.scale
-    const tx = stage.cx + (Math.random() - .5) * stage.altarW * .3, ty = stage.cy + (Math.random() - .5) * stage.altarH * .25
-    const mx = (x0 + tx) / 2, my = (y0 + ty) / 2
-    const hot = Math.random() < .3
-    grains.push({
-      x0, y0, tx, ty, born: born + Math.random() * 180,
-      // The curve swirls a little around the Altar before it is swallowed.
-      cx: mx + (Math.random() - .5) * 160, cy: my - 40 - Math.random() * 120,
-      travel: .95 + Math.random() * .4, size: 1.2 + Math.random() * (hot ? 1.8 : 2.6), hot,
-      colour: hot ? emberColours[Math.floor(Math.random() * emberColours.length)]! : sootColours[Math.floor(Math.random() * sootColours.length)]!,
-    })
-  }
-}
-
-function hexToRgb(colour: string) {
-  const value = colour.replace('#', '')
-  const full = value.length === 3 ? value.split('').map(c => c + c).join('') : value.slice(0, 6)
-  const number = Number.parseInt(full, 16)
-  return Number.isNaN(number) ? '255, 214, 150' : `${(number >> 16) & 255}, ${(number >> 8) & 255}, ${number & 255}`
-}
-
-// ---- The small Altar: the real seal, drawn once ----
-async function drawSeal() {
+// ---- The small Altar: the real seal, drawn once for the whole page ----
+type SealImage = { url: string, socket: { x: number, y: number, w: number, h: number } }
+let sealCache: Promise<SealImage | null> | undefined
+function drawSeal() {
   const source = layer.value?.parentElement?.querySelector<SVGSVGElement>('svg.vaal-seal__stone')
   const face = source?.querySelector('[id$="-face"]')?.id
-  if (!source || !face) return false
-  const ns = 'http://www.w3.org/2000/svg'
-  const svg = document.createElementNS(ns, 'svg')
-  svg.setAttribute('xmlns', ns); svg.setAttribute('viewBox', '0 0 360 450'); svg.setAttribute('width', '216'); svg.setAttribute('height', '270')
-  const use = document.createElementNS(ns, 'use')
-  use.setAttribute('href', `#${face}`)
-  svg.append(source.querySelector('defs')!.cloneNode(true), use)
-  const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)], { type: 'image/svg+xml' }))
-  const image = new Image()
-  image.src = url
-  await image.decode()
-  const surface = document.createElement('canvas')
-  surface.width = 216; surface.height = 270
-  surface.getContext('2d')!.drawImage(image, 0, 0)
-  URL.revokeObjectURL(url)
-  const socket = source.querySelector<SVGGraphicsElement>('.vaal-seal__socket > path')?.getBBox() ?? { x: 108, y: 130, width: 144, height: 200 }
-  seal.value = { url: surface.toDataURL('image/png'), socket: { x: socket.x / 360, y: socket.y / 450, w: socket.width / 360, h: socket.height / 450 } }
-  return true
+  if (!source || !face) return Promise.resolve(null)
+  return sealCache ??= (async () => {
+    const ns = 'http://www.w3.org/2000/svg'
+    const svg = document.createElementNS(ns, 'svg')
+    svg.setAttribute('xmlns', ns); svg.setAttribute('viewBox', '0 0 360 450'); svg.setAttribute('width', '228'); svg.setAttribute('height', '285')
+    const use = document.createElementNS(ns, 'use')
+    use.setAttribute('href', `#${face}`)
+    svg.append(source.querySelector('defs')!.cloneNode(true), use)
+    const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)], { type: 'image/svg+xml' }))
+    try {
+      const image = new Image()
+      image.src = url
+      await image.decode()
+      const bitmap = document.createElement('canvas')
+      bitmap.width = 228; bitmap.height = 285
+      bitmap.getContext('2d')!.drawImage(image, 0, 0)
+      const socket = source.querySelector<SVGGraphicsElement>('.vaal-seal__socket > path')?.getBBox() ?? { x: 108, y: 130, width: 144, height: 200 }
+      return { url: bitmap.toDataURL('image/png'), socket: { x: socket.x / 360, y: socket.y / 450, w: socket.width / 360, h: socket.height / 450 } }
+    } finally {
+      URL.revokeObjectURL(url)
+    }
+  })()
+}
+
+/** Waits for the main Altar to be built (3D) or simply there (2D), then for a quiet moment. */
+function settled() {
+  return new Promise<void>(resolve => {
+    const area = layer.value?.parentElement
+    const idle = () => {
+      const request = window.requestIdleCallback ?? ((run: () => void) => setTimeout(run, 60))
+      request(() => resolve(), { timeout: 600 })
+    }
+    if (!area?.querySelector('.vaal-seal-3d') || sealIsReady()) return idle()
+    const stop = onSeal(signal => { if (signal.kind === 'ready') { stop(); idle() } })
+    setTimeout(() => { stop(); idle() }, 8000)
+  })
 }
 
 let observer: ResizeObserver | undefined
 onMounted(async () => {
-  for (let tries = 0; tries < 100 && !(await drawSeal().catch(() => false)); tries++) await new Promise(r => setTimeout(r, 120))
+  for (let tries = 0; tries < 100 && !layer.value?.parentElement?.querySelector('svg.vaal-seal__stone'); tries++) await new Promise(r => setTimeout(r, 120))
+  await settled()
+  const built = await drawSeal().catch(() => null)
+  if (!built) return
+  seal.value = built
   observer = new ResizeObserver(() => { measured = false })
   if (layer.value?.parentElement) observer.observe(layer.value.parentElement)
   raf = requestAnimationFrame(tick)
 })
-onBeforeUnmount(() => { cancelAnimationFrame(raf); observer?.disconnect() })
+onBeforeUnmount(() => { cancelAnimationFrame(raf); observer?.disconnect(); stopSignals() })
 
 const tipKey = computed(() => hovered.value ?? (props.inspect !== undefined ? props.entries[props.inspect]?.login : undefined))
 watch(() => props.reveal, index => { opened.value = index === undefined ? null : props.entries[index] ?? null }, { immediate: true })
 </script>
 
 <template>
-  <div ref="layer" class="satellites" :class="`satellites--${status}`">
-    <svg class="satellites__orbits" :width="stage.width" :height="stage.height" aria-hidden="true">
+  <div ref="layer" class="satellites" :class="`satellites--${status}`" :style="{ '--card-scale': cardScale }">
+    <svg class="satellites__orbits" :class="{ 'satellites__orbits--shown': seal }" :width="stage.width" :height="stage.height" aria-hidden="true">
       <path v-for="(orbit, index) in orbits" :key="index" :d="orbit" />
     </svg>
     <canvas ref="canvas" class="satellites__effects" :style="{ width: `${stage.width}px`, height: `${stage.height}px` }" aria-hidden="true" />
     <template v-if="seal">
-      <button v-for="key in keys" :key="key" :ref="element => bind(key, element)" type="button" class="satellite"
-        :class="{ 'satellite--tip': tipKey === key }" :style="{ '--tier': tierColour(byKey.get(key)?.card) }"
-        :aria-label="`@${key}`"
+      <button v-for="key in [...keys, ...(hostEntry ? [HOST] : [])]" :key="key" :ref="element => bind(key, element)" type="button" class="satellite"
+        :class="{ 'satellite--tip': tipKey === key, 'satellite--host': key === HOST, 'satellite--burning': burning[key] }"
+        :data-fate="fate(key)" :style="{ '--tier': tierColour(entryOf(key)?.card) }"
+        :aria-label="key === HOST ? `Autel de @${hostEntry?.login}` : `@${key}`"
         @mouseenter="hovered = key" @mouseleave="hovered = null" @focus="hovered = key" @blur="hovered = null"
-        @click="opened = byKey.get(key) ?? null">
+        @click="opened = entryOf(key)?.card ? entryOf(key)! : null">
         <span class="satellite__altar">
-          <img class="satellite__stone" :src="seal.url" alt="">
-          <!-- A duplicate: the second card rises behind the first. -->
-          <span v-if="byKey.get(key)?.outcome === 'duplicate'" class="satellite__socket satellite__twin" :style="socketStyle">
-            <img v-if="art(byKey.get(key)?.card)" :src="art(byKey.get(key)?.card)" alt="" :class="{ 'satellite__art--foil': byKey.get(key)!.foil }">
-          </span>
-          <span class="satellite__socket" :style="socketStyle">
-            <img v-if="art(byKey.get(key)?.card)" class="satellite__art" :src="art(byKey.get(key)?.card)" alt=""
-              :class="{ 'satellite__art--foil': byKey.get(key)!.foil }">
-            <img v-if="art(byKey.get(key)?.result)" class="satellite__art satellite__art--result" :src="art(byKey.get(key)?.result)" alt=""
-              :class="{ 'satellite__art--foil': byKey.get(key)!.foil }">
-            <span class="satellite__sheen" />
-          </span>
-          <span v-if="status === 'closed'" class="satellite__seal">◆</span>
-        </span>
-        <span class="satellite__login">@{{ key }}</span>
-        <span v-if="tipKey === key && byKey.get(key)?.card" class="satellite__tip" role="tooltip">
-          <span class="satellite__tier" :style="{ color: tierColour(byKey.get(key)?.card) }">{{ byKey.get(key)!.card!.tier }}</span>
-          <strong>{{ byKey.get(key)!.card!.name }}</strong>
-          <span>{{ finish(byKey.get(key)!) }} · clique pour voir la carte</span>
-        </span>
-      </button>
-      <!-- The streamer's Altar, for the players. -->
-      <button v-if="hostEntry" :ref="element => bind(HOST, element)" type="button" class="satellite satellite--host"
-        :class="{ 'satellite--tip': tipKey === HOST }" :style="{ '--tier': tierColour(hostEntry.card) }"
-        :aria-label="`Autel de @${hostEntry.login}`"
-        @mouseenter="hovered = HOST" @mouseleave="hovered = null" @focus="hovered = HOST" @blur="hovered = null"
-        @click="opened = hostEntry.card ? hostEntry : null">
-        <span class="satellite__altar">
-          <img class="satellite__stone" :src="seal.url" alt="">
-          <span v-if="hostEntry.outcome === 'duplicate'" class="satellite__socket satellite__twin" :style="socketStyle">
-            <img v-if="art(hostEntry.card)" :src="art(hostEntry.card)" alt="" :class="{ 'satellite__art--foil': hostEntry.foil }">
-          </span>
-          <span class="satellite__socket" :style="socketStyle">
-            <img v-if="art(hostEntry.card)" class="satellite__art" :src="art(hostEntry.card)" alt="" :class="{ 'satellite__art--foil': hostEntry.foil }">
-            <img v-if="art(hostEntry.result)" class="satellite__art satellite__art--result" :src="art(hostEntry.result)" alt=""
-              :class="{ 'satellite__art--foil': hostEntry.foil }">
-            <span v-if="!hostEntry.card" class="satellite__ember" />
-            <span class="satellite__sheen" />
-          </span>
-        </span>
-        <span class="satellite__login">@{{ hostEntry.login }}</span>
-        <span class="satellite__role">le streamer</span>
-        <span v-if="tipKey === HOST" class="satellite__tip" role="tooltip">
-          <span class="satellite__tier">L’Autel du streamer</span>
-          <template v-if="hostEntry.card">
-            <strong>{{ hostEntry.card.name }}</strong>
-            <span>{{ finish(hostEntry) }} · clique pour voir la carte</span>
+          <!-- A synthesis breaks the stone into floating shards in a blue haze. -->
+          <template v-if="fate(key) === 'synthesised'">
+            <span class="satellite__haze" />
+            <img v-for="(shard, index) in SHARDS" :key="index" class="satellite__shard" :src="seal.url" alt=""
+              :style="{ clipPath: shard.clip, '--dx': `${shard.dx}px`, '--dy': `${shard.dy}px`, '--spin': `${shard.spin}deg`, '--phase': `${index * .37}s` }">
           </template>
-          <template v-else>
-            <strong>Sa carte reste secrète</strong>
-            <span>Elle se révèle au sacrifice. Ce qu’elle subira, la tienne le subira.</span>
+          <img v-else class="satellite__stone" :src="seal.url" alt="">
+          <!-- A duplicate: the second card rises behind the first. -->
+          <span v-if="fate(key) === 'duplicate'" class="satellite__socket satellite__twin" :style="socketStyle">
+            <span class="satellite__card"><GameCard v-if="shownCard(key)" :card="shownCard(key)!" owned preview-only /></span>
+          </span>
+          <span class="satellite__socket" :style="socketStyle">
+            <span class="satellite__card"><GameCard v-if="shownCard(key)" :card="shownCard(key)!" owned preview-only /></span>
+            <span v-if="entryOf(key)?.outcome === 'transform' && entryOf(key)?.result && status === 'resolved'" class="satellite__card satellite__card--result">
+              <GameCard :card="{ ...entryOf(key)!.result!, foil: entryOf(key)!.foil }" owned preview-only />
+            </span>
+            <span v-if="key === HOST && !hostEntry?.card" class="satellite__ember" />
+          </span>
+          <span v-if="status === 'closed' && key !== HOST" class="satellite__seal">◆</span>
+        </span>
+        <span class="satellite__login">@{{ key === HOST ? hostEntry?.login : key }}</span>
+        <span v-if="key === HOST" class="satellite__role">le streamer</span>
+        <span v-if="tipKey === key" class="satellite__tip" role="tooltip">
+          <template v-if="key === HOST">
+            <span class="satellite__tier">L’Autel du streamer</span>
+            <template v-if="hostEntry?.card"><strong>{{ hostEntry.card.name }}</strong><span>{{ finish(hostEntry) }} · clique pour voir la carte</span></template>
+            <template v-else><strong>Sa carte reste secrète</strong><span>Elle se révèle au sacrifice. Ce qu’elle subira, la tienne le subira.</span></template>
+          </template>
+          <template v-else-if="entryOf(key)?.card">
+            <span class="satellite__tier" :style="{ color: tierColour(entryOf(key)?.card) }">{{ entryOf(key)!.card!.tier }}</span>
+            <strong>{{ entryOf(key)!.card!.name }}</strong>
+            <span>{{ finish(entryOf(key)!) }} · clique pour voir la carte</span>
           </template>
         </span>
       </button>
@@ -519,33 +774,37 @@ watch(() => props.reveal, index => { opened.value = index === undefined ? null :
 
 <style scoped>
 .satellites { position: absolute; inset: 0; pointer-events: none; }
-.satellites__orbits { position: absolute; left: 0; top: 0; z-index: 5; overflow: visible; }
+.satellites__orbits { position: absolute; left: 0; top: 0; z-index: 5; overflow: visible; opacity: 0; transition: opacity 1.2s ease; }
+.satellites__orbits--shown { opacity: 1; }
 .satellites__orbits path { fill: none; stroke: rgba(218, 161, 88, .18); stroke-width: 1; stroke-dasharray: 2 7; }
 .satellites--closed .satellites__orbits path { stroke: rgba(230, 110, 60, .28); }
-/* Under the main Altar (z 60), over the satellites: rays leave the stone, dust vanishes into it. */
+/* Under the main Altar (z 60), over the satellites: light leaves the stone, dust vanishes into it. */
 .satellites__effects { position: absolute; left: 0; top: 0; z-index: 58; pointer-events: none; }
 
 .satellite {
   position: absolute; left: 0; top: 0; display: grid; justify-items: center; gap: 2px; padding: 0; border: 0; background: none;
-  pointer-events: auto; cursor: pointer; transform-origin: 50% 50%; will-change: transform, opacity; --impact: 0; --flash: 0;
+  pointer-events: auto; cursor: pointer; transform-origin: 50% 50%; will-change: transform, opacity;
+  --impact: 0; --flash: 0; --charge: 0;
   /* Hidden until the first frame has placed it. */
   opacity: 0;
 }
-.satellite__altar { position: relative; display: block; width: 62px; height: 78px; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .7)); }
-.satellite__stone { position: absolute; inset: 0; width: 100%; height: 100%; }
-.satellite__socket { position: absolute; overflow: hidden; border-radius: 2px; transition: filter .6s ease; }
-.satellite__socket img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; }
-.satellite__art--foil { filter: saturate(1.4) hue-rotate(-12deg) brightness(1.1); }
-.satellite__art--result { opacity: 0; }
-.satellite__sheen { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
+.satellite__altar { position: relative; display: block; width: 76px; height: 95px; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .7)); }
+.satellite__stone, .satellite__shard { position: absolute; inset: 0; width: 100%; height: 100%; }
+.satellite__socket { position: absolute; overflow: visible; }
+/* The real card, brought down to the socket; it never takes the pointer. */
+.satellite__card {
+  position: absolute; left: 50%; top: 50%; width: 150px; height: 210px; --card-width: 150px; --card-height: 210px;
+  transform: translate(-50%, -50%) scale(var(--card-scale)); transform-origin: 50% 50%; pointer-events: none; transition: opacity .25s ease;
+}
+.satellite__card--result { opacity: 0; }
 .satellite__login {
-  max-width: 120px; overflow: hidden; color: #d9c8aa; font: 600 .74rem/1.1 "Crimson Text", Georgia, serif; text-overflow: ellipsis; white-space: nowrap;
+  max-width: 130px; overflow: hidden; color: #d9c8aa; font: 600 .74rem/1.1 "Crimson Text", Georgia, serif; text-overflow: ellipsis; white-space: nowrap;
   text-shadow: 0 1px 3px #000, 0 0 6px #000;
 }
 .satellite[data-far] .satellite__login { opacity: 0; transition: opacity .3s ease; }
 .satellite[data-far]:hover .satellite__login, .satellite[data-far].satellite--tip .satellite__login { opacity: 1; }
 .satellite[data-far] .satellite__altar { filter: brightness(.7) drop-shadow(0 4px 6px rgba(0, 0, 0, .7)); }
-.satellite:hover .satellite__altar, .satellite--tip .satellite__altar { filter: brightness(1.25) drop-shadow(0 0 10px rgba(255, 170, 90, .6)); }
+.satellite:hover .satellite__altar, .satellite--tip .satellite__altar { filter: brightness(1.2) drop-shadow(0 0 10px rgba(255, 170, 90, .6)); }
 
 /* A newcomer: a flash, then a ring of light spreading as it settles. */
 .satellite[data-fresh] .satellite__altar::before {
@@ -553,53 +812,57 @@ watch(() => props.reveal, index => { opened.value = index === undefined ? null :
   background: radial-gradient(circle, rgba(255, 214, 150, .95), rgba(255, 130, 60, .45) 38%, transparent 70%);
 }
 .satellite[data-fresh] .satellite__altar::after {
-  content: ""; position: absolute; left: 50%; top: 50%; width: 60px; height: 60px; border: 2px solid rgba(255, 190, 120, .9); border-radius: 50%;
+  content: ""; position: absolute; left: 50%; top: 50%; width: 66px; height: 66px; border: 2px solid rgba(255, 190, 120, .9); border-radius: 50%;
   transform: translate(-50%, -50%) scale(calc(1 + (1 - var(--flash)) * 2.6)); opacity: var(--flash);
 }
-.satellite[data-fresh] .satellite__login { color: #ffd9a0; }
 
 /* ---- The verdict ---- */
-/* The strike: a burst of the tier's light, fading. */
-.satellite[data-outcome]:not([data-outcome=""]) .satellite__altar::before {
-  content: ""; position: absolute; inset: -34px; z-index: -1; border-radius: 50%; opacity: var(--impact);
+/* The strike: the light of the outcome bursts on the small Altar, then fades. */
+.satellite:not([data-fate=""]) .satellite__altar::before {
+  content: ""; position: absolute; inset: -40px; z-index: -1; border-radius: 50%; opacity: var(--impact);
   background: radial-gradient(circle, rgba(255, 255, 255, .9), color-mix(in srgb, var(--strike, var(--tier)) 70%, transparent) 30%, transparent 70%);
 }
-/* Blessed: the small Altar shines in the colour of its card's tier, the card turns foil. */
-.satellite[data-outcome="foil"] .satellite__altar {
-  filter: drop-shadow(0 0 10px color-mix(in srgb, var(--tier) 75%, transparent)) drop-shadow(0 6px 10px rgba(0, 0, 0, .7));
+/* Foil: it keeps the glow of its tier. */
+.satellite[data-fate="foil"] .satellite__altar {
+  filter: drop-shadow(0 0 calc(10px + var(--impact) * 18px) color-mix(in srgb, var(--tier) 80%, transparent)) drop-shadow(0 6px 10px rgba(0, 0, 0, .7));
 }
-.satellite[data-outcome="foil"] .satellite__art { filter: saturate(1.45) hue-rotate(-12deg) brightness(1.12); }
-.satellite[data-outcome="foil"] .satellite__sheen, .satellite[data-outcome="synthesised"] .satellite__sheen {
-  opacity: .7; mix-blend-mode: color-dodge; background-size: 260% 260%; animation: satellite-sheen 3.2s linear infinite;
-  background-image: linear-gradient(125deg, transparent 20%, rgba(255, 120, 200, .55) 38%, rgba(120, 220, 255, .6) 50%, rgba(255, 240, 140, .55) 62%, transparent 80%);
+/* Synthesis: the stone charges (trembling, a blue light leaking), then breaks into floating shards. */
+.satellite__stone { filter: drop-shadow(0 0 calc(var(--charge) * 12px) rgba(90, 170, 255, calc(var(--charge) * .9))); }
+.satellite[data-fate="synthesised"] { --strike: #9fd8ff; }
+.satellite__haze {
+  position: absolute; inset: -18px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, rgba(120, 200, 255, .55), rgba(60, 120, 220, .22) 45%, transparent 72%);
+  animation: satellite-haze 3.2s ease-in-out infinite;
 }
-@keyframes satellite-sheen { from { background-position: 100% 0; } to { background-position: -160% 0; } }
-.satellite[data-outcome="synthesised"] { --strike: #78e1f0; }
-.satellite[data-outcome="synthesised"] .satellite__altar { filter: drop-shadow(0 0 10px rgba(120, 225, 240, .7)) drop-shadow(0 6px 10px rgba(0, 0, 0, .7)); }
-.satellite[data-outcome="synthesised"] .satellite__art { filter: hue-rotate(150deg) saturate(1.3) contrast(1.15); animation: satellite-glitch 2.4s steps(1) infinite; }
-@keyframes satellite-glitch { 0%, 92%, 100% { transform: none; } 94% { transform: translateX(2px); } 97% { transform: translateX(-2px); } }
-/* The shine goes out. */
-.satellite[data-outcome="lose_foil"] { --strike: #b4aaa0; }
-.satellite[data-outcome="lose_foil"] .satellite__art { filter: saturate(.85); }
+@keyframes satellite-haze { 50% { opacity: .65; transform: scale(1.08); } }
+.satellite__shard {
+  transform: translate(var(--dx), var(--dy)) rotate(var(--spin));
+  animation: satellite-float 2.6s ease-in-out var(--phase) infinite alternate;
+  filter: drop-shadow(0 0 4px rgba(110, 180, 255, .6));
+}
+@keyframes satellite-float {
+  from { transform: translate(var(--dx), var(--dy)) rotate(var(--spin)); }
+  to { transform: translate(calc(var(--dx) * 1.35), calc(var(--dy) * 1.35 - 3px)) rotate(calc(var(--spin) * 1.4)); }
+}
+.satellite[data-fate="synthesised"] .satellite__socket { animation: satellite-lift 3s ease-in-out infinite; }
+@keyframes satellite-lift { 50% { transform: translateY(-4px); } }
+.satellite[data-fate="lose_foil"] { --strike: #b4aaa0; }
+/* Destroyed: an ember-red strike; the card burns on the canvas, the socket stays empty. */
+.satellite[data-fate="destroyed"], .satellite--burning { --strike: #d2553c; }
+.satellite--burning .satellite__card, .satellite[data-fate="destroyed"] .satellite__card { opacity: 0; transition: none; }
+.satellite[data-fate="destroyed"] .satellite__stone { filter: brightness(.72); transition: filter 1.4s ease; }
 /* Transformed: the card turns over and shows its new face. */
 .satellite[data-turning] .satellite__socket:not(.satellite__twin) { animation: satellite-turn .7s ease-in-out; }
 @keyframes satellite-turn { 0% { transform: scaleX(1); } 50% { transform: scaleX(0); filter: brightness(2.2); } 100% { transform: scaleX(1); } }
-.satellite[data-turned] .satellite__art--result { opacity: 1; }
-.satellite[data-turned] .satellite__art:not(.satellite__art--result) { opacity: 0; }
+.satellite[data-turned] .satellite__card--result { opacity: 1; }
+.satellite[data-turned] .satellite__card:not(.satellite__card--result) { opacity: 0; }
 /* Duplicated: a second card rises behind the first. */
-.satellite__twin {
-  opacity: 0; overflow: visible; transform: translate(0, 0) rotate(0); transition: opacity .35s ease, transform .7s cubic-bezier(.3, 1.6, .5, 1);
-}
-.satellite__twin img { border-radius: 2px; outline: 1px solid var(--tier); box-shadow: 0 0 8px color-mix(in srgb, var(--tier) 60%, transparent); }
-.satellite[data-outcome="duplicate"] .satellite__twin { opacity: 1; transform: translate(13px, -9px) rotate(11deg); }
-/* Destroyed: the strike is an ember red, the card crumbles away (its dust flies to the main Altar); the socket stays dark. */
-.satellite__art { transition: opacity .9s ease, filter .9s ease; }
-.satellite[data-outcome="destroyed"] { --strike: #d2553c; }
-.satellite[data-outcome="destroyed"] .satellite__art { opacity: 0; filter: blur(3px) brightness(.4) sepia(.6); }
-.satellite[data-outcome="destroyed"] .satellite__stone { filter: brightness(.75); transition: filter 1.2s ease; }
+.satellite__twin { animation: satellite-twin .8s cubic-bezier(.3, 1.6, .5, 1) both; }
+@keyframes satellite-twin { from { opacity: 0; transform: none; } to { opacity: 1; transform: translate(12px, -9px) rotate(10deg); } }
 
 /* The streamer's Altar: larger, haloed, still. */
-.satellite--host .satellite__altar { width: 84px; height: 105px; filter: drop-shadow(0 0 14px rgba(255, 160, 80, .45)) drop-shadow(0 8px 12px rgba(0, 0, 0, .8)); }
+.satellite--host .satellite__altar { width: 96px; height: 120px; filter: drop-shadow(0 0 14px rgba(255, 160, 80, .45)) drop-shadow(0 8px 12px rgba(0, 0, 0, .8)); }
+.satellite--host .satellite__card { transform: translate(-50%, -50%) scale(calc(var(--card-scale) * 1.263)); }
 .satellite--host .satellite__login { color: #f0cf9a; font-size: .86rem; }
 .satellite__role { color: #daa158; font: 700 .58rem/1.2 "Cinzel", Georgia, serif; letter-spacing: .14em; text-transform: uppercase; text-shadow: 0 1px 3px #000; }
 .satellite__ember {
@@ -609,10 +872,10 @@ watch(() => props.reveal, index => { opened.value = index === undefined ? null :
 @keyframes satellite-ember { 50% { opacity: .45; } }
 
 .satellite__seal {
-  position: absolute; left: 50%; bottom: 4px; display: grid; place-items: center; width: 14px; height: 14px; transform: translateX(-50%);
-  color: #ff9a5a; background: #241510; border: 1px solid #9a5a35; border-radius: 50%; font-size: .5rem; box-shadow: 0 0 8px rgba(255, 120, 60, .6);
+  position: absolute; left: 50%; bottom: 5px; display: grid; place-items: center; width: 15px; height: 15px; transform: translateX(-50%);
+  color: #ff9a5a; background: #241510; border: 1px solid #9a5a35; border-radius: 50%; font-size: .52rem; box-shadow: 0 0 8px rgba(255, 120, 60, .6);
 }
-.satellites--closed .satellite__art { filter: saturate(.5) brightness(.65); }
+.satellites--closed .satellite__card { filter: saturate(.5) brightness(.65); }
 .satellite__tip {
   position: absolute; bottom: calc(100% + 8px); left: 50%; display: grid; gap: 1px; justify-items: center; min-width: 170px; padding: 8px 12px;
   transform: translateX(-50%); white-space: nowrap; text-align: center;

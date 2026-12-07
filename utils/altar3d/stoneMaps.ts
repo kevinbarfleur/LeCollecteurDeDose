@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import type { MultiPolygon, Pair, Ring } from 'polygon-clipping';
+import { breathe, slicer } from './signals';
 
 // The stone is a real height field generated in code from the seal's drawing:
 // a rounded worn edge, carved engraving, a bevelled socket and cut sigils.
 // The same heights drive the geometry, the normals, the occlusion and the shadows.
+// The work is sliced: the page keeps moving while the stone is cut (no frozen frames).
 
 export const MAP_WIDTH = 720;
 export const MAP_HEIGHT = 900;
@@ -13,6 +15,8 @@ function canvas(width = MAP_WIDTH, height = MAP_HEIGHT) {
   const element = document.createElement('canvas');
   element.width = width;
   element.height = height;
+  // Every map is read back: kept on the CPU, reading it is cheap.
+  element.getContext('2d', { willReadFrequently: true });
   return element;
 }
 
@@ -127,7 +131,8 @@ export interface ReliefInputs {
   gem: number;
 }
 
-export function buildRelief({ face, plate, rim, floor, sigils, grooves, inlay, cracks, top, floorHeight, gem }: ReliefInputs) {
+export async function buildRelief({ face, plate, rim, floor, sigils, grooves, inlay, cracks, top, floorHeight, gem }: ReliefInputs) {
+  const pace = slicer();
   const mask = canvas();
   const maskContext = mask.getContext('2d')!;
   maskContext.fillStyle = '#000';
@@ -137,9 +142,13 @@ export function buildRelief({ face, plate, rim, floor, sigils, grooves, inlay, c
   maskContext.fill();
 
   const edge = blurred(lumaOf(mask), 9);
+  await breathe();
   const groove = blurred(lumaOf(grooves), .7);
+  await breathe();
   const bronze = lumaOf(inlay);
+  await breathe();
   const crack = blurred(lumaOf(cracks), .5);
+  await breathe();
   const broad = noise(11), grain = noise(29), pits = noise(53), chips = noise(97);
   const bevel = 11;
 
@@ -147,6 +156,7 @@ export function buildRelief({ face, plate, rim, floor, sigils, grooves, inlay, c
   const grainShade = new Float32Array(height.length);
   const gemMask = new Float32Array(height.length);
   for (let y = 0; y < MAP_HEIGHT; y++) {
+    await pace();
     for (let x = 0; x < MAP_WIDTH; x++) {
       const i = y * MAP_WIDTH + x;
       const ramp = Math.max(0, Math.min(1, (edge[i] - .5) / .47));
@@ -165,6 +175,7 @@ export function buildRelief({ face, plate, rim, floor, sigils, grooves, inlay, c
   if (rim && floor) {
     const box = boundsOf([rim]);
     for (let y = Math.floor(box.minY / TEXEL); y <= Math.ceil(box.maxY / TEXEL); y++) {
+      await pace();
       for (let x = Math.floor(box.minX / TEXEL); x <= Math.ceil(box.maxX / TEXEL); x++) {
         const point: Pair = [(x + .5) * TEXEL, (y + .5) * TEXEL];
         if (!inside(point, rim)) continue;
@@ -184,6 +195,7 @@ export function buildRelief({ face, plate, rim, floor, sigils, grooves, inlay, c
   for (const sigil of sigils) {
     const box = boundsOf([sigil.rings[0]]);
     for (let y = Math.floor(box.minY / TEXEL) - 1; y <= Math.ceil(box.maxY / TEXEL) + 1; y++) {
+      await pace();
       for (let x = Math.floor(box.minX / TEXEL) - 1; x <= Math.ceil(box.maxX / TEXEL) + 1; x++) {
         const point: Pair = [(x + .5) * TEXEL, (y + .5) * TEXEL];
         if (!inside(point, sigil.rings[0])) continue;
@@ -206,6 +218,7 @@ export function buildRelief({ face, plate, rim, floor, sigils, grooves, inlay, c
   const normalContext = normal.getContext('2d')!;
   const normalImage = normalContext.createImageData(MAP_WIDTH, MAP_HEIGHT);
   for (let y = 0; y < MAP_HEIGHT; y++) {
+    await pace();
     for (let x = 0; x < MAP_WIDTH; x++) {
       const i = y * MAP_WIDTH + x;
       const left = height[i - (x > 0 ? 1 : 0)], right = height[i + (x < MAP_WIDTH - 1 ? 1 : 0)];
@@ -220,7 +233,9 @@ export function buildRelief({ face, plate, rim, floor, sigils, grooves, inlay, c
   normalContext.putImageData(normalImage, 0, 0);
 
   // Occlusion, roughness and metalness in r, g and b, as Three.js reads them.
+  await breathe();
   const soft = blurred(height, 7, max);
+  await breathe();
   const surface = canvas();
   const surfaceContext = surface.getContext('2d')!;
   const surfaceImage = surfaceContext.createImageData(MAP_WIDTH, MAP_HEIGHT);
@@ -228,6 +243,7 @@ export function buildRelief({ face, plate, rim, floor, sigils, grooves, inlay, c
   const shadeContext = shade.getContext('2d')!;
   const shadeImage = shadeContext.createImageData(MAP_WIDTH, MAP_HEIGHT);
   for (let i = 0; i < height.length; i++) {
+    if (i % MAP_WIDTH === 0) await pace();
     const metal = Math.min(1, bronze[i] * 1.5) * (1 - gemMask[i]);
     const cavity = Math.max(0, Math.min(1, (soft[i] - height[i]) / 3)) * (1 - metal);
     const roughness = (1 - metal) * (.88 + groove[i] * .08) + metal * .4;
@@ -250,12 +266,14 @@ export function buildRelief({ face, plate, rim, floor, sigils, grooves, inlay, c
   // Heights for the vertex shader, as half floats. DataTexture rows start at the bottom.
   const encoded = new Uint16Array(height.length);
   for (let y = 0; y < MAP_HEIGHT; y++) {
+    await pace();
     for (let x = 0; x < MAP_WIDTH; x++) encoded[(MAP_HEIGHT - 1 - y) * MAP_WIDTH + x] = THREE.DataUtils.toHalfFloat(height[y * MAP_WIDTH + x] / max);
   }
   // Light sources painted on the stone: the sigil stones (red) and the bronze inlay (green).
   const glow = canvas();
   const glowContext = glow.getContext('2d')!;
   const glowImage = glowContext.createImageData(MAP_WIDTH, MAP_HEIGHT);
+  await breathe();
   for (let i = 0; i < height.length; i++) glowImage.data.set([gemMask[i] * 255, bronze[i] * 255, 0, 255], i * 4);
   glowContext.putImageData(glowImage, 0, 0);
 
@@ -275,22 +293,24 @@ export function buildRelief({ face, plate, rim, floor, sigils, grooves, inlay, c
  * Which piece owns each texel: red for the six corruption shards, green for the synthesis chips.
  * Texel centres are tested against the exact polygons, so neighbours never overlap nor leave a gap.
  */
-export function partMap(shards: MultiPolygon[], chips: MultiPolygon[]) {
+export async function partMap(shards: MultiPolygon[], chips: MultiPolygon[]) {
+  const pace = slicer();
   const data = new Uint8Array(MAP_WIDTH * MAP_HEIGHT * 4);
-  const paint = (parts: MultiPolygon[], channel: number) => {
-    parts.forEach((polygons, index) => {
+  const paint = async (parts: MultiPolygon[], channel: number) => {
+    for (const [index, polygons] of parts.entries()) {
       const box = boundsOf(polygons.map(polygon => polygon[0]));
       for (let y = Math.max(0, Math.floor(box.minY / TEXEL)); y <= Math.min(MAP_HEIGHT - 1, Math.ceil(box.maxY / TEXEL)); y++) {
+        await pace();
         for (let x = Math.max(0, Math.floor(box.minX / TEXEL)); x <= Math.min(MAP_WIDTH - 1, Math.ceil(box.maxX / TEXEL)); x++) {
           const point: Pair = [(x + .5) * TEXEL, (y + .5) * TEXEL];
           if (!polygons.some(([outer, ...holes]) => inside(point, outer) && !holes.some(hole => inside(point, hole)))) continue;
           data[((MAP_HEIGHT - 1 - y) * MAP_WIDTH + x) * 4 + channel] = index + 1;
         }
       }
-    });
+    }
   };
-  paint(shards, 0);
-  paint(chips, 1);
+  await paint(shards, 0);
+  await paint(chips, 1);
   for (let i = 3; i < data.length; i += 4) data[i] = 255;
   return data;
 }

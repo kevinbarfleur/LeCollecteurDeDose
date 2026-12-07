@@ -4,6 +4,7 @@ import { TIER_COLORS } from "~/constants/colors";
 import type { CardTier } from "~/types/card";
 import type { Seal3D } from "~/utils/altar3d/seal3d";
 import { registerSacrifice } from "~/utils/altar3d/sacrifice";
+import { forgetSeal, signalSeal } from "~/utils/altar3d/signals";
 
 // Drop-in replacement for AltarVaalSeal: same props, same place in the altar.
 // The 2D seal stays mounted out of sight. Its SVG is the source of the 3D stone,
@@ -86,16 +87,20 @@ onMounted(async () => {
     platform?.addEventListener("pointermove", onPointer, { passive: true });
     platform?.addEventListener("pointerleave", onLeave, { passive: true });
     ready.value = true;
+    signalSeal({ kind: "ready" });
     // The seal burns the card that lies in its socket.
     registerSacrifice(async card => Boolean(seal && motion.value !== "reduce" && await seal.sacrifice(card)));
   } catch (error) {
     console.error("[AltarVaalSeal3D]", error);
     failed.value = true;
+    // The 2D seal stands in: the page need not wait any longer.
+    signalSeal({ kind: "ready" });
   }
 });
 
 onBeforeUnmount(() => {
   registerSacrifice(undefined);
+  forgetSeal();
   observer?.disconnect();
   platform?.removeEventListener("pointermove", onPointer);
   platform?.removeEventListener("pointerleave", onLeave);

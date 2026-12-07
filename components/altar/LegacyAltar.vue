@@ -39,6 +39,7 @@ import { showReloadModal } from "~/composables/useReloadModal";
 import { playVaalAsh } from "~/utils/vaalAsh";
 import { playVaalScreenGlitch } from "~/utils/vaalScreenGlitch";
 import { playSealSacrifice } from "~/utils/altar3d/sacrifice";
+import { onSeal, sealIsReady } from "~/utils/altar3d/signals";
 import { logAltarAction, createAltarState } from "~/services/diagnosticLogger.service";
 import { getUserBuffs, consumeUserBuff } from "~/services/supabase-collection.service";
 import type { VaalOutcomeType } from "~/types/diagnostic";
@@ -1989,13 +1990,23 @@ const {
 // Track if physics is ready
 const isPhysicsReady = computed(() => orbPositions.value.length > 0);
 
-watch([orbsPhysicsContainerRef, () => vaalOrbs.value > 0], ([container, hasOrbs]) => {
-  if (container && hasOrbs) void initPhysics();
+// With the 3D Altar, the orbs only drop into their box once the stone is built: building it
+// takes the page a moment, and orbs frozen in mid-fall would then all tumble at once.
+const sealSettled = ref(!seal3d || sealIsReady());
+if (seal3d && import.meta.client) {
+  const stop = onSeal(signal => { if (signal.kind === "ready") { sealSettled.value = true; stop(); } });
+  // Whatever happens to the stone, the orbs never wait more than a few seconds.
+  setTimeout(() => { sealSettled.value = true; stop(); }, 8000);
+  onBeforeUnmount(stop);
+}
+
+watch([orbsPhysicsContainerRef, () => vaalOrbs.value > 0, sealSettled], ([container, hasOrbs, settled]) => {
+  if (container && hasOrbs && settled) void initPhysics();
 }, { flush: "post" });
 
 useResizeObserver(orbsPhysicsContainerRef, () => {
   updatePhysicsContainerSize();
-  if (vaalOrbs.value > 0 && !isPhysicsReady.value) void initPhysics();
+  if (vaalOrbs.value > 0 && !isPhysicsReady.value && sealSettled.value) void initPhysics();
 });
 
 // Store origin position for return animation
@@ -2963,7 +2974,7 @@ defineExpose({ showcaseState, showcaseSelect, showcasePick, showcaseMove, showca
               </template>
 
               <!-- Fallback: static orbs while physics initializes -->
-              <template v-else-if="vaalOrbs > 0">
+              <template v-else-if="vaalOrbs > 0 && sealSettled">
                 <div class="vaal-orbs-fallback">
                   <div
                     v-for="index in vaalOrbs"
