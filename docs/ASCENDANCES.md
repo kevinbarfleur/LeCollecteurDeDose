@@ -111,3 +111,33 @@ Une table de réglages de jeu, qui remplace les constantes inscrites en dur, et 
 - **Issues de l'Autel :** la brique 1 de `docs/SOCLE_LIVE.md` (task-008). Bouclier, sursis et recettes s'appliquent à cet endroit, pour qu'aucun chemin ne les contourne.
 - **Événements du chat :** au moment de l'application d'un scénario dans `twitch-bot/season-scenarios.mjs`, dans la même transaction que l'événement.
 - **Bonus d'orbes :** `collector.claim_vaals`.
+
+## La page du Labyrinthe (`/ascendances`)
+
+La page fonctionne comme la porte du Temple : une scène 3D plein écran entre le header et le bas de la fenêtre, sans boîte autour (`components/ascendancy/LabyrinthView.vue`).
+
+- **La salle des portes.** Quatre portes gravées dans un mur maçonné (`utils/labyrinth3d/labyrinth.ts`). Sous chaque porte, son inscription : son nom une fois l'exploit accompli, ou « Porte scellée », et trois sigils pour les tiers de l'exploit. La porte survolée frémit et perd un peu de poussière. La porte lue (survolée ou cliquée) se raconte dans le bandeau du bas : l'indice ou le pouvoir, la progression, et le bouton pour prendre la couronne. Le cadrage s'adapte au format de l'écran pour que les quatre portes tiennent toujours en largeur.
+- **Le registre.** Sous le seuil du registre, les quatre portes restent scellées, et le bandeau montre la barre du registre avec un lien vers le Coffre.
+- **Prendre une couronne.** La confirmation passe par la modale du design system. Ensuite, la caméra entre dans la porte, traverse sa lumière, et ressort dans la scène du pouvoir, qui recule jusqu'à son cadre.
+- **Derrière la porte.** Le joueur qui porte une ascendance arrive directement dans la scène de son pouvoir, en plein écran (`components/ascendancy/AscendancyPower.vue`) :
+  - en haut, le blason : le nom, l'épithète, les orbes, et le bouton « Changer d'ascendance », qui fait ressortir la caméra par la porte ;
+  - en bas, le bandeau : l'état, le verdict et l'action principale.
+- **La scène est l'interface.** Son objet répond à la main. Au survol, une inscription suit le pointeur ; au clic, l'action se lance. Les objets sont marqués par `userData.action` et le picking est fait par `LabStage.pick` :
+  - la roue du Gambler : tirer ;
+  - le livre de l'Explorer : ouvrir ou fermer les recettes ;
+  - les gardiens du Karui : lever le bouclier ;
+  - le sablier du Priest : racheter la carte.
+- **Les registres latéraux.** Le Gambler a une table des gains repliable ; l'Explorer a ses runes à gauche et son livre de recettes à droite. Les deux sont faits de `RunicBox`, `RunicButton` et `RunicSelect`.
+- **Le Priest.** Le sable du sablier suit le vrai temps restant du sursis. Une carte rachetée est rendue, puis le sablier se reforme ; une carte que le sursis laisse filer tombe en cendres.
+
+## Sur l'Autel
+
+Sous l'Autel réel, `components/ascendancy/AscendancyAltarNote.vue` dit ce que l'ascendance a changé au rituel :
+- **Karui :** le bouclier levé avant l'orbe, puis « Le bouclier des ancêtres a tenu » quand il a servi.
+- **Explorer :** la carte gardée par un sceau, puis le sceau brisé quand il a servi.
+- **Priest :** la carte détruite passe en sursis, avec son compte à rebours et le bouton « Racheter ». La carte rachetée revient sur l'Autel, et la nouvelle Vaal joue dessus, avec l'animation 3D complète.
+
+## Tester en local
+
+- **Changer d'ascendance :** admin → *Joueurs* → choisir le compte, puis le sélecteur « Ascendance ». Il débloque et équipe l'ascendance, sans exploit ni coût.
+- **Mettre une carte du streamer en sursis :** `COLLECTEUR_ALLOW_TEST_PLAYERS=1 npm run db:test-reprieve`. Le script passe aussi le streamer en Vaal Priest.

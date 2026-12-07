@@ -239,7 +239,7 @@ function hintFor(action: string | null) {
   if (action === 'spin' && gambler.value) return { text: canSpin.value ? `Tirer le levier · ${gambler.value.stake} orbes` : busy.value ? 'La roue tourne…' : `Il te faut ${gambler.value.stake} orbes`, ready: canSpin.value }
   if (action === 'book') return { text: bookOpen.value ? 'Refermer le livre de recettes' : 'Ouvrir le livre de recettes', ready: true }
   if (action === 'raise') return { text: props.state.shield ? 'Le bouclier est levé' : canRaise.value ? `Lever le bouclier · ${props.state.shieldCost} orbes` : `Il te faut ${props.state.shieldCost} orbes`, ready: canRaise.value }
-  if (action === 'redeem') return { text: props.state.reprieve ? canRedeem.value ? `Racheter · ${props.state.reprieve.cost} orbes` : `Il te faut ${props.state.reprieve.cost} orbes` : 'Le sablier attend', ready: canRedeem.value }
+  if (action === 'redeem' && props.state.reprieve) return { text: busy.value ? 'La spirale tourne…' : canRedeem.value ? `Racheter · ${props.state.reprieve.cost} orbes` : `Il te faut ${props.state.reprieve.cost} orbes`, ready: canRedeem.value }
   return null
 }
 let picking = false
@@ -259,8 +259,8 @@ async function onMove(event: PointerEvent) {
 function onLeave() { hint.text = '' }
 async function onClick(event: MouseEvent) {
   const action = await stage.value?.pick(event.clientX, event.clientY)
-  if (action) actions[action]?.()
-  hint.text = hintFor(action ?? null)?.text ?? ''
+  // The inscription goes while the scene answers; the next movement of the hand brings it back.
+  if (action && hintFor(action)) { hint.text = ''; actions[action]?.() }
 }
 
 async function load() {
