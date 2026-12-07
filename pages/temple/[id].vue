@@ -162,6 +162,13 @@ watch(() => temple.value?.status, async (status, previous) => {
   await altar.value?.templePlay(entry.outcome as AnyVaalOutcome, newCardOf(entry.resultUid))
 })
 
+// In the room, a notice floats over the Altar a few seconds; an error stays until the next action.
+let noticeTimer: ReturnType<typeof setTimeout> | undefined
+watch(notice, text => {
+  clearTimeout(noticeTimer)
+  if (text && onAltar.value) noticeTimer = setTimeout(() => { notice.value = '' }, 5000)
+})
+
 const copied = ref(false)
 async function copyLink() {
   await navigator.clipboard.writeText(location.href).catch(() => {})
@@ -226,14 +233,17 @@ const myCard = computed(() => mine.value ? cards.value.get(mine.value.uid) : und
             <h1 class="temple-room__title">Le Temple</h1>
             <span class="temple-room__chip" :class="`temple-room__chip--${temple.status}`">{{ templeStatusLabels[temple.status] }}</span>
             <p>{{ roomLine }}</p>
+            <button v-if="dev && host && temple.status === 'open'" type="button" class="temple-dev" :disabled="busy"
+              title="Développement : dix joueurs de test rejoignent, un toutes les quelques secondes"
+              @click="act({ action: 'crowd' }, 'Des joueurs de test arrivent, un toutes les quelques secondes.')">dev · +10 joueurs</button>
             <span class="temple-room__spacer" />
             <RunicButton size="sm" variant="secondary" @click="copyLink">{{ copied ? 'Lien copié' : 'Copier le lien' }}</RunicButton>
             <template v-if="host && live">
               <RunicButton v-if="temple.status === 'open'" size="sm" :disabled="busy" @click="closeDoors">Fermer les portes</RunicButton>
-              <RunicButton variant="secondary" size="sm" :disabled="busy" @click="cancel">Annuler la session</RunicButton>
+              <RunicButton variant="secondary" size="sm" :disabled="busy" title="Annuler la session : chaque carte revient à son propriétaire" @click="cancel">Annuler</RunicButton>
             </template>
           </div>
-          <div v-if="failure || notice" class="temple-feedback" :class="{ 'temple-feedback--error': failure }" :role="failure ? 'alert' : 'status'">
+          <div v-if="failure || notice" class="temple-feedback temple-feedback--float" :class="{ 'temple-feedback--error': failure }" :role="failure ? 'alert' : 'status'">
             {{ failure || notice }}
           </div>
         </template>
@@ -319,6 +329,11 @@ const myCard = computed(() => mine.value ? cards.value.get(mine.value.uid) : und
 </template>
 
 <style scoped>
+.temple-dev {
+  padding: 2px 10px; color: #8fb3c9; background: transparent; border: 1px dashed #4a6575; border-radius: 999px; cursor: pointer;
+  font: .8rem/1.4 "Crimson Text", Georgia, serif;
+}
+.temple-dev:disabled { opacity: .5; cursor: default; }
 .temple-page { display: grid; gap: 24px; width: min(1360px, 100% - 32px); margin: 0 auto; padding-bottom: 64px; font-family: "Crimson Text", Georgia, serif; }
 .temple-status { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 18px; width: min(1360px, 100% - 32px); margin: 0 auto; }
 .temple-status p { margin: 0; color: #c9baa1; font-style: italic; font-size: 1.05rem; }
@@ -334,6 +349,10 @@ const myCard = computed(() => mine.value ? cards.value.get(mine.value.uid) : und
 .temple-feedback {
   width: min(900px, 100% - 32px); margin: 10px auto 0; padding: 8px 16px; text-align: center;
   color: #f2d5ae; background: #261b12; border: 1px solid #775735; border-radius: 4px;
+}
+.temple-feedback--float {
+  position: fixed; top: 128px; left: 50%; z-index: 300; width: auto; max-width: min(760px, 100% - 32px); margin: 0;
+  transform: translateX(-50%); box-shadow: 0 12px 30px rgba(0, 0, 0, .6);
 }
 .temple-feedback--error { color: #f0b4a2; background: #2a1412; border-color: #8a3a2c; }
 .temple-panel :deep(.runic-box__content) { display: grid; gap: 10px; }

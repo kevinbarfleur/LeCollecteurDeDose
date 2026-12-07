@@ -30,6 +30,12 @@ export default defineEventHandler(async event => {
         [actor, id, body.requestId, body.uid, body.foil]).catch(templeError)
       return result
     }
+    case 'crowd': {
+      // Development only: ten test players join, one by one.
+      if (!import.meta.dev) throw createError({ statusCode: 404 })
+      await requireSeasonAdmin(event)
+      return { started: summonTestCrowd(id) }
+    }
     default:
       throw createError({ statusCode: 400 })
   }

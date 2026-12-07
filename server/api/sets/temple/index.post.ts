@@ -7,5 +7,7 @@ export default defineEventHandler(async event => {
   if (typeof body?.requestId !== 'string' || !uuidPattern.test(body.requestId)) throw createError({ statusCode: 400 })
   const { rows: [{ id }] } = await seasonDb().query<{ id: string }>('SELECT collector.temple_open($1,$2) AS id', [actor, body.requestId])
     .catch(templeError)
+  // In development, test players fill the session by themselves: the streamer's side can be tried alone.
+  if (import.meta.dev) summonTestCrowd(id)
   return { id }
 })
