@@ -54,15 +54,26 @@ export async function createHoard(canvas: HTMLCanvasElement) {
   scene.add(voidDust.points);
 
   // ---- The orbs ----
-  const model = await vaalOrbModel(.52);
+  const model = await vaalOrbModel(.66);
   const R = model.radius * .82;
-  const START = 270, CAPACITY = START + 40;
+  const START = 175, CAPACITY = START + 36;
   const px = new Float32Array(CAPACITY), py = new Float32Array(CAPACITY), pz = new Float32Array(CAPACITY);
   const ox = new Float32Array(CAPACITY), oy = new Float32Array(CAPACITY), oz = new Float32Array(CAPACITY);
   const vx = new Float32Array(CAPACITY), vy = new Float32Array(CAPACITY), vz = new Float32Array(CAPACITY);
   const awake = new Uint8Array(CAPACITY), alive = new Uint8Array(CAPACITY), still = new Uint16Array(CAPACITY);
   const turn = Array.from({ length: CAPACITY }, () => new THREE.Quaternion());
   const scale = new Float32Array(CAPACITY);
+  // Each orb lies with its faces turned toward the one who looks, tilted a little, as a heap of
+  // them poured from a sack would mostly show them (the model's faces look along its +Z).
+  const viewer = new THREE.Vector3(0, 4.4, 13.4), facing = new THREE.Object3D();
+  function face(i: number) {
+    facing.position.set(px[i]!, py[i]!, pz[i]!);
+    facing.lookAt(viewer);
+    facing.rotateX((rand() - .5) * .9);
+    facing.rotateY((rand() - .5) * 1.1);
+    facing.rotateZ((rand() - .5) * .7);
+    turn[i]!.copy(facing.quaternion);
+  }
   // The heap, laid orb by orb: random places inside a cone, never closer than two radii.
   const grid = new Map<number, number[]>();
   const cell = R * 2;
@@ -85,7 +96,7 @@ export async function createHoard(canvas: HTMLCanvasElement) {
     px[count] = x; py[count] = y; pz[count] = z;
     alive[count] = 1;
     scale[count] = .9 + rand() * .2;
-    turn[count]!.setFromEuler(new THREE.Euler(rand() * 6, rand() * 6, rand() * 6));
+    face(count);
     const k = key(x, y, z);
     grid.set(k, [...(grid.get(k) ?? []), count]);
     count++;
@@ -123,7 +134,7 @@ export async function createHoard(canvas: HTMLCanvasElement) {
     vx[i] = 0; vy[i] = -2; vz[i] = 0;
     alive[i] = 1; awake[i] = 1; still[i] = 0;
     scale[i] = .9 + rand() * .2;
-    turn[i]!.setFromEuler(new THREE.Euler(rand() * 6, rand() * 6, rand() * 6));
+    face(i);
   }
   const axis = new THREE.Vector3(), spin = new THREE.Quaternion();
   function step(dt: number) {
