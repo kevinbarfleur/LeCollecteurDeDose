@@ -39,6 +39,15 @@ const pieces: Piece[] = [
     actions: [{ id: 'spin', label: 'Jouer (vrai tirage)' }, { id: 'jackpot', label: 'Forcer le gros lot' }, { id: 'loss', label: 'Forcer une perte' }, { id: 'nothing', label: 'Forcer « rien »' }],
     load: async (canvas, query) => (await import('~/utils/labyrinth3d/gambler')).createGambler(canvas, { variant: query.variant === 'reels' ? 'reels' : 'wheel' }),
   },
+  {
+    id: 'karui', name: 'Le bouclier Karui', about: 'Un bouclier des ancêtres, sans limite de temps, qui tient jusqu’à la première menace : la carte reste, le bouclier tombe.',
+    variants: [
+      { id: 'shield', name: 'A · Le bouclier des ancêtres', about: 'Un bouclier karui sculpté monte dans des flammes vertes et referme un dôme sur la carte. L’éclair frappe, le dôme vole en éclats lumineux, la carte reste.' },
+      { id: 'totems', name: 'B · Les totems de Tukohama', about: 'Trois totems sortent du sol, leurs yeux s’allument un à un, des arcs verts les relient. L’éclair se brise sur la barrière ; les totems s’effritent et s’enfoncent.' },
+    ],
+    actions: [{ id: 'raise', label: 'Lever le bouclier' }, { id: 'strike', label: 'Une menace frappe' }, { id: 'reset', label: 'Recommencer' }],
+    load: async (canvas, query) => (await import('~/utils/labyrinth3d/karui')).createKarui(canvas, { variant: query.variant === 'totems' ? 'totems' : 'shield' }),
+  },
 ]
 
 const route = useRoute()
