@@ -3,6 +3,7 @@ import { bronzeMaterial, goldMaterial, canvasTexture } from '~/utils/labyrinth3d
 import { chamfered, circle, createEngraver, cracks, glyph, polygon, polyline } from '~/utils/labyrinth3d/carving';
 import { keyLight, masonryWall, sideStoneMaterial, slabFloor, torches } from '~/utils/labyrinth3d/hall';
 import { createStage, ease, glowTexture, motes, tween, wait, type Stage } from '~/utils/labyrinth3d/stage';
+import { paintPrizeIcon, prizeKind, prizePictures, type PrizeKind } from '~/utils/prizeIcons';
 
 // The Perandus Gambler's machine: a Sun Stone carved like the Altar. Each prize has a sunk
 // cartouche as wide as its true chance, its name inlaid in bronze; fire serpents run round the
@@ -10,20 +11,13 @@ import { createStage, ease, glowTexture, motes, tween, wait, type Stage } from '
 // studs; coins rain on the jackpot.
 // Actions: spin (a real weighted draw), jackpot, loss, nothing.
 
-export type Prize = { id: string, label: string, short: string, chance: number, kind: 'nothing' | 'orbs' | 'jackpot' | 'booster' | 'card' | 'foil' | 'loss' | 'burn' | 'dull' }
+export type Prize = { id: string, label: string, short: string, chance: number, kind: PrizeKind }
 
 /** The machine's prizes from the server's table (GET /api/sets/gambler), as the stone shows them. */
 export function prizesFromOdds(odds: { id: string, label: string, effect: string, amount: number, chance: number }[]): Prize[] {
   const top = Math.max(0, ...odds.filter(entry => entry.effect === 'orbs').map(entry => entry.amount))
   return odds.map(entry => {
-    const kind: Prize['kind'] = entry.effect === 'nothing' ? 'nothing'
-      : entry.effect === 'orbs' ? (entry.amount === top && top >= 20 ? 'jackpot' : 'orbs')
-      : entry.effect === 'booster' ? 'booster'
-      : entry.effect === 'card' ? 'card'
-      : entry.effect === 'foil_card' ? 'foil'
-      : entry.effect === 'lose_orbs' ? 'loss'
-      : ['destroy_duplicate', 'destroy_card'].includes(entry.effect) ? 'burn'
-      : entry.effect === 'dull_card' ? 'dull' : 'card'
+    const kind = prizeKind(entry.effect, entry.amount, top)
     const short = kind === 'nothing' ? 'Rien' : kind === 'jackpot' ? `${entry.amount} orbes` : kind === 'orbs' ? `${entry.amount} orbes`
       : kind === 'loss' ? `−${entry.amount} orbes` : kind === 'booster' ? 'Booster' : kind === 'foil' ? 'Foil'
       : entry.effect === 'destroy_duplicate' ? 'Doublon perdu' : entry.effect === 'destroy_card' ? 'Carte perdue'
@@ -44,7 +38,7 @@ export const prizes: Prize[] = [
   { id: 'card', label: 'Une carte', short: 'Carte', chance: 8, kind: 'card' },
   { id: 'foil', label: 'Une carte foil', short: 'Foil', chance: 5, kind: 'foil' },
   { id: 'lose_orbs', label: '−3 orbes', short: '−3', chance: 4, kind: 'loss' },
-  { id: 'burn', label: 'Doublon détruit', short: 'Doublon', chance: 3, kind: 'loss' },
+  { id: 'burn', label: 'Doublon détruit', short: 'Doublon', chance: 3, kind: 'burn_duplicate' },
 ];
 const draw = () => {
   let roll = Math.random() * prizes.reduce((sum, prize) => sum + prize.chance, 0);
@@ -120,62 +114,13 @@ export const kindColours: Record<Prize['kind'], { band: string, ink: string, sig
   foil: { band: '#7fb8b0', ink: '#e6f6f2', sign: ['#f2fffb', '#7fb8b0'], glow: 0xaaf2e6 },
   loss: { band: '#9a3a2a', ink: '#f2b4a2', sign: ['#ffcab8', '#a84030'], glow: 0xff5a3a },
   burn: { band: '#a0301e', ink: '#f6a890', sign: ['#ffc0a8', '#b03a24'], glow: 0xff4a20 },
+  burn_duplicate: { band: '#8e3a26', ink: '#f2ae96', sign: ['#ffc0a8', '#a8402a'], glow: 0xff5a30 },
   dull: { band: '#7a5a6a', ink: '#e2c8d2', sign: ['#f0dce4', '#8a6a7a'], glow: 0xd0a0c0 },
 };
 
-/** The sign of a family of prize, engraved in gilded line, at (x, y), `r` its half size. */
-function prizeSign(g: CanvasRenderingContext2D, kind: Prize['kind'], x: number, y: number, r: number, angle: number) {
-  const [light, deep] = kindColours[kind].sign;
-  g.save();
-  g.translate(x, y);
-  g.rotate(angle);
-  const ink = g.createLinearGradient(0, -r, 0, r);
-  ink.addColorStop(0, light); ink.addColorStop(1, deep);
-  const line = (draw: () => void, width = .13) => {
-    g.lineJoin = 'round'; g.lineCap = 'round';
-    g.beginPath(); draw();
-    g.strokeStyle = 'rgba(8, 5, 3, .9)'; g.lineWidth = r * (width + .1); g.stroke();
-    g.strokeStyle = ink; g.lineWidth = r * width; g.stroke();
-  };
-  const orb = (cut = false) => {
-    line(() => g.arc(0, 0, r * .78, 0, Math.PI * 2));
-    line(() => { for (let k = 0; k <= 40; k++) { const a = k / 40 * Math.PI * 3.2, rr = r * (.08 + k / 40 * .5); k ? g.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) : g.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); } }, .09);
-    if (cut) line(() => { g.moveTo(-r * .85, r * .85); g.lineTo(r * .85, -r * .85); }, .15);
-  };
-  const card = (dx = 0, dy = 0, tilt = 0) => {
-    g.save(); g.translate(dx, dy); g.rotate(tilt);
-    line(() => g.roundRect(-r * .52, -r * .78, r * 1.04, r * 1.56, r * .12));
-    line(() => { g.moveTo(0, -r * .26); g.lineTo(r * .2, 0); g.lineTo(0, r * .26); g.lineTo(-r * .2, 0); g.closePath(); }, .08);
-    g.restore();
-  };
-  const star = (sx: number, sy: number, s: number) => line(() => {
-    for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2, rr = k % 2 ? s * .28 : s; k ? g.lineTo(sx + Math.cos(a) * rr, sy + Math.sin(a) * rr) : g.moveTo(sx + Math.cos(a) * rr, sy + Math.sin(a) * rr); }
-    g.closePath();
-  }, .08);
-  if (kind === 'orbs') orb();
-  else if (kind === 'jackpot') {
-    // A crown over the orb.
-    orb();
-    line(() => { g.moveTo(-r * .5, -r * .95); g.lineTo(-r * .5, -r * 1.35); g.lineTo(-r * .22, -r * 1.12); g.lineTo(0, -r * 1.42); g.lineTo(r * .22, -r * 1.12); g.lineTo(r * .5, -r * 1.35); g.lineTo(r * .5, -r * .95); }, .1);
-  } else if (kind === 'card') card();
-  else if (kind === 'booster') { card(-r * .26, r * .06, -.22); card(r * .26, -r * .06, .22); }
-  else if (kind === 'foil') { card(); star(r * .55, -r * .7, r * .42); }
-  else if (kind === 'loss') orb(true);
-  else if (kind === 'burn') {
-    // A card split by a crack.
-    card();
-    line(() => { g.moveTo(-r * .12, -r * .82); g.lineTo(r * .1, -r * .3); g.lineTo(-r * .14, r * .12); g.lineTo(r * .12, r * .82); }, .1);
-  } else if (kind === 'dull') {
-    // A shine struck out.
-    star(0, 0, r * .75);
-    line(() => { g.moveTo(-r * .8, r * .8); g.lineTo(r * .8, -r * .8); }, .14);
-  } else line(() => g.arc(0, 0, r * .6, 0, Math.PI * 2), .1);
-  g.restore();
-}
-
 /** The painted ring of prizes, as a texture for a ring of radii INNER to 1.62 (UVs over its square). */
 const RING_INNER = .6;
-function prizeRing(sectors: { prize: Prize, from: number, to: number }[]) {
+function prizeRing(sectors: { prize: Prize, from: number, to: number }[], pics: Awaited<ReturnType<typeof prizePictures>>) {
   const N = 2048, C = N / 2, k = C / 1.62;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = N;
@@ -226,10 +171,13 @@ function prizeRing(sectors: { prize: Prize, from: number, to: number }[]) {
     }
     g.restore();
     g.save(); cartouche(); g.lineWidth = 5; g.strokeStyle = 'rgba(6, 4, 3, .85)'; g.stroke(); g.restore();
-    // The sign near the rim, the name along the radius.
+    // The icon near the rim (the same as in the table of the house), the name along the radius.
     const middle = (from + to) / 2, span = to - from;
-    const signSize = Math.min(.12, span * 1.42 * .36) * k;
-    prizeSign(g, prize.kind, ...at(middle, 1.39), signSize, middle);
+    g.save();
+    g.translate(...at(middle, 1.37));
+    g.rotate(middle);
+    paintPrizeIcon(g, prize.kind, Math.min(.18, span * 1.37 * .4) * k, pics);
+    g.restore();
     const text = prize.short.toUpperCase();
     g.save();
     const [x, y] = at(middle, .9);
@@ -340,7 +288,7 @@ async function buildWheel(stage: Stage, prizes: Prize[]) {
   // The ring of prizes, painted over the carved cartouches: each family of prize has its colour,
   // its sign and its name in large gilded letters, so that the stone reads at a glance.
   const ring = new THREE.Mesh(new THREE.RingGeometry(RING_INNER, 1.62, 160, 1), new THREE.MeshStandardMaterial({
-    map: stage.keep(prizeRing(sectors)), transparent: true, roughness: .62, metalness: .05, depthWrite: false,
+    map: stage.keep(prizeRing(sectors, await prizePictures())), transparent: true, roughness: .62, metalness: .05, depthWrite: false,
     emissive: 0xffffff, emissiveIntensity: .12, polygonOffset: true, polygonOffsetFactor: -2,
   }));
   (ring.material as THREE.MeshStandardMaterial).emissiveMap = (ring.material as THREE.MeshStandardMaterial).map;
@@ -532,7 +480,7 @@ export async function createGambler(canvas: HTMLCanvasElement, options: { prizes
       stage.shake(.6);
       coins(origin);
       await tween(stage, 1.2, t => { stage.bloom.strength = .85 + Math.sin(t * Math.PI) * 1.4; });
-    } else if (prize.kind === 'loss' || prize.kind === 'burn' || prize.kind === 'dull') {
+    } else if (prize.kind === 'loss' || prize.kind === 'burn' || prize.kind === 'burn_duplicate' || prize.kind === 'dull') {
       stage.shake(.4);
       await puff(origin);
     } else if (prize.kind !== 'nothing') {

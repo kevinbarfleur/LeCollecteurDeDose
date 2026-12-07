@@ -11,6 +11,7 @@ import VaalOrbReservoir from '~/components/altar/VaalOrbReservoir.vue'
 import RuneGlyph from '~/components/ascendancy/RuneGlyph.vue'
 import { ascendancyById } from '~/utils/ascendancies'
 import { describeEffect } from '~/utils/ascendancyEffects'
+import { prizeIconUrl, prizeKind, type PrizeKind } from '~/utils/prizeIcons'
 import { cardByUid, resolveSeasonCard } from '~/utils/staticCardCatalog'
 import { templeOutcomeLabels } from '~/utils/templeOutcomes'
 
@@ -56,6 +57,16 @@ const gamblerResult = ref<EffectResult | null>(null)
 const spins = ref(0)
 async function loadGambler() { gambler.value = await $fetch<GamblerState>('/api/sets/gambler') }
 const canSpin = computed(() => Boolean(gambler.value && gambler.value.orbs >= gambler.value.stake && !busy.value))
+// The icon of each prize, the same as on the wheel: drawn once on a canvas, kept as a picture.
+const prizeIcons = reactive<Partial<Record<PrizeKind, string>>>({})
+const kindOf = (prize: { effect: string, amount: number }) => prizeKind(prize.effect, prize.amount,
+  Math.max(0, ...(gambler.value?.prizes ?? []).filter(entry => entry.effect === 'orbs').map(entry => entry.amount)))
+watch(gambler, state => {
+  for (const prize of [...(state?.prizes ?? []), ...(state?.history ?? []).map(entry => entry.result.prize)]) {
+    const kind = kindOf(prize)
+    if (!prizeIcons[kind]) void prizeIconUrl(kind).then(url => { prizeIcons[kind] = url })
+  }
+}, { immediate: true })
 const tone = (prize: { effect: string }) => ['lose_orbs', 'destroy_duplicate', 'destroy_card', 'dull_card'].includes(prize.effect) ? 'loss' : prize.effect === 'nothing' ? 'nothing' : 'win'
 const gain = (prize: EffectResult) => {
   if (prize.missed) return 'Rien à prendre, pour cette fois.'
@@ -285,15 +296,15 @@ defineExpose({
       <aside class="power__side power__side--right" @click.stop>
           <RunicBox padding="sm">
             <h2 class="power__heading">La table de la maison</h2>
-            <ul class="power__table">
-              <li v-for="prize in gambler.prizes" :key="prize.id" :class="`is-${tone(prize)}`"><span>{{ prize.label }}</span><b>{{ prize.chance.toLocaleString('fr-FR', { maximumFractionDigits: 1 }) }} %</b></li>
+            <ul class="power__table power__table--odds">
+              <li v-for="prize in gambler.prizes" :key="prize.id" :class="`is-${tone(prize)}`"><span class="power__entry"><img v-if="prizeIcons[kindOf(prize)]" :src="prizeIcons[kindOf(prize)]" alt="" width="24" height="24"><span>{{ prize.label }}</span></span><b>{{ prize.chance.toLocaleString('fr-FR', { maximumFractionDigits: 1 }) }} %</b></li>
             </ul>
             <p class="power__fine">Les chances du moment. La maison peut changer sa table, jamais pour rendre plus que la mise en moyenne.</p>
             <template v-if="gambler.history.length">
               <h2 class="power__heading">Tes dernières parties</h2>
-              <ul class="power__table">
+              <ul class="power__table power__table--odds">
                 <li v-for="entry in gambler.history.slice(0, 5)" :key="entry.requestId" :class="`is-${tone(entry.result.prize)}`">
-                  <span>{{ entry.result.prize.label }}</span><small>{{ gain(entry.result.prize) }}</small>
+                  <span class="power__entry"><img v-if="prizeIcons[kindOf(entry.result.prize)]" :src="prizeIcons[kindOf(entry.result.prize)]" alt="" width="24" height="24"><span>{{ entry.result.prize.label }}</span></span><small>{{ gain(entry.result.prize) }}</small>
                 </li>
               </ul>
             </template>
@@ -470,11 +481,15 @@ defineExpose({
 .power__table { display: grid; margin: 0; padding: 0; list-style: none; }
 .power__table li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid #2a221b; color: #d9c9b2; font-size: .95rem; }
 .power__table li:last-child { border-bottom: 0; }
+.power__entry { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.power__table--odds li { padding: 3px 0; font-size: .9rem; }
+.power__entry img { flex: none; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .6)); }
+.power__table li { align-items: center; }
 .power__table b { color: #f1e2cc; font: 600 .88rem/1.4 "Cinzel", serif; white-space: nowrap; }
 .power__table small { color: #a8977f; text-align: right; }
-.power__table .is-win span:first-child { color: #f0d8a8; }
-.power__table .is-loss span:first-child { color: #e9a08a; }
-.power__table .is-nothing span:first-child { color: #a8977f; }
+.power__table .is-win .power__entry span { color: #f0d8a8; }
+.power__table .is-loss .power__entry span { color: #e9a08a; }
+.power__table .is-nothing .power__entry span { color: #a8977f; }
 .power__runes { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .power__runes li { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; color: #e2d3bc; font-size: 1rem; }
 .power__runes li.is-empty { opacity: .45; }
