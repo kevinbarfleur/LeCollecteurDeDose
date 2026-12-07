@@ -99,7 +99,8 @@ const season = adminTest || Boolean(props.seasonPractice);
 const practice = reference || season;
 const vaalStudy = season || (reference && props.vaalStudy);
 const carvedSocket = vaalStudy && props.carvedSocket;
-const seal3d = import.meta.dev && vaalStudy && props.seal3d;
+// The 3D seal: in development, and in production when NUXT_PUBLIC_ALTAR_3D is set.
+const seal3d = (import.meta.dev || Boolean(useRuntimeConfig().public.altar3d)) && vaalStudy && props.seal3d;
 // Loaded only by the dev lab, so Three.js never reaches the production altar.
 const AltarVaalSeal3D = seal3d ? defineAsyncComponent(() => import("~/components/altar/AltarVaalSeal3D.vue")) : undefined;
 const showVerdicts = !reference || vaalStudy;

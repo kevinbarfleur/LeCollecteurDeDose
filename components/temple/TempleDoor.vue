@@ -37,8 +37,17 @@ const phase = ref<'idle' | 'pushing' | 'waiting' | 'crossing'>('idle')
 type Door = Awaited<ReturnType<typeof import('~/utils/labyrinth3d/door')['createDoor']>>
 let door: Door | undefined
 
+// Without WebGL (or if the scene cannot be built), the door gives way to a plain panel: the same
+// buttons open the Temple or enter the room, without the crossing.
+const degraded = ref(false)
 const load = async (canvas: HTMLCanvasElement) => {
-  const built = await (await import('~/utils/labyrinth3d/door')).createDoor(canvas, { overlay: true })
+  let built: Door
+  try {
+    built = await (await import('~/utils/labyrinth3d/door')).createDoor(canvas, { overlay: true })
+  } catch (error) {
+    degraded.value = true
+    throw error
+  }
   door = built
   ready.value = true
   return built as unknown as LabScene
@@ -51,7 +60,7 @@ const caption = computed(() => {
   if (props.mode === 'closed') return 'Les portes sont fermées : plus personne ne peut poser. Pousse la porte pour assister au verdict.'
   return 'Le Temple est ouvert. Pousse la porte pour entrer.'
 })
-const canPush = computed(() => ready.value && phase.value === 'idle' && (props.mode === 'sealed' ? Boolean(props.canOpen) : props.signedIn))
+const canPush = computed(() => (ready.value || degraded.value) && phase.value === 'idle' && (props.mode === 'sealed' ? Boolean(props.canOpen) : props.signedIn))
 
 // ---- The door under the hand ----
 let hovering = false, teaseTimer: ReturnType<typeof setInterval> | undefined
@@ -71,7 +80,11 @@ function onMove(event: PointerEvent) {
 function onLeave() { hovering = false; clearInterval(teaseTimer) }
 
 async function push() {
-  if (!canPush.value || !door) return
+  if (!canPush.value) return
+  if (degraded.value || !door) {
+    if (props.mode === 'sealed') { phase.value = 'waiting'; emit('open-temple') } else await enter()
+    return
+  }
   phase.value = 'pushing'
   const lit = await door.act('push') as unknown as number
   phase.value = 'idle'
@@ -123,9 +136,15 @@ async function roomReady() {
 
 /** Opens the door if needed and crosses it into the room. */
 async function enter() {
-  if (!door || phase.value === 'crossing') return
+  if (phase.value === 'crossing') return
   phase.value = 'waiting'
   await roomReady()
+  if (degraded.value || !door) {
+    document.documentElement.classList.replace('door-entering', 'door-revealed')
+    document.documentElement.style.overflow = ''
+    emit('entered')
+    return
+  }
   window.scrollTo(0, 0)
   platform = null
   altarPlatform()
@@ -171,13 +190,13 @@ onBeforeUnmount(() => {
 
 <template>
   <Teleport to="body">
-    <div class="temple-door" :class="{ 'temple-door--opaque': opaque }" :style="{ top: `${top}px` }">
-      <LabStage ref="stage" class="temple-door__stage" :create="load" @pointermove="onMove" @pointerleave="onLeave" @click="onClick" />
+    <div class="temple-door" :class="{ 'temple-door--opaque': opaque || degraded }" :style="{ top: `${top}px` }">
+      <LabStage v-show="!degraded" ref="stage" class="temple-door__stage" :create="load" @pointermove="onMove" @pointerleave="onLeave" @click="onClick" />
       <div class="temple-door__panel" :class="{ 'temple-door__panel--hidden': phase === 'crossing' }">
         <p class="temple-door__caption" role="status">{{ caption }}</p>
         <p v-if="failure" class="temple-door__failure" role="alert">{{ failure }}</p>
         <div class="temple-door__actions">
-          <RunicButton v-if="canPush" size="sm" @click="push">{{ mode === 'sealed' ? 'Pousser la porte' : 'Pousser la porte' }}</RunicButton>
+          <RunicButton v-if="canPush" size="sm" @click="push">{{ degraded ? (mode === 'sealed' ? 'Ouvrir le Temple' : 'Entrer dans le Temple') : 'Pousser la porte' }}</RunicButton>
           <template v-if="mode !== 'sealed' && !signedIn">
             <RunicButton href="/auth/twitch/start" :external="false" variant="twitch" icon="twitch" size="sm">Se connecter avec Twitch</RunicButton>
             <RunicButton v-if="dev" href="/auth/dev" :external="false" variant="secondary" size="sm">Connexion de développement</RunicButton>

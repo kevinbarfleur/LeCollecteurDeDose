@@ -93,7 +93,9 @@ onBeforeUnmount(() => clearInterval(timer))
           </RunicBox>
           <RunicBox v-else padding="md" class="temples__live">
             <p class="temples__muted">Aucune session n’est ouverte. Le lien apparaîtra dans le chat quand le streamer ouvrira son Temple.</p>
-            <RunicButton to="/temple" :external="false">Revenir à la porte</RunicButton>
+            <RunicButton v-if="list.canHost" :disabled="opening" @click="openTemple">{{ opening ? 'Ouverture…' : 'Ouvrir une session' }}</RunicButton>
+            <RunicButton to="/temple" :external="false" variant="secondary">Revenir à la porte</RunicButton>
+            <p v-if="failure" class="temples__error" role="alert">{{ failure }}</p>
           </RunicBox>
           <RunicBox padding="md" class="temples__archives">
             <h2>Archives</h2>

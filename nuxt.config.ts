@@ -78,6 +78,8 @@ export default defineNuxtConfig({
       prelaunch: cardSets && prelaunch,
       setsTwitchLogin: cardSets && seasonLogin,
       setsLiveAltar: process.env.NUXT_PUBLIC_SETS_LIVE_ALTAR === 'true',
+      // The 3D Altar (and its rituals) outside development; the 2D seal otherwise.
+      altar3d: process.env.NUXT_PUBLIC_ALTAR_3D === 'true',
       supabase: {
         url: process.env.SUPABASE_URL || '',
         key: process.env.SUPABASE_KEY || '',

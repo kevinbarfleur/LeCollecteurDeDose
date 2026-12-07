@@ -130,3 +130,15 @@ Maquette : `design/temple-autel.design`, tirée du prototype `/atelier-temple-au
 - Prototype : `/atelier-temple-autel?proposition=b&vue=streamer&etat=ferme` puis `window.__templeVerdict('destroyed')` (`window.__templeSlow = .15` pour ralentir les satellites).
 - **L'Autel 3D** : en développement, la salle utilise l'Autel 3D du labo (`/atelier-autel-3d`) et son rituel ; ailleurs, le sceau 2D. Le passage en production de la 3D, avec repli 2D, reste prévu à la fin (task-024). En destruction, la poussière des satellites arrive dans la pierre pendant qu'elle aspire la carte du streamer, avant qu'elle claque (ouverture à 0,7 s, fermeture à 2,5 s).
 - Reste : l'entrée par les portes 3D.
+
+## L'entrée par la porte, l'archive, et prêt pour le live (7 décembre 2026)
+
+- **Une seule page** `pages/temple/[[id]].vue` pour `/temple` et `/temple/<id>`, gardée vivante de l'une à l'autre (`definePageMeta({ key: 'temple' })`) : la porte reste en place pendant que la session s'ouvre et qu'on la traverse. La session elle-même est `components/temple/TempleSession.vue`, la porte `components/temple/TempleDoor.vue`.
+- **Sans session** : la porte est scellée. Sous la main, elle frémit et lâche un peu de poussière ; chaque poussée la secoue, fait tomber de la poussière et allume un de ses trois sigils (`act('tease')`, `act('push')` dans `utils/labyrinth3d/door.ts`). À la troisième, la session s'ouvre, la salle se monte derrière, la porte s'ouvre et le streamer la traverse. Les autres lisent que le Temple est scellé et trouvent les sessions passées.
+- **Session en cours** : `/temple` mène à elle. La porte attend, sigils allumés ; une poussée l'ouvre et on la traverse jusqu'au vrai Autel de la salle. Une fois traversée dans un onglet, on arrive directement dans la salle. Sans connexion : la porte et le bouton Twitch.
+- **Session jugée** : sa salle, figée sur le verdict (carte du streamer telle que le sacrifice l'a laissée, chaque satellite dans son sort final, le verdict dans la colonne de gauche).
+- **Replis** : sans WebGL, la porte cède la place à un simple panneau avec les mêmes boutons ; avec les animations réduites (réglage du système), pas de porte, et le streamer ouvre sa session depuis la liste.
+- **Les répliques du bot** se modifient dans l'admin, vue « Répliques du bot » (task-026).
+- **L'Autel 3D en production** est un réglage : `NUXT_PUBLIC_ALTAR_3D=true` sur Vercel (désactivé par défaut ; le sceau 2D sinon, avec les mêmes satellites).
+- **Test de bout en bout** : `npm run e2e:temple` (site de développement lancé) joue une session entière à plusieurs comptes et vérifie chaque règle, les notifications du bot et ses répliques. Il passe entièrement.
+- **Build de production vérifié** : `npx nuxt build --dotenv .env.neon.local` puis `npm run preview:sets` ; les pages du Temple répondent, les ateliers et la connexion de test n'existent pas, l'ouverture est refusée aux anonymes.

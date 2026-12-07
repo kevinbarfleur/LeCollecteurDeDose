@@ -19,3 +19,5 @@ Maquettes Hideout puis intégration 2D : /temple/<id> (salle en direct avec cart
 - Chronique : une corruption du Temple mène à sa session.
 - Vérifié de bout en bout dans un navigateur avec trois comptes (streamer + deux joueurs) sur la base de dev.
 - Reste : répliques du bot modifiables dans l'admin → task-026.
+
+**Complété le 7 décembre 2026.** Entrée par la porte (scellée, poussée trois fois pour ouvrir ; traversée jusqu'au vrai Autel), salle aux satellites, archive figée, répétitions en développement, test de bout en bout `npm run e2e:temple`. Détails : docs/TEMPLE.md.

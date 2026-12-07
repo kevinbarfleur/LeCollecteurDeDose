@@ -29,6 +29,8 @@ const emit = defineEmits<{ state: [state: { status: Temple['status'], signedIn: 
 const route = useRoute()
 const id = props.id
 const dev = import.meta.dev
+// The 3D Altar where it is enabled (always in development); the 2D seal otherwise.
+const altar3d = import.meta.dev || Boolean(useRuntimeConfig().public.altar3d)
 const { data, error } = await useFetch<Room>(`/api/sets/temple/${id}`, { deep: false })
 if (error.value?.statusCode === 404) throw createError({ statusCode: 404, statusMessage: 'Cette session du Temple n’existe pas.' })
 
@@ -260,7 +262,7 @@ watchEffect(() => {
     <!-- Live session: the real Altar, with the same selection, the same flight and the same verdicts. -->
     <div v-if="onAltar && temple && collection" class="temple-room" :class="host ? 'temple-room--host' : 'temple-room--guest'">
       <!-- In development, the 3D Altar and its ritual (as in /atelier-autel-3d); the 2D seal elsewhere. -->
-      <LegacyAltar ref="altar" season-practice carved-socket :seal3d="dev" header-title="Le Temple"
+      <LegacyAltar ref="altar" season-practice carved-socket :seal3d="altar3d" header-title="Le Temple"
         header-subtitle="Pose ta carte sur l’Autel du streamer. Ce que subit la sienne, la tienne le subira."
         :offering-hint="hint" :season-cards="collection" :season-catalogue="seasonCards"
         :season-live="host" :season-balance="orbs" :season-hide-orbs="!host"
@@ -310,7 +312,7 @@ watchEffect(() => {
 
     <!-- A judged session: the room frozen on its verdict. -->
     <div v-else-if="temple && temple.status === 'resolved' && temple.host" class="temple-room temple-room--guest temple-room--archive">
-      <LegacyAltar season-practice carved-socket :seal3d="dev" header-title="Le Temple" header-subtitle=""
+      <LegacyAltar season-practice carved-socket :seal3d="altar3d" header-title="Le Temple" header-subtitle=""
         :season-cards="hostFinal ? [hostFinal] : []" :season-catalogue="seasonCards" season-hide-orbs season-locked
         :season-initial="archiveInitial">
         <template #banner>
