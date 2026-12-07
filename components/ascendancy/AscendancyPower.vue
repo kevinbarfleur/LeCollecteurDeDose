@@ -86,6 +86,9 @@ async function spin() {
 // ---- Kalguuran Explorer ----
 const explorer = shallowRef<ExplorerState>()
 const explorerResult = ref<EffectResult[] | null>(null)
+/** What the book says after a pack or a recipe, shown as a seal over the scene. */
+const engraving = ref(false)
+const explorerReveal = ref<{ eyebrow: string, title: string, gain?: string } | null>(null)
 const chosen = reactive<Record<string, string>>({})
 async function loadExplorer() { explorer.value = await $fetch<ExplorerState>('/api/sets/explorer') }
 const runeName = computed(() => Object.fromEntries((explorer.value?.runes ?? []).map(rune => [rune.id, rune.name])))
@@ -126,6 +129,7 @@ async function pack() {
     const result = await post<{ items: EffectResult[] }>('pack', '/api/sets/explorer', { action: 'pack' })
     await stage.value?.act('pack', gainedGlyphs(result.items))
     explorerResult.value = result.items
+    explorerReveal.value = { eyebrow: 'Les runes ont parlé', title: result.items.map(said).join(' · ') }
     spins.value++
     await loadExplorer()
     emit('changed')
@@ -144,17 +148,30 @@ async function craft(recipe: ExplorerState['recipes'][number]) {
   }
   busy.value = true
   failure.value = ''
+  explorerReveal.value = null
+  engraving.value = true
+  // The runes of the recipe go down into the book at once; the server writes meanwhile.
+  const glyphs = recipe.runes.flatMap(cost => Array.from({ length: Math.min(4, cost.quantity) }, () => runeIndex(cost.rune))).slice(0, 4)
+  const drawn = Promise.resolve(stage.value?.act('craft', glyphs))
+  let roused = 0
+  void drawn.then(() => { roused = Date.now() })
   try {
     const result = await post<{ effect: EffectResult }>(`craft:${recipe.id}:${card?.uid ?? ''}:${card?.foil ?? ''}`, '/api/sets/explorer', { action: 'craft', recipe: recipe.id, ...(card ?? {}) })
-    await stage.value?.act('craft')
+    await drawn
+    // Let the book stir a moment once the runes are in, before it settles and the seal says what was written.
+    await new Promise(resolve => setTimeout(resolve, Math.max(0, 1700 - (Date.now() - (roused || Date.now())))))
+    await stage.value?.act('engraved')
     explorerResult.value = [result.effect]
+    explorerReveal.value = { eyebrow: 'Gravé dans le livre', title: recipe.name, gain: said(result.effect) }
     spins.value++
     delete chosen[recipe.id]
     await Promise.all([loadExplorer(), loadCards()])
     emit('changed')
   } catch (cause) {
+    await drawn
+    void stage.value?.act('calm')
     failure.value = reason(cause, 'La recette n’a pas pris. Réessaie : les runes ne seront dépensées qu’une fois.')
-  } finally { busy.value = false }
+  } finally { busy.value = false; engraving.value = false }
 }
 
 // ---- Karui Guardian ----
@@ -398,10 +415,11 @@ defineExpose({
       </Transition>
       <div class="power__dock" @click.stop>
         <div class="power__verdict" role="status" aria-live="polite">
-          <template v-if="busy"><p class="power__caption">Les runes s’éveillent…</p></template>
-          <div v-else-if="explorerResult?.length" :key="spins" class="power__reveal power__reveal--list is-win">
-            <p class="power__reveal-eyebrow">Les runes ont parlé</p>
-            <strong class="power__reveal-title">{{ explorerResult.map(said).join(' · ') }}</strong>
+          <template v-if="busy"><p class="power__caption">{{ engraving ? 'Le livre grave la recette…' : 'Les runes s’éveillent…' }}</p></template>
+          <div v-else-if="explorerReveal" :key="spins" class="power__reveal power__reveal--list is-win">
+            <p class="power__reveal-eyebrow">{{ explorerReveal.eyebrow }}</p>
+            <strong class="power__reveal-title">{{ explorerReveal.title }}</strong>
+            <p v-if="explorerReveal.gain" class="power__reveal-gain">{{ explorerReveal.gain }}</p>
           </div>
           <p v-else-if="explorer.orbs < explorer.packCost" class="power__caption">Il te faut {{ explorer.packCost }} orbes pour un paquet de runes : tape <code>!vaals</code> dans le chat.</p>
           <p v-else class="power__caption">Glisse une Vaal Orb sur le livre : il s’ouvre sur {{ plural(explorer.packSize, 'rune') }}. Grave-les ensuite pour garder une carte, la dupliquer, ou provoquer le destin.</p>

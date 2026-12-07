@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { createCard } from '~/utils/labyrinth3d/card';
 import { altarPalette, chamfered, circle, createEngraver, cracks, glyph, polygon, rect, type Palette } from '~/utils/labyrinth3d/carving';
 import { keyLight, masonryWall, place, sideStoneMaterial, slabFloor, torches } from '~/utils/labyrinth3d/hall';
 import { goldMaterial, leatherMaterial, parchmentCanvas } from '~/utils/labyrinth3d/materials';
@@ -8,8 +7,8 @@ import { createStage, ease, glowTexture, lightCone, motes, tween, wait, type Sta
 // The Kalguuran Explorer's grimoire, carved and illuminated like the Altar: a lectern of carved
 // stone, a book bound in tooled leather with bronze corners, pages written in ink and gold leaf
 // (a capital, lines of runes, a circle of glyphs, a table of runes). Rune stones carved with a
-// glowing glyph orbit above it. A Vaal Orb sunk in the book riffles its pages and adds runes to the orbit; a recipe sends
-// them into the book, the pages turn, the circle of the page lights and the card rises, warded.
+// glowing glyph orbit above it. A Vaal Orb sunk in the book riffles its pages and adds runes to the
+// orbit; a recipe draws its runes down into the pages, and the book is roused in blue, then settles.
 // Actions: pack, craft, reset.
 
 const BLUE = new THREE.Color(0x5aa8ff);
@@ -146,22 +145,6 @@ function paperTexture(seed: number) {
   return map;
 }
 
-/** The circle of glyphs that lights on the page during a recipe. */
-function glyphCircle(stage: Stage, radius: number) {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 1024;
-  const c = canvas.getContext('2d')!;
-  c.translate(512, 512);
-  c.strokeStyle = '#fff'; c.lineWidth = 6; c.shadowColor = '#fff'; c.shadowBlur = 14;
-  for (const r of [470, 430, 250]) { c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); c.stroke(); }
-  for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2; c.stroke(glyph(i, Math.cos(a) * 450, Math.sin(a) * 450, 30, a + Math.PI / 2)); }
-  return new THREE.Mesh(new THREE.PlaneGeometry(radius * 2, radius * 2), new THREE.MeshBasicMaterial({
-    map: stage.keep(new THREE.CanvasTexture(canvas)), color: BLUE.clone().multiplyScalar(2), transparent: true, opacity: 0,
-    depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending,
-  }));
-}
-
-/** The runes the player holds, by glyph (the index of the rune in the book), for the orbit. */
 export type HeldRune = { glyph: number, quantity: number }
 /** At most this many rune stones orbit the book, whatever the player holds. */
 const ORBIT_MAX = 10;
@@ -275,10 +258,6 @@ export async function createExplorer(canvas: HTMLCanvasElement, options: { runes
     return { hinge, side, seed: k * 1.7 };
   });
   let tremble = 0;
-  const circleMesh = glyphCircle(stage, .62);
-  circleMesh.rotation.x = -Math.PI / 2 - .25;
-  circleMesh.position.set(-.56, 1.83, .06);
-  scene.add(circleMesh);
 
   // ---- A candle in a bronze holder ----
   const candle = new THREE.Mesh(new THREE.CylinderGeometry(.06, .07, .36, 16), new THREE.MeshStandardMaterial({ color: 0xe2d2b0, roughness: .7 }));
@@ -345,11 +324,25 @@ export async function createExplorer(canvas: HTMLCanvasElement, options: { runes
   const moteSeeds = Array.from({ length: 120 }, () => [Math.random() * Math.PI * 2, Math.random() * 2, .4 + Math.random() * 1.6, Math.random()]);
   scene.add(motesBlue.points);
 
-  const { mesh: card } = await createCard(stage, 'Mageblood');
-  scene.add(card);
-  card.scale.setScalar(.001);
-  const wardRing = new THREE.Mesh(new THREE.TorusGeometry(.95, .015, 8, 96), new THREE.MeshBasicMaterial({ color: BLUE.clone().multiplyScalar(3), toneMapped: false, transparent: true, opacity: 0 }));
-  scene.add(wardRing);
+  // Sparks of the runes sinking into the pages.
+  const SPARKS = 140;
+  const sparks = motes(stage, SPARKS, { size: .035, colour: BLUE, opacity: 1 });
+  const sparkVelocity = new Float32Array(SPARKS * 3), sparkLife = new Float32Array(SPARKS);
+  let sparkCursor = 0;
+  scene.add(sparks.points);
+  sparks.positions.fill(-99);
+  sparks.update();
+  /** A rune dissolves at `at`: its light rains into the open pages. */
+  function sink(at: THREE.Vector3, count = 34) {
+    for (let k = 0; k < count; k++) {
+      const i = sparkCursor;
+      sparkCursor = (sparkCursor + 1) % SPARKS;
+      sparks.positions.set([at.x + (Math.random() - .5) * .12, at.y + (Math.random() - .5) * .12, at.z + (Math.random() - .5) * .12], i * 3);
+      const a = Math.random() * Math.PI * 2, r = .2 + Math.random() * .9;
+      sparkVelocity.set([Math.cos(a) * r, -.6 - Math.random() * .9, Math.sin(a) * r * .5], i * 3);
+      sparkLife[i] = .5 + Math.random() * .5;
+    }
+  }
 
   const centreY = 2.9;
   stage.onTick((time, delta) => {
@@ -369,7 +362,14 @@ export async function createExplorer(canvas: HTMLCanvasElement, options: { runes
       motesBlue.positions.set([Math.cos(a! + time * .2) * r!, 1.8 + h! + t * 1.2, Math.sin(a! + time * .2) * r! * .7], i * 3);
     });
     motesBlue.update();
-    circleMesh.rotation.z += delta * .25;
+    for (let i = 0; i < SPARKS; i++) {
+      if (sparkLife[i]! <= 0) { if (sparks.positions[i * 3 + 1]! > -90) sparks.positions[i * 3 + 1] = -99; continue; }
+      sparkLife[i]! -= delta;
+      for (let a = 0; a < 3; a++) sparks.positions[i * 3 + a]! += sparkVelocity[i * 3 + a]! * delta;
+      // They stop at the paper.
+      if (sparks.positions[i * 3 + 1]! < 1.78) { sparks.positions[i * 3 + 1] = 1.78; sparkVelocity[i * 3 + 1] = 0; }
+    }
+    sparks.update();
     // The book trembles as a Vaal Orb comes near; its loose leaves lift and shiver.
     body.position.set((Math.random() - .5) * tremble * .012, (Math.random() - .5) * tremble * .008, 0);
     for (const entry of leaves) {
@@ -377,19 +377,11 @@ export async function createExplorer(canvas: HTMLCanvasElement, options: { runes
       entry.hinge.rotation.z = entry.side * Math.max(0, shiver) * (entry.seed > 3 ? 1 : .6);
     }
     runeLight.intensity = 1.2 + tremble * 2.4;
-    wardRing.rotation.z += delta * .8;
     flame.scale.set(.11 + Math.sin(time * 13) * .01, .2 + Math.sin(time * 9) * .02, 1);
     candleLight.intensity = 2.1 + Math.sin(time * 11) * .2;
   });
 
-  function fly(rune: THREE.Group, to: THREE.Vector3, seconds: number, lift = 1.2) {
-    const from = rune.position.clone();
-    return tween(stage, seconds, t => {
-      rune.position.lerpVectors(from, to, t);
-      rune.position.y += Math.sin(t * Math.PI) * lift;
-      rune.rotation.y += .25;
-    }, ease.inOut);
-  }
+
 
   // ---- Pages that turn: bent paper, not boards. Each column of the leaf has its own angle about
   // the spine; the fore-edge lags behind, so the page curls as it lifts and lies down again. ----
@@ -462,8 +454,15 @@ export async function createExplorer(canvas: HTMLCanvasElement, options: { runes
   column.position.set(0, 1.9, .05);
   scene.add(column);
   let glow = 0, absorbing = false, settle: (() => void) | undefined;
+  // The paper itself lights blue when the book is roused.
+  const pageMaterials: THREE.MeshStandardMaterial[] = [];
+  body.traverse(object => {
+    const material = (object as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+    if (material?.isMeshStandardMaterial && material.side === THREE.DoubleSide && !pageMaterials.includes(material)) { material.emissive = BLUE.clone(); pageMaterials.push(material); }
+  });
   stage.onTick((time, delta) => {
     (pageGlow.material as THREE.MeshBasicMaterial).opacity = glow * (.75 + Math.sin(time * 9) * .1);
+    for (const material of pageMaterials) material.emissiveIntensity = glow * (.32 + Math.sin(time * 11) * .05);
     const cone = column.material as THREE.ShaderMaterial;
     cone.uniforms.uOpacity!.value = Math.max(0, glow - .35) * .9;
     cone.uniforms.uTime!.value = time;
@@ -476,6 +475,10 @@ export async function createExplorer(canvas: HTMLCanvasElement, options: { runes
    *  lights from within and riffles its pages until `pack` or `calm`. */
   function absorb() {
     if (busy || absorbing) return;
+    excite();
+  }
+  /** The book roused: it trembles, lights blue from within and riffles until settled. */
+  function excite() {
     absorbing = true;
     tremble = 0;
     stage.shake(.3);
@@ -488,7 +491,9 @@ export async function createExplorer(canvas: HTMLCanvasElement, options: { runes
   function calm() {
     absorbing = false;
     settle?.();
-    void tween(stage, .6, t => { glow = .55 * (1 - t); runeLight.intensity = 4.2 - t * 3; });
+    busy = false;
+    const from = glow;
+    return tween(stage, .9, t => { glow = from * (1 - t); runeLight.intensity = 1.2 + (1 - t) * 3; }, ease.out);
   }
   /** The runes drawn: light bursts from the pages, a column rises, the runes spiral out of it. */
   async function openPack(gained: number[] = [0, 1, 2]) {
@@ -528,33 +533,51 @@ export async function createExplorer(canvas: HTMLCanvasElement, options: { runes
     busy = false;
   }
 
-  async function craft() {
+  /** A recipe: its runes leave the orbit, spiral down onto the book and dissolve into its pages,
+   *  then the book is roused, in blue, until `engraved` settles it. Resolves once the runes are in. */
+  async function craft(glyphs: number[] = []) {
     if (busy) return;
     busy = true;
-    const used = orbit.filter(entry => !entry.leaving && !entry.flying).slice(0, 3);
+    const free = orbit.filter(entry => !entry.leaving && !entry.flying);
+    const used: Orbiting[] = [];
+    for (const glyph of glyphs.length ? glyphs.slice(0, 4) : [-1, -1, -1]) {
+      const at = free.findIndex(entry => entry.glyph === glyph);
+      const [entry] = free.splice(at >= 0 ? at : 0, 1);
+      if (entry) used.push(entry);
+    }
     for (const entry of used) { entry.flying = true; entry.leaving = true; }
     layout();
-    const into = new THREE.Vector3(-.56, 1.85, .06);
-    await Promise.all(used.map((entry, i) => wait(stage, i * .2).then(() => fly(entry.rune, into, .9, .5)).then(() => tween(stage, .2, t => entry.rune.scale.setScalar(Math.max(.001, 1 - t))))));
-    used.forEach(entry => { scene.remove(entry.rune); orbit.splice(orbit.indexOf(entry), 1); });
-    stage.shake(.4);
-    await riffle(k => k < 5, .14, .5);
-    await tween(stage, .8, t => { (circleMesh.material as THREE.MeshBasicMaterial).opacity = t; runeLight.intensity = 1.2 + t * 4; }, ease.out);
-    await tween(stage, 1.6, t => {
-      card.scale.setScalar(Math.max(.001, t));
-      card.position.set(-.56 + t * .56, 1.85 + t * 1.15, .06 + t * .6);
-      card.rotation.x = (-Math.PI / 2 - .25) * (1 - t);
-    }, ease.out);
-    wardRing.position.copy(card.position);
-    await tween(stage, .8, t => { (wardRing.material as THREE.MeshBasicMaterial).opacity = t; wardRing.scale.setScalar(.6 + t * .4); (circleMesh.material as THREE.MeshBasicMaterial).opacity = 1 - t * .7; runeLight.intensity = 5.2 - t * 4; });
-    busy = false;
+    const above = new THREE.Vector3(0, 2.18, .12);
+    await Promise.all(used.map((entry, i) => wait(stage, i * .2).then(async () => {
+      const from = entry.rune.position.clone().sub(above);
+      const turn = Math.atan2(from.z, from.x);
+      const reach = Math.hypot(from.x, from.z);
+      // Down a narrowing spiral to just above the pages; it shrinks and burns brighter.
+      await tween(stage, 1.15, t => {
+        const a = turn + t * Math.PI * 1.4, r = reach * (1 - t);
+        entry.rune.position.set(above.x + Math.cos(a) * r, above.y + from.y * (1 - t) ** 1.6, above.z + Math.sin(a) * r * .7);
+        entry.rune.scale.setScalar(1 - t * .55);
+        entry.rune.rotation.y += .18;
+      }, ease.in);
+      runeLight.intensity = 5;
+      sink(above);
+      glow = Math.max(glow, .3 + i * .1);
+      await tween(stage, .22, t => entry.rune.scale.setScalar(Math.max(.001, .45 * (1 - t))));
+      scene.remove(entry.rune);
+      orbit.splice(orbit.indexOf(entry), 1);
+    })));
+    stage.shake(.35);
+    excite();
+  }
+  /** The recipe is written: the book settles, its light ebbs away. */
+  async function engraved() {
+    stage.shake(.2);
+    await calm();
   }
 
   function reset() {
     if (busy) return;
-    (wardRing.material as THREE.MeshBasicMaterial).opacity = 0;
-    (circleMesh.material as THREE.MeshBasicMaterial).opacity = 0;
-    card.scale.setScalar(.001);
+    glow = 0;
   }
 
   /** Where the book stands on the canvas, from 0 to 1 on both axes. */
@@ -576,10 +599,11 @@ export async function createExplorer(canvas: HTMLCanvasElement, options: { runes
       if (name === 'pack') return openPack(payload as number[] | undefined);
       if (name === 'runes') return sync(orbitGlyphs(payload as HeldRune[]));
       if (name === 'absorb') return absorb();
-      if (name === 'calm') return calm();
+      if (name === 'calm') return void calm();
       if (name === 'tremble') { tremble = Math.max(0, Math.min(1, Number(payload) || 0)); return; }
       if (name === 'rect') return bookRect() as unknown as void;
-      if (name === 'craft') return craft();
+      if (name === 'craft') return craft(payload as number[] | undefined);
+      if (name === 'engraved') return engraved();
       if (name === 'reset') return reset();
     },
     pointer: stage.pointer,
