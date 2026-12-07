@@ -237,25 +237,39 @@ const actions: Record<string, () => void> = {
   spin: () => void spin(), raise: () => void raise(),
 }
 function hintFor(action: string | null) {
-  if (action === 'spin' && gambler.value) return { text: canSpin.value ? `Tirer le levier · ${gambler.value.stake} orbes` : busy.value ? 'La roue tourne…' : `Il te faut ${gambler.value.stake} orbes`, ready: canSpin.value }
+  if (action === 'spin' && gambler.value) return { text: canSpin.value ? `Lancer la roue · ${gambler.value.stake} orbes` : busy.value ? 'La roue tourne…' : `Il te faut ${gambler.value.stake} orbes`, ready: canSpin.value }
   if (action === 'raise') return { text: props.state.shield ? 'Le bouclier est levé' : canRaise.value ? `Lever le bouclier · ${props.state.shieldCost} orbes` : `Il te faut ${props.state.shieldCost} orbes`, ready: canRaise.value }
   return null
+}
+// The Gambler's prize pointed at, on the wheel or in the table: both light it up.
+const pointedPrize = ref<string | null>(null)
+function pointPrize(id: string | null, from: 'wheel' | 'table' = 'table') {
+  if (id === pointedPrize.value) return
+  pointedPrize.value = id
+  void stage.value?.act('point', id)
+  if (id && from === 'wheel') nextTick(() => document.querySelector(`[data-prize="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }))
 }
 let picking = false
 async function onMove(event: PointerEvent) {
   const box = (event.currentTarget as HTMLElement).getBoundingClientRect()
   hint.x = event.clientX - box.left
   hint.y = event.clientY - box.top
+  // Over the registers and the dock, the hand reads them, not the scene behind.
+  if ((event.target as HTMLElement).closest('.power__side, .power__dock')) { hint.text = ''; return }
   if (picking) return
   picking = true
   const pointed = await stage.value?.pick(event.clientX, event.clientY) ?? null
   picking = false
+  if (props.current === 'perandus_gambler') {
+    if (pointed?.startsWith('prize:')) pointPrize(pointed.slice(6), 'wheel')
+    else { pointPrize(null); void stage.value?.act('point', pointed === 'spin' ? 'spin' : null) }
+  }
   const shown = hintFor(pointed)
   hint.text = shown?.text ?? ''
   hint.ready = Boolean(shown?.ready)
   if (stage.value?.canvas) stage.value.canvas.style.cursor = shown ? 'pointer' : ''
 }
-function onLeave() { hint.text = '' }
+function onLeave() { hint.text = ''; if (props.current === 'perandus_gambler') { pointPrize(null); void stage.value?.act('point', null) } }
 async function onClick(event: MouseEvent) {
   const action = await stage.value?.pick(event.clientX, event.clientY)
   // The inscription goes while the scene answers; the next movement of the hand brings it back.
@@ -297,7 +311,8 @@ defineExpose({
           <RunicBox padding="sm">
             <h2 class="power__heading">La table de la maison</h2>
             <ul class="power__table power__table--odds">
-              <li v-for="prize in gambler.prizes" :key="prize.id" :class="`is-${tone(prize)}`"><span class="power__entry"><img v-if="prizeIcons[kindOf(prize)]" :src="prizeIcons[kindOf(prize)]" alt="" width="24" height="24"><span>{{ prize.label }}</span></span><b>{{ prize.chance.toLocaleString('fr-FR', { maximumFractionDigits: 1 }) }} %</b></li>
+              <li v-for="prize in gambler.prizes" :key="prize.id" :data-prize="prize.id" :class="[`is-${tone(prize)}`, { 'is-pointed': pointedPrize === prize.id }]"
+                @mouseenter="pointPrize(prize.id)" @mouseleave="pointPrize(null)"><span class="power__entry"><img v-if="prizeIcons[kindOf(prize)]" :src="prizeIcons[kindOf(prize)]" alt="" width="24" height="24"><span>{{ prize.label }}</span></span><b>{{ prize.chance.toLocaleString('fr-FR', { maximumFractionDigits: 1 }) }} %</b></li>
             </ul>
             <p class="power__fine">Les chances du moment. La maison peut changer sa table, jamais pour rendre plus que la mise en moyenne.</p>
             <template v-if="gambler.history.length">
@@ -319,7 +334,7 @@ defineExpose({
             <p class="power__reveal-gain">{{ gain(gamblerResult) }}</p>
             <p v-if="gamblerResult.line" class="power__reveal-line">« {{ gamblerResult.line }} »</p>
           </div>
-          <p v-else class="power__caption">Approche, exilé. Une partie coûte {{ gambler.stake }} orbes : clique la roue ou tire le levier.</p>
+          <p v-else class="power__caption">Approche, exilé. Une partie coûte {{ gambler.stake }} orbes : clique le cœur de la roue ou tire le levier. Survole une case pour lire son gain dans la table.</p>
         </div>
         <div class="power__actions">
           <RunicButton :disabled="!canSpin" @click="spin">Tirer le levier · {{ gambler.stake }} orbes</RunicButton>
@@ -489,7 +504,10 @@ defineExpose({
 .power__table li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid #2a221b; color: #d9c9b2; font-size: .95rem; }
 .power__table li:last-child { border-bottom: 0; }
 .power__entry { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.power__table--odds li { padding: 3px 0; font-size: .9rem; }
+.power__table--odds li { padding: 3px 6px; margin: 0 -6px; font-size: .9rem; border-radius: 3px; transition: background-color .25s ease, box-shadow .25s ease; }
+/* The line of the prize pointed at on the wheel (or under the hand): lit in the hue, a bar of gold. */
+.power__table--odds li.is-pointed { background: linear-gradient(90deg, color-mix(in srgb, var(--hue) 26%, transparent), color-mix(in srgb, var(--hue) 8%, transparent)); box-shadow: inset 3px 0 0 #e8c07a; }
+.power__table--odds li.is-pointed .power__entry span, .power__table--odds li.is-pointed b { color: #fff1d6; }
 .power__entry img { flex: none; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .6)); }
 .power__table li { align-items: center; }
 .power__table b { color: #f1e2cc; font: 600 .88rem/1.4 "Cinzel", serif; white-space: nowrap; }

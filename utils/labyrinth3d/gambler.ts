@@ -81,66 +81,68 @@ function prizeRing(sectors: { prize: Prize, from: number, to: number }[], pics: 
       g.arc(C, C, inner * k, arcAngle(to - pad), arcAngle(from + pad), true);
       g.closePath();
     };
-    // Dark enamel, one shade lighter every other cartouche, lit a little toward the rim.
+    const middle = (from + to) / 2, span = to - from;
+    // The icon's place: in the middle of a wide cartouche; toward the rim in a narrow one, where
+    // the arc leaves it more room.
+    const iconR = span > .45 ? 1.1 : span > .25 ? 1.2 : 1.32, [ix, iy] = at(middle, iconR);
     g.save();
     cartouche();
-    const enamel = g.createRadialGradient(C, C, inner * k, C, C, outer * k);
-    const lift = index % 2 ? 10 : 0;
-    enamel.addColorStop(0, `rgb(${18 + lift}, ${13 + lift}, ${11 + lift})`);
-    enamel.addColorStop(1, `rgb(${40 + lift}, ${30 + lift}, ${24 + lift})`);
-    g.fillStyle = enamel;
-    g.globalAlpha = .9;
-    g.fill();
-    g.globalAlpha = 1;
     g.clip();
-    // The family's band along the rim, and a hair of it along the inner edge.
+    // Deep enamel, a breath of the family's colour in it, one shade lighter every other cartouche.
+    const lift = index % 2 ? 7 : 0;
+    const enamel = g.createRadialGradient(C, C, inner * k, C, C, outer * k);
+    enamel.addColorStop(0, `rgb(${14 + lift}, ${10 + lift}, ${9 + lift})`);
+    enamel.addColorStop(.55, `rgb(${30 + lift}, ${22 + lift}, ${18 + lift})`);
+    enamel.addColorStop(1, `rgb(${22 + lift}, ${16 + lift}, ${13 + lift})`);
+    g.fillStyle = enamel;
+    g.fillRect(0, 0, N, N);
+    g.globalAlpha = .1;
+    g.fillStyle = colours.band;
+    g.fillRect(0, 0, N, N);
+    g.globalAlpha = 1;
+    // Guilloché: fine gilded rings and rays engraved in the enamel.
+    g.strokeStyle = 'rgba(232, 190, 120, .1)';
+    g.lineWidth = 1.5;
+    for (let r = inner + .04; r < outer - .08; r += .045) { g.beginPath(); g.arc(C, C, r * k, arcAngle(from), arcAngle(to)); g.stroke(); }
+    const rays = Math.max(2, Math.round(span / .035));
+    for (let i = 1; i < rays; i++) {
+      const a = from + span * i / rays;
+      g.beginPath(); g.moveTo(...at(a, inner + .05)); g.lineTo(...at(a, outer - .1)); g.stroke();
+    }
+    // A soft light behind the icon, as a medallion struck in the enamel.
+    const halo = g.createRadialGradient(ix, iy, 0, ix, iy, .34 * k);
+    halo.addColorStop(0, 'rgba(255, 222, 170, .13)');
+    halo.addColorStop(1, 'rgba(255, 222, 170, 0)');
+    g.fillStyle = halo;
+    g.fillRect(0, 0, N, N);
+    // Grain of old enamel.
+    for (let i = 0; i < 260; i++) {
+      const a = from + Math.random() * span, r = inner + Math.random() * (outer - inner);
+      const [x, y] = at(a, r);
+      g.fillStyle = `rgba(${Math.random() < .5 ? '0,0,0' : '255,225,190'}, ${Math.random() * .06})`;
+      g.fillRect(x, y, 2 + Math.random() * 7, 1 + Math.random() * 3);
+    }
+    // The family's band along the rim.
     g.beginPath();
     g.arc(C, C, outer * k, arcAngle(from), arcAngle(to));
     g.arc(C, C, (outer - .07) * k, arcAngle(to), arcAngle(from), true);
     g.closePath();
-    const band = g.createLinearGradient(...at((from + to) / 2, outer - .07), ...at((from + to) / 2, outer));
+    const band = g.createLinearGradient(...at(middle, outer - .07), ...at(middle, outer));
     band.addColorStop(0, colours.band); band.addColorStop(1, '#1a120c');
     g.fillStyle = band;
     g.fill();
-    g.strokeStyle = colours.band; g.globalAlpha = .55; g.lineWidth = 3;
-    g.beginPath(); g.arc(C, C, (inner + .015) * k, arcAngle(from), arcAngle(to)); g.stroke();
-    g.globalAlpha = 1;
-    // Grain of old enamel.
-    for (let i = 0; i < 220; i++) {
-      const a = from + Math.random() * (to - from), r = inner + Math.random() * (outer - inner);
-      const [x, y] = at(a, r);
-      g.fillStyle = `rgba(${Math.random() < .5 ? '0,0,0' : '255,225,190'}, ${Math.random() * .07})`;
-      g.fillRect(x, y, 2 + Math.random() * 8, 1 + Math.random() * 4);
-    }
+    // Sunk: a shadow inside the edges of the cartouche.
+    cartouche();
+    g.shadowColor = 'rgba(0, 0, 0, .9)'; g.shadowBlur = 26;
+    g.lineWidth = 24; g.strokeStyle = 'rgba(0, 0, 0, .55)';
+    g.stroke();
     g.restore();
     g.save(); cartouche(); g.lineWidth = 5; g.strokeStyle = 'rgba(6, 4, 3, .85)'; g.stroke(); g.restore();
-    // The icon near the rim (the same as in the table of the house), the name along the radius.
-    const middle = (from + to) / 2, span = to - from;
+    // The icon alone (the table of the house says the rest), upright toward the rim.
     g.save();
-    g.translate(...at(middle, 1.37));
+    g.translate(ix, iy);
     g.rotate(middle);
-    paintPrizeIcon(g, prize.kind, Math.min(.18, span * 1.37 * .4) * k, pics);
-    g.restore();
-    const text = prize.short.toUpperCase();
-    g.save();
-    const [x, y] = at(middle, .9);
-    g.translate(x, y);
-    // Along the radius, reading outward on the right half and inward on the left.
-    const left = Math.sin(middle) < 0;
-    g.rotate(middle - Math.PI / 2 + (left ? Math.PI : 0));
-    let size = Math.min(.15, span * .9 * .62) * k;
-    g.font = `700 ${size}px Cinzel, Georgia, serif`;
-    const room = .48 * k;
-    const width = g.measureText(text).width;
-    if (width > room) { size *= room / width; g.font = `700 ${size}px Cinzel, Georgia, serif`; }
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.lineJoin = 'round';
-    g.lineWidth = size * .16;
-    g.strokeStyle = 'rgba(8, 5, 3, .95)';
-    g.strokeText(text, 0, 0);
-    g.fillStyle = colours.ink;
-    g.fillText(text, 0, 0);
+    paintPrizeIcon(g, prize.kind, Math.min(.34, span * iconR * .45) * k, pics);
     g.restore();
   });
   const texture = new THREE.CanvasTexture(canvas);
@@ -215,8 +217,6 @@ async function buildWheel(stage: Stage, prizes: Prize[]) {
 
   const wheel = new THREE.Group();
   wheel.position.set(0, 3, 0);
-  // The page spins the wheel when it is clicked.
-  wheel.userData.action = 'spin';
   scene.add(wheel);
   const spinner = new THREE.Group();
   wheel.add(spinner);
@@ -260,6 +260,31 @@ async function buildWheel(stage: Stage, prizes: Prize[]) {
   glowRing.position.z = .21;
   spinner.add(glowRing);
   let glowLevel = 0;
+  // What the hand can point at: each cartouche (the page shows its line of the table), and the
+  // island at the heart of the wheel, which spins it.
+  const unseen = new THREE.MeshBasicMaterial({ visible: false });
+  for (const sector of sectors) {
+    const area = new THREE.Mesh(new THREE.RingGeometry(RING_INNER, 1.62, 24, 1, Math.PI / 2 - sector.to, sector.to - sector.from), unseen);
+    area.position.z = .26;
+    area.userData.action = `prize:${sector.prize.id}`;
+    spinner.add(area);
+  }
+  const island = new THREE.Mesh(new THREE.CircleGeometry(RING_INNER, 48), unseen);
+  island.position.z = .3;
+  island.userData.action = 'spin';
+  wheel.add(island);
+  // The cartouche pointed at, softly lit; the island glows under the hand.
+  const pointRing = new THREE.Mesh(new THREE.RingGeometry(RING_INNER, 1.62, 48, 1, 0, 1), new THREE.MeshBasicMaterial({
+    color: 0xffd27a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
+  }));
+  pointRing.position.z = .215;
+  spinner.add(pointRing);
+  const islandGlow = new THREE.Mesh(new THREE.RingGeometry(RING_INNER - .07, RING_INNER + .005, 64), new THREE.MeshBasicMaterial({
+    color: 0xff8a3a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
+  }));
+  islandGlow.position.z = .22;
+  wheel.add(islandGlow);
+  let pointed: string | null = null, pointLevel = 0, islandLevel = 0;
   // Ember gems set in the serpent band, lit in a chase.
   const gems: THREE.Mesh[] = [];
   for (let i = 0; i < 12; i++) {
@@ -362,6 +387,10 @@ async function buildWheel(stage: Stage, prizes: Prize[]) {
     chase += delta * (spinning ? 12 : 2);
     celebration = Math.max(0, celebration - delta * .25);
     (glowRing.material as THREE.MeshBasicMaterial).opacity = glowLevel * (.32 + Math.sin(time * 5) * .1);
+    pointLevel += ((pointed && pointed !== 'spin' && !spinning ? 1 : 0) - pointLevel) * (1 - Math.exp(-delta * 10));
+    islandLevel += ((pointed === 'spin' && !spinning ? 1 : 0) - islandLevel) * (1 - Math.exp(-delta * 10));
+    (pointRing.material as THREE.MeshBasicMaterial).opacity = pointLevel * (.08 + Math.sin(time * 4) * .02);
+    (islandGlow.material as THREE.MeshBasicMaterial).opacity = islandLevel * (.55 + Math.sin(time * 6) * .15);
     gems.forEach((gem, i) => {
       const lit = (Math.floor(chase) - i) % 4 === 0 || (celebration > 0 && Math.sin(time * 18 + i) > 0);
       (gem.material as THREE.MeshStandardMaterial).emissiveIntensity = lit ? 3.4 : .35;
@@ -390,6 +419,16 @@ async function buildWheel(stage: Stage, prizes: Prize[]) {
       return new THREE.Vector3(0, 3, .8);
     },
     celebrate() { celebration = 1; },
+    /** The hand points at a prize (its id), at the island ('spin'), or at nothing. */
+    point(id: string | null) {
+      if (id === pointed) return;
+      pointed = id;
+      const sector = sectors.find(entry => entry.prize.id === id);
+      if (!sector) return;
+      pointRing.geometry.dispose();
+      pointRing.geometry = new THREE.RingGeometry(RING_INNER, 1.62, 48, 1, Math.PI / 2 - sector.to, sector.to - sector.from);
+      (pointRing.material as THREE.MeshBasicMaterial).color.set(kindColours[sector.prize.kind].glow);
+    },
   };
 }
 
@@ -423,6 +462,7 @@ export async function createGambler(canvas: HTMLCanvasElement, options: { prizes
     stage,
     act(name: string, payload?: unknown) {
       // spin with a prize id: the server has drawn, the stone lands on it. Without: a local draw.
+      if (name === 'point') return machine.point(typeof payload === 'string' ? payload : null);
       if (name === 'spin') return play(table.find(prize => prize.id === payload) ?? (options.prizes ? table[0]! : draw()));
       if (name === 'jackpot') return play(prizes.find(prize => prize.kind === 'jackpot')!);
       if (name === 'loss') return play(prizes.find(prize => prize.id === 'lose_orbs')!);

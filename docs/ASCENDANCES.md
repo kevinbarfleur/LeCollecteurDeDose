@@ -131,7 +131,7 @@ La page fonctionne comme la porte du Temple : une scène 3D plein écran entre l
   - en haut, le blason : le nom, l'épithète, les orbes, et le bouton « Changer d'ascendance », qui fait ressortir la caméra par la porte ;
   - en bas, le bandeau : l'état, le verdict et l'action principale.
 - **La scène est l'interface.** Son objet répond à la main. Au survol, une inscription suit le pointeur ; au clic, l'action se lance. Les objets sont marqués par `userData.action` et le picking est fait par `LabStage.pick` :
-  - la roue du Gambler : tirer ;
+  - la roue du Gambler : seules ses icônes sont peintes ; survoler une case met sa ligne en relief dans la table de la maison (et inversement), et c'est l'îlot du centre, ou le bouton du bas, qui lance la roue ;
   - le livre de l'Explorer : ouvrir ou fermer les recettes ;
   - les gardiens du Karui : lever le bouclier ;
   - le sablier du Priest : racheter la carte.
