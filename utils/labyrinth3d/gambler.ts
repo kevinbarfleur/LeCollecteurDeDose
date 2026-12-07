@@ -24,7 +24,8 @@ export function prizesFromOdds(odds: { id: string, label: string, effect: string
       : ['lose_orbs', 'destroy_duplicate', 'destroy_card', 'dull_card'].includes(entry.effect) ? 'loss' : 'card'
     const short = kind === 'nothing' ? 'Rien' : kind === 'jackpot' ? 'Gros lot' : kind === 'orbs' ? `${entry.amount} orbes`
       : entry.effect === 'lose_orbs' ? `−${entry.amount}` : kind === 'booster' ? 'Booster' : kind === 'foil' ? 'Foil'
-      : entry.effect === 'destroy_duplicate' ? 'Doublon' : entry.label.split(/[\s:·,]/)[0]!.slice(0, 10)
+      : entry.effect === 'destroy_duplicate' ? 'Doublon' : kind === 'card' ? (entry.amount > 1 ? `${entry.amount} cartes` : 'Carte')
+      : entry.label.split(/[\s:·,]/)[0]!.slice(0, 10)
     return { id: entry.id, label: entry.label, short, chance: entry.chance, kind }
   }).filter(prize => prize.chance > 0)
 }
@@ -47,50 +48,7 @@ const draw = () => {
   return prizes.find(prize => (roll -= prize.chance) < 0) ?? prizes[0]!;
 };
 
-// ---------- Shared: the banner, the coins, the smoke ----------
-
-/** A golden banner that shows the prize, as a texture painted on demand. */
-function banner(stage: Stage, width: number, y: number, z: number) {
-  const canvas = document.createElement('canvas');
-  canvas.width = 1024; canvas.height = 192;
-  const map = stage.keep(canvasTexture(canvas, true));
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, width * 192 / 1024), new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false }));
-  mesh.position.set(0, y, z);
-  mesh.scale.setScalar(.001);
-  stage.scene.add(mesh);
-  function paint(text: string, tone: 'win' | 'loss' | 'nothing' | 'jackpot') {
-    // A plaque of the Altar's stone, its letters inlaid in bronze (ember for a loss).
-    const context = canvas.getContext('2d')!;
-    context.clearRect(0, 0, 1024, 192);
-    const stone = context.createLinearGradient(0, 30, 0, 162);
-    stone.addColorStop(0, '#4a382f'); stone.addColorStop(.5, '#2e2320'); stone.addColorStop(1, '#1b1414');
-    context.fillStyle = stone;
-    context.beginPath();
-    context.moveTo(70, 30); context.lineTo(954, 30); context.lineTo(990, 96); context.lineTo(954, 162); context.lineTo(70, 162); context.lineTo(34, 96); context.closePath();
-    context.fill();
-    context.strokeStyle = '#0c0809'; context.lineWidth = 6; context.stroke();
-    context.strokeStyle = '#886445'; context.lineWidth = 2;
-    context.beginPath(); context.moveTo(84, 44); context.lineTo(940, 44); context.lineTo(970, 96); context.lineTo(940, 148); context.lineTo(84, 148); context.lineTo(54, 96); context.closePath(); context.stroke();
-    const ink = tone === 'loss' ? ['#ffb08a', '#c4683f', '#6a2a18'] : tone === 'nothing' ? ['#b8a68e', '#79503b', '#4b332b'] : ['#f3d39a', '#af8863', '#79503b'];
-    const letters = context.createLinearGradient(0, 60, 0, 136);
-    letters.addColorStop(0, ink[0]!); letters.addColorStop(.55, ink[1]!); letters.addColorStop(1, ink[2]!);
-    context.font = '700 66px Cinzel, Georgia, serif';
-    context.textAlign = 'center'; context.textBaseline = 'middle';
-    context.fillStyle = '#0c0809';
-    context.fillText(text.toUpperCase(), 512, 100, 820);
-    context.shadowColor = tone === 'jackpot' ? '#ffcf7a' : 'rgba(0,0,0,0)'; context.shadowBlur = tone === 'jackpot' ? 24 : 0;
-    context.fillStyle = letters;
-    context.fillText(text.toUpperCase(), 512, 97, 820);
-    map.needsUpdate = true;
-  }
-  return {
-    async show(text: string, tone: 'win' | 'loss' | 'nothing' | 'jackpot') {
-      paint(text, tone);
-      await tween(stage, .6, t => mesh.scale.setScalar(Math.max(.001, t)), ease.back);
-    },
-    async hide() { await tween(stage, .25, t => mesh.scale.setScalar(Math.max(.001, 1 - t))); },
-  };
-}
+// ---------- Shared: the colours of the prizes, the coins, the smoke ----------
 
 /** Perandus coins: a fountain that rains and bounces on the floor. */
 function coinShower(stage: Stage, count = 160) {
@@ -149,6 +107,124 @@ function smoke(stage: Stage) {
   };
 }
 
+/** The colour of each family of prize: the paint of its cartouche, its letters, its light. */
+export const kindColours: Record<Prize['kind'], { paint: [string, string], ink: string, glow: number }> = {
+  nothing: { paint: ['#3d3833', '#1d1a17'], ink: '#cfc3b1', glow: 0xb8a68e },
+  orbs: { paint: ['#9a2222', '#3e0b0b'], ink: '#ffd9c2', glow: 0xff5a3a },
+  jackpot: { paint: ['#e0ac40', '#7a4e12'], ink: '#fff3d0', glow: 0xffd060 },
+  booster: { paint: ['#b06a2a', '#4a2a10'], ink: '#ffe2bc', glow: 0xffa050 },
+  card: { paint: ['#2f6aa6', '#10284a'], ink: '#d8ecff', glow: 0x6ab4ff },
+  foil: { paint: ['#3aa0a0', '#4a2a7a'], ink: '#f2fbff', glow: 0x9ef0e8 },
+  loss: { paint: ['#3a1210', '#120606'], ink: '#ff9a7a', glow: 0xff3a1a },
+};
+
+/** The sign of a family of prize, drawn at (x, y) of size `r`, in the canvas of the ring. */
+function prizeSign(g: CanvasRenderingContext2D, kind: Prize['kind'], x: number, y: number, r: number, angle: number) {
+  g.save();
+  g.translate(x, y);
+  g.rotate(angle);
+  g.lineWidth = r * .16;
+  g.strokeStyle = 'rgba(20, 10, 6, .9)';
+  if (kind === 'orbs' || kind === 'jackpot') {
+    // A Vaal orb: a sphere with its spiral.
+    const ball = g.createRadialGradient(-r * .3, -r * .3, r * .1, 0, 0, r);
+    ball.addColorStop(0, kind === 'jackpot' ? '#fff0b0' : '#ff9a7a'); ball.addColorStop(.6, kind === 'jackpot' ? '#d09a30' : '#b01e1e'); ball.addColorStop(1, kind === 'jackpot' ? '#5a3a08' : '#3a0606');
+    g.fillStyle = ball; g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.strokeStyle = 'rgba(255, 230, 200, .7)'; g.lineWidth = r * .1;
+    g.beginPath(); for (let k = 0; k <= 30; k++) { const a = k / 30 * Math.PI * 3, rr = r * (.15 + k / 30 * .6); k ? g.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) : g.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); } g.stroke();
+  } else if (kind === 'card' || kind === 'booster' || kind === 'foil') {
+    // A card (two for a booster), gilded or shining.
+    const draw = (dx: number, dy: number, tilt: number) => {
+      g.save(); g.translate(dx, dy); g.rotate(tilt);
+      const face = g.createLinearGradient(-r * .6, -r, r * .6, r);
+      if (kind === 'foil') { face.addColorStop(0, '#f6c6ff'); face.addColorStop(.5, '#9ef0e8'); face.addColorStop(1, '#ffe6a0'); }
+      else { face.addColorStop(0, '#f3dcb0'); face.addColorStop(1, '#a8804c'); }
+      g.fillStyle = face; g.fillRect(-r * .62, -r * .9, r * 1.24, r * 1.8); g.strokeRect(-r * .62, -r * .9, r * 1.24, r * 1.8);
+      g.restore();
+    };
+    if (kind === 'booster') { draw(-r * .3, r * .05, -.25); draw(r * .3, -r * .05, .25); } else draw(0, 0, 0);
+  } else if (kind === 'loss') {
+    // A broken coin.
+    g.fillStyle = '#5a2a18'; g.beginPath(); g.arc(0, 0, r * .9, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.strokeStyle = '#ff7a50'; g.lineWidth = r * .14;
+    g.beginPath(); g.moveTo(-r * .2, -r * .9); g.lineTo(r * .15, -r * .2); g.lineTo(-r * .15, r * .2); g.lineTo(r * .2, r * .9); g.stroke();
+  } else {
+    // Nothing: an empty ring.
+    g.strokeStyle = '#a8977f'; g.lineWidth = r * .14; g.beginPath(); g.arc(0, 0, r * .7, 0, Math.PI * 2); g.stroke();
+  }
+  g.restore();
+}
+
+/** The painted ring of prizes, as a texture for a ring of radii .9 to 1.62 (UVs over its square). */
+function prizeRing(sectors: { prize: Prize, from: number, to: number }[]) {
+  const N = 2048, C = N / 2, k = C / 1.62;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = N;
+  const g = canvas.getContext('2d')!;
+  // Clockwise from the top, y down on the canvas = up on the stone.
+  const at = (a: number, r: number) => [C + Math.sin(a) * r * k, C - Math.cos(a) * r * k] as [number, number];
+  const arcAngle = (a: number) => a - Math.PI / 2;
+  for (const { prize, from, to } of sectors) {
+    const colours = kindColours[prize.kind];
+    const pad = Math.min(.012, (to - from) * .08);
+    // The paint, darker toward the hub, worn at its edges.
+    g.save();
+    g.beginPath();
+    g.arc(C, C, 1.58 * k, arcAngle(from + pad), arcAngle(to - pad));
+    g.arc(C, C, .94 * k, arcAngle(to - pad), arcAngle(from + pad), true);
+    g.closePath();
+    const paint = g.createRadialGradient(C, C, .94 * k, C, C, 1.58 * k);
+    paint.addColorStop(0, colours.paint[1]); paint.addColorStop(.75, colours.paint[0]); paint.addColorStop(1, colours.paint[1]);
+    g.fillStyle = paint;
+    g.globalAlpha = .82;
+    g.fill();
+    g.globalAlpha = 1;
+    g.lineWidth = 6;
+    g.strokeStyle = 'rgba(10, 6, 4, .75)';
+    g.stroke();
+    g.clip();
+    // Grain of old paint on stone.
+    for (let i = 0; i < 260; i++) {
+      const a = from + Math.random() * (to - from), r = .94 + Math.random() * .64;
+      const [x, y] = at(a, r);
+      g.fillStyle = `rgba(${Math.random() < .5 ? '0,0,0' : '255,235,200'}, ${Math.random() * .12})`;
+      g.fillRect(x, y, 3 + Math.random() * 10, 2 + Math.random() * 6);
+    }
+    g.restore();
+    // The sign near the rim, the name along the radius.
+    const middle = (from + to) / 2, span = to - from;
+    const signSize = Math.min(.13, span * 1.45 * .34) * k;
+    prizeSign(g, prize.kind, ...at(middle, 1.45), signSize, middle);
+    const text = prize.short.toUpperCase();
+    g.save();
+    const [x, y] = at(middle, 1.12);
+    g.translate(x, y);
+    // Along the radius, reading outward on the right half and inward on the left.
+    const left = Math.sin(middle) < 0;
+    g.rotate(middle - Math.PI / 2 + (left ? Math.PI : 0));
+    let size = Math.min(.17, span * 1.12 * .62) * k;
+    g.font = `700 ${size}px Cinzel, Georgia, serif`;
+    const room = .44 * k;
+    const width = g.measureText(text).width;
+    if (width > room) { size *= room / width; g.font = `700 ${size}px Cinzel, Georgia, serif`; }
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.lineJoin = 'round';
+    g.lineWidth = size * .2;
+    g.strokeStyle = 'rgba(12, 6, 4, .95)';
+    g.strokeText(text, 0, 0);
+    const ink = g.createLinearGradient(0, -size / 2, 0, size / 2);
+    ink.addColorStop(0, '#ffffff'); ink.addColorStop(.45, colours.ink); ink.addColorStop(1, colours.ink);
+    g.fillStyle = ink;
+    g.fillText(text, 0, 0);
+    g.restore();
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 8;
+  return texture;
+}
+
 // ---------- The Sun Stone of Perandus ----------
 
 async function buildWheel(stage: Stage, prizes: Prize[]) {
@@ -188,7 +264,6 @@ async function buildWheel(stage: Stage, prizes: Prize[]) {
   carve.engrave(circle(c, c, 1.65), .012);
   carve.engrave(circle(c, c, .87), .012);
   // The ring of prizes: a sunk cartouche per prize, its name inlaid, as wide as its chance.
-  const marks: Record<Prize['kind'], number> = { nothing: 7, orbs: 4, jackpot: 6, booster: 1, card: 3, foil: 2, loss: 5 };
   for (const sector of sectors) {
     const pad = Math.min(.02, (sector.to - sector.from) * .12);
     const cartouche = new Path2D();
@@ -198,17 +273,6 @@ async function buildWheel(stage: Stage, prizes: Prize[]) {
     carve.socket(cartouche, 1.5);
     carve.engrave(cartouche, .007);
     carve.engrave(polyline([pt(sector.from, .87), pt(sector.from, 1.65)]), .012);
-    const middle = (sector.from + sector.to) / 2;
-    const span = sector.to - sector.from;
-    // The name runs along the radius: as tall as the cartouche allows, as long as its depth.
-    const measure = document.createElement('canvas').getContext('2d')!;
-    measure.font = '700 1px Cinzel, Georgia, serif';
-    const length = measure.measureText(sector.prize.short.toUpperCase()).width;
-    const size = Math.min(.15, span * 1.24 * .72, .6 / Math.max(.1, length));
-    const left = Math.cos(ca(middle)) < 0;
-    const angle = ca(middle) + (left ? Math.PI : 0);
-    carve.text(sector.prize.short.toUpperCase(), ...pt(middle, 1.25), size, { angle, align: 'center' });
-    if (span > .6) carve.engrave(glyph(marks[sector.prize.kind], ...pt(middle, 1.5), .1, ca(middle) + Math.PI / 2), .006);
   }
   // The ring of days and the sun at the heart.
   for (let i = 0; i < 20; i++) carve.engrave(glyph(i, ...pt(i / 20 * Math.PI * 2, .72), .11, i / 20 * Math.PI * 2), .006);
@@ -240,15 +304,38 @@ async function buildWheel(stage: Stage, prizes: Prize[]) {
   body.rotation.x = Math.PI / 2;
   body.castShadow = true;
   spinner.add(face, body);
-  // Obsidian studs at every boundary, for the blade to tick on.
-  const obsidian = new THREE.MeshPhysicalMaterial({ color: 0x050404, roughness: .22, metalness: 0, clearcoat: .8, clearcoatRoughness: .15, envMapIntensity: .25 });
+  // The ring of prizes, painted over the carved cartouches: each family of prize has its colour,
+  // its sign and its name in large gilded letters, so that the stone reads at a glance.
+  const ring = new THREE.Mesh(new THREE.RingGeometry(.9, 1.62, 160, 1), new THREE.MeshStandardMaterial({
+    map: stage.keep(prizeRing(sectors)), transparent: true, roughness: .62, metalness: .05, depthWrite: false,
+    emissive: 0xffffff, emissiveIntensity: .12, polygonOffset: true, polygonOffsetFactor: -2,
+  }));
+  (ring.material as THREE.MeshStandardMaterial).emissiveMap = (ring.material as THREE.MeshStandardMaterial).map;
+  ring.position.z = .205;
+  spinner.add(ring);
+  // Bronze spokes between the prizes, and a gilded peg at each, for the pointer to tick on.
+  const spokeMaterial = bronzeMaterial(8);
+  const pegMaterial = goldMaterial(12, 0xd8a85a, .3);
   for (const sector of sectors) {
     const a = sector.from;
-    const stud = new THREE.Mesh(new THREE.ConeGeometry(.045, .14, 6), obsidian);
-    stud.rotation.x = Math.PI / 2;
-    stud.position.set(Math.sin(a) * 1.68, Math.cos(a) * 1.68, .26);
-    spinner.add(stud);
+    const spoke = new THREE.Mesh(new THREE.BoxGeometry(.035, .76, .05), spokeMaterial);
+    spoke.position.set(Math.sin(a) * 1.26, Math.cos(a) * 1.26, .22);
+    spoke.rotation.z = -a;
+    spoke.castShadow = true;
+    spinner.add(spoke);
+    const peg = new THREE.Mesh(new THREE.CylinderGeometry(.035, .042, .16, 14), pegMaterial);
+    peg.rotation.x = Math.PI / 2;
+    peg.position.set(Math.sin(a) * 1.7, Math.cos(a) * 1.7, .27);
+    peg.castShadow = true;
+    spinner.add(peg);
   }
+  // The prize won lights up in its colour.
+  const glowRing = new THREE.Mesh(new THREE.RingGeometry(.9, 1.62, 96, 1, 0, 1), new THREE.MeshBasicMaterial({
+    color: 0xffd27a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
+  }));
+  glowRing.position.z = .21;
+  spinner.add(glowRing);
+  let glowLevel = 0;
   // Ember gems set in the serpent band, lit in a chase.
   const gems: THREE.Mesh[] = [];
   for (let i = 0; i < 12; i++) {
@@ -259,7 +346,27 @@ async function buildWheel(stage: Stage, prizes: Prize[]) {
     spinner.add(gem);
     gems.push(gem);
   }
-  // Two carved pillars and a bronze axle hold the stone; a stepped platform under them.
+  // The frame: a carved plinth, two pillars, a lintel inscribed with the house's name.
+  const PLINTH = .62;
+  const plinthCarve = createEngraver(7, PLINTH, { resolution: 150, seed: 66 });
+  plinthCarve.shape(polygon([[0, 0], [7, 0], [7, PLINTH], [0, PLINTH]]));
+  plinthCarve.engrave(chamfered(.06, .06, 6.88, PLINTH - .12, .05), .008);
+  plinthCarve.socket(chamfered(.14, .12, 6.72, PLINTH - .24, .04), 1.2);
+  for (let k = 0; k < 22; k++) {
+    const x = .5 + k * .29;
+    if (Math.abs(x - 3.5) < .45) continue;
+    plinthCarve.engrave(circle(x, PLINTH / 2, .07), .007);
+    plinthCarve.plate(circle(x, PLINTH / 2, .035), 1);
+  }
+  plinthCarve.plate(circle(3.5, PLINTH / 2, .2), 1.6);
+  plinthCarve.engrave(circle(3.5, PLINTH / 2, .2), .009);
+  plinthCarve.gem(circle(3.5, PLINTH / 2, .06));
+  plinthCarve.crack(cracks(8, 6, [0, 0, 7, PLINTH], .3), .007);
+  const plinthMaterial = plinthCarve.build().material({ glowColour: 0xff6a2a, glowIntensity: .6 });
+  const plinth = new THREE.Mesh(new THREE.BoxGeometry(7, PLINTH, 1.7), [stone, stone, stone, stone, plinthMaterial, stone]);
+  plinth.position.set(0, PLINTH / 2, -.05);
+  plinth.castShadow = plinth.receiveShadow = true;
+  scene.add(plinth);
   const pillarCarve = createEngraver(.7, 5, { resolution: 160, seed: 71 });
   pillarCarve.shape(polygon([[0, 0], [.7, 0], [.7, 5], [0, 5]]));
   pillarCarve.socket(chamfered(.1, .25, .5, 4.5, .08), 1.2);
@@ -269,37 +376,50 @@ async function buildWheel(stage: Stage, prizes: Prize[]) {
   const pillarMaps = pillarCarve.build();
   for (const side of [-1, 1]) {
     const pillar = new THREE.Mesh(new THREE.BoxGeometry(.7, 5, .7), [stone, stone, stone, stone, pillarMaps.material(), stone]);
-    pillar.position.set(side * 2.75, 2.5 + .52, -.1);
+    pillar.position.set(side * 2.75, PLINTH + 2.5, -.1);
     pillar.castShadow = pillar.receiveShadow = true;
     scene.add(pillar);
-    const cap = new THREE.Mesh(new THREE.BoxGeometry(.9, .22, .9), stone);
-    cap.position.set(side * 2.75, 5.63, -.1);
-    cap.castShadow = true;
-    scene.add(cap);
   }
+  const lintelCarve = createEngraver(6.6, .62, { resolution: 170, seed: 74 });
+  lintelCarve.shape(polygon([[0, 0], [6.6, 0], [6.6, .62], [0, .62]]));
+  lintelCarve.engrave(chamfered(.06, .06, 6.48, .5, .05), .008);
+  lintelCarve.socket(chamfered(1.6, .12, 3.4, .38, .05), 1.4);
+  lintelCarve.text('PERANDUS', 3.3, .32, .26, { font: '700' });
+  for (const x of [.6, 1.1, 5.5, 6]) { lintelCarve.engrave(circle(x, .31, .1), .008); lintelCarve.gem(circle(x, .31, .035)); }
+  lintelCarve.crack(cracks(3, 4, [0, 0, 6.6, .62], .3), .007);
+  const lintel = new THREE.Mesh(new THREE.BoxGeometry(6.6, .62, .9), [stone, stone, stone, stone, lintelCarve.build().material({ glowColour: 0xff6a2a, glowIntensity: .7 }), stone]);
+  lintel.position.set(0, PLINTH + 5.31, -.1);
+  lintel.castShadow = lintel.receiveShadow = true;
+  scene.add(lintel);
   const axle = new THREE.Mesh(new THREE.CylinderGeometry(.09, .09, 5.5, 16), bronzeMaterial(3));
   axle.rotation.z = Math.PI / 2;
   axle.position.set(0, 3, -.2);
   scene.add(axle);
-  const { material: slab } = { material: stone };
-  for (let i = 0; i < 3; i++) {
-    const step = new THREE.Mesh(new THREE.BoxGeometry(7.4 - i * .7, .18, 2.6 - i * .5), slab);
-    step.position.set(0, .09 + i * .18, 0);
-    step.castShadow = step.receiveShadow = true;
-    scene.add(step);
-  }
-  // The blade: obsidian, hinged on a carved block at the top of the stone.
+  // The pointer: a gilded spade hung from the lintel, a ruby at its heart; it ticks on the pegs.
   const bladePivot = new THREE.Group();
-  bladePivot.position.set(0, 3 + R + .42, .42);
-  const bladeShape = new THREE.Shape();
-  bladeShape.moveTo(-.13, 0); bladeShape.quadraticCurveTo(-.09, -.32, 0, -.62); bladeShape.quadraticCurveTo(.09, -.32, .13, 0); bladeShape.lineTo(-.13, 0);
-  const blade = new THREE.Mesh(new THREE.ExtrudeGeometry(bladeShape, { depth: .04, bevelEnabled: true, bevelSize: .02, bevelThickness: .02, bevelSegments: 3 }), obsidian);
+  bladePivot.position.set(0, 3 + R + .5, .48);
+  const spade = new THREE.Shape();
+  spade.moveTo(0, .02);
+  spade.bezierCurveTo(-.1, .04, -.22, -.02, -.2, -.16);
+  spade.bezierCurveTo(-.18, -.3, -.06, -.4, 0, -.6);
+  spade.bezierCurveTo(.06, -.4, .18, -.3, .2, -.16);
+  spade.bezierCurveTo(.22, -.02, .1, .04, 0, .02);
+  const gold = goldMaterial(9, 0xa87a3a, .48);
+  const blade = new THREE.Mesh(new THREE.ExtrudeGeometry(spade, { depth: .05, bevelEnabled: true, bevelSize: .022, bevelThickness: .022, bevelSegments: 4, curveSegments: 24 }), gold);
+  blade.position.z = -.025;
   blade.castShadow = true;
-  const mount = new THREE.Mesh(new THREE.BoxGeometry(.5, .32, .34), stone);
-  mount.position.set(0, .12, -.1);
-  const bladeGem = new THREE.Mesh(new THREE.OctahedronGeometry(.06), new THREE.MeshStandardMaterial({ color: 0x3a1408, emissive: 0xff5a20, emissiveIntensity: 2 }));
-  bladeGem.position.set(0, .12, .1);
-  bladePivot.add(blade, mount, bladeGem);
+  const inner = new THREE.Shape();
+  inner.moveTo(0, -.06); inner.bezierCurveTo(-.1, -.1, -.1, -.24, 0, -.42); inner.bezierCurveTo(.1, -.24, .1, -.1, 0, -.06);
+  const inlay = new THREE.Mesh(new THREE.ShapeGeometry(inner, 16), new THREE.MeshStandardMaterial({ color: 0x1a0d0a, roughness: .5, metalness: .3 }));
+  inlay.position.z = .05;
+  const ruby = new THREE.Mesh(new THREE.OctahedronGeometry(.065), new THREE.MeshPhysicalMaterial({ color: 0x7a0a10, emissive: 0xff2a20, emissiveIntensity: .45, roughness: .25, clearcoat: .6 }));
+  ruby.scale.set(1, 1.4, .6);
+  ruby.position.set(0, -.2, .07);
+  const hinge = new THREE.Mesh(new THREE.TorusGeometry(.055, .018, 10, 24), bronzeMaterial(5));
+  hinge.position.set(0, .06, 0);
+  const rod = new THREE.Mesh(new THREE.CylinderGeometry(.02, .02, .36, 10), bronzeMaterial(6));
+  rod.position.set(0, .28, -.05);
+  bladePivot.add(blade, inlay, ruby, hinge, rod);
   scene.add(bladePivot);
 
   let angle = 0, spinning = false, clap = 0, chase = 0, celebration = 0, lastPeg = 0;
@@ -317,6 +437,7 @@ async function buildWheel(stage: Stage, prizes: Prize[]) {
     bladePivot.rotation.z = -clap * .45;
     chase += delta * (spinning ? 12 : 2);
     celebration = Math.max(0, celebration - delta * .25);
+    (glowRing.material as THREE.MeshBasicMaterial).opacity = glowLevel * (.32 + Math.sin(time * 5) * .1);
     gems.forEach((gem, i) => {
       const lit = (Math.floor(chase) - i) % 4 === 0 || (celebration > 0 && Math.sin(time * 18 + i) > 0);
       (gem.material as THREE.MeshStandardMaterial).emissiveIntensity = lit ? 3.4 : .35;
@@ -327,6 +448,7 @@ async function buildWheel(stage: Stage, prizes: Prize[]) {
     async spin(prize: Prize) {
       if (spinning) return;
       spinning = true;
+      glowLevel = 0;
       const sector = sectors.find(entry => entry.prize.id === prize.id)!;
       const inside = sector.from + (.2 + Math.random() * .6) * (sector.to - sector.from);
       const base = angle - (angle % (Math.PI * 2));
@@ -335,6 +457,12 @@ async function buildWheel(stage: Stage, prizes: Prize[]) {
       const from = angle;
       await tween(stage, 6, t => { angle = from + (target - from) * t; }, t => 1 - Math.pow(1 - t, 4));
       spinning = false;
+      // The prize under the pointer lights up in its colour.
+      const geometry = new THREE.RingGeometry(.9, 1.62, 96, 1, Math.PI / 2 - sector.to, sector.to - sector.from);
+      glowRing.geometry.dispose();
+      glowRing.geometry = geometry;
+      (glowRing.material as THREE.MeshBasicMaterial).color.set(kindColours[prize.kind].glow);
+      void tween(stage, .5, t => { glowLevel = t; });
       return new THREE.Vector3(0, 3, .8);
     },
     celebrate() { celebration = 1; },
@@ -350,11 +478,10 @@ export async function createGambler(canvas: HTMLCanvasElement, options: { prizes
   stage.scene.fog = new THREE.Fog(0x050304, 12, 26);
   stage.scene.background = new THREE.Color(0x050304);
   keyLight(stage, [0, 3, 0], 50);
-  masonryWall(stage, { width: 26, height: 9, z: -1.2, frieze: 7.4, seed: 14 });
-  slabFloor(stage);
+  masonryWall(stage, { width: 26, height: 9, z: -1.2, frieze: 7.4, seed: 14, soot: [-4.4, 4.4] });
+  slabFloor(stage, { from: -1.4, seed: 35 });
   torches(stage, [[-4.4, 3.4, -1.05], [4.4, 3.4, -1.05]]);
   const machine = await buildWheel(stage, table);
-  const sign = banner(stage, 4.4, .75, 1.8);
   const coins = coinShower(stage);
   const puff = smoke(stage);
   const SPARK = 90;
@@ -365,11 +492,8 @@ export async function createGambler(canvas: HTMLCanvasElement, options: { prizes
   async function play(prize: Prize) {
     if (busy) return;
     busy = true;
-    await sign.hide();
     const origin = await machine.spin(prize);
     if (!origin) { busy = false; return; }
-    const tone = prize.kind === 'jackpot' ? 'jackpot' : prize.kind === 'loss' ? 'loss' : prize.kind === 'nothing' ? 'nothing' : 'win';
-    void sign.show(prize.label, tone);
     if (prize.kind === 'jackpot') {
       machine.celebrate();
       stage.shake(.6);

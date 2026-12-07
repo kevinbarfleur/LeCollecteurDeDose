@@ -3,6 +3,7 @@ import { SVGLoader } from 'three/examples/jsm/loaders/SVGLoader.js';
 import { arc, chamfered, circle, createEngraver, cracks, glyph, polygon, polyline, rect, sigil } from '~/utils/labyrinth3d/carving';
 import { bronzeMaterial } from '~/utils/labyrinth3d/materials';
 import { createStage, ease, glowTexture, tween, wait } from '~/utils/labyrinth3d/stage';
+import { torch } from '~/utils/labyrinth3d/torch';
 import { blockWall, builtStone, grime, grimeCanvas, random, slabFloor, slabs, stoneSurface } from '~/utils/labyrinth3d/masonry';
 
 // The trial door of the Labyrinth, carved like the 3D Altar: masonry with an inscribed frieze,
@@ -419,34 +420,7 @@ export async function createDoor(canvas: HTMLCanvasElement, options: { seal?: SV
   }
 
   // ---- Two torches ----
-  const flameMap = stage.keep(glowTexture(128, .15));
-  const torches: { light: THREE.PointLight, flames: THREE.Sprite[], seed: number }[] = [];
-  for (const side of [-1, 1]) {
-    const sconce = new THREE.Group();
-    sconce.position.set(side * 2.75, 2.35, .12);
-    const arm = new THREE.Mesh(new THREE.CylinderGeometry(.035, .045, .5, 12), bronzeMaterial(side + 5));
-    arm.rotation.x = Math.PI / 2.6;
-    arm.position.set(0, -.12, .12);
-    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(.15, .07, .15, 20, 1, true), bronzeMaterial(side + 6));
-    bowl.position.set(0, .06, .26);
-    const coals = new THREE.Mesh(new THREE.SphereGeometry(.11, 12, 8), new THREE.MeshBasicMaterial({ color: 0xff7a2a }));
-    coals.scale.y = .35;
-    coals.position.set(0, .12, .26);
-    sconce.add(arm, bowl, coals);
-    const flames = [0, 1, 2].map(k => {
-      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: flameMap, color: k ? 0xff9a3a : 0xffe0a0, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
-      sprite.position.set(0, .3 + k * .08, .26);
-      sconce.add(sprite);
-      return sprite;
-    });
-    const light = new THREE.PointLight(0xff9a4a, 2, 6, 1.7);
-    light.position.set(0, .45, .45);
-    light.castShadow = true;
-    light.shadow.mapSize.set(512, 512);
-    sconce.add(light);
-    scene.add(sconce);
-    torches.push({ light, flames, seed: side * 13.7 });
-  }
+  for (const side of [-1, 1]) torch(stage, [side * 2.75, 2.4, .16], { seed: side * 13 + 40, intensity: 2, distance: 6, shadow: true });
 
   // ---- Beyond the door: nothing but the Altar, floating, lost in darkness until the threshold ----
   // Over the page, the Altar stands far: it comes from deep in the darkness, and the camera, settled
@@ -467,15 +441,6 @@ export async function createDoor(canvas: HTMLCanvasElement, options: { seal?: SV
   // ---- State ----
   let trials = 0, open = false, busy = false;
   stage.onTick(time => {
-    for (const torch of torches) {
-      const flicker = Math.sin(time * 9 + torch.seed) * .5 + Math.sin(time * 23 + torch.seed * 2) * .3 + Math.sin(time * 4.1 + torch.seed) * .2;
-      torch.light.intensity = 1.9 + flicker * .45;
-      torch.flames.forEach((flame, k) => {
-        const s = .32 - k * .07 + flicker * .03;
-        flame.scale.set(s * .8, s * 1.5, 1);
-        flame.position.x = Math.sin(time * 6 + k + torch.seed) * .015;
-      });
-    }
     keyMaterial.emissiveIntensity = 1 + Math.sin(time * 2.6) * .25;
     // The Altar floats gently; the drift dies away as the camera settles on it.
     if (listeners.size) {

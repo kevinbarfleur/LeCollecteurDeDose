@@ -12,7 +12,7 @@ import { describeEffect } from '~/utils/ascendancyEffects'
 import { cardByUid, resolveSeasonCard } from '~/utils/staticCardCatalog'
 import { templeOutcomeLabels } from '~/utils/templeOutcomes'
 
-const props = defineProps<{ current: AscendancyId, state: AscendancyState }>()
+const props = defineProps<{ current: AscendancyId, state: AscendancyState, /** The words over the scene, once the camera has arrived. */ hud?: boolean }>()
 const emit = defineEmits<{ changed: [] }>()
 
 const info = computed(() => ascendancyById[props.current])
@@ -52,6 +52,7 @@ const cardName = (uid: number) => cardByUid.get(uid)?.name ?? 'Une carte'
 const gambler = shallowRef<GamblerState>()
 const gamblerResult = ref<EffectResult | null>(null)
 const ledger = ref(false)
+const spins = ref(0)
 async function loadGambler() { gambler.value = await $fetch<GamblerState>('/api/sets/gambler') }
 const canSpin = computed(() => Boolean(gambler.value && gambler.value.orbs >= gambler.value.stake && !busy.value))
 const tone = (prize: { effect: string }) => ['lose_orbs', 'destroy_duplicate'].includes(prize.effect) ? 'loss' : prize.effect === 'nothing' ? 'nothing' : 'win'
@@ -72,6 +73,7 @@ async function spin() {
     const result = await post<{ prize: EffectResult, orbs: number }>('spin', '/api/sets/gambler', {})
     await stage.value?.act('spin', result.prize.id)
     gamblerResult.value = result.prize
+    spins.value++
     await loadGambler()
     emit('changed')
   } catch (cause) {
@@ -104,6 +106,7 @@ async function pack() {
     const result = await post<{ items: EffectResult[] }>('pack', '/api/sets/explorer', { action: 'pack' })
     await stage.value?.act('pack')
     explorerResult.value = result.items
+    spins.value++
     await loadExplorer()
     emit('changed')
   } catch (cause) {
@@ -124,6 +127,7 @@ async function craft(recipe: ExplorerState['recipes'][number]) {
     const result = await post<{ effect: EffectResult }>(`craft:${recipe.id}:${card?.uid ?? ''}:${card?.foil ?? ''}`, '/api/sets/explorer', { action: 'craft', recipe: recipe.id, ...(card ?? {}) })
     await stage.value?.act('craft')
     explorerResult.value = [result.effect]
+    spins.value++
     delete chosen[recipe.id]
     await Promise.all([loadExplorer(), loadCards()])
     emit('changed')
@@ -286,7 +290,7 @@ defineExpose({
 </script>
 
 <template>
-  <div class="power" :style="{ '--hue': info.hue }" @pointermove="onMove" @pointerleave="onLeave" @click="onClick">
+  <div class="power" :class="{ 'power--quiet': hud === false }" :style="{ '--hue': info.hue }" @pointermove="onMove" @pointerleave="onLeave" @click="onClick">
     <ClientOnly>
       <LabStage v-if="scene" :key="current === 'vaal_priest' ? current + priestKey : current" ref="stage" class="power__stage" :create="scene" />
     </ClientOnly>
@@ -316,10 +320,12 @@ defineExpose({
       <div class="power__dock" @click.stop>
         <div class="power__verdict" role="status" aria-live="polite">
           <template v-if="busy"><p class="power__caption">La roue tourne…</p></template>
-          <template v-else-if="gamblerResult">
-            <strong class="power__prize" :class="`is-${tone(gamblerResult)}`">{{ gamblerResult.label }}</strong>
-            <p class="power__caption">{{ gain(gamblerResult) }}<template v-if="gamblerResult.line"> · « {{ gamblerResult.line }} »</template></p>
-          </template>
+          <div v-else-if="gamblerResult" :key="spins" class="power__reveal" :class="`is-${tone(gamblerResult)}`">
+            <p class="power__reveal-eyebrow">La roue a parlé</p>
+            <strong class="power__reveal-title">{{ gamblerResult.label }}</strong>
+            <p class="power__reveal-gain">{{ gain(gamblerResult) }}</p>
+            <p v-if="gamblerResult.line" class="power__reveal-line">« {{ gamblerResult.line }} »</p>
+          </div>
           <p v-else class="power__caption">Approche, exilé. Une partie coûte {{ gambler.stake }} orbes : clique la roue ou tire le levier.</p>
         </div>
         <div class="power__actions">
@@ -374,10 +380,10 @@ defineExpose({
       <div class="power__dock" @click.stop>
         <div class="power__verdict" role="status" aria-live="polite">
           <template v-if="busy"><p class="power__caption">Les runes s’éveillent…</p></template>
-          <template v-else-if="explorerResult?.length">
-            <strong class="power__prize is-win">Les runes ont parlé</strong>
-            <p class="power__caption">{{ explorerResult.map(said).join(' · ') }}</p>
-          </template>
+          <div v-else-if="explorerResult?.length" :key="spins" class="power__reveal is-win">
+            <p class="power__reveal-eyebrow">Les runes ont parlé</p>
+            <strong class="power__reveal-title">{{ explorerResult.map(said).join(' · ') }}</strong>
+          </div>
           <p v-else class="power__caption">Un paquet donne {{ plural(explorer.packSize, 'rune') }}. Grave-les dans le livre pour garder une carte, la dupliquer, ou provoquer le destin.</p>
         </div>
         <div class="power__actions">
@@ -425,6 +431,9 @@ defineExpose({
 <style scoped>
 .power { position: absolute; inset: 0; overflow: hidden; font-family: "Crimson Text", Georgia, serif; }
 .power__stage { position: absolute; inset: 0; }
+.power__dock, .power__side { transition: opacity .8s ease, transform .8s ease; }
+.power--quiet .power__dock, .power--quiet .power__side, .power--quiet .power__hint { opacity: 0; pointer-events: none !important; }
+.power--quiet .power__dock { transform: translateY(12px); }
 /* The hand on the scene: a small inscription under the pointer. */
 .power__hint {
   position: absolute; z-index: 3; margin: 0; padding: 6px 12px; transform: translate(14px, 14px); pointer-events: none; white-space: nowrap;
@@ -447,6 +456,30 @@ defineExpose({
 .power__prize.is-loss { color: #f2b4a2; text-shadow: 0 0 22px rgba(196, 71, 58, .7), 0 2px 6px #000; }
 .power__prize.is-nothing { color: #d9cbb6; text-shadow: 0 2px 6px #000; }
 .power__caption { margin: 0; color: #e8d6b8; font: italic 1.12rem/1.4 "Crimson Text", Georgia, serif; text-shadow: 0 1px 4px #000, 0 0 12px #000; }
+/* The reveal of what was won: a seal between two gilded rules, as the verdicts of the Altar. */
+.power__reveal { --ink: #e0b77e; --metal: linear-gradient(180deg, #fff6df 0%, #f3d39a 38%, #c48a4a 72%, #8a5a2a 100%);
+  display: grid; grid-template-columns: minmax(40px, 1fr) auto minmax(40px, 1fr); align-items: center; column-gap: 14px; row-gap: 4px;
+  width: min(640px, 100%); animation: power-reveal .9s cubic-bezier(.2, .8, .2, 1) both; }
+.power__reveal.is-loss { --ink: #d0705a; --metal: linear-gradient(180deg, #ffe2d6 0%, #f2a088 40%, #b0442e 75%, #5a1a10 100%); }
+.power__reveal.is-nothing { --ink: #9a8b78; --metal: linear-gradient(180deg, #f1e6d6 0%, #c9baa4 50%, #7d6f60 100%); }
+.power__reveal::before, .power__reveal::after {
+  content: ""; grid-row: 1; height: 3px; border-block: 1px solid var(--ink); border-image: linear-gradient(90deg, transparent, var(--ink)) 1; opacity: .7;
+}
+.power__reveal::after { grid-column: 3; transform: scaleX(-1); }
+.power__reveal-eyebrow { grid-area: 1 / 2; margin: 0; color: var(--ink); font: 700 .72rem/1 "Cinzel", serif; letter-spacing: .24em; text-transform: uppercase; text-shadow: 0 1px 4px #000; }
+.power__reveal-title {
+  grid-column: 1 / -1; margin-top: 4px; font: 700 clamp(1.5rem, 3vw, 2.3rem)/1.1 "Cinzel", serif; letter-spacing: .05em;
+  background: var(--metal); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .9)) drop-shadow(0 0 18px color-mix(in srgb, var(--ink) 45%, transparent));
+}
+.power__reveal-gain { grid-column: 1 / -1; margin: 0; color: #efe0c6; font: 600 1.08rem/1.3 "Crimson Text", Georgia, serif; text-shadow: 0 1px 4px #000; }
+.power__reveal-line { grid-column: 1 / -1; margin: 0; color: #b8a68e; font: italic 1rem/1.35 "Crimson Text", Georgia, serif; text-shadow: 0 1px 4px #000; }
+@keyframes power-reveal {
+  from { opacity: 0; transform: translateY(10px) scale(.96); filter: blur(6px); }
+  60% { opacity: 1; filter: blur(0); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+@media (prefers-reduced-motion: reduce) { .power__reveal { animation-duration: .2s; } }
 .power__clock { color: #ff9a80; font: 700 1.25rem/1 "Cinzel", serif; font-style: normal; font-variant-numeric: tabular-nums; }
 .power__fine { margin: 0; color: #a8977f; font-size: .88rem; font-style: italic; text-shadow: 0 1px 3px #000; }
 .power__fine code { color: #f1e2cc; font-style: normal; }

@@ -87,8 +87,8 @@ export async function createPriest(canvas: HTMLCanvasElement, options: {
   scene.background = new THREE.Color(0x070304);
   // The hall of the Labyrinth, as for the other ascendancies: carved masonry, a Vaal frieze, torches.
   keyLight(stage, [0, 2, 0], 40);
-  masonryWall(stage, { width: 26, height: 9, z: -2.6, frieze: 7.2, seed: 41 });
-  slabFloor(stage, { seed: 47 });
+  masonryWall(stage, { width: 26, height: 9, z: -2.6, frieze: 7.2, seed: 41, soot: [-4.4, 4.4] });
+  slabFloor(stage, { from: -2.8, seed: 47 });
   torches(stage, [[-4.4, 3.2, -2.45], [4.4, 3.2, -2.45]]);
   const blood = new THREE.PointLight(RED, 2, 7, 1.5);
   scene.add(blood);
@@ -115,6 +115,9 @@ export async function createPriest(canvas: HTMLCanvasElement, options: {
   let pyramidMaterial: THREE.MeshStandardMaterial | undefined;
   // ---------- B · Hourglass ----------
   let sandTop: THREE.Mesh | undefined, sandBottom: THREE.Mesh | undefined, stream: THREE.Mesh | undefined;
+  let topSurface: THREE.Mesh | undefined, bottomSurface: THREE.Mesh | undefined, topPlane: THREE.Plane | undefined, bottomPlane: THREE.Plane | undefined;
+  let interiorAt = (_: number) => 1, trickle: ReturnType<typeof motes> | undefined, trickleSeeds: number[][] = [];
+  let topLevel = 2.37, bottomLevel = .4;
   const glassParts: THREE.Mesh[] = [];
   const plinthMaterials: THREE.MeshStandardMaterial[] = [];
   let crown: THREE.Mesh | undefined;
@@ -195,8 +198,10 @@ export async function createPriest(canvas: HTMLCanvasElement, options: {
       const bulb = Math.pow(Math.abs(Math.sin(t * Math.PI * 2)), .8);
       profile.push(new THREE.Vector2(.07 + bulb * .98, py));
     }
-    const glass = new THREE.Mesh(new THREE.LatheGeometry(profile, 64), new THREE.MeshPhysicalMaterial({
-      color: 0xffffff, transmission: 1, thickness: .05, roughness: .05, ior: 1.45, transparent: true, opacity: .35, side: THREE.DoubleSide, depthWrite: false,
+    const glass = new THREE.Mesh(new THREE.LatheGeometry(profile, 96), new THREE.MeshPhysicalMaterial({
+      color: 0xfff6ec, transmission: 1, thickness: .18, roughness: .04, ior: 1.5, clearcoat: 1, clearcoatRoughness: .05,
+      attenuationColor: new THREE.Color(0xffe2c4), attenuationDistance: 4, envMapIntensity: 1.4, specularIntensity: 1,
+      transparent: true, opacity: 1, side: THREE.DoubleSide, depthWrite: false,
     }));
     glass.position.y = .35;
     hourglass.add(glass);
@@ -234,26 +239,46 @@ export async function createPriest(canvas: HTMLCanvasElement, options: {
     crown.scale.y = 1.5;
     crown.position.y = 5.05;
     hourglass.add(crown);
-    // Blood sand: a grainy red, faintly glowing.
-    const sandMaterial = stoneMaterial(5, { tint: [170, 24, 22] });
-    sandMaterial.emissive = new THREE.Color(0xff2010);
-    sandMaterial.emissiveIntensity = .28;
-    // The upper sand: a cone, point down at the neck; the lower sand: a heap that grows.
-    const top = new THREE.ConeGeometry(.85, .7, 48);
-    top.rotateX(Math.PI);
-    top.translate(0, .35, 0);
-    sandTop = new THREE.Mesh(top, sandMaterial);
-    sandTop.position.y = 2.35;
-    const heap = new THREE.ConeGeometry(.82, .7, 48);
-    heap.translate(0, .35, 0);
-    sandBottom = new THREE.Mesh(heap, sandMaterial);
-    sandBottom.position.y = .95;
-    sandBottom.scale.y = .05;
-    stream = new THREE.Mesh(new THREE.CylinderGeometry(.02, .02, 1.4, 8), new THREE.MeshBasicMaterial({ color: RED.clone().multiplyScalar(1.5), toneMapped: false }));
-    stream.position.y = 1.65;
-    stream.visible = false;
-    hourglass.add(sandTop, sandBottom, stream);
-    held = new THREE.Vector3(0, 3.35 + LIFT, 0);
+    // Vaal blood-sand: dark crimson grains, faintly alive. Each bulb holds a solid of sand that
+    // fills its glass, cut at its level, with its surface on top: a funnel above, a mound below.
+    stage.renderer.localClippingEnabled = true;
+    const sandMaterial = (plane: THREE.Plane) => {
+      const material = stoneMaterial(5, { tint: [104, 16, 18] });
+      material.emissive = new THREE.Color(0x8a0c08);
+      material.emissiveIntensity = .22;
+      material.roughness = .8;
+      material.clippingPlanes = [plane];
+      return material;
+    };
+    const surfaceMaterial = stoneMaterial(6, { tint: [112, 18, 20] });
+    surfaceMaterial.emissive = new THREE.Color(0x8a0c08);
+    surfaceMaterial.emissiveIntensity = .26;
+    const interior = (y: number) => Math.max(.03, .07 + Math.pow(Math.abs(Math.sin((y - .35) / 4 * Math.PI * 2)), .8) * .98 - .06);
+    const solid = (from: number, to: number) => {
+      const points = [new THREE.Vector2(0, from)];
+      for (let k = 0; k <= 30; k++) { const y = from + (to - from) * k / 30; points.push(new THREE.Vector2(interior(y), y)); }
+      points.push(new THREE.Vector2(0, to));
+      return new THREE.LatheGeometry(points, 64);
+    };
+    topPlane = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0);
+    bottomPlane = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0);
+    sandTop = new THREE.Mesh(solid(2.37, 4.22), sandMaterial(topPlane));
+    sandBottom = new THREE.Mesh(solid(.4, 2.3), sandMaterial(bottomPlane));
+    const funnel = new THREE.ConeGeometry(1, .26, 64, 1, true);
+    funnel.rotateX(Math.PI);
+    funnel.translate(0, -.13, 0);
+    topSurface = new THREE.Mesh(funnel, surfaceMaterial);
+    const mound = new THREE.ConeGeometry(1, .34, 64, 1, true);
+    mound.translate(0, .17, 0);
+    bottomSurface = new THREE.Mesh(mound, surfaceMaterial);
+    interiorAt = interior;
+    // The grains falling through the neck.
+    trickle = motes(stage, 70, { size: .028, colour: 0xc8241a, opacity: 0 });
+    trickle.material.blending = THREE.NormalBlending;
+    trickleSeeds = Array.from({ length: 70 }, () => [Math.random(), (Math.random() - .5) * .03, (Math.random() - .5) * .03]);
+    hourglass.add(sandTop, sandBottom, topSurface, bottomSurface, trickle.points);
+    stream = undefined;
+    held = new THREE.Vector3(0, 3.8 + LIFT, 0);
     free = new THREE.Vector3(0, 2.6 + LIFT, 2.4);
     glassBase = LIFT;
   }
@@ -262,7 +287,17 @@ export async function createPriest(canvas: HTMLCanvasElement, options: {
 
   stage.onTick((time, delta) => {
     if (state === 'free') { card.rotation.y = Math.sin(time * .6) * .2; card.position.y = free.y + Math.sin(time * 1.2) * .05; }
-    if (state === 'held') { card.rotation.y += delta * .6; card.position.y = held.y + Math.sin(time * 2) * .04; }
+    // Held, the card rests on the sand of the upper bulb and sinks with it toward the neck.
+    if (state === 'held' && !busy) { card.rotation.y = Math.sin(time * .4) * .5; card.position.y = glassBase + Math.max(2.72, topLevel + .3) + Math.sin(time * 1.6) * .015; }
+    if (trickle) {
+      const falling = state === 'held' && countdown > .01;
+      trickle.material.opacity += ((falling ? .95 : 0) - trickle.material.opacity) * Math.min(1, delta * 4);
+      trickleSeeds.forEach(([phase, dx, dz], i) => {
+        const t = (time * 1.1 + phase!) % 1;
+        trickle!.positions.set([dx!, 2.34 - t * (2.34 - bottomLevel), dz!], i * 3);
+      });
+      trickle.update();
+    }
     if (vortex) (vortex.material as THREE.ShaderMaterial).uniforms.uTime!.value = time;
     if (pyramidMaterial) pyramidMaterial.emissiveIntensity = .35 + Math.sin(time * 1.6) * .12 + (state === 'held' ? .25 : 0);
     // The blood runes breathe; while a card waits in reprieve they burn, faster as time runs out.
@@ -270,7 +305,7 @@ export async function createPriest(canvas: HTMLCanvasElement, options: {
     const pulse = Math.sin(time * (1.4 + urgency * 5)) * .5 + .5;
     for (const material of plinthMaterials) material.emissiveIntensity = state === 'held' ? .45 + pulse * (.3 + urgency * .5) : .18 + pulse * .1;
     if (crown) { crown.rotation.y += delta * (state === 'held' ? 1.2 : .3); (crown.material as THREE.MeshPhysicalMaterial).emissiveIntensity = state === 'held' ? 1.2 + pulse : .5; }
-    blood.intensity = state === 'held' ? 2.4 + pulse * 1.6 : 1.2;
+    blood.intensity = state === 'held' ? 1.4 + pulse * .9 : .7;
     if (state === 'held' && !busy && options.countdown) setCountdown(Math.max(0, Math.min(1, options.countdown())));
     runes.forEach((rune, i) => {
       const a = i / RUNES * Math.PI * 2 + time * .3;
@@ -292,13 +327,25 @@ export async function createPriest(canvas: HTMLCanvasElement, options: {
     }
   });
 
+  let sandShown = true;
   function setCountdown(value: number) {
     countdown = value;
     const lit = Math.ceil(value * RUNES);
     runes.forEach((rune, i) => { (rune.material as THREE.MeshBasicMaterial).opacity = i < lit ? 1 : .08; });
-    if (sandTop && sandBottom) {
-      sandTop.scale.setScalar(Math.max(.02, Math.cbrt(value)));
-      sandBottom.scale.set(1, Math.max(.05, 1 - value), 1);
+    if (sandTop && sandBottom && topSurface && bottomSurface && topPlane && bottomPlane) {
+      // The levels of sand in both bulbs, in the hourglass's own height.
+      topLevel = 2.37 + 1.15 * Math.pow(Math.max(0, value), .62);
+      bottomLevel = .4 + 1.5 * Math.pow(Math.max(0, 1 - value), .7);
+      topPlane.constant = topLevel + glassBase;
+      bottomPlane.constant = bottomLevel + glassBase;
+      const topShown = value > .01, bottomShown = value < .99;
+      sandTop.visible = topSurface.visible = topShown && sandShown;
+      sandBottom.visible = bottomSurface.visible = bottomShown && sandShown;
+      const rt = interiorAt(topLevel), rb = interiorAt(bottomLevel);
+      topSurface.position.y = topLevel;
+      topSurface.scale.set(rt, Math.min(1, rt * 1.4), rt);
+      bottomSurface.position.y = bottomLevel - .02;
+      bottomSurface.scale.set(rb, Math.min(1, (bottomLevel - .4) * 2.4 + .15), rb);
     }
   }
 
@@ -325,7 +372,7 @@ export async function createPriest(canvas: HTMLCanvasElement, options: {
       card.rotation.y = t * Math.PI * 4;
     }, ease.inOut);
     state = 'held';
-    front.emissiveIntensity = .4;
+    front.emissiveIntensity = .06;
     if (vortex) await tween(stage, .6, t => { (vortex!.material as THREE.ShaderMaterial).uniforms.uOpacity!.value = t; });
     if (stream) stream.visible = true;
     setCountdown(options.countdown ? options.countdown() : 1);
@@ -363,7 +410,8 @@ export async function createPriest(canvas: HTMLCanvasElement, options: {
         shards.push({ mesh, v: new THREE.Vector3(Math.cos(a) * (2 + Math.random() * 3), Math.random() * 3, Math.sin(a) * 3 + 2) });
       }
       glassParts.forEach(part => { part.visible = false; });
-      for (const sand of [sandTop, sandBottom, stream]) if (sand) sand.visible = false;
+      sandShown = false;
+      setCountdown(countdown);
       void tween(stage, 1.6, t => shards.forEach(shard => {
         shard.v.y -= .25;
         shard.mesh.position.addScaledVector(shard.v, .016);
@@ -395,15 +443,14 @@ export async function createPriest(canvas: HTMLCanvasElement, options: {
   async function rest() {
     const from = card.position.clone();
     for (const part of glassParts) { part.visible = true; (part.material as THREE.MeshPhysicalMaterial).opacity = 0; }
-    for (const sand of [sandTop, sandBottom]) if (sand) sand.visible = true;
-    if (stream) stream.visible = false;
+    sandShown = true;
     setCountdown(0);
     await tween(stage, 1.1, t => {
       if (card.visible) {
         card.position.set(from.x, from.y + t * 1.6, from.z + t * 1.2);
         card.scale.setScalar(Math.max(.001, card.scale.x * (1 - t * .25)));
       }
-      for (const part of glassParts) (part.material as THREE.MeshPhysicalMaterial).opacity = .35 * t;
+      for (const part of glassParts) (part.material as THREE.MeshPhysicalMaterial).opacity = t;
     }, ease.inOut);
     card.visible = false;
     card.scale.setScalar(.001);
@@ -443,8 +490,8 @@ export async function createPriest(canvas: HTMLCanvasElement, options: {
     card.rotation.set(0, 0, 0);
     card.visible = true;
     front.emissiveIntensity = 0;
-    glassParts.forEach(part => { part.visible = true; (part.material as THREE.MeshPhysicalMaterial).opacity = .35; });
-    for (const sand of [sandTop, sandBottom]) if (sand) sand.visible = true;
+    glassParts.forEach(part => { part.visible = true; (part.material as THREE.MeshPhysicalMaterial).opacity = 1; });
+    sandShown = true;
     if (vortex) (vortex.material as THREE.ShaderMaterial).uniforms.uOpacity!.value = 0;
     setCountdown(1);
     if (sandTop) { setCountdown(1); }
