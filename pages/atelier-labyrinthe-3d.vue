@@ -41,7 +41,7 @@ const pieces: Piece[] = [
     variants: [
       { id: 'steles', name: 'Les stèles des ancêtres', about: 'Deux stèles de pierre gravées comme l’Autel (l’emblème karui, une épine de jade, des korus, les dents du taniwha) et, entre elles, le bouclier de l’emblème en pounamu incrusté d’or, un jade taillé au cœur, deux plumes de huia. Levé : le jade monte les stèles, le feu des ancêtres s’allume, deux fils d’esprit rejoignent le bouclier qui s’élève, puis ses éclats de lumière s’assemblent en un grand bouclier devant toi. Une menace le brûle en rouge depuis le point d’impact et le fait voler en éclats.' },
     ],
-    actions: [{ id: 'raise', label: 'Lever le bouclier' }, { id: 'strike', label: 'Une menace frappe' }, { id: 'reset', label: 'Recommencer' }],
+    actions: [{ id: 'raise', label: 'Lever le bouclier' }, { id: 'raised', label: 'Déjà levé (retour sur la page)' }, { id: 'strike', label: 'Une menace frappe' }, { id: 'reset', label: 'Recommencer' }],
     load: async canvas => (await import('~/utils/labyrinth3d/karui')).createKarui(canvas),
   },
   {
@@ -53,7 +53,15 @@ const pieces: Piece[] = [
     load: async canvas => (await import('~/utils/labyrinth3d/explorer')).createExplorer(canvas),
   },
   {
-    id: 'priest', name: 'Le sursis du Priest', about: 'Une carte détruite à l’Autel n’est pas perdue tout de suite : elle attend dix minutes. Rachetée, elle revient et repasse sous la Vaal ; sinon, elle disparaît.',
+    id: 'veneration', name: 'L’autel du Priest', about: 'La salle du Vaal Priest : rien à manipuler, son pouvoir agit à l’Autel. La scène montre la vénération de la Vaal Orb.',
+    variants: [
+      { id: 'altar', name: 'L’autel de vénération', about: 'Un autel à degrés de pierre sombre, le masque du grand prêtre gravé sur sa face, des runes de sang, du sang coulé de la table. Deux cornes de bronze noir y tiennent, sans la toucher, une seule Vaal Orb en lévitation. Un rayon rouge tombe de la voûte sur elle, bat comme un cœur et jette son ombre sur la table. Des bougies de cire rouge et noire, consumées, couvrent les marches.' },
+    ],
+    actions: [],
+    load: async canvas => (await import('~/utils/labyrinth3d/veneration')).createVeneration(canvas),
+  },
+  {
+    id: 'priest', name: 'Le sursis du Priest (ancien)', about: 'Une carte détruite à l’Autel n’est pas perdue tout de suite : elle attend dix minutes. Rachetée, elle revient et repasse sous la Vaal ; sinon, elle disparaît.',
     variants: [
       { id: 'pyramid', name: 'A · La pyramide du sursis', about: 'Une ziggourat vaal veinée de sang. La carte détruite est aspirée au sommet, dans un tourbillon rouge, sous un anneau de runes qui s’éteignent. Le rachat : la pyramide boit les orbes et recrache la carte. L’expiration : la carte tombe en cendres dans la pierre.' },
       { id: 'hourglass', name: 'B · Le sablier de sang', about: 'La carte est prisonnière d’un grand sablier ; le sable de sang qui coule est le compte à rebours. Le rachat : le verre éclate et libère la carte. L’expiration : le sable l’engloutit.' },

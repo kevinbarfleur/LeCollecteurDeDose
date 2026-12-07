@@ -29,7 +29,7 @@ Point complet avant compactage de la discussion. Le détail par sujet est dans l
 - Boîtes latérales qui ne défilent qu'à l'intérieur (task-019).
 - Roue du Gambler : icônes seules, sans cercles, survol mécanique lié à la table, lancer par l'îlot ou le bouton (task-022).
 - Brisure du bouclier Karui (task-020).
-- Priest : choix immédiat à l'Autel, carte retenue, tas d'orbes au-dessus de l'abîme (task-021).
+- Priest : choix immédiat à l'Autel, carte retenue ; la scène est maintenant l'autel de vénération (le tas d'orbes a été abandonné, task-021).
 - Livre de l'Explorer (task-023).
 
 ## Reste à tester
@@ -58,3 +58,9 @@ Point complet avant compactage de la discussion. Le détail par sujet est dans l
 - Streamer `263566677` : en Karui Guardian, choisi par l'utilisateur. Ne pas changer son ascendance.
 - joueur1 `900000001` : passé en Perandus Gambler pendant les essais. Son Labyrinthe est scellé. Le remettre à « aucune » si l'utilisateur le souhaite.
 - Connexion : `http://streamer.localhost:3000/auth/dev?as=263566677&to=/ascendances`. Ateliers de développement : `/atelier-labyrinthe-3d?piece=karui|gambler|…`, `/atelier-emblemes`.
+
+## Retours du 7 décembre 2026, après compactage
+
+- Validés : traversée des portes et clés de voûte, roue du Gambler, livre de l'Explorer.
+- Priest refait en autel de vénération (`veneration.ts`), en attente de retour.
+- Karui : la scène arrive déjà levée quand le bouclier est actif ; la levée ne se joue qu'à l'achat. La brisure n'a pas encore été regardée.

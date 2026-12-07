@@ -7,7 +7,7 @@ depends:
   - task-018
   - task-008
 created: 2026-12-06T18:00:00.000Z
-updated: 2026-12-07T18:00:00.000Z
+updated: 2026-12-07T21:00:00.000Z
 ---
 
 Vaal Priest. Spec : docs/ASCENDANCES.md.
@@ -40,3 +40,21 @@ Les lignes « Reste » plus haut sont remplacées par celles-ci. Le flux du Prie
 1. Le retour de l'utilisateur sur la nouvelle scène du tas d'orbes et sur la fenêtre de la spirale.
 2. Tester le flux complet à l'Autel réel avec un compte Priest : destruction → fenêtre → sauver → carte retenue → Vaal refusée sur une autre carte → revaal. Outil : `COLLECTEUR_ALLOW_TEST_PLAYERS=1 npm run db:test-reprieve` (attention : il passe le streamer en Vaal Priest ; le remettre ensuite en Karui Guardian, l'ascendance choisie par l'utilisateur).
 3. Annoncer le bonus de +5 orbes du Priest dans la réponse de `!vaals` (`twitch-bot/chat-vaals.mjs` ne le dit toujours pas).
+
+## Retours du 7 décembre 2026, après compactage
+
+**Décision de l'utilisateur** : le tas d'orbes « n'est pas beau », abandonné (`hoard.ts` supprimé). À la place, un autel de vénération avec une seule Vaal Orb en lévitation et un rayon rouge maléfique qui tombe de la voûte, plus compatible avec le mélange de la scène 3D et de l'image 2D de l'orbe.
+
+**Fait** (`utils/labyrinth3d/veneration.ts`, branché dans `AscendancyPower.vue`, atelier `/atelier-labyrinthe-3d?piece=veneration`)
+- Autel à trois degrés de la pierre de la salle, corps gravé (masque du grand prêtre tiré de l'emblème, panneau creusé, colonnes de runes de sang qui luisent, chevrons), table débordante, sang coulé peint sur la face et taches de sang séché sur les marches.
+- Anneau de runes et spirale de la Vaal gravés dans la table, sous l'orbe.
+- Deux cornes de bronze noir effilées qui tiennent l'orbe sans la toucher.
+- L'orbe : l'image du site sur un plan toujours face à la caméra, qui flotte et tourne un peu ; un shader l'éclaire par le haut (bord supérieur rouge vif, bas plus sombre), un reflet faible des runes par en dessous. Une sphère invisible projette son ombre sur la table.
+- Le rayon : trois nappes additives (halo large, rayon, cœur fin), stries qui descendent lentement, projecteur rouge avec ombres et lumière diffuse sur les marches, cendres qui tombent dans le rayon. Tout bat comme un cœur (deux coups, un repos) : rayon, runes, orbe.
+- Une trentaine de bougies rouges, noires et quelques-unes couleur d'os, de hauteurs différentes, avec flaques de cire et flammes vacillantes ; deux torches faibles aux murs.
+
+**Testé** : captures GPU dans l'atelier. Pas testé : la vraie page `/ascendances` avec un compte Priest (le streamer est en Karui et ne doit pas changer ; joueur1 a son Labyrinthe scellé).
+
+**Reste à faire**
+1. Le retour de l'utilisateur sur l'autel de vénération.
+2. La fenêtre de la spirale, le flux complet à l'Autel réel et l'annonce du bonus dans `!vaals` (points 2 et 3 de la section précédente).

@@ -7,7 +7,7 @@ depends:
   - task-018
   - task-008
 created: 2026-12-06T18:00:00.000Z
-updated: 2026-12-07T18:00:00.000Z
+updated: 2026-12-07T21:00:00.000Z
 ---
 
 Karui Guardian. Spec : docs/ASCENDANCES.md.
@@ -54,3 +54,11 @@ Les lignes « Reste » plus haut sont remplacées par celles-ci. Les répliques 
 3. Décider si, à la réouverture de la page, la levée complète (environ 9 s) se rejoue à chaque fois ou si la scène arrive directement levée.
 4. Jouer la brisure quand le bouclier sert vraiment (aujourd'hui elle n'existe que dans l'atelier ; le bouclier consommé à l'Autel est seulement signalé par `AscendancyAltarNote`).
 5. Vérifier sur le vrai chat, à l'activation, qu'une menace consomme le bouclier et que le bot dit une réplique des ancêtres.
+
+## Retours du 7 décembre 2026, après compactage
+
+**Décision de l'utilisateur** (point 3 ci-dessus tranché) : tant que le bouclier est levé, l'animation ne se rejoue pas. Le joueur qui arrive sur sa page avec un bouclier actif trouve la scène déjà levée. La levée complète ne se joue qu'au moment où il paie pour lever le bouclier (après qu'une menace l'a consommé).
+
+**Fait** : action `raised` dans `karui.ts` (tout à l'état levé d'un coup : jade, feux, fils, bouclier, barrière apaisée), appelée par `AscendancyPower.vue` quand `state.shield` est actif ; l'achat appelle toujours `raise`. Bouton « Déjà levé (retour sur la page) » dans l'atelier.
+
+**Brisure** : l'utilisateur ne l'a pas encore regardée.

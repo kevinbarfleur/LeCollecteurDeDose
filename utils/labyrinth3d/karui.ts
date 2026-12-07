@@ -21,7 +21,7 @@ import { createStage, ease, glowTexture, tween, wait, type Stage } from '~/utils
 // drifting through it.
 // A blow shatters it: the lattice burns red from the point of impact, the shards fly apart and
 // fall, the shield drops back into its cradle, the fires go out.
-// Actions: raise, strike, reset.
+// Actions: raise, raised (already up, no animation), strike, reset.
 
 type Point = [number, number];
 type Engraver = ReturnType<typeof createEngraver>;
@@ -765,6 +765,19 @@ export async function createKarui(canvas: HTMLCanvasElement) {
     busy = false;
   }
 
+  /** The shield already up, at once: a page opened while the ward still holds plays nothing. */
+  function standRaised() {
+    if (busy) return;
+    raised = true;
+    fall = 0;
+    lift = glow = 1;
+    rise.uRise.value = 1;
+    for (const { fire } of stelae) fire.uniforms.uPower.value = 1;
+    for (const { uniforms } of threads) { uniforms.uReach.value = 1; uniforms.uLevel.value = 1; }
+    veil.uniforms.uLevel.value = veil.uniforms.uBuild.value = veil.uniforms.uCalm.value = 1;
+    veil.uniforms.uBreak.value = veil.uniforms.uCrack.value = 0;
+  }
+
   async function strike() {
     if (busy) return;
     if (!raised) await raise();
@@ -813,6 +826,7 @@ export async function createKarui(canvas: HTMLCanvasElement) {
     stage,
     act(name: string) {
       if (name === 'raise') return raise();
+      if (name === 'raised') return standRaised();
       if (name === 'strike') return strike();
       if (name === 'reset') return reset();
     },

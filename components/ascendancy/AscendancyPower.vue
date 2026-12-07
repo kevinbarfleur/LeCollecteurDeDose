@@ -223,12 +223,12 @@ const scene = computed<null | ((canvas: HTMLCanvasElement) => Promise<LabScene>)
   }
   if (props.current === 'karui_guardian') return async canvas => {
     const built = await (await import('~/utils/labyrinth3d/karui')).createKarui(canvas)
-    // An active shield stands raised when the page opens.
-    if (props.state.shield) void built.act('raise')
+    // An active shield is already up when the page opens: the raising plays only when it is bought.
+    if (props.state.shield) void built.act('raised')
     return built as unknown as LabScene
   }
-  // The hoard of the Vaal Priest: a heap of orbs, nothing to do but look.
-  return async canvas => await (await import('~/utils/labyrinth3d/hoard')).createHoard(canvas) as unknown as LabScene
+  // The altar of the Vaal Priest: one orb worshipped in a red beam, nothing to do but look.
+  return async canvas => await (await import('~/utils/labyrinth3d/veneration')).createVeneration(canvas) as unknown as LabScene
 })
 
 // ---- The hand on the scene: what it points at, what a click does ----
@@ -410,7 +410,7 @@ defineExpose({
       <p v-if="failure" class="power__failure" role="alert">{{ failure }}</p>
     </div>
 
-    <!-- ===== Vaal Priest: the hoard, and what the spiral does at the Altar ===== -->
+    <!-- ===== Vaal Priest: the altar, and what the spiral does at the Altar ===== -->
     <div v-else-if="current === 'vaal_priest'" class="power__dock" @click.stop>
       <div class="power__verdict">
         <strong class="power__prize is-loss">La spirale</strong>
