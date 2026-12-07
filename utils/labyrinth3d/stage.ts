@@ -12,8 +12,11 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 export type Stage = ReturnType<typeof createStage>;
 export type Tick = (time: number, delta: number) => void;
 
-export function createStage(canvas: HTMLCanvasElement, options: { fov?: number, distance?: number, background?: number, bloom?: number } = {}) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+export function createStage(canvas: HTMLCanvasElement, options: { fov?: number, distance?: number, background?: number, bloom?: number, transparent?: boolean } = {}) {
+  // Transparent: what the scene leaves empty shows the page underneath (no bloom then, it would
+  // paint the empty pixels).
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', alpha: Boolean(options.transparent) });
+  if (options.transparent) renderer.setClearColor(0x000000, 0);
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = .92;
@@ -21,7 +24,7 @@ export function createStage(canvas: HTMLCanvasElement, options: { fov?: number, 
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(options.background ?? 0x07060a);
+  scene.background = options.transparent ? null : new THREE.Color(options.background ?? 0x07060a);
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), .04).texture;
   scene.environmentIntensity = .3;
@@ -36,7 +39,7 @@ export function createStage(canvas: HTMLCanvasElement, options: { fov?: number, 
   composer.addPass(new RenderPass(scene, camera));
   // Only what shines past white blooms: emissive glows, not lit stone or gold.
   const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), options.bloom ?? .9, .5, .92);
-  composer.addPass(bloom);
+  if (!options.transparent) composer.addPass(bloom);
   composer.addPass(new OutputPass());
 
   const disposables: Array<{ dispose(): void }> = [];
@@ -45,6 +48,7 @@ export function createStage(canvas: HTMLCanvasElement, options: { fov?: number, 
   const pointer = new THREE.Vector2();
   const leaning = new THREE.Vector2();
   let shake = 0;
+  let lean = 1;
   let frame = 0;
   let last = performance.now();
   let running = true;
@@ -69,7 +73,7 @@ export function createStage(canvas: HTMLCanvasElement, options: { fov?: number, 
     const delta = Math.min((window as { __labMaxDelta?: number }).__labMaxDelta ?? .1, (now - last) / 1000);
     last = now;
     const time = now / 1000;
-    leaning.lerp(pointer, 1 - Math.exp(-delta * 3));
+    leaning.lerp(pointer.clone().multiplyScalar(lean), 1 - Math.exp(-delta * 3));
     camera.position.set(rest.x + leaning.x * .45, rest.y - leaning.y * .3, rest.z);
     if (shake > 0) {
       shake = Math.max(0, shake - delta * 1.6);
@@ -92,6 +96,8 @@ export function createStage(canvas: HTMLCanvasElement, options: { fov?: number, 
     },
     onTick(tick: Tick) { ticks.add(tick); return () => ticks.delete(tick); },
     pointer(x: number, y: number) { pointer.set(x, y); },
+    /** How much the camera follows the pointer (0 holds it still, for exact framings). */
+    setLean(amount: number) { lean = amount; },
     shake(amount = 1) { shake = Math.max(shake, amount); },
     dispose() {
       running = false;

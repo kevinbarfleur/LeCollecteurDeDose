@@ -2,17 +2,20 @@ import * as THREE from 'three';
 import { SVGLoader } from 'three/examples/jsm/loaders/SVGLoader.js';
 import { arc, chamfered, circle, createEngraver, cracks, glyph, polygon, polyline, rect, sigil } from '~/utils/labyrinth3d/carving';
 import { bronzeMaterial } from '~/utils/labyrinth3d/materials';
-import { createStage, ease, glowTexture, motes, tween, wait } from '~/utils/labyrinth3d/stage';
+import { createStage, ease, glowTexture, tween, wait } from '~/utils/labyrinth3d/stage';
 
 // The trial door of the Labyrinth, carved like the 3D Altar: masonry with an inscribed frieze,
 // an arch whose band of glyphs is inlaid with bronze and set with three trial sigils, two leaves
 // sunk with chamfered panels and the Altar's diamond. Behind the door: darkness. Crossing it is a
-// page transition: the camera passes the threshold, the Altar appears far away in its hall, the
-// camera flies to it, and the page takes over.
+// page transition: the camera passes the threshold, the Altar floats far away on nothing, the
+// camera comes to rest exactly where the Altar page shows it, and the page takes over.
 // Actions: trial (a trial is passed), open, traverse, seal.
 
 const HALF = 1.1, SPRING = 2.2, TOP = SPRING + HALF, FRAME = .42;
-const ALTAR_Z = -30;
+const ALTAR_Z = -16, ALTAR_Y = 2;
+/** Height of the seal's drawing (its SVG viewBox, 450 units) in metres. */
+const SEAL_HEIGHT = 450 * .0105;
+const PAGE_BACKGROUND = new THREE.Color(0x0c0b0d);
 
 /** Maps of a carving drawn over a world rectangle, placed on geometry whose UVs are world x, y. */
 function place(material: THREE.MeshStandardMaterial, x0: number, y0: number, width: number, height: number) {
@@ -88,24 +91,35 @@ async function altarStandIn(source: SVGSVGElement) {
   const paths = new SVGLoader().parse(`<svg xmlns="http://www.w3.org/2000/svg"><path d="${plateD}"/></svg>`).paths;
   const shapes = paths.flatMap(path => SVGLoader.createShapes(path));
   const geometry = new THREE.ExtrudeGeometry(shapes, { depth: 30, bevelEnabled: true, bevelSize: 3, bevelThickness: 3, bevelSegments: 3, curveSegments: 24 });
-  const top = new THREE.MeshStandardMaterial({ map: texture(face, true), normalMap: texture(normal, false), roughness: .82, metalness: .1 });
+  // The drawing also lights itself: at the end of the crossing the Altar shows its exact colours,
+  // the same as the page it hands over to.
+  const faceMap = texture(face, true);
+  const top = new THREE.MeshStandardMaterial({ map: faceMap, normalMap: texture(normal, false), roughness: .82, metalness: .1, emissiveMap: faceMap, emissive: 0xffffff, emissiveIntensity: 0 });
   const side = new THREE.MeshStandardMaterial({ color: 0x2a1f1b, roughness: .95 });
   // SVG units, y down: centre, flip to y up and scale to metres. The face looks toward +z.
   geometry.translate(-180, -225, 0);
   const mesh = new THREE.Mesh(geometry, [top, side]);
   mesh.scale.set(.0105, -.0105, -.0105);
   mesh.castShadow = mesh.receiveShadow = true;
-  return mesh;
+  return { mesh, top };
 }
 
-export async function createDoor(canvas: HTMLCanvasElement, options: { seal?: SVGSVGElement | null } = {}) {
-  const stage = createStage(canvas, { fov: 30, bloom: .7 });
+/** Where the Altar stands in the scene, as seen on the canvas, for the page to follow. */
+export type AltarProjection = { x: number, y: number, height: number, presence: number }
+
+/**
+ * `overlay`: the scene is drawn over the real Altar page. Nothing stands behind the door; the
+ * scene only tells, frame by frame, where the Altar would be (`onAltar`), and the page moves its
+ * own Altar there. At the end of the crossing the projection is exactly the page's own place.
+ */
+export async function createDoor(canvas: HTMLCanvasElement, options: { seal?: SVGSVGElement | null, overlay?: boolean } = {}) {
+  const stage = createStage(canvas, { fov: 30, bloom: .7, transparent: options.overlay });
   const { scene } = stage;
   const home = { position: new THREE.Vector3(0, 2.05, 12.5), look: new THREE.Vector3(0, 1.95, 0) };
   stage.frame(home.position.toArray(), home.look.toArray());
   const fog = new THREE.Fog(0x050304, 9, 21);
   scene.fog = fog;
-  scene.background = new THREE.Color(0x050304);
+  if (!options.overlay) scene.background = new THREE.Color(0x050304);
 
   // ---- Light: a warm key from above, as on the Altar page, and two torches ----
   scene.add(new THREE.HemisphereLight(0x8a7060, 0x0a0606, .14));
@@ -118,7 +132,7 @@ export async function createDoor(canvas: HTMLCanvasElement, options: { seal?: SV
   scene.add(key, key.target);
 
   // ---- The wall: masonry courses, a frieze of glyphs above the door ----
-  const wallW = 22, wallH = 7.5;
+  const wallW = 22, wallH = options.overlay ? 14 : 7.5;
   const wallCarve = createEngraver(wallW, wallH, { resolution: 90, seed: 12 });
   {
     const p = at(-wallW / 2, wallH);
@@ -186,9 +200,10 @@ export async function createDoor(canvas: HTMLCanvasElement, options: { seal?: SV
   const floorMaterial = floorMaps.material();
   for (const map of [floorMaps.colour, floorMaps.normal, floorMaps.surface]) { map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(10, 10); }
   floorMaterial.alphaTest = 0;
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), floorMaterial);
+  // The floor stops at the threshold: beyond the door there is nothing.
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 30), floorMaterial);
   floor.rotation.x = -Math.PI / 2;
-  floor.position.z = -15;
+  floor.position.z = 14;
   floor.receiveShadow = true;
   scene.add(floor);
 
@@ -370,41 +385,21 @@ export async function createDoor(canvas: HTMLCanvasElement, options: { seal?: SV
     torches.push({ light, flames, seed: side * 13.7 });
   }
 
-  // ---- Beyond the door: the hall of the Altar, lost in darkness until the threshold ----
-  const hall = new THREE.Group();
-  scene.add(hall);
-  for (let i = 0; i < 4; i++) {
-    const step = new THREE.Mesh(new THREE.CylinderGeometry(3.4 - i * .6, 3.5 - i * .6, .35, 48), [sideStone, floorMaterial, sideStone]);
-    step.position.set(0, .175 + i * .35, ALTAR_Z);
-    step.receiveShadow = step.castShadow = true;
-    hall.add(step);
+  // ---- Beyond the door: nothing but the Altar, floating, lost in darkness until the threshold ----
+  // Over the page, the Altar stands far: it comes from deep in the darkness, and the camera, settled
+  // at the distance where it has its page size, is still well past the door.
+  const altarZ = options.overlay ? -40 : ALTAR_Z;
+  const altarLight = new THREE.PointLight(0xffd8b0, 0, 14, 1.4);
+  altarLight.position.set(-1.5, ALTAR_Y + 3, altarZ + 5);
+  scene.add(altarLight);
+  const altar = options.seal && !options.overlay ? await altarStandIn(options.seal) : null;
+  if (altar) {
+    altar.mesh.position.set(0, ALTAR_Y, altarZ);
+    scene.add(altar.mesh);
   }
-  const sealSpot = new THREE.SpotLight(0xffd8b0, 0, 30, .32, .6, 1.4);
-  sealSpot.position.set(0, 14, ALTAR_Z + 4);
-  sealSpot.target.position.set(0, 2.6, ALTAR_Z);
-  sealSpot.castShadow = true;
-  hall.add(sealSpot, sealSpot.target);
-  if (options.seal) {
-    const seal = await altarStandIn(options.seal);
-    seal.position.set(0, 3.9, ALTAR_Z);
-    seal.rotation.x = -.18;
-    hall.add(seal);
-  }
-  const sealGlow = new THREE.PointLight(0xff6a3a, 0, 9, 1.5);
-  sealGlow.position.set(0, 3.4, ALTAR_Z + 2);
-  hall.add(sealGlow);
-  const DUST = 260;
-  const dust = motes(stage, DUST, { size: .05, colour: 0xffd8a8, opacity: 0 });
-  const dustSeeds = Array.from({ length: DUST }, () => [(Math.random() - .5) * 6, Math.random() * 12, ALTAR_Z + (Math.random() - .5) * 8, Math.random()]);
-  hall.add(dust.points);
-  // Pillars along the nave, lit by the Altar.
-  const pillarMaterial = place(wallMaps.material(), -wallW / 2, 0, wallW, wallH);
-  for (let i = 0; i < 5; i++) for (const side of [-1, 1]) {
-    const pillar = new THREE.Mesh(new THREE.BoxGeometry(.8, 9, .8), [sideStone, sideStone, sideStone, sideStone, pillarMaterial, sideStone]);
-    pillar.position.set(side * 5, 4.5, -6 - i * 5.5);
-    pillar.receiveShadow = true;
-    hall.add(pillar);
-  }
+  let drift = 1, presence = 0;
+  const listeners = new Set<(projection: AltarProjection) => void>();
+  const project = (point: THREE.Vector3) => point.project(stage.camera);
 
   // ---- State ----
   let trials = 0, open = false, busy = false;
@@ -419,11 +414,22 @@ export async function createDoor(canvas: HTMLCanvasElement, options: { seal?: SV
       });
     }
     keyMaterial.emissiveIntensity = 1 + Math.sin(time * 2.6) * .25;
-    dustSeeds.forEach(([x, y, z, p], i) => {
-      const t = (time * .04 + p!) % 1;
-      dust.positions.set([x! + Math.sin(time * .3 + i) * .2, (y! + t * 3) % 12, z!], i * 3);
-    });
-    dust.update();
+    // The Altar floats gently; the drift dies away as the camera settles on it.
+    if (listeners.size) {
+      stage.camera.updateMatrixWorld();
+      const y = ALTAR_Y + Math.sin(time * .9) * .09 * drift;
+      const size = stage.renderer.getSize(new THREE.Vector2());
+      const centre = project(new THREE.Vector3(0, y, altarZ));
+      const top = project(new THREE.Vector3(0, y + SEAL_HEIGHT / 2, altarZ));
+      const bottom = project(new THREE.Vector3(0, y - SEAL_HEIGHT / 2, altarZ));
+      const projection = { x: (centre.x + 1) / 2 * size.x, y: (1 - centre.y) / 2 * size.y, height: (top.y - bottom.y) / 2 * size.y, presence };
+      for (const listener of listeners) listener(projection);
+    }
+    if (altar) {
+      altar.mesh.position.y = ALTAR_Y + Math.sin(time * .9) * .09 * drift;
+      altar.mesh.rotation.y = Math.sin(time * .5) * .07 * drift;
+      altar.mesh.rotation.x = Math.sin(time * .7 + 1) * .04 * drift;
+    }
   });
 
   async function trial() {
@@ -449,28 +455,53 @@ export async function createDoor(canvas: HTMLCanvasElement, options: { seal?: SV
     busy = false;
   }
 
-  async function traverse() {
+  /**
+   * Crosses the door. `target` is where the Altar page draws the seal (its SVG box), in pixels of
+   * this canvas: the camera comes to rest so the floating Altar covers exactly that box.
+   */
+  async function traverse(target?: { x: number, y: number, width: number, height: number }) {
     if (busy) return;
     if (!open) await openDoor();
     busy = true;
+    stage.setLean(0);
     const from = home.position.clone(), fromLook = home.look.clone();
-    const threshold = new THREE.Vector3(0, 1.75, -1.5), deep = new THREE.Vector3(0, 1.9, -20);
-    // 1. Walk up to the threshold and through it; the darkness gives way as the camera crosses.
-    await tween(stage, 3.2, t => {
+    const threshold = new THREE.Vector3(0, 1.85, -1.4), ahead = new THREE.Vector3(0, ALTAR_Y, altarZ);
+    const background = (scene.background as THREE.Color | null) ?? new THREE.Color(0x050304), startColour = background.clone();
+    // 1. Walk up to the threshold and through it; the Altar appears out of the darkness.
+    await tween(stage, 3, t => {
       const position = from.clone().lerp(threshold, t);
-      position.y += Math.sin(t * Math.PI * 5) * .025;
-      stage.frame(position.toArray(), fromLook.clone().lerp(deep, t).toArray());
-      const beyond = Math.max(0, (t - .6) / .4);
-      fog.near = 9 + beyond * 20;
-      fog.far = 21 + beyond * 60;
-      sealSpot.intensity = beyond * 160;
-      sealGlow.intensity = beyond * 3;
-      dust.material.opacity = beyond * .7;
+      position.y += Math.sin(t * Math.PI * 4) * .02;
+      stage.frame(position.toArray(), fromLook.clone().lerp(ahead, t).toArray());
+      const beyond = Math.max(0, (t - .55) / .45);
+      fog.near = 9 + beyond * 30;
+      fog.far = 21 + beyond * 80;
+      altarLight.intensity = beyond * 60;
+      presence = beyond;
     }, ease.in);
-    // 2. Fly down the nave to the Altar, rising to look down on it as the page does.
-    await tween(stage, 3.6, t => {
-      stage.frame(threshold.clone().lerp(new THREE.Vector3(0, 5.6, ALTAR_Z + 9.5), t).toArray(), deep.clone().lerp(new THREE.Vector3(0, 3.7, ALTAR_Z), t).toArray());
-    }, ease.out);
+    // 2. Settle where the page shows the Altar: straight in front, at the size and place it has there.
+    const canvasSize = stage.renderer.getSize(new THREE.Vector2());
+    const box = target ?? { x: canvasSize.x / 2 - canvasSize.y * .3, y: canvasSize.y * .2, width: canvasSize.y * .48, height: canvasSize.y * .6 };
+    const tan = Math.tan(THREE.MathUtils.degToRad(stage.camera.fov / 2));
+    const distance = SEAL_HEIGHT / 2 / tan * canvasSize.y / box.height;
+    const perPixel = 2 * distance * tan / canvasSize.y;
+    const centre = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    const end = new THREE.Vector3(
+      (canvasSize.x / 2 - centre.x) * perPixel,
+      ALTAR_Y - (canvasSize.y / 2 - centre.y) * perPixel,
+      altarZ + distance);
+    const endLook = end.clone().setZ(altarZ);
+    const top = altar?.top;
+    await tween(stage, 3.4, t => {
+      stage.frame(threshold.clone().lerp(end, t).toArray(), ahead.clone().lerp(endLook, t).toArray());
+      drift = 1 - t;
+      // The light gives way to the drawing's own colours, the background to the page's.
+      const settle = Math.max(0, (t - .5) / .5);
+      if (top) top.emissiveIntensity = settle;
+      altarLight.intensity = 60 * (1 - settle);
+      stage.bloom.strength = .7 * (1 - settle);
+      background.copy(startColour).lerp(PAGE_BACKGROUND, settle);
+      fog.color.copy(background);
+    }, ease.inOut);
     busy = false;
   }
 
@@ -478,8 +509,12 @@ export async function createDoor(canvas: HTMLCanvasElement, options: { seal?: SV
     if (busy) return;
     busy = true;
     stage.frame(home.position.toArray(), home.look.toArray());
+    stage.setLean(1);
     fog.near = 9; fog.far = 21;
-    sealSpot.intensity = 0; sealGlow.intensity = 0; dust.material.opacity = 0;
+    altarLight.intensity = 0; drift = 1; presence = 0; stage.bloom.strength = .7;
+    if (altar) altar.top.emissiveIntensity = 0;
+    (scene.background as THREE.Color | null)?.set(0x050304);
+    fog.color.set(0x050304);
     const from = leaves[0]!.rotation.y;
     await tween(stage, 1.4, t => { leaves[0]!.rotation.y = from * (1 - t); leaves[1]!.rotation.y = -from * (1 - t); }, ease.in);
     stage.shake(.9);
@@ -492,12 +527,14 @@ export async function createDoor(canvas: HTMLCanvasElement, options: { seal?: SV
   await wait(stage, .05);
   return {
     stage,
-    act(name: string) {
+    act(name: string, payload?: unknown) {
       if (name === 'trial') return trial();
       if (name === 'open') return openDoor();
-      if (name === 'traverse') return traverse();
+      if (name === 'traverse') return traverse(payload as Parameters<typeof traverse>[0]);
       if (name === 'seal') return seal();
     },
+    /** Follows where the Altar stands on the canvas (overlay mode). */
+    onAltar(listener: (projection: AltarProjection) => void) { listeners.add(listener); return () => listeners.delete(listener); },
     pointer: stage.pointer,
     dispose: stage.dispose,
   };

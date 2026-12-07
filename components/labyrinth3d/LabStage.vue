@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // A canvas for one scene of the Labyrinth lab. The scene module is loaded on demand, so
 // Three.js never reaches a page that does not show it.
-export type LabScene = { act(name: string): Promise<void> | void, pointer(x: number, y: number): void, dispose(): void }
+export type LabScene = { act(name: string, payload?: unknown): Promise<void> | void, pointer(x: number, y: number): void, dispose(): void }
 const props = defineProps<{ create: (canvas: HTMLCanvasElement) => Promise<LabScene> }>()
 
 const canvas = ref<HTMLCanvasElement>()
@@ -29,7 +29,7 @@ function onPointer(event: PointerEvent) {
   const box = canvas.value!.getBoundingClientRect()
   scene?.pointer((event.clientX - box.left) / box.width * 2 - 1, (event.clientY - box.top) / box.height * 2 - 1)
 }
-defineExpose({ act: (name: string) => scene?.act(name) })
+defineExpose({ act: (name: string, payload?: unknown) => scene?.act(name, payload), canvas })
 </script>
 
 <template>
