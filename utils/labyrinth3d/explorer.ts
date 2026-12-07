@@ -3,7 +3,7 @@ import { createCard } from '~/utils/labyrinth3d/card';
 import { altarPalette, chamfered, circle, createEngraver, cracks, glyph, polygon, rect, type Palette } from '~/utils/labyrinth3d/carving';
 import { keyLight, masonryWall, place, sideStoneMaterial, slabFloor, torches } from '~/utils/labyrinth3d/hall';
 import { goldMaterial, leatherMaterial, parchmentCanvas } from '~/utils/labyrinth3d/materials';
-import { createStage, ease, glowTexture, motes, tween, wait, type Stage } from '~/utils/labyrinth3d/stage';
+import { createStage, ease, glowTexture, lightCone, motes, tween, wait, type Stage } from '~/utils/labyrinth3d/stage';
 
 // The Kalguuran Explorer's grimoire, carved and illuminated like the Altar: a lectern of carved
 // stone, a book bound in tooled leather with bronze corners, pages written in ink and gold leaf
@@ -314,7 +314,6 @@ export async function createExplorer(canvas: HTMLCanvasElement) {
     // The book trembles as a Vaal Orb comes near; its loose leaves lift and shiver.
     body.position.set((Math.random() - .5) * tremble * .012, (Math.random() - .5) * tremble * .008, 0);
     for (const entry of leaves) {
-      if (riffling) continue;
       const shiver = tremble * (.08 + Math.sin(time * 23 + entry.seed * 9) * .06 + Math.sin(time * 37 + entry.seed) * .04);
       entry.hinge.rotation.z = entry.side * Math.max(0, shiver) * (entry.seed > 3 ? 1 : .6);
     }
@@ -333,42 +332,138 @@ export async function createExplorer(canvas: HTMLCanvasElement) {
     }, ease.inOut);
   }
 
-  /** The leaves turn over one after another, from right to left, `count` times. */
-  let riffling = false;
-  async function riffle(count: number) {
-    riffling = true;
-    for (let k = 0; k < count; k++) {
-      const entry = leaves[k % 2 ? 1 : 3]!;
-      const from = entry.hinge.rotation.z;
-      await tween(stage, .32 - Math.min(.16, k * .03), t => { entry.hinge.rotation.z = from + (Math.PI - from) * t * (entry.side > 0 ? 1 : -1); }, ease.inOut);
-      entry.hinge.rotation.z = 0;
+  // ---- Pages that turn: bent paper, not boards. Each column of the leaf has its own angle about
+  // the spine; the fore-edge lags behind, so the page curls as it lifts and lies down again. ----
+  const SU = 40, SV = 10;
+  const restAngle = Array.from({ length: SU }, (_, i) => Math.atan2(sheetHeight((i + 1) / SU, .156) - sheetHeight(i / SU, .156), PAGE_W / SU));
+  const turners = Array.from({ length: 4 }, (_, k) => {
+    const geometry = sheetGeometry(1, .156, 0);
+    const mesh = new THREE.Mesh(geometry, k % 2 ? paper : new THREE.MeshStandardMaterial({ map: stage.keep(inkPage(21 + k, 'right')), roughness: .86, side: THREE.DoubleSide }));
+    mesh.position.y = .052;
+    mesh.visible = false;
+    mesh.castShadow = true;
+    body.add(mesh);
+    return { mesh, busy: false };
+  });
+  /** Bends a turning leaf: `t` from 0 (lying on the right) to 1 (lying on the left). */
+  function bend(mesh: THREE.Mesh, t: number, flutter: number) {
+    const position = mesh.geometry.attributes.position as THREE.BufferAttribute;
+    const lag = .75;
+    for (let j = 0; j <= SV; j++) {
+      const v = j / SV;
+      let x = .012, y = 0;
+      for (let i = 0; i <= SU; i++) {
+        const u = i / SU;
+        if (i > 0) {
+          const progress = Math.max(0, Math.min(1, t * (1 + lag) - (u - 1 / SU) * lag));
+          const eased = progress * progress * (3 - 2 * progress);
+          const rest = restAngle[i - 1]!;
+          // The corners of the edge drag a little more than its middle.
+          const drag = flutter * Math.sin(progress * Math.PI) * (Math.abs(v - .5) * 2) * u * .35;
+          const angle = rest + (Math.PI - 2 * rest) * eased - drag;
+          x += Math.cos(angle) * PAGE_W / SU;
+          y += Math.sin(angle) * PAGE_W / SU;
+        }
+        position.setXYZ(j * (SU + 1) + i, x, y, (v - .5) * PAGE_D);
+      }
     }
-    riffling = false;
+    position.needsUpdate = true;
+    mesh.geometry.computeVertexNormals();
+  }
+  /** Turns one leaf over in `seconds`. */
+  async function turnPage(seconds: number) {
+    const turner = turners.find(entry => !entry.busy) ?? turners[0]!;
+    turner.busy = true;
+    turner.mesh.visible = true;
+    const flutter = .6 + Math.random() * .6;
+    await tween(stage, seconds, t => bend(turner.mesh, t, flutter), ease.inOut);
+    turner.mesh.visible = false;
+    turner.busy = false;
+  }
+  /** Leaves turning one after another, overlapping, while `going()` holds (or `count` times). */
+  async function riffle(going: (turned: number) => boolean, gap = .16, seconds = .55) {
+    const turning: Promise<void>[] = [];
+    for (let k = 0; going(k); k++) {
+      turning.push(turnPage(Math.max(.32, seconds - k * .03)));
+      await wait(stage, Math.max(.09, gap - k * .008));
+    }
+    await Promise.all(turning);
   }
 
+  // The light that wells up from between the pages, and the column it raises.
+  const pageGlow = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.6), new THREE.MeshBasicMaterial({
+    map: stage.keep(glowTexture(128)), color: BLUE.clone().multiplyScalar(.9), transparent: true, opacity: 0,
+    blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
+  }));
+  pageGlow.rotation.x = -Math.PI / 2;
+  pageGlow.position.y = .3;
+  body.add(pageGlow);
+  const column = lightCone(.18, .7, 2.6, BLUE, 0);
+  column.rotation.x = Math.PI;
+  column.position.set(0, 1.9, .05);
+  scene.add(column);
+  let glow = 0, absorbing = false, settle: (() => void) | undefined;
+  stage.onTick((time, delta) => {
+    (pageGlow.material as THREE.MeshBasicMaterial).opacity = glow * (.75 + Math.sin(time * 9) * .1);
+    const cone = column.material as THREE.ShaderMaterial;
+    cone.uniforms.uOpacity!.value = Math.max(0, glow - .35) * .9;
+    cone.uniforms.uTime!.value = time;
+    if (absorbing) body.position.y += Math.sin(time * 40) * .004;
+    void delta;
+  });
+
   let busy = false;
-  /** A Vaal Orb sank into the book: the pages riffle, light bursts from them, runes rise. */
+  /** The Vaal Orb has just sunk into the book (the server is still drawing): it drinks it,
+   *  lights from within and riffles its pages until `pack` or `calm`. */
+  function absorb() {
+    if (busy || absorbing) return;
+    absorbing = true;
+    tremble = 0;
+    stage.shake(.3);
+    void tween(stage, .5, t => { glow = Math.max(glow, t * .55); runeLight.intensity = 1.2 + t * 3; }, ease.out);
+    const held = new Promise<void>(resolve => { settle = resolve; });
+    let running = true;
+    void held.then(() => { running = false; });
+    void riffle(k => running && k < 40, .2, .6);
+  }
+  function calm() {
+    absorbing = false;
+    settle?.();
+    void tween(stage, .6, t => { glow = .55 * (1 - t); runeLight.intensity = 4.2 - t * 3; });
+  }
+  /** The runes drawn: light bursts from the pages, a column rises, the runes spiral out of it. */
   async function openPack() {
     if (busy) return;
+    if (!absorbing) absorb();
     busy = true;
-    tremble = 0;
-    const at = new THREE.Vector3(0, 2, .2);
-    stage.shake(.35);
-    const riffled = riffle(6);
-    await wait(stage, .5);
-    const burst = new THREE.PointLight(BLUE, 24, 4, 1.5);
-    burst.position.copy(at);
+    await wait(stage, .35);
+    absorbing = false;
+    settle?.();
+    stage.shake(.45);
+    const burst = new THREE.PointLight(BLUE, 12, 4, 1.6);
+    burst.position.set(0, 2.1, .2);
     scene.add(burst);
-    stage.shake(.3);
-    const fresh = [0, 1, 2].map(() => { const rune = makeRune(); rune.position.copy(at); scene.add(rune); return rune; });
-    void tween(stage, .6, t => { burst.intensity = 24 * (1 - t); });
+    void tween(stage, .5, t => { glow = .55 + t * .2; }, ease.out);
+    const at = new THREE.Vector3(0, 1.9, .1);
+    const fresh = [0, 1, 2].map(() => { const rune = makeRune(); rune.position.copy(at); rune.scale.setScalar(.2); scene.add(rune); return rune; });
     await Promise.all(fresh.map((rune, i) => {
       const angle = (orbit.length + i) / (orbit.length + 3) * Math.PI * 2;
-      const target = new THREE.Vector3(Math.cos(angle) * 1.3, centreY, Math.sin(angle) * .78);
-      return wait(stage, i * .18).then(() => fly(rune, target, 1.1, .9)).then(() => { orbit.push({ rune, angle, height: (i % 2) * .22 }); });
+      const target = new THREE.Vector3(Math.cos(angle) * 1.3, centreY + (i % 2) * .22, Math.sin(angle) * .78);
+      return wait(stage, i * .22).then(() => {
+        const turn = i / 3 * Math.PI * 2;
+        let rise = new THREE.Vector3();
+        return tween(stage, 1.5, t => {
+          // Up the column in a spiral, then out to its place in the orbit.
+          const up = Math.min(1, t / .6), out = Math.max(0, (t - .55) / .45);
+          const a = turn + up * Math.PI * 2.2;
+          rise = new THREE.Vector3(Math.cos(a) * .32 * up, at.y + up * 1.25, at.z + Math.sin(a) * .2 * up);
+          rune.position.lerpVectors(rise, target, ease.inOut(out));
+          rune.scale.setScalar(.2 + Math.min(1, t * 1.6) * .8);
+          rune.rotation.y += .3;
+        }, x => x).then(() => { orbit.push({ rune, angle, height: (i % 2) * .22 }); });
+      });
     }));
-    await riffled;
-    scene.remove(burst);
+    void tween(stage, .9, t => { burst.intensity = 12 * (1 - t); glow = .75 * (1 - t); runeLight.intensity = 4.2 - t * 3; }, ease.out).then(() => scene.remove(burst));
     busy = false;
   }
 
@@ -380,7 +475,7 @@ export async function createExplorer(canvas: HTMLCanvasElement) {
     await Promise.all(used.map((entry, i) => wait(stage, i * .2).then(() => fly(entry.rune, into, .9, .5)).then(() => tween(stage, .2, t => entry.rune.scale.setScalar(Math.max(.001, 1 - t))))));
     used.forEach(entry => scene.remove(entry.rune));
     stage.shake(.4);
-    await riffle(5);
+    await riffle(k => k < 5, .14, .5);
     await tween(stage, .8, t => { (circleMesh.material as THREE.MeshBasicMaterial).opacity = t; runeLight.intensity = 1.2 + t * 4; }, ease.out);
     await tween(stage, 1.6, t => {
       card.scale.setScalar(Math.max(.001, t));
@@ -416,6 +511,8 @@ export async function createExplorer(canvas: HTMLCanvasElement) {
     stage,
     act(name: string, payload?: unknown) {
       if (name === 'pack') return openPack();
+      if (name === 'absorb') return absorb();
+      if (name === 'calm') return calm();
       if (name === 'tremble') { tremble = Math.max(0, Math.min(1, Number(payload) || 0)); return; }
       if (name === 'rect') return bookRect() as unknown as void;
       if (name === 'craft') return craft();

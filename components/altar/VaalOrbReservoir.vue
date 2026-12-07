@@ -88,13 +88,13 @@ async function release() {
   const index = dragIndex
   emit('approach', 0)
   if (over.value && props.count > 0) {
-    // The orb sinks into the target and is gone.
-    if (floating.value) await new Promise<void>(resolve => gsap.to(floating.value, { scale: 0, opacity: 0, duration: .3, ease: 'power3.in', onComplete: resolve }))
+    // The target answers at once; the orb sinks into it meanwhile and is gone.
+    emit('use')
     if (index !== null) removeOrb(index, false)
+    if (floating.value) await new Promise<void>(resolve => gsap.to(floating.value, { scale: 0, opacity: 0, duration: .3, ease: 'power3.in', onComplete: resolve }))
     dragging.value = false
     over.value = false
     dragIndex = null
-    emit('use')
     return
   }
   // Back into the box: where it was let go if inside, else from the top.

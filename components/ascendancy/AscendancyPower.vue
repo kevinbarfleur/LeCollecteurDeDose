@@ -111,6 +111,8 @@ async function pack() {
   if (busy.value || !explorer.value || explorer.value.orbs < explorer.value.packCost) return
   busy.value = true
   failure.value = ''
+  // The book drinks the orb at once, and riffles while the server draws the runes.
+  void stage.value?.act('absorb')
   try {
     const result = await post<{ items: EffectResult[] }>('pack', '/api/sets/explorer', { action: 'pack' })
     await stage.value?.act('pack')
@@ -119,6 +121,7 @@ async function pack() {
     await loadExplorer()
     emit('changed')
   } catch (cause) {
+    void stage.value?.act('calm')
     failure.value = reason(cause, 'Le paquet n’a pas pu s’ouvrir. Réessaie : il ne sera payé qu’une fois.')
   } finally { busy.value = false }
 }
