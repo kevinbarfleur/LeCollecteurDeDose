@@ -1,155 +1,367 @@
 import * as THREE from 'three';
-import polygonClipping, { type Pair, type Polygon } from 'polygon-clipping';
-import type { AscendancyId } from '~/types/ascendancy';
-import { createEmblem, hues, type EmblemFinish } from '~/utils/labyrinth3d/emblems';
-import { bronzeMaterial, goldMaterial, marbleMaterial, stoneMaterial } from '~/utils/labyrinth3d/materials';
-import { createStage, ease, glowTexture, lightCone, motes, tween, wait } from '~/utils/labyrinth3d/stage';
+import { SVGLoader } from 'three/examples/jsm/loaders/SVGLoader.js';
+import { arc, chamfered, circle, createEngraver, cracks, glyph, polygon, polyline, rect, sigil } from '~/utils/labyrinth3d/carving';
+import { bronzeMaterial } from '~/utils/labyrinth3d/materials';
+import { createStage, ease, glowTexture, motes, tween, wait } from '~/utils/labyrinth3d/stage';
 
-// A door of the Labyrinth, in two proposals.
-//   A · "stone": two heavy stone leaves under a keystone, three trial lamps; the leaves swing
-//       open on the ascendancy's light, dust falls from the lintel.
-//   B · "veil": a gilded marble arch closed by a slab; the slab cracks, bursts into shards and
-//       reveals a living veil of light, the emblem rising through it.
-// Actions: trial (one more trial passed), open, crown (the player takes this ascendancy), seal.
+// The trial door of the Labyrinth, carved like the 3D Altar: masonry with an inscribed frieze,
+// an arch whose band of glyphs is inlaid with bronze and set with three trial sigils, two leaves
+// sunk with chamfered panels and the Altar's diamond. Behind the door: darkness. Crossing it is a
+// page transition: the camera passes the threshold, the Altar appears far away in its hall, the
+// camera flies to it, and the page takes over.
+// Actions: trial (a trial is passed), open, traverse, seal.
 
-export type DoorVariant = 'stone' | 'veil';
-const HALF = 1.1, SPRING = 2.2, TOP = SPRING + HALF, FRAME = .38;
+const HALF = 1.1, SPRING = 2.2, TOP = SPRING + HALF, FRAME = .42;
+const ALTAR_Z = -30;
 
-function archShape(half: number, spring: number, bottom = 0) {
-  const shape = new THREE.Shape();
-  shape.moveTo(-half, bottom);
-  shape.lineTo(-half, spring);
-  shape.absarc(0, spring, half, Math.PI, 0, true);
-  shape.lineTo(half, bottom);
-  shape.lineTo(-half, bottom);
-  return shape;
-}
-function archRing(half: number, spring: number, steps = 40): Pair[] {
-  const ring: Pair[] = [[-half, 0], [-half, spring]];
-  for (let i = 1; i < steps; i++) {
-    const a = Math.PI - i / steps * Math.PI;
-    ring.push([Math.cos(a) * half, spring + Math.sin(a) * half]);
+/** Maps of a carving drawn over a world rectangle, placed on geometry whose UVs are world x, y. */
+function place(material: THREE.MeshStandardMaterial, x0: number, y0: number, width: number, height: number) {
+  for (const map of [material.map, material.normalMap, material.aoMap, material.roughnessMap, material.metalnessMap, material.emissiveMap]) {
+    if (!map) continue;
+    map.repeat.set(1 / width, 1 / height);
+    map.offset.set(-x0 / width, -y0 / height);
+    map.needsUpdate = true;
   }
-  ring.push([half, spring], [half, 0], [-half, 0]);
-  return ring;
+  return material;
 }
 
-const veilShader = {
-  vertex: /* glsl */ `
-    varying vec2 vPos;
-    void main() { vPos = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-  fragment: /* glsl */ `
-    uniform float uTime, uSeal, uCrack, uFlash;
-    uniform vec3 uHue;
-    varying vec2 vPos;
-    float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-    float noise(vec2 p) {
-      vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-      return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
-    }
-    float fbm(vec2 p) { float v = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { v += a * noise(p); p = p * 2.03 + 1.7; a *= 0.5; } return v; }
-    vec2 cell(vec2 p) {
-      vec2 i = floor(p), f = fract(p); float d1 = 8.0, d2 = 8.0;
-      for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
-        vec2 o = vec2(x, y); vec2 r = o + vec2(hash(i + o), hash(i + o + 7.0)) - f; float d = dot(r, r);
-        if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d;
-      }
-      return vec2(sqrt(d1), sqrt(d2));
-    }
-    void main() {
-      vec2 c = vPos - vec2(0.0, 1.65);
-      float r = length(c), a = atan(c.y, c.x);
-      float swirl = a + 1.4 / (r + 0.35) + uTime * 0.25;
-      vec2 q = vec2(cos(swirl), sin(swirl)) * r * 2.2;
-      float f = fbm(q * 1.6 + vec2(uTime * 0.12, -uTime * 0.2));
-      float g = fbm(q * 3.5 - vec2(uTime * 0.3, 0.0));
-      vec3 deep = uHue * 0.05;
-      vec3 bright = mix(uHue, vec3(1.0, 0.86, 0.6), 0.3) * 1.05;
-      vec3 veil = mix(deep, bright, smoothstep(0.42, 0.8, f));
-      float filament = smoothstep(0.47, 0.5, g) * smoothstep(0.53, 0.5, g);
-      veil += vec3(1.0, 0.8, 0.45) * filament * 0.9;
-      veil += bright * 0.45 * exp(-r * 1.8);
-      vec2 v = cell(vPos * 2.4 + 3.0);
-      float edge = 1.0 - smoothstep(0.0, 0.06, v.y - v.x);
-      float grain = fbm(vPos * 9.0);
-      vec3 stone = vec3(0.36, 0.32, 0.29) * (0.65 + 0.5 * grain) * (1.0 - edge * 0.55);
-      stone += uHue * edge * uCrack * 2.6;
-      stone += vec3(1.0, 0.9, 0.7) * uFlash;
-      // Open, the veil lets the emblem show through.
-      gl_FragColor = vec4(mix(veil, stone, uSeal), mix(0.78, 1.0, uSeal));
-    }`,
-};
+/** World (x, y with y up) to drawing (x, y with y down) for a drawing whose top-left is (x0, top). */
+const at = (x0: number, top: number) => (x: number, y: number) => [x - x0, top - y] as [number, number];
 
-export async function createDoor(canvas: HTMLCanvasElement, options: { variant: DoorVariant, ascendancy: AscendancyId, finish: EmblemFinish }) {
-  const stage = createStage(canvas, { fov: 30, bloom: .8 });
+async function rasterizeSeal(source: SVGSVGElement, body: string, width: number, height: number) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('xmlns', ns);
+  svg.setAttribute('viewBox', '0 0 360 450');
+  svg.setAttribute('width', String(width));
+  svg.setAttribute('height', String(height));
+  const content = document.createElementNS(ns, 'g');
+  content.innerHTML = body;
+  svg.append(source.querySelector('defs')!.cloneNode(true), content);
+  const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)], { type: 'image/svg+xml' }));
+  try {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = width; canvas.height = height;
+    canvas.getContext('2d')!.drawImage(image, 0, 0);
+    return canvas;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+/** The Altar seen from afar: its real drawing, its outline, the relief of its engraving. */
+async function altarStandIn(source: SVGSVGElement) {
+  const id = (suffix: string) => source.querySelector(`[id$="-${suffix}"]`)?.id;
+  const plateD = source.querySelector(`[id$="-plate"] path`)!.getAttribute('d')!;
+  const face = await rasterizeSeal(source, `<use href="#${id('face')}"/>`, 720, 900);
+  // The engraving runs under the socket in the drawing: it is not carved there (as on the Altar).
+  const rim = source.querySelector('.vaal-seal__socket > path')?.getAttribute('d');
+  const traces = await rasterizeSeal(source, `<rect x="-60" y="-60" width="480" height="570" fill="#000"/><use href="#${id('traces')}" stroke="#fff" stroke-width="3.2"/>${rim ? `<path d="${rim}" fill="#000"/>` : ''}`, 720, 900);
+  // Normals from the engraving, blurred into soft grooves.
+  const soft = document.createElement('canvas');
+  soft.width = 720; soft.height = 900;
+  const s = soft.getContext('2d')!;
+  s.filter = 'blur(1.2px)';
+  s.drawImage(traces, 0, 0);
+  const { data } = s.getImageData(0, 0, 720, 900);
+  const normal = document.createElement('canvas');
+  normal.width = 720; normal.height = 900;
+  const image = normal.getContext('2d')!.createImageData(720, 900);
+  const h = (x: number, y: number) => -data[(Math.max(0, Math.min(899, y)) * 720 + Math.max(0, Math.min(719, x))) * 4]! / 255 * 2.4;
+  for (let y = 0; y < 900; y++) for (let x = 0; x < 720; x++) {
+    let nx = (h(x - 1, y) - h(x + 1, y)) * 1.5, ny = (h(x, y + 1) - h(x, y - 1)) * 1.5, nz = 1;
+    const l = Math.hypot(nx, ny, nz); nx /= l; ny /= l; nz /= l;
+    image.data.set([(nx * .5 + .5) * 255, (ny * .5 + .5) * 255, (nz * .5 + .5) * 255, 255], (y * 720 + x) * 4);
+  }
+  normal.getContext('2d')!.putImageData(image, 0, 0);
+  const texture = (canvas: HTMLCanvasElement, srgb: boolean) => {
+    const map = new THREE.CanvasTexture(canvas);
+    map.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    map.flipY = false;
+    map.repeat.set(1 / 360, 1 / 450);
+    map.anisotropy = 8;
+    return map;
+  };
+  const paths = new SVGLoader().parse(`<svg xmlns="http://www.w3.org/2000/svg"><path d="${plateD}"/></svg>`).paths;
+  const shapes = paths.flatMap(path => SVGLoader.createShapes(path));
+  const geometry = new THREE.ExtrudeGeometry(shapes, { depth: 30, bevelEnabled: true, bevelSize: 3, bevelThickness: 3, bevelSegments: 3, curveSegments: 24 });
+  const top = new THREE.MeshStandardMaterial({ map: texture(face, true), normalMap: texture(normal, false), roughness: .82, metalness: .1 });
+  const side = new THREE.MeshStandardMaterial({ color: 0x2a1f1b, roughness: .95 });
+  // SVG units, y down: centre, flip to y up and scale to metres. The face looks toward +z.
+  geometry.translate(-180, -225, 0);
+  const mesh = new THREE.Mesh(geometry, [top, side]);
+  mesh.scale.set(.0105, -.0105, -.0105);
+  mesh.castShadow = mesh.receiveShadow = true;
+  return mesh;
+}
+
+export async function createDoor(canvas: HTMLCanvasElement, options: { seal?: SVGSVGElement | null } = {}) {
+  const stage = createStage(canvas, { fov: 30, bloom: .7 });
   const { scene } = stage;
-  stage.frame([0, 2.05, 12.5], [0, 1.95, 0]);
-  scene.fog = new THREE.Fog(0x07060a, 9, 22);
-  const hue = new THREE.Color(hues[options.ascendancy]);
+  const home = { position: new THREE.Vector3(0, 2.05, 12.5), look: new THREE.Vector3(0, 1.95, 0) };
+  stage.frame(home.position.toArray(), home.look.toArray());
+  const fog = new THREE.Fog(0x050304, 9, 21);
+  scene.fog = fog;
+  scene.background = new THREE.Color(0x050304);
 
-  // ---- Lights ----
-  scene.add(new THREE.HemisphereLight(0x8a7666, 0x0a0606, .16));
-  const key = new THREE.DirectionalLight(0xffcf9e, 1.5);
-  key.position.set(-5, 7, 5);
+  // ---- Light: a warm key from above, as on the Altar page, and two torches ----
+  scene.add(new THREE.HemisphereLight(0x8a7060, 0x0a0606, .14));
+  const key = new THREE.SpotLight(0xffd2a8, 46, 26, .5, .7, 1.5);
+  key.position.set(-4, 9, 8);
+  key.target.position.set(0, 1.8, 0);
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
-  key.shadow.camera.left = -5; key.shadow.camera.right = 5; key.shadow.camera.top = 6; key.shadow.camera.bottom = -1;
-  key.shadow.bias = -.0004;
-  scene.add(key);
-  const rim = new THREE.DirectionalLight(0x8a6cff, .5);
-  rim.position.set(5, 3, -2);
-  scene.add(rim);
-  const spill = new THREE.PointLight(hue, 0, 9, 1.4);
-  spill.position.set(0, 1.6, -.6);
-  scene.add(spill);
+  key.shadow.bias = -.0003;
+  scene.add(key, key.target);
 
-  // ---- Ground and the hall ----
-  const floorMaterial = stoneMaterial(4, { tint: [70, 60, 54], blocks: 6, repeat: 3 });
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), floorMaterial);
-  floor.rotation.x = -Math.PI / 2;
-  floor.receiveShadow = true;
-  scene.add(floor);
-  // The wall of the hall, pierced by the arch.
-  const wallMaterial = stoneMaterial(12, { tint: [58, 50, 46], blocks: 9, repeat: 1 });
-  // Drawn around the arch (no hole touching the edge, which the triangulation would refuse).
+  // ---- The wall: masonry courses, a frieze of glyphs above the door ----
+  const wallW = 12, wallH = 7.5;
+  const wallCarve = createEngraver(wallW, wallH, { resolution: 90, seed: 12 });
+  {
+    const p = at(-wallW / 2, wallH);
+    const doorway = new Path2D();
+    doorway.moveTo(...p(-wallW / 2, 0));
+    doorway.lineTo(...p(-HALF - FRAME, 0));
+    doorway.lineTo(...p(-HALF - FRAME, SPRING));
+    doorway.arc(...p(0, SPRING), HALF + FRAME, Math.PI, 0);
+    doorway.lineTo(...p(HALF + FRAME, 0));
+    doorway.lineTo(...p(wallW / 2, 0));
+    doorway.lineTo(...p(wallW / 2, wallH));
+    doorway.lineTo(...p(-wallW / 2, wallH));
+    doorway.closePath();
+    wallCarve.shape(doorway);
+    // Courses of stone, offset every other row.
+    let row = 0;
+    for (let y = 0; y < wallH; y += .62, row++) {
+      wallCarve.line(polyline([p(-wallW / 2, y), p(wallW / 2, y)]), .035);
+      for (let x = -wallW / 2 + (row % 2) * .55 + ((row * 37) % 5) * .07; x < wallW / 2; x += 1.1 + ((row * 13 + Math.round(x * 7)) % 4) * .12) {
+        wallCarve.line(polyline([p(x, y), p(x, y + .62)]), .035);
+      }
+    }
+    // Each block its own tone, as quarried stone never matches.
+    const tone = wallCarve.colour;
+    for (let y = 0, r = 0; y < wallH; y += .62, r++) {
+      for (let x = -wallW / 2 - .5; x < wallW / 2; x += 1.1) {
+        const v = Math.sin(x * 12.9898 + r * 78.233) * 43758.5453 % 1;
+        tone.fillStyle = v > 0 ? `rgba(255, 214, 170, ${v * .06})` : `rgba(0, 0, 0, ${-v * .22})`;
+        tone.fillRect(...p(x + (r % 2) * .55, y + .62), 1.1, .62);
+      }
+    }
+    // The frieze: a raised band, two fillets, small glyphs grouped between ornaments.
+    const friezeY = TOP + FRAME + .95;
+    wallCarve.plate(chamfered(...p(-3.7, friezeY + .3), 7.4, .6, .12), 1.4);
+    wallCarve.engrave(chamfered(...p(-3.62, friezeY + .23), 7.24, .46, .09), .009);
+    for (let k = 0, x = -3.35; x < 3.4; k++) {
+      if (k % 6 === 5) {
+        wallCarve.engrave(polygon([p(x, friezeY + .1), p(x + .08, friezeY), p(x, friezeY - .1), p(x - .08, friezeY)]), .009);
+        wallCarve.plate(circle(...p(x, friezeY), .025), 1.4);
+        x += .24;
+      } else {
+        wallCarve.engrave(glyph(k * 7 + 3, ...p(x, friezeY), .12, (k % 3 - 1) * .08), .008);
+        x += .16;
+      }
+    }
+    wallCarve.crack(cracks(5, 14, [0, 0, wallW, wallH], .9), .012);
+  }
+  const wallMaps = wallCarve.build();
   const wallShape = new THREE.Shape();
-  wallShape.moveTo(-8, 0);
-  wallShape.lineTo(-HALF - .02, 0);
-  wallShape.lineTo(-HALF - .02, SPRING);
-  wallShape.absarc(0, SPRING, HALF + .02, Math.PI, 0, true);
-  wallShape.lineTo(HALF + .02, 0);
-  wallShape.lineTo(8, 0); wallShape.lineTo(8, 8); wallShape.lineTo(-8, 8); wallShape.lineTo(-8, 0);
-  const wallGeometry = new THREE.ExtrudeGeometry(wallShape, { depth: .8, bevelEnabled: false, curveSegments: 48 });
-  // Texture coordinates in metres, so the masonry keeps its size on the whole wall.
-  const uv = wallGeometry.attributes.uv!;
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 4, uv.getY(i) / 4);
-  const wall = new THREE.Mesh(wallGeometry, wallMaterial);
-  wall.position.z = -.75;
+  wallShape.moveTo(-wallW / 2, 0); wallShape.lineTo(-HALF - FRAME + .02, 0); wallShape.lineTo(-HALF - FRAME + .02, SPRING);
+  wallShape.absarc(0, SPRING, HALF + FRAME - .02, Math.PI, 0, true);
+  wallShape.lineTo(HALF + FRAME - .02, 0); wallShape.lineTo(wallW / 2, 0); wallShape.lineTo(wallW / 2, wallH); wallShape.lineTo(-wallW / 2, wallH); wallShape.lineTo(-wallW / 2, 0);
+  const sideStone = new THREE.MeshStandardMaterial({ color: 0x2a201c, roughness: .95 });
+  const wall = new THREE.Mesh(new THREE.ExtrudeGeometry(wallShape, { depth: .8, bevelEnabled: false, curveSegments: 48 }), [place(wallMaps.material(), -wallW / 2, 0, wallW, wallH), sideStone]);
+  wall.position.z = -.85;
   wall.receiveShadow = wall.castShadow = true;
   scene.add(wall);
 
-  // Two torches: a bronze sconce, a living flame, a flickering light.
+  // ---- The floor: slabs, worn and cracked ----
+  const floorCarve = createEngraver(6, 6, { resolution: 80, seed: 33 });
+  floorCarve.shape(rect(0, 0, 6, 6));
+  for (let k = 0; k <= 6; k += 1.5) { floorCarve.line(polyline([[k, 0], [k, 6]]), .03); floorCarve.line(polyline([[0, k], [6, k]]), .03); }
+  floorCarve.crack(cracks(9, 10, [0, 0, 6, 6], .8), .012);
+  const floorMaps = floorCarve.build();
+  const floorMaterial = floorMaps.material();
+  for (const map of [floorMaps.colour, floorMaps.normal, floorMaps.surface]) { map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(10, 10); }
+  floorMaterial.alphaTest = 0;
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), floorMaterial);
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.z = -15;
+  floor.receiveShadow = true;
+  scene.add(floor);
+
+  // ---- The arch: a band of glyphs inlaid with bronze, three trial sigils, carved jambs ----
+  const archW = 2 * (HALF + FRAME), archH = TOP + FRAME;
+  const archCarve = createEngraver(archW, archH, { resolution: 200, seed: 21 });
+  const sigilAngles = [Math.PI * 5 / 6, Math.PI / 2, Math.PI / 6];
+  const mid = HALF + FRAME / 2;
+  {
+    const p = at(-archW / 2, archH);
+    const frame = new Path2D();
+    frame.moveTo(...p(-HALF - FRAME, 0)); frame.lineTo(...p(-HALF - FRAME, SPRING));
+    frame.arc(...p(0, SPRING), HALF + FRAME, Math.PI, 0);
+    frame.lineTo(...p(HALF + FRAME, 0)); frame.lineTo(...p(HALF, 0)); frame.lineTo(...p(HALF, SPRING));
+    frame.arc(...p(0, SPRING), HALF, 0, Math.PI, true);
+    frame.lineTo(...p(-HALF, 0)); frame.closePath();
+    archCarve.shape(frame);
+    // Two fillets along the arch and down the jambs, glyphs between them.
+    for (const r of [HALF + .07, HALF + FRAME - .07]) {
+      const band = new Path2D();
+      band.moveTo(...p(-r, .55)); band.lineTo(...p(-r, SPRING));
+      band.arc(...p(0, SPRING), r, Math.PI, 0);
+      band.lineTo(...p(r, .55));
+      archCarve.engrave(band, .011);
+    }
+    let k = 0;
+    for (let a = Math.PI * .98; a > .02; a -= .085, k++) {
+      if (sigilAngles.some(s => Math.abs(s - a) < .16)) continue;
+      archCarve.engrave(glyph(k, ...p(Math.cos(a) * mid, SPRING + Math.sin(a) * mid), .17, Math.PI / 2 - a), .012);
+    }
+    for (const side of [-1, 1]) {
+      for (let y = SPRING - .25; y > .8; y -= .3, k++) archCarve.engrave(glyph(k, ...p(side * mid, y), .17), .012);
+      // A carved plinth at the foot of each jamb, with the Altar's diamond.
+      archCarve.plate(chamfered(...p(side * mid - .17, .62), .34, .5, .06), 1.4);
+      archCarve.engrave(polygon([p(side * mid, .52), p(side * mid + .09, .37), p(side * mid, .22), p(side * mid - .09, .37)]), .012);
+    }
+    for (const a of sigilAngles) sigil(archCarve, ...p(Math.cos(a) * mid, SPRING + Math.sin(a) * mid), .2, Math.PI / 2 - a);
+    archCarve.crack(cracks(41, 7, [0, 0, archW, archH], .5), .01);
+  }
+  const archMaps = archCarve.build();
+  const archShape = new THREE.Shape();
+  archShape.moveTo(-HALF - FRAME, 0); archShape.lineTo(-HALF - FRAME, SPRING);
+  archShape.absarc(0, SPRING, HALF + FRAME, Math.PI, 0, true);
+  archShape.lineTo(HALF + FRAME, 0); archShape.lineTo(HALF, 0); archShape.lineTo(HALF, SPRING);
+  archShape.absarc(0, SPRING, HALF, 0, Math.PI, false);
+  archShape.lineTo(-HALF, 0); archShape.lineTo(-HALF - FRAME, 0);
+  const arch = new THREE.Mesh(new THREE.ExtrudeGeometry(archShape, { depth: .9, bevelEnabled: true, bevelSize: .03, bevelThickness: .03, bevelSegments: 3, curveSegments: 72 }),
+    [place(archMaps.material({ glowColour: 0xff5a28, glowIntensity: .15 }), -archW / 2, 0, archW, archH), sideStone]);
+  arch.position.z = -.62;
+  arch.castShadow = arch.receiveShadow = true;
+  scene.add(arch);
+  // The trial gems, lit one by one.
+  const gems = sigilAngles.map(a => {
+    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(.05), new THREE.MeshStandardMaterial({ color: 0x3a1a10, emissive: 0xff6a2a, emissiveIntensity: 0, roughness: .25, metalness: .2 }));
+    gem.scale.set(1, .7, .5);
+    gem.position.set(Math.cos(a) * mid, SPRING + Math.sin(a) * mid - .01, .33);
+    gem.rotation.z = Math.PI / 2 - a;
+    const light = new THREE.PointLight(0xff6a2a, 0, 1.4, 1.8);
+    light.position.copy(gem.position).setZ(.6);
+    scene.add(gem, light);
+    return { gem, light };
+  });
+
+  // ---- The keystone: the labyrinth medallion of the site, carved ----
+  const keyCarve = createEngraver(1, 1, { resolution: 360, seed: 3 });
+  keyCarve.shape(circle(.5, .5, .48));
+  keyCarve.plate(circle(.5, .5, .34), 1.2);
+  for (const [r, from, to] of [[.3, -1.3, 4.2], [.23, 1.8, 7.6], [.16, -2.8, 2.8], [.09, .5, 5.8]] as const) keyCarve.engrave(arc(.5, .5, r, from, to), .01);
+  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; keyCarve.engrave(polyline([[.5 + Math.cos(a) * .09, .5 + Math.sin(a) * .09], [.5 + Math.cos(a) * .16, .5 + Math.sin(a) * .16]]), .008); }
+  keyCarve.gem(circle(.5, .5, .045));
+  for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2; keyCarve.engrave(glyph(i, .5 + Math.cos(a) * .41, .5 + Math.sin(a) * .41, .06, a + Math.PI / 2), .006); }
+  const keyMaps = keyCarve.build();
+  const keyMaterial = keyMaps.material({ glowColour: 0xff5020, glowIntensity: 1.2 });
+  const keystone = new THREE.Mesh(new THREE.CylinderGeometry(.42, .44, .16, 72), [sideStone, keyMaterial, sideStone]);
+  keystone.rotation.x = Math.PI / 2;
+  keystone.position.set(0, TOP + FRAME + .32, .1);
+  keystone.castShadow = true;
+  scene.add(keystone);
+
+  // ---- The leaves: chamfered sunk panels, the Altar's diamond across the seam, studs ----
+  const leafW = 2 * HALF, leafH = TOP;
+  const leafCarve = createEngraver(leafW, leafH, { resolution: 200, seed: 31 });
+  {
+    const p = at(-HALF, leafH);
+    const opening = new Path2D();
+    opening.moveTo(...p(-HALF, 0)); opening.lineTo(...p(-HALF, SPRING));
+    opening.arc(...p(0, SPRING), HALF, Math.PI, 0);
+    opening.lineTo(...p(HALF, 0)); opening.closePath();
+    leafCarve.shape(opening);
+    for (const side of [-1, 1]) {
+      const x0 = side < 0 ? -HALF + .14 : .1;
+      leafCarve.socket(chamfered(...p(x0, 1.95), .86, 1.62, .12), 2.6);
+      leafCarve.engrave(chamfered(...p(x0 + .07, 1.88), .72, 1.48, .09), .011);
+      leafCarve.socket(chamfered(...p(x0, 2.62), .86, .52, .08), 2);
+      for (let k = 0; k < 4; k++) leafCarve.engrave(glyph(k + (side > 0 ? 4 : 0), ...p(x0 + .16 + k * .18, 2.36), .13), .01);
+      for (const [sx, sy] of [[x0 + .06, .22], [x0 + .8, .22], [x0 + .06, 2.06], [x0 + .8, 2.06], [x0 + .43, .22], [x0 + .43, 2.06]]) leafCarve.plate(circle(...p(sx!, sy!), .04), 3);
+    }
+    // The diamond across the seam, as on the floor of the Altar's socket.
+    const d = (r: number) => polygon([p(0, 1.14 + r), p(r * .8, 1.14), p(0, 1.14 - r), p(-r * .8, 1.14)]);
+    leafCarve.engrave(d(.5), .014);
+    leafCarve.engrave(d(.32), .012);
+    leafCarve.engrave(polyline([p(0, 1.68), p(0, 1.78)]), .01);
+    leafCarve.engrave(polyline([p(0, .5), p(0, .6)]), .01);
+    // Rays under the arch.
+    for (let i = 1; i < 12; i++) {
+      const a = Math.PI * i / 12;
+      leafCarve.line(polyline([p(Math.cos(a) * .35, SPRING + .1 + Math.sin(a) * .35), p(Math.cos(a) * .95, SPRING + .1 + Math.sin(a) * .95)]), .018);
+    }
+    leafCarve.engrave(arc(...p(0, SPRING + .1), .3, Math.PI, 0), .012);
+    leafCarve.line(polyline([p(0, 0), p(0, TOP)]), .03);
+    leafCarve.crack(cracks(77, 6, [0, 0, leafW, leafH], .45), .01);
+  }
+  const leafMaps = leafCarve.build();
+  const leaves: THREE.Group[] = [];
+  for (const side of [-1, 1]) {
+    const pivot = new THREE.Group();
+    pivot.position.set(side * HALF, 0, -.14);
+    const shape = new THREE.Shape();
+    shape.moveTo(0, 0); shape.lineTo(-side * HALF, 0); shape.lineTo(-side * HALF, TOP);
+    if (side < 0) shape.absarc(HALF, SPRING, HALF, Math.PI / 2, Math.PI, false);
+    else shape.absarc(-HALF, SPRING, HALF, Math.PI / 2, 0, true);
+    shape.lineTo(0, 0);
+    // UVs are local to the leaf (hinge at 0): each leaf shows its half of the drawing.
+    const material = leafMaps.material();
+    for (const key of ['map', 'normalMap', 'aoMap', 'roughnessMap', 'metalnessMap'] as const) {
+      const map = material[key];
+      if (map) material[key] = map.clone();
+    }
+    place(material, side < 0 ? 0 : -2 * HALF, 0, leafW, leafH);
+    const leaf = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: .16, bevelEnabled: true, bevelSize: .015, bevelThickness: .015, bevelSegments: 2, curveSegments: 48 }), [material, sideStone]);
+    leaf.position.z = -.08;
+    leaf.castShadow = leaf.receiveShadow = true;
+    pivot.add(leaf);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(.1, .02, 10, 32), bronzeMaterial(2));
+    ring.position.set(-side * .26, 1.14, .12);
+    const boss = new THREE.Mesh(new THREE.CylinderGeometry(.045, .05, .05, 16), bronzeMaterial(4));
+    boss.rotation.x = Math.PI / 2;
+    boss.position.set(-side * .26, 1.24, .1);
+    pivot.add(ring, boss);
+    scene.add(pivot);
+    leaves.push(pivot);
+  }
+
+  // ---- Steps ----
+  for (let i = 0; i < 3; i++) {
+    const step = new THREE.Mesh(new THREE.BoxGeometry(3.9 - i * .45, .13, .95 - i * .27), [sideStone, sideStone, floorMaterial, sideStone, sideStone, sideStone]);
+    step.position.set(0, .065 + i * .13, .62 - i * .13);
+    step.castShadow = step.receiveShadow = true;
+    scene.add(step);
+  }
+
+  // ---- Two torches ----
   const flameMap = stage.keep(glowTexture(128, .15));
   const torches: { light: THREE.PointLight, flames: THREE.Sprite[], seed: number }[] = [];
   for (const side of [-1, 1]) {
     const sconce = new THREE.Group();
-    sconce.position.set(side * 2.65, 2.35, .1);
-    const arm = new THREE.Mesh(new THREE.CylinderGeometry(.04, .05, .5, 12), bronzeMaterial(side + 5));
+    sconce.position.set(side * 2.75, 2.35, -.05);
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(.035, .045, .5, 12), bronzeMaterial(side + 5));
     arm.rotation.x = Math.PI / 2.6;
     arm.position.set(0, -.12, .12);
-    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(.16, .07, .16, 20, 1, true), bronzeMaterial(side + 6));
+    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(.15, .07, .15, 20, 1, true), bronzeMaterial(side + 6));
     bowl.position.set(0, .06, .26);
-    const coals = new THREE.Mesh(new THREE.SphereGeometry(.12, 12, 8), new THREE.MeshBasicMaterial({ color: 0xff7a2a }));
+    const coals = new THREE.Mesh(new THREE.SphereGeometry(.11, 12, 8), new THREE.MeshBasicMaterial({ color: 0xff7a2a }));
     coals.scale.y = .35;
     coals.position.set(0, .12, .26);
     sconce.add(arm, bowl, coals);
     const flames = [0, 1, 2].map(k => {
-      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: flameMap, color: k ? 0xffa040 : 0xffe0a0, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: flameMap, color: k ? 0xff9a3a : 0xffe0a0, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
       sprite.position.set(0, .3 + k * .08, .26);
       sconce.add(sprite);
       return sprite;
     });
-    const light = new THREE.PointLight(0xff9a4a, 2.2, 6, 1.7);
+    const light = new THREE.PointLight(0xff9a4a, 2, 6, 1.7);
     light.position.set(0, .45, .45);
     light.castShadow = true;
     light.shadow.mapSize.set(512, 512);
@@ -158,371 +370,120 @@ export async function createDoor(canvas: HTMLCanvasElement, options: { variant: 
     torches.push({ light, flames, seed: side * 13.7 });
   }
 
-  // ---- The arch ----
-  const archMaterial = options.variant === 'stone' ? stoneMaterial(23, { tint: [104, 88, 72] }) : marbleMaterial(7);
-  // The frame: an inverted U, outer arch then inner arch back.
-  const outer = new THREE.Shape();
-  outer.moveTo(-HALF - FRAME, 0);
-  outer.lineTo(-HALF - FRAME, SPRING);
-  outer.absarc(0, SPRING, HALF + FRAME, Math.PI, 0, true);
-  outer.lineTo(HALF + FRAME, 0);
-  outer.lineTo(HALF, 0);
-  outer.lineTo(HALF, SPRING);
-  outer.absarc(0, SPRING, HALF, 0, Math.PI, false);
-  outer.lineTo(-HALF, 0);
-  outer.lineTo(-HALF - FRAME, 0);
-  const arch = new THREE.Mesh(new THREE.ExtrudeGeometry(outer, { depth: .9, bevelEnabled: true, bevelSize: .05, bevelThickness: .05, bevelSegments: 3, curveSegments: 64 }), archMaterial);
-  arch.position.z = -.6;
-  arch.castShadow = arch.receiveShadow = true;
-  scene.add(arch);
-  const trim = goldMaterial(2, 0xd9a85e, .3);
-  const moulding = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(archRing(HALF + FRAME * .55, SPRING).slice(1, -2).map(([x, y]) => new THREE.Vector3(x, y, .36))), 160, .035, 10), trim);
-  scene.add(moulding);
-  for (const side of [-1, 1]) {
-    const base = new THREE.Mesh(new THREE.BoxGeometry(FRAME + .3, .5, 1.1), archMaterial);
-    base.position.set(side * (HALF + FRAME / 2), .25, -.15);
-    base.castShadow = base.receiveShadow = true;
-    scene.add(base);
+  // ---- Beyond the door: the hall of the Altar, lost in darkness until the threshold ----
+  const hall = new THREE.Group();
+  scene.add(hall);
+  for (let i = 0; i < 4; i++) {
+    const step = new THREE.Mesh(new THREE.CylinderGeometry(3.4 - i * .6, 3.5 - i * .6, .35, 48), [sideStone, floorMaterial, sideStone]);
+    step.position.set(0, .175 + i * .35, ALTAR_Z);
+    step.receiveShadow = step.castShadow = true;
+    hall.add(step);
   }
-  const steps = new THREE.Group();
-  for (let i = 0; i < 3; i++) {
-    const step = new THREE.Mesh(new THREE.BoxGeometry(3.6 - i * .4, .12, .9 - i * .25), archMaterial);
-    step.position.set(0, .06 + i * .12, .55 - i * .12);
-    step.castShadow = step.receiveShadow = true;
-    steps.add(step);
+  const sealSpot = new THREE.SpotLight(0xffd8b0, 0, 30, .32, .6, 1.4);
+  sealSpot.position.set(0, 14, ALTAR_Z + 4);
+  sealSpot.target.position.set(0, 2.6, ALTAR_Z);
+  sealSpot.castShadow = true;
+  hall.add(sealSpot, sealSpot.target);
+  if (options.seal) {
+    const seal = await altarStandIn(options.seal);
+    seal.position.set(0, 3.9, ALTAR_Z);
+    seal.rotation.x = -.18;
+    hall.add(seal);
   }
-  scene.add(steps);
-
-  // ---- Keystone: the labyrinth medallion with its ember ----
-  const keystone = new THREE.Group();
-  keystone.position.set(0, TOP + FRAME + .3, .32);
-  const medal = new THREE.Mesh(new THREE.CylinderGeometry(.34, .38, .16, 64), bronzeMaterial(4));
-  medal.rotation.x = Math.PI / 2;
-  keystone.add(medal);
-  for (const r of [.28, .2, .12]) {
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(r, .014, 8, 64, Math.PI * 1.7), trim);
-    ring.position.z = .09;
-    ring.rotation.z = r * 9;
-    keystone.add(ring);
-  }
-  const ember = new THREE.Mesh(new THREE.SphereGeometry(.05, 16, 12), new THREE.MeshBasicMaterial({ color: 0xff6a2a }));
-  ember.position.z = .1;
-  keystone.add(ember);
-  const emberLight = new THREE.PointLight(0xff5a20, .35, 2.5, 1.8);
-  emberLight.position.z = .7;
-  keystone.add(emberLight);
-  for (let i = 0; i < 9; i++) {
-    const a = Math.PI * (.08 + i * .105);
-    const spike = new THREE.Mesh(new THREE.ConeGeometry(.04, i % 2 ? .12 : .18, 6), trim);
-    spike.position.set(Math.cos(a) * .42, Math.sin(a) * .42, 0);
-    spike.rotation.z = a - Math.PI / 2;
-    keystone.add(spike);
-  }
-  scene.add(keystone);
-
-  // ---- Behind the door: depth, light, the emblem ----
-  const inside = new THREE.Group();
-  inside.position.z = -.7;
-  scene.add(inside);
-  const glowMap = stage.keep(glowTexture(256));
-  const backGlow = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), new THREE.MeshBasicMaterial({ map: glowMap, color: hue, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
-  backGlow.position.set(0, 1.8, -2.5);
-  inside.add(backGlow);
-  const cone = lightCone(.25, 1.6, 4.2, hue.clone().lerp(new THREE.Color(0xffe6b0), .4), 0);
-  cone.position.set(0, 4.6, -1.4);
-  cone.rotation.x = .25;
-  inside.add(cone);
-  const corridorMaterial = stoneMaterial(51, { tint: [40, 34, 32], blocks: 7 });
-  corridorMaterial.side = THREE.BackSide;
-  const corridor = new THREE.Mesh(new THREE.BoxGeometry(2.3, 3.6, 7), corridorMaterial);
-  corridor.position.set(0, 1.7, -3.6);
-  // Darkness at the far end of the corridor.
-  const depthShade = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 3.6), new THREE.MeshBasicMaterial({ color: 0x000000 }));
-  depthShade.position.set(0, 1.7, -6.9);
-  inside.add(depthShade);
-  inside.add(corridor);
-  let emblem = createEmblem(options.ascendancy, options.finish);
-  emblem.group.position.set(0, 1.7, -.6);
-  emblem.group.scale.setScalar(.62);
-  inside.add(emblem.group);
-
-  // Dust in the light, and dust falling from the lintel when the door moves.
-  const DUST = 160;
-  const dust = motes(stage, DUST, { size: .035, colour: hue.clone().lerp(new THREE.Color(0xfff0d0), .6), opacity: 0 });
-  const dustVelocity = new Float32Array(DUST * 3);
-  for (let i = 0; i < DUST; i++) {
-    dust.positions.set([(Math.random() - .5) * 2, Math.random() * 3.4, -Math.random() * 2], i * 3);
-    dustVelocity.set([(Math.random() - .5) * .04, .02 + Math.random() * .05, (Math.random() - .5) * .02], i * 3);
-  }
-  inside.add(dust.points);
-  const FALL = 220;
-  const fall = motes(stage, FALL, { size: .03, colour: 0xc9b69c, opacity: 0 });
-  const fallVelocity = new Float32Array(FALL * 3);
-  scene.add(fall.points);
-  function dropDust() {
-    for (let i = 0; i < FALL; i++) {
-      fall.positions.set([(Math.random() - .5) * 2.4, TOP + .1 + Math.random() * .3, .3 + Math.random() * .3], i * 3);
-      fallVelocity.set([(Math.random() - .5) * .3, -Math.random() * .4, Math.random() * .2], i * 3);
-    }
-    fall.material.opacity = .9;
-  }
-
-  // ---- Variant A: leaves and trial lamps ----
-  const leaves: THREE.Group[] = [];
-  const lamps: THREE.Mesh[] = [];
-  const seam = new THREE.Mesh(new THREE.PlaneGeometry(1, TOP - .05), new THREE.MeshBasicMaterial({ color: hue.clone().lerp(new THREE.Color(0xffffff), .5), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
-  seam.position.set(0, TOP / 2, -.08);
-  seam.scale.x = .001;
-  // ---- Variant B: the slab and the veil ----
-  let veil: THREE.Mesh<THREE.ShapeGeometry, THREE.ShaderMaterial> | undefined;
-  let shards: { mesh: THREE.Mesh, velocity: THREE.Vector3, spin: THREE.Vector3 }[] = [];
-  const shardGroup = new THREE.Group();
-  scene.add(shardGroup);
-
-  if (options.variant === 'stone') {
-    const leafMaterial = stoneMaterial(31, { tint: [96, 82, 70], blocks: 5 });
-    for (const side of [-1, 1]) {
-      const pivot = new THREE.Group();
-      pivot.position.set(side * HALF, 0, -.12);
-      const shape = new THREE.Shape();
-      shape.moveTo(0, 0);
-      shape.lineTo(-side * HALF, 0);
-      shape.lineTo(-side * HALF, TOP);
-      if (side < 0) shape.absarc(HALF, SPRING, HALF, Math.PI / 2, Math.PI, false);
-      else shape.absarc(-HALF, SPRING, HALF, Math.PI / 2, 0, true);
-      shape.lineTo(0, 0);
-      const leaf = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: .16, bevelEnabled: true, bevelSize: .02, bevelThickness: .02, bevelSegments: 2, curveSegments: 32 }), leafMaterial);
-      leaf.position.z = -.08;
-      leaf.castShadow = leaf.receiveShadow = true;
-      pivot.add(leaf);
-      // A bronze ring and studs on each leaf.
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(.11, .022, 10, 32), bronzeMaterial(2));
-      ring.position.set(-side * .28, 1.35, .12);
-      pivot.add(ring);
-      for (let k = 0; k < 4; k++) {
-        const stud = new THREE.Mesh(new THREE.SphereGeometry(.035, 12, 8), trim);
-        stud.position.set(-side * (.2 + (k % 2) * .6), .55 + Math.floor(k / 2) * 1.9, .1);
-        pivot.add(stud);
-      }
-      scene.add(pivot);
-      leaves.push(pivot);
-    }
-    for (let i = 0; i < 3; i++) {
-      const lamp = new THREE.Mesh(new THREE.SphereGeometry(.07, 20, 14), new THREE.MeshStandardMaterial({ color: 0x2a221c, emissive: hue, emissiveIntensity: 0, roughness: .4 }));
-      // On the frame, left, top and right of the arch.
-      const angle = Math.PI * (5 / 6 - i / 3);
-      lamp.position.set(Math.cos(angle) * (HALF + FRAME * .5), SPRING + Math.sin(angle) * (HALF + FRAME * .5), .42);
-      const cup = new THREE.Mesh(new THREE.TorusGeometry(.085, .02, 8, 24), trim);
-      cup.position.copy(lamp.position);
-      scene.add(lamp, cup);
-      lamps.push(lamp);
-    }
-    scene.add(seam);
-  } else {
-    const material = new THREE.ShaderMaterial({
-      uniforms: { uTime: { value: 0 }, uSeal: { value: 1 }, uCrack: { value: 0 }, uFlash: { value: 0 }, uHue: { value: hue.clone() } },
-      vertexShader: veilShader.vertex, fragmentShader: veilShader.fragment, transparent: true, depthWrite: false,
-    });
-    veil = new THREE.Mesh(new THREE.ShapeGeometry(archShape(HALF, SPRING), 48), material);
-    veil.position.z = -.25;
-    scene.add(veil);
+  const sealGlow = new THREE.PointLight(0xff6a3a, 0, 9, 1.5);
+  sealGlow.position.set(0, 3.4, ALTAR_Z + 2);
+  hall.add(sealGlow);
+  const DUST = 260;
+  const dust = motes(stage, DUST, { size: .05, colour: 0xffd8a8, opacity: 0 });
+  const dustSeeds = Array.from({ length: DUST }, () => [(Math.random() - .5) * 6, Math.random() * 12, ALTAR_Z + (Math.random() - .5) * 8, Math.random()]);
+  hall.add(dust.points);
+  // Pillars along the nave, lit by the Altar.
+  const pillarMaterial = place(wallMaps.material(), -wallW / 2, 0, wallW, wallH);
+  for (let i = 0; i < 5; i++) for (const side of [-1, 1]) {
+    const pillar = new THREE.Mesh(new THREE.BoxGeometry(.8, 9, .8), [sideStone, sideStone, sideStone, sideStone, pillarMaterial, sideStone]);
+    pillar.position.set(side * 5, 4.5, -6 - i * 5.5);
+    pillar.receiveShadow = true;
+    hall.add(pillar);
   }
 
   // ---- State ----
-  let trials = 0;
-  let open = false;
-  let busy = false;
-  let floatTime = 0;
-
-  stage.onTick((time, delta) => {
-    floatTime += delta;
-    emblem.group.rotation.y = Math.sin(floatTime * .6) * .35;
-    emblem.group.position.y = 1.7 + Math.sin(floatTime * 1.1) * .05;
-    emberLight.intensity = .32 + Math.sin(time * 3.1) * .08 + Math.sin(time * 7.3) * .03;
+  let trials = 0, open = false, busy = false;
+  stage.onTick(time => {
     for (const torch of torches) {
       const flicker = Math.sin(time * 9 + torch.seed) * .5 + Math.sin(time * 23 + torch.seed * 2) * .3 + Math.sin(time * 4.1 + torch.seed) * .2;
-      torch.light.intensity = 2.1 + flicker * .45;
+      torch.light.intensity = 1.9 + flicker * .45;
       torch.flames.forEach((flame, k) => {
-        const s = .34 - k * .07 + flicker * .03;
+        const s = .32 - k * .07 + flicker * .03;
         flame.scale.set(s * .8, s * 1.5, 1);
         flame.position.x = Math.sin(time * 6 + k + torch.seed) * .015;
       });
     }
-    (cone.material as THREE.ShaderMaterial).uniforms.uTime!.value = time;
-    if (veil) veil.material.uniforms.uTime!.value = time;
-    for (let i = 0; i < DUST; i++) {
-      const p = i * 3;
-      dust.positions[p]! += dustVelocity[p]! * delta;
-      dust.positions[p + 1]! += dustVelocity[p + 1]! * delta;
-      dust.positions[p + 2]! += dustVelocity[p + 2]! * delta;
-      if (dust.positions[p + 1]! > 3.5) dust.positions[p + 1] = 0;
-    }
+    keyMaterial.emissiveIntensity = 1 + Math.sin(time * 2.6) * .25;
+    dustSeeds.forEach(([x, y, z, p], i) => {
+      const t = (time * .04 + p!) % 1;
+      dust.positions.set([x! + Math.sin(time * .3 + i) * .2, (y! + t * 3) % 12, z!], i * 3);
+    });
     dust.update();
-    if (fall.material.opacity > 0) {
-      for (let i = 0; i < FALL; i++) {
-        const p = i * 3;
-        fallVelocity[p + 1]! -= 3.2 * delta;
-        fall.positions[p]! += fallVelocity[p]! * delta;
-        fall.positions[p + 1] = Math.max(0, fall.positions[p + 1]! + fallVelocity[p + 1]! * delta);
-        fall.positions[p + 2]! += fallVelocity[p + 2]! * delta;
-      }
-      fall.update();
-      fall.material.opacity = Math.max(0, fall.material.opacity - delta * .35);
-    }
-    for (const shard of shards) {
-      shard.velocity.y -= 4.5 * delta;
-      shard.mesh.position.addScaledVector(shard.velocity, delta);
-      if (shard.mesh.position.y < .05) { shard.mesh.position.y = .05; shard.velocity.multiplyScalar(.3); shard.velocity.y = Math.abs(shard.velocity.y) * .2; }
-      shard.mesh.rotation.x += shard.spin.x * delta;
-      shard.mesh.rotation.y += shard.spin.y * delta;
-    }
   });
-
-  function setLit(amount: number) {
-    spill.intensity = amount * 2.6;
-    (backGlow.material as THREE.MeshBasicMaterial).opacity = amount * .42;
-    (cone.material as THREE.ShaderMaterial).uniforms.uOpacity!.value = amount * .3;
-    dust.material.opacity = amount * .8;
-  }
 
   async function trial() {
     if (open || trials >= 3) return;
-    trials++;
-    if (options.variant === 'stone') {
-      const lamp = lamps[trials - 1]!;
-      const material = lamp.material as THREE.MeshStandardMaterial;
-      await tween(stage, .7, t => { material.emissiveIntensity = t * 4 + Math.sin(t * Math.PI) * 4; }, ease.out);
-    } else {
-      const uniforms = veil!.material.uniforms;
-      const from = uniforms.uCrack!.value as number;
-      await tween(stage, .6, t => { uniforms.uCrack!.value = from + (trials / 3 - from) * t + Math.sin(t * Math.PI) * .4; });
-    }
+    const { gem, light } = gems[trials++]!;
+    const material = gem.material as THREE.MeshStandardMaterial;
+    await tween(stage, .8, t => { material.emissiveIntensity = t * 3 + Math.sin(t * Math.PI) * 4; light.intensity = t * .8 + Math.sin(t * Math.PI) * 2; }, ease.out);
   }
 
   async function openDoor() {
     if (open || busy) return;
     busy = true;
     while (trials < 3) await trial();
-    if (options.variant === 'stone') {
-      stage.shake(.7);
-      await tween(stage, .5, t => { seam.scale.x = .02 + t * .04; (seam.material as THREE.MeshBasicMaterial).opacity = t; setLit(t * .4); });
-      dropDust();
-      stage.shake(1);
-      await tween(stage, 2.4, t => {
-        leaves[0]!.rotation.y = t * 1.35;
-        leaves[1]!.rotation.y = -t * 1.35;
-        seam.scale.x = .06 + t * 2.2;
-        (seam.material as THREE.MeshBasicMaterial).opacity = 1 - t;
-        setLit(.4 + t * .6);
-        stage.bloom.strength = .85 + Math.sin(t * Math.PI) * .9;
-      }, ease.inOut);
-    } else {
-      const uniforms = veil!.material.uniforms;
-      stage.shake(.8);
-      await tween(stage, .5, t => { uniforms.uCrack!.value = 1 + t; uniforms.uFlash!.value = t * .35; });
-      // The slab bursts: shards cut from the arch, thrown toward the hall.
-      const archPolygon: Polygon = [archRing(HALF, SPRING)];
-      const material = stoneMaterial(41, { tint: [118, 108, 98] });
-      for (let gx = 0; gx < 6; gx++) {
-        for (let gy = 0; gy < 9; gy++) {
-          const j = () => (Math.random() - .5) * .18;
-          const x0 = -HALF + gx * HALF / 3, y0 = gy * TOP / 9, w = HALF / 3, h = TOP / 9;
-          const cell: Polygon = [[[x0 + j(), y0 + j()], [x0 + w + j(), y0 + j()], [x0 + w + j(), y0 + h + j()], [x0 + j(), y0 + h + j()], [x0 + j(), y0 + j()]]];
-          for (const piece of polygonClipping.intersection(cell, archPolygon)) {
-            const ring = piece[0]!;
-            const cx = ring.reduce((s, p) => s + p[0], 0) / ring.length, cy = ring.reduce((s, p) => s + p[1], 0) / ring.length;
-            const shape = new THREE.Shape(ring.map(([x, y]) => new THREE.Vector2(x - cx, y - cy)));
-            const mesh = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: .06, bevelEnabled: false }), material);
-            mesh.position.set(cx, cy, -.25);
-            mesh.castShadow = true;
-            shardGroup.add(mesh);
-            const out = new THREE.Vector3(cx, cy - 1.65, 0).normalize();
-            shards.push({
-              mesh, velocity: new THREE.Vector3(out.x * (1 + Math.random() * 2), out.y * 1.5 + Math.random() * 1.5, 2 + Math.random() * 3.5),
-              spin: new THREE.Vector3((Math.random() - .5) * 8, (Math.random() - .5) * 8, 0),
-            });
-          }
-        }
-      }
-      uniforms.uSeal!.value = 0;
-      uniforms.uFlash!.value = 0;
-      stage.shake(1.2);
-      await tween(stage, 1.8, t => { setLit(t); stage.bloom.strength = .85 + Math.sin(t * Math.PI) * 1.1; }, ease.out);
-      // The emblem passes through the veil.
-      await tween(stage, 1.6, t => { emblem.group.position.z = -.6 + t * 1.55; }, ease.out);
-    }
+    stage.shake(.6);
+    await wait(stage, .3);
+    stage.shake(1);
+    // The leaves swing into darkness: nothing waits behind them.
+    await tween(stage, 2.6, t => {
+      leaves[0]!.rotation.y = t * 1.45;
+      leaves[1]!.rotation.y = -t * 1.45;
+    }, ease.inOut);
     open = true;
     busy = false;
   }
 
-  async function crown() {
+  async function traverse() {
     if (busy) return;
     if (!open) await openDoor();
     busy = true;
-    const start = emblem.group.position.z;
-    // The emblem comes forward, a halo of gold descends on the keystone, sparks spiral up.
-    const halo = new THREE.Mesh(new THREE.TorusGeometry(.55, .03, 12, 96), new THREE.MeshStandardMaterial({ color: 0xffe2a8, emissive: 0xffc46a, emissiveIntensity: 3 }));
-    halo.position.set(0, TOP + 2.4, .35);
-    scene.add(halo);
-    const SPARKS = 140;
-    const sparks = motes(stage, SPARKS, { size: .05, colour: 0xffd38a, opacity: 0 });
-    scene.add(sparks.points);
-    const angles = Array.from({ length: SPARKS }, () => [Math.random() * Math.PI * 2, Math.random(), .6 + Math.random() * .9]);
-    await Promise.all([
-      tween(stage, 1.6, t => {
-        halo.position.y = TOP + 2.4 - t * (2.1 - FRAME);
-        halo.rotation.x = (1 - t) * 1.2;
-        halo.scale.setScalar(1 - t * .25);
-      }, ease.out),
-      tween(stage, 1.2, t => {
-        emblem.group.position.z = start + t * (.7 - start);
-        emblem.group.scale.setScalar(.62 + t * .18);
-        emblem.light.intensity = (options.finish === 'crystal' ? 3 : 2) * (1 + t);
-      }, ease.back),
-    ]);
-    stage.shake(.5);
-    sparks.material.opacity = 1;
-    await tween(stage, 1.8, t => {
-      angles.forEach(([a, h, r], i) => {
-        const angle = a! + t * 6 * r!;
-        sparks.positions.set([Math.cos(angle) * r! * (1 - t * .3), 1.7 + (h! - .5) * 1.2 + t * 2.4 * r!, .4 + Math.sin(angle) * r! * .4], i * 3);
-      });
-      sparks.update();
-      sparks.material.opacity = 1 - t;
-      stage.bloom.strength = .85 + (1 - t) * 1.2;
-      emberLight.intensity = .35 + (1 - t) * 3;
+    const from = home.position.clone(), fromLook = home.look.clone();
+    const threshold = new THREE.Vector3(0, 1.75, -1.5), deep = new THREE.Vector3(0, 1.9, -20);
+    // 1. Walk up to the threshold and through it; the darkness gives way as the camera crosses.
+    await tween(stage, 3.2, t => {
+      const position = from.clone().lerp(threshold, t);
+      position.y += Math.sin(t * Math.PI * 5) * .025;
+      stage.frame(position.toArray(), fromLook.clone().lerp(deep, t).toArray());
+      const beyond = Math.max(0, (t - .6) / .4);
+      fog.near = 9 + beyond * 20;
+      fog.far = 21 + beyond * 60;
+      sealSpot.intensity = beyond * 160;
+      sealGlow.intensity = beyond * 3;
+      dust.material.opacity = beyond * .7;
+    }, ease.in);
+    // 2. Fly down the nave to the Altar, rising to look down on it as the page does.
+    await tween(stage, 3.6, t => {
+      stage.frame(threshold.clone().lerp(new THREE.Vector3(0, 5.6, ALTAR_Z + 9.5), t).toArray(), deep.clone().lerp(new THREE.Vector3(0, 3.7, ALTAR_Z), t).toArray());
     }, ease.out);
-    scene.remove(sparks.points);
-    sparks.geometry.dispose();
-    (halo.material as THREE.Material).dispose();
-    halo.geometry.dispose();
-    scene.remove(halo);
-    await tween(stage, .8, t => { emblem.group.position.z = .7 - t * .4; }, ease.inOut);
     busy = false;
   }
 
   async function seal() {
     if (busy) return;
     busy = true;
-    if (options.variant === 'stone') {
-      const from = leaves[0]!.rotation.y;
-      await tween(stage, 1.4, t => {
-        leaves[0]!.rotation.y = from * (1 - t);
-        leaves[1]!.rotation.y = -from * (1 - t);
-        setLit((1 - t) * (open ? 1 : 0));
-      }, ease.in);
-      stage.shake(.9);
-      for (const lamp of lamps) (lamp.material as THREE.MeshStandardMaterial).emissiveIntensity = 0;
-      seam.scale.x = .001;
-    } else {
-      for (const shard of shards) { shardGroup.remove(shard.mesh); shard.mesh.geometry.dispose(); }
-      shards = [];
-      const uniforms = veil!.material.uniforms;
-      await tween(stage, 1.2, t => { uniforms.uSeal!.value = t; uniforms.uCrack!.value = (1 - t) * .5; setLit(1 - t); });
-      uniforms.uCrack!.value = 0;
-    }
-    emblem.group.position.z = -.6;
-    emblem.group.scale.setScalar(.62);
+    stage.frame(home.position.toArray(), home.look.toArray());
+    fog.near = 9; fog.far = 21;
+    sealSpot.intensity = 0; sealGlow.intensity = 0; dust.material.opacity = 0;
+    const from = leaves[0]!.rotation.y;
+    await tween(stage, 1.4, t => { leaves[0]!.rotation.y = from * (1 - t); leaves[1]!.rotation.y = -from * (1 - t); }, ease.in);
+    stage.shake(.9);
+    for (const { gem, light } of gems) { (gem.material as THREE.MeshStandardMaterial).emissiveIntensity = 0; light.intensity = 0; }
     trials = 0;
     open = false;
     busy = false;
@@ -534,7 +495,7 @@ export async function createDoor(canvas: HTMLCanvasElement, options: { variant: 
     act(name: string) {
       if (name === 'trial') return trial();
       if (name === 'open') return openDoor();
-      if (name === 'crown') return crown();
+      if (name === 'traverse') return traverse();
       if (name === 'seal') return seal();
     },
     pointer: stage.pointer,

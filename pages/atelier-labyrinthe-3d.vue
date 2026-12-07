@@ -3,6 +3,7 @@
 // with buttons for each animation. ?piece=door&variant=stone&ascendancy=vaal_priest&finish=gold
 import type { AscendancyId } from '~/types/ascendancy'
 import LabStage from '~/components/labyrinth3d/LabStage.vue'
+import AltarVaalSeal from '~/components/altar/AltarVaalSeal.vue'
 import { ascendancies } from '~/utils/ascendancies'
 
 if (!import.meta.dev) throw createError({ statusCode: 404 })
@@ -18,16 +19,13 @@ type Piece = {
 
 const pieces: Piece[] = [
   {
-    id: 'door', name: 'La porte d’épreuve', about: 'Une porte par ascendance : scellée tant que l’exploit n’est pas accompli, ouverte ensuite, couronnée quand on la choisit.',
+    id: 'door', name: 'La porte d’épreuve', about: 'Une porte de pierre taillée comme l’Autel. Fermée tant que l’exploit n’est pas accompli ; ouverte, elle ne montre que le noir. La traverser est une transition de page : l’Autel apparaît au loin, la caméra le rejoint et la page prend le relais.',
     variants: [
-      { id: 'stone', name: 'A · Porte de pierre', about: 'Deux battants massifs, trois lampes d’épreuve sur l’arche. À l’ouverture, la lumière perce la fente, la poussière tombe du linteau, les battants pivotent.' },
-      { id: 'veil', name: 'B · Voile divin', about: 'Une arche de marbre doré fermée par une dalle. Chaque épreuve la fissure ; à l’ouverture elle vole en éclats et révèle un voile de lumière vivante.' },
+      { id: 'stone', name: 'Porte de pierre', about: 'Mur appareillé et frise de glyphes, arche au bandeau d’inscriptions incrustées de bronze et trois sceaux d’épreuve sertis de gemmes, battants creusés de panneaux à pans coupés et du losange de l’Autel.' },
     ],
-    options: ['ascendancy', 'finish'],
-    actions: [{ id: 'trial', label: 'Épreuve franchie' }, { id: 'open', label: 'Ouvrir la porte' }, { id: 'crown', label: 'Prendre la couronne' }, { id: 'seal', label: 'Refermer' }],
-    load: async (canvas, query) => (await import('~/utils/labyrinth3d/door')).createDoor(canvas, {
-      variant: query.variant === 'veil' ? 'veil' : 'stone', ascendancy: (query.ascendancy as AscendancyId) || 'vaal_priest',
-      finish: query.finish === 'crystal' ? 'crystal' : 'gold',
+    actions: [{ id: 'trial', label: 'Épreuve franchie' }, { id: 'open', label: 'Ouvrir la porte' }, { id: 'traverse', label: 'Traverser' }, { id: 'seal', label: 'Refermer' }],
+    load: async canvas => (await import('~/utils/labyrinth3d/door')).createDoor(canvas, {
+      seal: document.querySelector<SVGSVGElement>('.lab3d__seal-source svg.vaal-seal__stone'),
     }),
   },
   {
@@ -78,9 +76,14 @@ const stageKey = computed(() => JSON.stringify(settings.value))
 const stage = ref<InstanceType<typeof LabStage>>()
 const running = ref('')
 const set = (changes: Record<string, string>) => router.replace({ query: { ...settings.value, ...changes } })
+// After crossing the door, the page itself takes over (here, the Altar page in a frame).
+const page = ref(false)
+watch(stageKey, () => { page.value = false })
 async function act(id: string) {
   running.value = id
+  if (id === 'seal') page.value = false
   try { await stage.value?.act(id) } finally { running.value = '' }
+  if (id === 'traverse') page.value = true
 }
 </script>
 
@@ -124,7 +127,13 @@ async function act(id: string) {
       </div>
       <p class="lab3d__hint">Déplace la souris sur la scène : la caméra se penche.</p>
     </aside>
-    <LabStage :key="stageKey" ref="stage" class="lab3d__stage" :create="canvas => piece.load(canvas, settings)" />
+    <div class="lab3d__view">
+      <LabStage :key="stageKey" ref="stage" class="lab3d__stage" :class="{ 'lab3d__stage--gone': page }" :create="canvas => piece.load(canvas, settings)" />
+      <iframe v-if="piece.id === 'door'" class="lab3d__page" :class="{ 'lab3d__page--shown': page }" src="/atelier-autel-3d" title="La page de l’Autel" />
+      <div v-if="piece.id === 'door'" class="lab3d__seal-source" aria-hidden="true">
+        <AltarVaalSeal :foil="false" :synthesised="false" :corrupting="false" carved-socket />
+      </div>
+    </div>
   </div>
 </template>
 
@@ -144,5 +153,10 @@ async function act(id: string) {
 .lab3d button.active { color: #ffdab5; background: linear-gradient(90deg, #46301e, #211912); border-color: #745333; }
 .lab3d__actions button { color: #1a120c; background: linear-gradient(180deg, #f3d39a, #c38d4d); border-color: #f6e0b0; }
 .lab3d__actions button:disabled { filter: grayscale(.8) brightness(.6); cursor: default; }
-.lab3d__stage { height: 100vh; }
+.lab3d__view { position: relative; height: 100vh; overflow: hidden; }
+.lab3d__stage { position: absolute; inset: 0; transition: opacity 1.2s ease; }
+.lab3d__stage--gone { opacity: 0; pointer-events: none; }
+.lab3d__page { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; opacity: 0; pointer-events: none; transition: opacity 1.2s ease .3s; }
+.lab3d__page--shown { opacity: 1; pointer-events: auto; }
+.lab3d__seal-source { position: absolute; left: -9999px; top: 0; width: 360px; height: 450px; }
 </style>
