@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 
-const sql = await Promise.all(['003_season_admin.sql', '004_season_event_messages.sql', '005_season_admin_roles.sql', '006_season_admin_overview.sql', '007_season_bot_chat.sql', '008_altar_outcomes.sql', '009_game_settings.sql', '010_escrow.sql', '011_temple.sql', '012_no_balls.sql', '013_ascendancies.sql', '014_trades.sql', '015_gambler_explorer.sql', '016_temple_room.sql']
+const sql = await Promise.all(['003_season_admin.sql', '004_season_event_messages.sql', '005_season_admin_roles.sql', '006_season_admin_overview.sql', '007_season_bot_chat.sql', '008_altar_outcomes.sql', '009_game_settings.sql', '010_escrow.sql', '011_temple.sql', '012_no_balls.sql', '013_ascendancies.sql', '014_trades.sql', '015_gambler_explorer.sql', '016_temple_room.sql', '017_bot_lines.sql']
   .map(file => readFile(new URL('../../db/neon/' + file, import.meta.url), 'utf8')))
 
 export async function installAdminSchema(db, { siteRole, botRole } = {}) {
@@ -15,6 +15,8 @@ export async function installAdminSchema(db, { siteRole, botRole } = {}) {
     await db.query('GRANT EXECUTE ON FUNCTION collector.no_balls_status(text) TO ' + role)
     await db.query('GRANT EXECUTE ON FUNCTION collector.gambler_state(text),collector.gambler_spin(text,uuid),collector.explorer_state(text),collector.explorer_buy_pack(text,uuid),collector.explorer_craft(text,uuid,text,integer,boolean),collector.admin_ascendancy_content(),collector.admin_set_effect_pool(text,uuid,text,jsonb),collector.admin_set_explorer_content(text,uuid,jsonb,jsonb) TO ' + role)
     await db.query('GRANT EXECUTE ON FUNCTION collector.admin_set_game_settings(text,uuid,jsonb) TO ' + role)
+    await db.query('GRANT EXECUTE ON FUNCTION collector.admin_set_ascendancy_lines(text,uuid,text,text[]) TO ' + role)
+    await db.query('GRANT SELECT ON collector.ascendancy_lines TO ' + role)
     await db.query('GRANT EXECUTE ON FUNCTION collector.temple_open(text,uuid),collector.temple_place(text,text,integer,boolean),collector.temple_close(text,text),collector.temple_cancel(text,text),collector.temple_sacrifice(text,text,uuid,integer,boolean),collector.temple_view(text),collector.temple_list(integer) TO ' + role)
     await db.query('GRANT EXECUTE ON FUNCTION collector.admin_summary(),collector.admin_overview(),collector.admin_player(text),collector.admin_backup(uuid),collector.admin_apply(text,uuid,text,jsonb,text,text,bytea),collector.admin_set_event_messages(text,uuid,text,text,text[]),collector.record_season_twitch_account(text,text),collector.admin_set_role(text,uuid,text,text,text,text[]) TO ' + role)
   }

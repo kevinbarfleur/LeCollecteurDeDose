@@ -14,6 +14,7 @@ import SeasonDesktopBot from './SeasonDesktopBot.vue'
 
 const SeasonAltarTest = defineAsyncComponent(() => import('~/components/admin/SeasonAltarTest.vue'))
 const SeasonBalance = defineAsyncComponent(() => import('~/components/admin/SeasonBalance.vue'))
+const SeasonLines = defineAsyncComponent(() => import('~/components/admin/SeasonLines.vue'))
 
 type CardRow = Card & { setId: string; enabled: boolean; weight: number }
 type Player = { twitch_id: string; login: string; vaal_orbs: number; remaining: number; cards: number }
@@ -734,6 +735,8 @@ async function toggleMaintenance() {
           </template>
 
           <SeasonBalance v-else-if="tab === 'balance'" @change="refreshDashboard()" />
+
+          <SeasonLines v-else-if="tab === 'lines'" />
 
           <SeasonAdminRoles v-else-if="tab === 'admins'" @change="refreshDashboard()" />
 

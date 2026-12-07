@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { scenarios } from '~/twitch-bot/season-scenarios.mjs'
 import { allowedScenarioSlot, validEventTemplate } from '~/twitch-bot/season-event-messages.mjs'
+import { templeLineSlots, validTempleTemplate } from '~/twitch-bot/season-temple.mjs'
 import { cardByUid } from '~/utils/staticCardCatalog'
 
 
@@ -107,6 +108,26 @@ export default defineEventHandler(async event => {
       payload = { scenario, slot, variants: data.variants.map((variant: string) => variant.trim()) }
       break
     }
+    case 'temple_lines': {
+      // The bot's lines for the Temple; no variant brings the defaults back.
+      const slot = text(data.slot, 40, true)
+      if (!Object.hasOwn(templeLineSlots, slot) || !Array.isArray(data.variants) || data.variants.length > 8
+        || data.variants.some(variant => !validTempleTemplate(slot, variant))) {
+        throw invalid('Vérifie les variantes et les variables de la réplique.')
+      }
+      payload = { scenario: 'temple', slot, variants: data.variants.map((variant: string) => variant.trim()) }
+      break
+    }
+    case 'ascendancy_lines': {
+      const kind = text(data.kind, 40, true)
+      if (!['karui_shield', 'explorer_ward'].includes(kind) || !Array.isArray(data.lines) || !data.lines.length || data.lines.length > 12
+        || data.lines.some(line => typeof line !== 'string' || !line.trim() || Array.from(line).length > 260 || /[\x00-\x1f\x7f]/.test(line)
+          || /[{}]/.test(line.replace(/\{username\}/g, '')))) {
+        throw invalid('Vérifie les répliques : une par ligne, 260 caractères au plus, seule variable {username}.')
+      }
+      payload = { kind, lines: data.lines.map((line: string) => line.trim()) }
+      break
+    }
     case 'give_boosters':
     case 'give_vaals':
     case 'reset_limits':
@@ -161,6 +182,16 @@ export default defineEventHandler(async event => {
         WHERE NOT pg_try_advisory_xact_lock_shared(hashtext('collector:manual-event-listener'))
       `, [actor, body.requestId, payload])
       if (!rows.length) throw createError({ statusCode: 503, statusMessage: 'Démarre la version à jour du bot pour lancer cet événement.' })
+      return rows[0].result
+    }
+    if (body.action === 'temple_lines') {
+      const { rows } = await seasonDb().query('SELECT collector.admin_set_event_messages($1,$2,$3,$4,$5) AS result',
+        [actor, body.requestId, 'temple', payload.slot, payload.variants])
+      return rows[0].result
+    }
+    if (body.action === 'ascendancy_lines') {
+      const { rows } = await seasonDb().query('SELECT collector.admin_set_ascendancy_lines($1,$2,$3,$4) AS result',
+        [actor, body.requestId, payload.kind, payload.lines])
       return rows[0].result
     }
     if (body.action === 'event_messages') {
