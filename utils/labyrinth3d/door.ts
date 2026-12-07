@@ -3,6 +3,7 @@ import { SVGLoader } from 'three/examples/jsm/loaders/SVGLoader.js';
 import { arc, chamfered, circle, createEngraver, cracks, glyph, polygon, polyline, rect, sigil } from '~/utils/labyrinth3d/carving';
 import { bronzeMaterial } from '~/utils/labyrinth3d/materials';
 import { createStage, ease, glowTexture, tween, wait } from '~/utils/labyrinth3d/stage';
+import { blockWall, builtStone, grime, grimeCanvas, random, slabFloor, slabs, stoneSurface } from '~/utils/labyrinth3d/masonry';
 
 // The trial door of the Labyrinth, carved like the 3D Altar: masonry with an inscribed frieze,
 // an arch whose band of glyphs is inlaid with bronze and set with three trial sigils, two leaves
@@ -130,82 +131,136 @@ export async function createDoor(canvas: HTMLCanvasElement, options: { seal?: SV
   key.shadow.mapSize.set(2048, 2048);
   key.shadow.bias = -.0003;
   scene.add(key, key.target);
+  // A low fill from behind the visitor, grazing the slabs so their wear shows.
+  const fill = new THREE.SpotLight(0xffc89a, 30, 24, .75, .9, 1.5);
+  fill.position.set(2.5, 4.5, 15);
+  fill.target.position.set(0, 0, 3);
+  scene.add(fill, fill.target);
 
-  // ---- The wall: masonry courses, a frieze of glyphs above the door ----
+  // ---- Stone: one fine surface for every block, slab and side ----
+  const wallStone = stoneSurface(12, { metres: 2.4 });
+  const floorStone = stoneSurface(33, { metres: 2.4, polish: .5, chisel: .6, strata: .25 });
+  const sideStone = new THREE.MeshStandardMaterial({ map: wallStone.map, normalMap: wallStone.normalMap, roughnessMap: wallStone.roughnessMap, color: 0x9a8a80, roughness: 1 });
+
+  // ---- The wall: blocks in courses, cut around the arch and the medallion, a frieze course ----
   const wallW = 22, wallH = options.overlay ? 14 : 7.5;
-  const wallCarve = createEngraver(wallW, wallH, { resolution: 90, seed: 12 });
-  {
-    const p = at(-wallW / 2, wallH);
-    const doorway = new Path2D();
-    doorway.moveTo(...p(-wallW / 2, 0));
-    doorway.lineTo(...p(-HALF - FRAME, 0));
-    doorway.lineTo(...p(-HALF - FRAME, SPRING));
-    doorway.arc(...p(0, SPRING), HALF + FRAME, Math.PI, 0);
-    doorway.lineTo(...p(HALF + FRAME, 0));
-    doorway.lineTo(...p(wallW / 2, 0));
-    doorway.lineTo(...p(wallW / 2, wallH));
-    doorway.lineTo(...p(-wallW / 2, wallH));
-    doorway.closePath();
-    wallCarve.shape(doorway);
-    // Courses of stone, offset every other row.
-    let row = 0;
-    for (let y = 0; y < wallH; y += .62, row++) {
-      wallCarve.line(polyline([p(-wallW / 2, y), p(wallW / 2, y)]), .035);
-      for (let x = -wallW / 2 + (row % 2) * .55 + ((row * 37) % 5) * .07; x < wallW / 2; x += 1.1 + ((row * 13 + Math.round(x * 7)) % 4) * .12) {
-        wallCarve.line(polyline([p(x, y), p(x, y + .62)]), .035);
-      }
+  const friezeY = TOP + FRAME + .95, friezeW = 7.5, friezeH = .6;
+  const archOut = HALF + FRAME + .025, medallion = { r: .47, y: TOP + FRAME + .32 };
+  const blocks = new THREE.Mesh(blockWall({
+    width: wallW, height: wallH, z: .15, seed: 12, surface: wallStone,
+    floorOf: x => {
+      let top = -Infinity;
+      if (Math.abs(x) <= archOut) top = SPRING + Math.sqrt(Math.max(0, archOut ** 2 - x * x));
+      if (Math.abs(x) <= medallion.r) top = Math.max(top, medallion.y + Math.sqrt(medallion.r ** 2 - x * x));
+      return top;
+    },
+    breaks: [-archOut, archOut, -medallion.r, medallion.r],
+    bands: [{ y: friezeY - friezeH / 2, height: friezeH, clear: friezeW / 2 + .03 }],
+  }), builtStone(wallStone, { normal: 1.4 }));
+  blocks.castShadow = blocks.receiveShadow = true;
+  scene.add(blocks);
+  // Soot above the torches, damp and dust at the foot, rain of old water under the frieze, cracks.
+  grime(blocks.material as THREE.MeshStandardMaterial, grimeCanvas(wallW, wallH, 12, (g, to) => {
+    const x = (wx: number) => wx + wallW / 2;
+    for (const side of [-1, 1]) {
+      g.save();
+      g.translate(...to(x(side * 2.75), 3.1));
+      g.scale(1, 2.4);
+      const soot = g.createRadialGradient(0, 0, 0, 0, 0, 34);
+      soot.addColorStop(0, 'rgba(18, 13, 11, .9)'); soot.addColorStop(.55, 'rgba(26, 19, 16, .5)'); soot.addColorStop(1, 'rgba(40, 30, 25, 0)');
+      g.fillStyle = soot;
+      g.fillRect(-40, -40, 80, 80);
+      g.restore();
     }
-    // Each block its own tone, as quarried stone never matches.
-    const tone = wallCarve.colour;
-    for (let y = 0, r = 0; y < wallH; y += .62, r++) {
-      for (let x = -wallW / 2 - .5; x < wallW / 2; x += 1.1) {
-        const v = Math.sin(x * 12.9898 + r * 78.233) * 43758.5453 % 1;
-        tone.fillStyle = v > 0 ? `rgba(255, 214, 170, ${v * .06})` : `rgba(0, 0, 0, ${-v * .22})`;
-        tone.fillRect(...p(x + (r % 2) * .55, y + .62), 1.1, .62);
-      }
+    const foot = g.createLinearGradient(0, to(0, 0)[1], 0, to(0, 1.3)[1]);
+    foot.addColorStop(0, 'rgba(58, 48, 40, .55)'); foot.addColorStop(.35, 'rgba(150, 138, 122, .18)'); foot.addColorStop(1, 'rgba(128, 128, 128, 0)');
+    g.fillStyle = foot;
+    g.fillRect(0, to(0, 1.3)[1], g.canvas.width, to(0, 0)[1] - to(0, 1.3)[1]);
+    const rand = random(77);
+    for (let k = 0; k < 26; k++) {
+      const wx = (rand() - .5) * 14, top = friezeY - .3 - rand() * .2, length = .8 + rand() * 2.4;
+      if (Math.abs(wx) < archOut + .1 && top - length < TOP + FRAME) continue;
+      const [cx, cy] = to(x(wx), top), w = 3 + rand() * 7;
+      const streak = g.createLinearGradient(0, cy, 0, cy + length * 40);
+      streak.addColorStop(0, `rgba(40, 32, 27, ${.25 + rand() * .25})`); streak.addColorStop(1, 'rgba(40, 32, 27, 0)');
+      g.fillStyle = streak;
+      g.fillRect(cx - w / 2, cy, w, length * 40);
     }
-    // The frieze: a raised band, two fillets, small glyphs grouped between ornaments.
-    const friezeY = TOP + FRAME + .95;
-    wallCarve.plate(chamfered(...p(-3.7, friezeY + .3), 7.4, .6, .12), 1.4);
-    wallCarve.engrave(chamfered(...p(-3.62, friezeY + .23), 7.24, .46, .09), .009);
-    for (let k = 0, x = -3.35; x < 3.4; k++) {
-      if (k % 6 === 5) {
-        wallCarve.engrave(polygon([p(x, friezeY + .1), p(x + .08, friezeY), p(x, friezeY - .1), p(x - .08, friezeY)]), .009);
-        wallCarve.plate(circle(...p(x, friezeY), .025), 1.4);
-        x += .24;
-      } else {
-        wallCarve.engrave(glyph(k * 7 + 3, ...p(x, friezeY), .12, (k % 3 - 1) * .08), .008);
-        x += .16;
-      }
+    g.strokeStyle = 'rgba(18, 12, 10, .8)';
+    g.lineWidth = 1.4;
+    for (let k = 0; k < 9; k++) {
+      let [cx, cy] = to(x((rand() - .5) * 18), rand() * wallH * .7);
+      g.beginPath();
+      g.moveTo(cx, cy);
+      for (let step = 0; step < 6 + rand() * 8; step++) { cx += (rand() - .5) * 18; cy += 4 + rand() * 12; g.lineTo(cx, cy); }
+      g.stroke();
     }
-    wallCarve.crack(cracks(5, 14, [0, 0, wallW, wallH], .9), .012);
-  }
-  const wallMaps = wallCarve.build();
+  }), [-wallW / 2, 0, wallW, wallH], 'xy');
+  // Behind the blocks, the mortar of the joints.
   const wallShape = new THREE.Shape();
   wallShape.moveTo(-wallW / 2, 0); wallShape.lineTo(-HALF - FRAME + .02, 0); wallShape.lineTo(-HALF - FRAME + .02, SPRING);
   wallShape.absarc(0, SPRING, HALF + FRAME - .02, Math.PI, 0, true);
   wallShape.lineTo(HALF + FRAME - .02, 0); wallShape.lineTo(wallW / 2, 0); wallShape.lineTo(wallW / 2, wallH); wallShape.lineTo(-wallW / 2, wallH); wallShape.lineTo(-wallW / 2, 0);
-  const sideStone = new THREE.MeshStandardMaterial({ color: 0x2a201c, roughness: .95 });
-  const wall = new THREE.Mesh(new THREE.ExtrudeGeometry(wallShape, { depth: .8, bevelEnabled: false, curveSegments: 48 }), [place(wallMaps.material(), -wallW / 2, 0, wallW, wallH), sideStone]);
+  const mortar = new THREE.MeshStandardMaterial({ map: wallStone.map, normalMap: wallStone.normalMap, color: 0x5a4c44, roughness: 1 });
+  const wall = new THREE.Mesh(new THREE.ExtrudeGeometry(wallShape, { depth: .8, bevelEnabled: false, curveSegments: 48 }), mortar);
   wall.position.z = -.85;
-  wall.receiveShadow = wall.castShadow = true;
+  wall.receiveShadow = true;
   scene.add(wall);
 
-  // ---- The floor: slabs, worn and cracked ----
-  const floorCarve = createEngraver(6, 6, { resolution: 80, seed: 33 });
-  floorCarve.shape(rect(0, 0, 6, 6));
-  for (let k = 0; k <= 6; k += 1.5) { floorCarve.line(polyline([[k, 0], [k, 6]]), .03); floorCarve.line(polyline([[0, k], [6, k]]), .03); }
-  floorCarve.crack(cracks(9, 10, [0, 0, 6, 6], .8), .012);
-  const floorMaps = floorCarve.build();
-  const floorMaterial = floorMaps.material();
-  for (const map of [floorMaps.colour, floorMaps.normal, floorMaps.surface]) { map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(10, 10); }
-  floorMaterial.alphaTest = 0;
-  // The floor stops at the threshold: beyond the door there is nothing.
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 30), floorMaterial);
-  floor.rotation.x = -Math.PI / 2;
-  floor.position.z = 14;
+  // ---- The frieze: a carved slab set in its course, glyphs grouped between ornaments ----
+  const friezeCarve = createEngraver(friezeW, friezeH, { resolution: 220, seed: 14 });
+  {
+    const p = at(-friezeW / 2, friezeY + friezeH / 2);
+    friezeCarve.shape(rect(0, 0, friezeW, friezeH));
+    friezeCarve.engrave(chamfered(...p(-friezeW / 2 + .09, friezeY + .21), friezeW - .18, .42, .08), .009);
+    friezeCarve.engrave(chamfered(...p(-friezeW / 2 + .045, friezeY + .255), friezeW - .09, .51, .1), .006);
+    for (let k = 0, x = -3.45; x < 3.47; k++) {
+      if (k % 6 === 5) {
+        friezeCarve.engrave(polygon([p(x, friezeY + .1), p(x + .08, friezeY), p(x, friezeY - .1), p(x - .08, friezeY)]), .009);
+        friezeCarve.plate(circle(...p(x, friezeY), .025), 1.4);
+        x += .24;
+      } else {
+        friezeCarve.engrave(glyph(k * 7 + 3, ...p(x, friezeY), .12, (k % 3 - 1) * .08), .008);
+        x += .16;
+      }
+    }
+    friezeCarve.crack(cracks(15, 4, [0, 0, friezeW, friezeH], .3), .008);
+  }
+  const friezeMaps = friezeCarve.build();
+  const friezeShape = new THREE.Shape();
+  friezeShape.moveTo(-friezeW / 2, friezeY - friezeH / 2); friezeShape.lineTo(friezeW / 2, friezeY - friezeH / 2);
+  friezeShape.lineTo(friezeW / 2, friezeY + friezeH / 2); friezeShape.lineTo(-friezeW / 2, friezeY + friezeH / 2); friezeShape.lineTo(-friezeW / 2, friezeY - friezeH / 2);
+  const frieze = new THREE.Mesh(new THREE.ExtrudeGeometry(friezeShape, { depth: .26, bevelEnabled: true, bevelSize: .015, bevelThickness: .015, bevelSegments: 2 }),
+    [place(friezeMaps.material(), -friezeW / 2, friezeY - friezeH / 2, friezeW, friezeH), sideStone]);
+  frieze.position.z = -.09;
+  frieze.castShadow = frieze.receiveShadow = true;
+  scene.add(frieze);
+
+  // ---- The floor: slabs worn smooth, some broken, stopping at the threshold ----
+  const floorMaterial = builtStone(floorStone, { normal: 1.2 });
+  const floor = new THREE.Mesh(slabFloor({ x: [-14, 14], z: [-.25, 15], seed: 33, surface: floorStone }), floorMaterial);
   floor.receiveShadow = true;
   scene.add(floor);
+  grime(floorMaterial, grimeCanvas(28, 15.25, 33, (g, to) => {
+    // Dust gathered along the wall, swept away before the steps; a darker, polished way to them.
+    const dust = g.createLinearGradient(0, to(0, 0)[1], 0, to(0, 1.6)[1]);
+    dust.addColorStop(0, 'rgba(175, 162, 145, .45)'); dust.addColorStop(1, 'rgba(175, 162, 145, 0)');
+    g.fillStyle = dust;
+    g.fillRect(0, to(0, 1.6)[1], g.canvas.width, to(0, 0)[1] - to(0, 1.6)[1]);
+    const way = g.createLinearGradient(...to(14 - 1.6, 0), ...to(14 + 1.6, 0));
+    way.addColorStop(0, 'rgba(70, 60, 54, 0)'); way.addColorStop(.5, 'rgba(70, 60, 54, .3)'); way.addColorStop(1, 'rgba(70, 60, 54, 0)');
+    g.fillStyle = way;
+    g.fillRect(...to(14 - 1.6, 15.25), 3.2 * 40, 15.25 * 40);
+  }), [-14, -.25, 28, 15.25], 'xz');
+  // The grout under the slabs.
+  const groutGeometry = new THREE.PlaneGeometry(60, 30.25);
+  const groutUv = groutGeometry.getAttribute('uv') as THREE.BufferAttribute;
+  for (let i = 0; i < groutUv.count; i++) groutUv.setXY(i, groutUv.getX(i) * 60, groutUv.getY(i) * 30.25);
+  const grout = new THREE.Mesh(groutGeometry, mortar);
+  grout.rotation.x = -Math.PI / 2;
+  grout.position.set(0, -.05, 14.875);
+  grout.receiveShadow = true;
+  scene.add(grout);
 
   // ---- The arch: a band of glyphs inlaid with bronze, three trial sigils, carved jambs ----
   const archW = 2 * (HALF + FRAME), archH = TOP + FRAME;
@@ -279,7 +334,7 @@ export async function createDoor(canvas: HTMLCanvasElement, options: { seal?: SV
   const keyMaterial = keyMaps.material({ glowColour: 0xff5020, glowIntensity: 1.2 });
   const keystone = new THREE.Mesh(new THREE.CylinderGeometry(.42, .44, .16, 72), [sideStone, keyMaterial, sideStone]);
   keystone.rotation.x = Math.PI / 2;
-  keystone.position.set(0, TOP + FRAME + .32, .1);
+  keystone.position.set(0, TOP + FRAME + .32, .14);
   keystone.castShadow = true;
   scene.add(keystone);
 
@@ -347,12 +402,20 @@ export async function createDoor(canvas: HTMLCanvasElement, options: { seal?: SV
     leaves.push(pivot);
   }
 
-  // ---- Steps ----
-  for (let i = 0; i < 3; i++) {
-    const step = new THREE.Mesh(new THREE.BoxGeometry(3.9 - i * .45, .13, .95 - i * .27), [sideStone, sideStone, floorMaterial, sideStone, sideStone, sideStone]);
-    step.position.set(0, .065 + i * .13, .62 - i * .13);
-    step.castShadow = step.receiveShadow = true;
-    scene.add(step);
+  // ---- Steps: each of two or three dressed stones ----
+  {
+    const list: { contour: [number, number][], top: number, thickness: number }[] = [];
+    for (let i = 0; i < 3; i++) {
+      const w = 3.9 - i * .45, d = .95 - i * .27, z = .62 - i * .13, cuts = i === 2 ? [-.5, .5] : [-.62, .2, .66];
+      const xs = [-w / 2, ...cuts.map(c => c * w / 2 + (i - 1) * .07), w / 2];
+      for (let k = 0; k + 1 < xs.length; k++) {
+        const a = xs[k]! + .008, b = xs[k + 1]! - .008;
+        list.push({ contour: [[a, z - d / 2], [b, z - d / 2], [b, z + d / 2], [a, z + d / 2]], top: .13 * (i + 1), thickness: .13 + (i ? .02 : 0) });
+      }
+    }
+    const steps = new THREE.Mesh(slabs(list, 9, floorStone), floorMaterial);
+    steps.castShadow = steps.receiveShadow = true;
+    scene.add(steps);
   }
 
   // ---- Two torches ----
@@ -360,7 +423,7 @@ export async function createDoor(canvas: HTMLCanvasElement, options: { seal?: SV
   const torches: { light: THREE.PointLight, flames: THREE.Sprite[], seed: number }[] = [];
   for (const side of [-1, 1]) {
     const sconce = new THREE.Group();
-    sconce.position.set(side * 2.75, 2.35, -.05);
+    sconce.position.set(side * 2.75, 2.35, .12);
     const arm = new THREE.Mesh(new THREE.CylinderGeometry(.035, .045, .5, 12), bronzeMaterial(side + 5));
     arm.rotation.x = Math.PI / 2.6;
     arm.position.set(0, -.12, .12);

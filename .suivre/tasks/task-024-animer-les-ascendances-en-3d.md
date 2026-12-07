@@ -76,3 +76,15 @@ La page est `components/labyrinth3d/LabStage.vue` et `pages/atelier-labyrinthe-3
 - **Porte** : derrière les battants ouverts, rien que le noir. « Traverser » est une transition de page : la caméra passe le seuil, l'Autel apparaît au loin (doublure tirée du vrai dessin du sceau), la caméra le rejoint, puis la vraie page de l'Autel prend le relais en fondu. En production, le conteneur occupera presque tout l'écran, avec l'en-tête et le pied de page visibles.
 - **Priest** : en attente de la réflexion de l'utilisateur.
 
+
+**Porte en conditions réelles, 6 décembre 2026** (`/atelier-porte`, page de développement).
+- La porte occupe tout l'écran entre l'en-tête et le pied de page, au-dessus de la vraie page de l'Autel.
+- **Plus de doublure** : c'est le vrai Autel de la page qu'on voit dans l'embrasure. La scène calcule à chaque image où l'Autel se trouverait en 3D, et la page y déplace et met à l'échelle son propre Autel (invisible tant qu'on n'a pas franchi le seuil). En fin de trajet, la position calculée est exactement sa place normale : la porte, sortie du champ, est retirée, et le reste de la page apparaît en fondu autour.
+- **Mur et sol refaits** (`utils/labyrinth3d/masonry.ts`) :
+  - chaque bloc et chaque dalle est une vraie géométrie, irrégulière, biseautée, écornée, légèrement désaxée, avec des joints creux ;
+  - les blocs sont taillés autour de l'arche et du médaillon ; la frise est une vraie dalle sculptée posée dans son assise ;
+  - une pierre fine générée en code et répétable : grain, litage, taches, piqûres, traces de ciseau ;
+  - chaque bloc a son ton, ses arêtes usées plus claires et ses joints plus sombres ;
+  - une couche de crasse par-dessus : suie au-dessus des torches, humidité et poussière au pied du mur, coulures sous la frise, fissures, poussière le long du mur au sol ;
+  - les marches sont faites de pierres taillées ; une lumière rasante d'appoint fait ressortir l'usure du dallage.
+- Si ce rendu convient, la même maçonnerie remplacera celle des autres scènes (`hall.ts`).
