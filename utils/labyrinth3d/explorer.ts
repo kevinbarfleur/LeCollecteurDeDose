@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { altarPalette, chamfered, circle, createEngraver, cracks, glyph, polygon, rect, type Palette } from '~/utils/labyrinth3d/carving';
 import { keyLight, masonryWall, place, sideStoneMaterial, slabFloor, torches } from '~/utils/labyrinth3d/hall';
 import { goldMaterial, leatherMaterial, parchmentCanvas } from '~/utils/labyrinth3d/materials';
-import { createStage, ease, glowTexture, lightCone, motes, tween, wait, type Stage } from '~/utils/labyrinth3d/stage';
+import { createStage, ease, glowTexture, motes, tween, wait, type Stage } from '~/utils/labyrinth3d/stage';
+import { lightRays } from '~/utils/labyrinth3d/lightrays';
 
 // The Kalguuran Explorer's grimoire, carved and illuminated like the Altar: a lectern of carved
 // stone, a book bound in tooled leather with bronze corners, pages written in ink and gold leaf
@@ -255,8 +256,30 @@ export async function createExplorer(canvas: HTMLCanvasElement, options: { runes
     sheet.castShadow = sheet.receiveShadow = true;
     hinge.add(sheet);
     body.add(hinge);
-    return { hinge, side, seed: k * 1.7 };
+    const base = Float32Array.from(sheet.geometry.attributes.position!.array as Float32Array);
+    return { hinge, side, sheet, base, written, seed: k * 1.7, still: true };
   });
+  /** The paper of the top pages ripples: waves run along it, strongest at the fore-edge corners. */
+  function ripple(amount: number, time: number) {
+    for (const entry of leaves) {
+      if (!entry.written) continue;
+      const position = entry.sheet.geometry.attributes.position as THREE.BufferAttribute;
+      if (amount < .0005) {
+        if (!entry.still) { (position.array as Float32Array).set(entry.base); position.needsUpdate = true; entry.sheet.geometry.computeVertexNormals(); entry.still = true; }
+        continue;
+      }
+      entry.still = false;
+      for (let i = 0; i < position.count; i++) {
+        const x = entry.base[i * 3]!, y = entry.base[i * 3 + 1]!, z = entry.base[i * 3 + 2]!;
+        const u = Math.abs(x) / PAGE_W, v = z / PAGE_D + .5;
+        const corner = .4 + Math.abs(v - .5) * 1.2;
+        const wave = Math.sin(time * 15 + u * 7 + v * 3 + entry.seed) * .6 + Math.sin(time * 23 - v * 6 + entry.seed * 2) * .4;
+        position.setY(i, y + amount * u ** 1.6 * corner * (.6 + .4 * wave));
+      }
+      position.needsUpdate = true;
+      entry.sheet.geometry.computeVertexNormals();
+    }
+  }
   let tremble = 0;
 
   // ---- A candle in a bronze holder ----
@@ -370,12 +393,10 @@ export async function createExplorer(canvas: HTMLCanvasElement, options: { runes
       if (sparks.positions[i * 3 + 1]! < 1.78) { sparks.positions[i * 3 + 1] = 1.78; sparkVelocity[i * 3 + 1] = 0; }
     }
     sparks.update();
-    // The book trembles as a Vaal Orb comes near; its loose leaves lift and shiver.
-    body.position.set((Math.random() - .5) * tremble * .012, (Math.random() - .5) * tremble * .008, 0);
-    for (const entry of leaves) {
-      const shiver = tremble * (.08 + Math.sin(time * 23 + entry.seed * 9) * .06 + Math.sin(time * 37 + entry.seed) * .04);
-      entry.hinge.rotation.z = entry.side * Math.max(0, shiver) * (entry.seed > 3 ? 1 : .6);
-    }
+    // The book shudders, softly, as a Vaal Orb comes near or as it is roused; its pages ripple.
+    const stir = tremble + (absorbing ? .7 : 0);
+    body.position.set((Math.sin(time * 37) * .6 + Math.sin(time * 59) * .4) * stir * .0028, (Math.sin(time * 43) * .6 + Math.sin(time * 71) * .4) * stir * .0022, 0);
+    ripple(tremble * .03 + (absorbing ? .022 : 0), time);
     runeLight.intensity = 1.2 + tremble * 2.4;
     flame.scale.set(.11 + Math.sin(time * 13) * .01, .2 + Math.sin(time * 9) * .02, 1);
     candleLight.intensity = 2.1 + Math.sin(time * 11) * .2;
@@ -387,14 +408,41 @@ export async function createExplorer(canvas: HTMLCanvasElement, options: { runes
   // the spine; the fore-edge lags behind, so the page curls as it lifts and lies down again. ----
   const SU = 40, SV = 10;
   const restAngle = Array.from({ length: SU }, (_, i) => Math.atan2(sheetHeight((i + 1) / SU, .156) - sheetHeight(i / SU, .156), PAGE_W / SU));
-  const turners = Array.from({ length: 4 }, (_, k) => {
+  // A turning leaf has a front (a right page) and a back that becomes the next left page: its
+  // texture is mirrored, since the back of the leaf reads from the spine outward.
+  const mirrored = (texture: THREE.Texture) => {
+    const source = texture.image as HTMLCanvasElement;
+    const canvas = document.createElement('canvas');
+    canvas.width = source.width; canvas.height = source.height;
+    const c = canvas.getContext('2d')!;
+    c.translate(canvas.width, 0); c.scale(-1, 1); c.drawImage(source, 0, 0);
+    const map = new THREE.CanvasTexture(canvas);
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.anisotropy = 8;
+    return stage.keep(map);
+  };
+  // The pages of the book, in turn: what lies on the right, what lands on the left.
+  const rightPages = [8, 21, 22].map(seed => stage.keep(inkPage(seed, 'right')));
+  const leftPages = [4, 31, 32].map(seed => stage.keep(inkPage(seed, 'left')));
+  const leftBacks = leftPages.map(mirrored);
+  let rightShown = 0, leftShown = 0;
+  const writtenRight = leaves.find(entry => entry.written && entry.side > 0)!.sheet.material as THREE.MeshStandardMaterial;
+  const writtenLeft = leaves.find(entry => entry.written && entry.side < 0)!.sheet.material as THREE.MeshStandardMaterial;
+  writtenRight.map = rightPages[0]!;
+  writtenLeft.map = leftPages[0]!;
+  const turners = Array.from({ length: 4 }, () => {
     const geometry = sheetGeometry(1, .156, 0);
-    const mesh = new THREE.Mesh(geometry, k % 2 ? paper : new THREE.MeshStandardMaterial({ map: stage.keep(inkPage(21 + k, 'right')), roughness: .86, side: THREE.DoubleSide }));
-    mesh.position.y = .052;
+    const front = new THREE.MeshStandardMaterial({ map: rightPages[0]!, roughness: .86, side: THREE.FrontSide });
+    const back = new THREE.MeshStandardMaterial({ map: leftBacks[0]!, roughness: .86, side: THREE.BackSide });
+    const mesh = new THREE.Mesh(geometry, front);
+    const reverse = new THREE.Mesh(geometry, back);
+    mesh.add(reverse);
+    // A hair above the pages it leaves and lands on, so the two never fight for the same pixels.
+    mesh.position.y = .059;
     mesh.visible = false;
     mesh.castShadow = true;
     body.add(mesh);
-    return { mesh, busy: false };
+    return { mesh, front, back, busy: false };
   });
   /** Bends a turning leaf: `t` from 0 (lying on the right) to 1 (lying on the left). */
   function bend(mesh: THREE.Mesh, t: number, flutter: number) {
@@ -427,7 +475,16 @@ export async function createExplorer(canvas: HTMLCanvasElement, options: { runes
     turner.busy = true;
     turner.mesh.visible = true;
     const flutter = .6 + Math.random() * .6;
+    // The page on the right lifts (the next one shows under it); it lands as the new left page.
+    turner.front.map = rightPages[rightShown]!;
+    rightShown = (rightShown + 1) % rightPages.length;
+    writtenRight.map = rightPages[rightShown]!;
+    const landing = (leftShown + 1) % leftPages.length;
+    turner.back.map = leftBacks[landing]!;
+    bend(turner.mesh, 0, flutter);
     await tween(stage, seconds, t => bend(turner.mesh, t, flutter), ease.inOut);
+    leftShown = landing;
+    writtenLeft.map = leftPages[leftShown]!;
     turner.mesh.visible = false;
     turner.busy = false;
   }
@@ -443,30 +500,25 @@ export async function createExplorer(canvas: HTMLCanvasElement, options: { runes
 
   // The light that wells up from between the pages, and the column it raises.
   const pageGlow = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.6), new THREE.MeshBasicMaterial({
-    map: stage.keep(glowTexture(128)), color: BLUE.clone().multiplyScalar(.9), transparent: true, opacity: 0,
+    map: stage.keep(glowTexture(128)), color: BLUE.clone().multiplyScalar(.55), transparent: true, opacity: 0,
     blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
   }));
   pageGlow.rotation.x = -Math.PI / 2;
   pageGlow.position.y = .3;
   body.add(pageGlow);
-  const column = lightCone(.18, .7, 2.6, BLUE, 0);
-  column.rotation.x = Math.PI;
-  column.position.set(0, 1.9, .05);
-  scene.add(column);
+  const rays = lightRays(stage, { colour: 0x6aaeff, width: 2.6, height: 3.2, position: [0, 1.84, .12] });
   let glow = 0, absorbing = false, settle: (() => void) | undefined;
   // The paper itself lights blue when the book is roused.
   const pageMaterials: THREE.MeshStandardMaterial[] = [];
   body.traverse(object => {
     const material = (object as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
-    if (material?.isMeshStandardMaterial && material.side === THREE.DoubleSide && !pageMaterials.includes(material)) { material.emissive = BLUE.clone(); pageMaterials.push(material); }
+    const isPage = material?.isMeshStandardMaterial && (material.side !== THREE.FrontSide || turners.some(entry => entry.mesh.material === material));
+    if (material && isPage && !pageMaterials.includes(material)) { material.emissive = BLUE.clone(); pageMaterials.push(material); }
   });
   stage.onTick((time, delta) => {
     (pageGlow.material as THREE.MeshBasicMaterial).opacity = glow * (.75 + Math.sin(time * 9) * .1);
-    for (const material of pageMaterials) material.emissiveIntensity = glow * (.32 + Math.sin(time * 11) * .05);
-    const cone = column.material as THREE.ShaderMaterial;
-    cone.uniforms.uOpacity!.value = Math.max(0, glow - .35) * .9;
-    cone.uniforms.uTime!.value = time;
-    if (absorbing) body.position.y += Math.sin(time * 40) * .004;
+    for (const material of pageMaterials) material.emissiveIntensity = glow * (.22 + Math.sin(time * 11) * .04);
+    rays.level = Math.min(1, glow * 1.15);
     void delta;
   });
 
