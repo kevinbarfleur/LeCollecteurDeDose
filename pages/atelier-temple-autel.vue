@@ -5,6 +5,8 @@
 // Proposal B: the participants are small Altars orbiting the main one (TempleSatellites).
 // ?proposition=a|b  ?vue=joueur|streamer  ?etat=ouvert|ferme  ?inspecter=<index>  ?ouvrir=<index>
 // ?n=<participants>  ?arrivee=1 (a newcomer joins after four seconds)
+// ?verdict=<outcome of the streamer> (closed doors, then the verdict after six seconds; also
+// window.__templeVerdict('destroyed') at any time): the main Altar and every satellite play it.
 import LegacyAltar from '~/components/altar/LegacyAltar.vue'
 import TempleAssembly, { type AssemblyEntry } from '~/components/temple/TempleAssembly.vue'
 import TempleSatellites from '~/components/temple/TempleSatellites.vue'
@@ -18,7 +20,22 @@ useHead({ title: 'Le Temple · salle de l’Autel · atelier' })
 
 const route = useRoute()
 const host = computed(() => route.query.vue === 'streamer')
-const status = computed(() => route.query.etat === 'ferme' ? 'closed' as const : 'open' as const)
+const verdict = ref<string>()
+const status = computed(() => verdict.value ? 'resolved' as const : route.query.etat === 'ferme' || route.query.verdict ? 'closed' as const : 'open' as const)
+const altar = ref<InstanceType<typeof LegacyAltar>>()
+/** What a placed card undergoes when the streamer's undergoes `outcome` (as collector.temple_outcome). */
+function follow(outcome: string, foil: boolean) {
+  if (outcome === 'foil' || outcome === 'synthesised') return foil ? 'synthesised' : 'foil'
+  if (outcome === 'lose_foil') return foil ? 'lose_foil' : 'nothing'
+  return outcome
+}
+async function play(outcome: string) {
+  verdict.value = outcome
+  await altar.value?.templePlay(outcome as never, outcome === 'transform' ? (() => {
+    const card = pool[7]!
+    return { uid: card.uid, id: card.id, name: card.name, tier: card.tier, game_data: card.gameData }
+  })() : undefined)
+}
 const inspect = computed(() => route.query.inspecter === undefined ? undefined : Number(route.query.inspecter))
 const reveal = computed(() => route.query.ouvrir === undefined ? undefined : Number(route.query.ouvrir))
 const orbit = computed(() => route.query.proposition === 'b')
@@ -27,6 +44,8 @@ const newcomer = ref(false)
 onMounted(() => {
   if (route.query.arrivee) setTimeout(() => { newcomer.value = true }, 4000)
   ;(window as { __templeArrive?: () => void }).__templeArrive = () => { newcomer.value = true }
+  ;(window as { __templeVerdict?: (outcome: string) => void }).__templeVerdict = outcome => void play(outcome)
+  if (route.query.verdict) setTimeout(() => play(String(route.query.verdict)), 6000)
 })
 
 const samples = [1214720421, 632870568, 1843623271].flatMap(uid => {
@@ -43,8 +62,11 @@ const more = ['Oshabi_jr', 'tisane_de_kitava', 'Doryani42', 'Hinekora', 'le_vrai
 const pool = seasonCards.filter((card: Card) => card.gameData?.img).slice(0, 80)
 const entries = computed<AssemblyEntry[]>(() => [...logins, ...more].slice(0, count.value + (newcomer.value ? 1 : 0)).map((login, index) => {
   const card = pool[(index * 7 + 3) % pool.length]
-  if (!host.value && index === 4) return { login, card: mine, foil: false, mine: true }
-  return { login, card, foil: index % 5 === 2, fresh: status.value === 'open' && index === logins.length - 1 }
+  const foil = index % 5 === 2
+  const outcome = verdict.value ? follow(verdict.value, foil) : undefined
+  const result = outcome === 'transform' ? pool[(index * 11 + 5) % pool.length] : undefined
+  if (!host.value && index === 4) return { login, card: mine, foil: false, mine: true, outcome }
+  return { login, card, foil, outcome, result, fresh: status.value === 'open' && index === logins.length - 1 }
 }))
 
 const statusLine = computed(() => status.value === 'open'
@@ -59,7 +81,7 @@ const hint = computed(() => host.value
 
 <template>
   <div :class="orbit ? ['temple-room', host ? 'temple-room--host' : 'temple-room--guest'] : ['temple-room-a', host ? 'temple-room-a--host' : '']">
-    <LegacyAltar season-practice carved-socket header-title="Le Temple"
+    <LegacyAltar ref="altar" season-practice carved-socket header-title="Le Temple"
       header-subtitle="Pose ta carte sur l’Autel du streamer. Ce que subit la sienne, la tienne le subira."
       :offering-hint="hint" :season-cards="samples" :season-catalogue="seasonCards"
       :season-live="host" :season-balance="9" :season-hide-orbs="!host"

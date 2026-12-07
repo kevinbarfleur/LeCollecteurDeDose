@@ -6,7 +6,7 @@ import { templeOutcomeLabels } from '~/utils/templeOutcomes'
 // The assembly of the Temple: every participant and the card they placed, small enough for all of
 // them to stay in sight beside the Altar. One's own card is marked; a new one arrives glowing;
 // once the doors are closed every card is sealed; after the verdict each shows its fate.
-export type AssemblyEntry = { login: string, card?: Card, foil: boolean, mine?: boolean, fresh?: boolean, outcome?: string | null }
+export type AssemblyEntry = { login: string, card?: Card, foil: boolean, mine?: boolean, fresh?: boolean, outcome?: string | null, result?: Card }
 
 const props = defineProps<{
   entries: AssemblyEntry[]

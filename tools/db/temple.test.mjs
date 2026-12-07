@@ -167,3 +167,17 @@ test('an empty session can still be resolved by the host alone', async () => {
   const [session] = (await db.query('SELECT collector.temple_list() AS l')).rows[0].l
   assert.deepEqual([session.id, session.status, session.entries], [temple, 'resolved', 0])
 })
+
+test('a test outcome imposed for the transaction replaces the roll, and must suit the finish', async () => {
+  const temple = await scene()
+  await savepoint(async () => {
+    await db.query("SELECT set_config('collector.test_outcome','foil',true)")
+    await failsWith(db.query('SELECT collector.temple_sacrifice($1,$2,$3,$4,$5)', [HOST, temple, randomUUID(), 2, true]), '22023')
+  })
+  await db.query("SELECT set_config('collector.test_outcome','duplicate',true)")
+  const result = (await db.query('SELECT collector.temple_sacrifice($1,$2,$3,$4,$5) AS r', [HOST, temple, randomUUID(), 3, false])).rows[0].r
+  assert.equal(result.outcome, 'duplicate')
+  const entries = (await view(temple)).entries
+  assert.deepEqual(entries.map(entry => entry.outcome), ['duplicate', 'duplicate', 'duplicate'])
+  await db.query("SELECT set_config('collector.test_outcome','',true)")
+})

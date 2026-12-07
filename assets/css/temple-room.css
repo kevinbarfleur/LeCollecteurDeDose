@@ -32,6 +32,8 @@
 
 .temple-room .altar-page { gap: 1.2rem; }
 .temple-room .altar-selector-section, .temple-room .altar-chronicle { display: none; }
+/* The verdict is told in the status line: under the Altar it would cover the satellites. */
+.temple-room .altar-verdict { display: none; }
 .temple-room .altar-offering a[href="/auth/twitch/start"] { display: none; }
 
 .temple-room__bar {

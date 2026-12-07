@@ -119,4 +119,13 @@ Maquette : `design/temple-autel.design`, tirée du prototype `/atelier-temple-au
 - Sous 1280 px de large, pas d'orbites : l'Assemblée (proposition A) en grille sous l'Autel.
 - Pour essayer seul (développement uniquement) : en streamer (`/auth/dev`), ouvrir une session depuis `/temple`. Dix joueurs de test la rejoignent d'eux-mêmes, un toutes les deux à cinq secondes, chacun avec une de ses cartes ; le lien « dev · +10 joueurs » de la ligne d'état en fait venir dix de plus (jusqu'à 60 comptes de test, créés avec quelques boosters s'il le faut). Ils s'arrêtent dès que les portes se ferment (`server/utils/templeTestCrowd.ts`). En ligne de commande, `COLLECTEUR_ALLOW_TEST_PLAYERS=1 npm run db:test-temple -- 20` remplit d'un coup la session en cours.
 - Dans la salle, les messages de confirmation flottent quelques secondes au-dessus de l'Autel sans déplacer la page ; les erreurs restent jusqu'à l'action suivante.
-- Reste : les animations du verdict qui se propagent du grand Autel aux satellites (task-024), et l'entrée par les portes 3D.
+- **Le verdict sur les satellites** (décidé avec l'utilisateur), en même temps que l'animation du grand Autel. Rien n'est écrit sous les pseudos : on comprend en voyant le sort du streamer. Le verdict est dit dans la ligne d'état (issue, carte du streamer, nombre de cartes touchées) ; sous l'Autel il couvrait les satellites.
+  - **Foil** : un rayon de lumière courbe sort de la pierre et bénit chaque petit Autel, qui brille ensuite à la couleur du tier de sa carte, carte en foil. **Synthétisée** : le même rayon, cyan, et une carte qui grésille.
+  - **Transformée** : chaque petit Autel retourne sa carte et montre la nouvelle.
+  - **Dupliquée** : une seconde carte se soulève derrière chaque carte.
+  - **Détruite** : chaque carte s'effrite ; sa poussière est aspirée par le grand Autel, où la carte du streamer part en cendres, et disparaît dans la pierre.
+  - **Perd sa brillance, rien** : une onde part de la pierre ; la brillance s'éteint, ou rien ne bouge.
+  - Performances : positions écrites directement dans les éléments à chaque image, orbites tracées au redimensionnement seulement, rayons et poussière sur un seul canevas qui ne dessine que pendant le verdict.
+- **Forcer l'issue (développement uniquement)** : le streamer choisit l'issue dans les préférences de ses orbes (la roue), comme en mode test à l'Autel solo. Le serveur la transmet au tirage pour la seule transaction du sacrifice (`collector.test_outcome`, vérifiée selon la finition) ; en production, elle est ignorée.
+- Prototype : `/atelier-temple-autel?proposition=b&vue=streamer&etat=ferme` puis `window.__templeVerdict('destroyed')` (`window.__templeSlow = .15` pour ralentir les satellites).
+- Reste : l'entrée par les portes 3D.

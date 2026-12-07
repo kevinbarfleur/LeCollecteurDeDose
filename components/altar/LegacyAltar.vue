@@ -67,7 +67,7 @@ const props = defineProps<{
   headerSubtitle?: string;
   offeringHint?: string;
   /** Replaces the corruption of the live Altar (the Temple sacrifice). */
-  seasonCorrupt?: (card: Card) => Promise<{ outcome: AnyVaalOutcome; vaalOrbs: number; newCard?: import('~/types/vaalOutcome').VaalOutcomeNewCard }>;
+  seasonCorrupt?: (card: Card, forced?: AnyVaalOutcome) => Promise<{ outcome: AnyVaalOutcome; vaalOrbs: number; newCard?: import('~/types/vaalOutcome').VaalOutcomeNewCard }>;
   /** Hides the Vaal Orbs: players of the Temple only place a card. (A boolean prop that is left
    *  out reads as false, so the default must be "shown".) */
   seasonHideOrbs?: boolean;
@@ -77,6 +77,8 @@ const props = defineProps<{
   seasonLocked?: boolean;
   /** The card to put back on the Altar when the page opens. */
   seasonInitial?: { uid: number; foil: boolean };
+  /** The outcome may be forced even on the live Altar (the Temple in development). */
+  seasonForceLive?: boolean;
 }>();
 const emit = defineEmits<{
   restart: []; retry: []; 'toggle-live': []; offering: [card: Card | null];
@@ -102,7 +104,7 @@ const AltarVaalSeal3D = seal3d ? defineAsyncComponent(() => import("~/components
 const showVerdicts = !reference || vaalStudy;
 const isLiveAltar = computed(() => !adminTest && Boolean(props.seasonLive));
 const canToggleLive = computed(() => !adminTest && Boolean(props.seasonCanPlayLive));
-const canForceOutcome = computed(() => adminTest || reference || (season && !isLiveAltar.value && props.seasonCanForce));
+const canForceOutcome = computed(() => adminTest || reference || (season && (!isLiveAltar.value || props.seasonForceLive) && props.seasonCanForce));
 const testCardById = new Map((props.adminTestCards ?? []).map(card => [card.id, card]));
 const testEditions = new Map((props.adminTestCards ?? []).map(card => [
   card.setId, card.setId === "poe1" ? "Path of Exile 1" : card.setId === "poe2" ? "Path of Exile 2" : card.setLabel,
@@ -2309,7 +2311,7 @@ async function applyOrbToCard(card: Card, orbIndex: number | null) {
     } else if (props.seasonReplay) {
       await handleVaalOutcome(props.seasonReplay.outcome, props.seasonReplay.newCard);
     } else if (props.seasonCorrupt) {
-      const result = await props.seasonCorrupt(card);
+      const result = await props.seasonCorrupt(card, override);
       vaalOrbs.value = result.vaalOrbs;
       await handleVaalOutcome(result.outcome, result.newCard);
     } else if (isLiveAltar.value) {

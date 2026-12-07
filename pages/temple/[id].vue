@@ -131,13 +131,13 @@ function newCardOf(uid: number | null | undefined): VaalOutcomeNewCard | undefin
 
 // The host's orb: the sacrifice is recorded once, even if the request is sent again.
 let sacrificeRequest: { id: string, key: string } | undefined
-async function sacrifice(card: Card) {
+async function sacrifice(card: Card, forced?: AnyVaalOutcome) {
   const key = `${Math.floor(card.uid)}-${Boolean(card.foil)}`
   if (sacrificeRequest?.key !== key) sacrificeRequest = { id: crypto.randomUUID(), key }
   failure.value = notice.value = ''
   try {
     const result = await $fetch<{ outcome: AnyVaalOutcome, resultUid: number | null }>(`/api/sets/temple/${id}`, {
-      method: 'POST', body: { action: 'sacrifice', uid: Math.floor(card.uid), foil: Boolean(card.foil), requestId: sacrificeRequest.id },
+      method: 'POST', body: { action: 'sacrifice', uid: Math.floor(card.uid), foil: Boolean(card.foil), requestId: sacrificeRequest.id, outcome: forced },
       retry: 1, retryStatusCodes: [502, 503, 504],
     })
     sacrificeRequest = undefined
@@ -198,12 +198,15 @@ const roomLine = computed(() => {
   if (view.status === 'open') return host.value ? `Ouverte à ${templeTime(view.openedAt)} · ${count}` : `Ouverte à ${templeTime(view.openedAt)} · ${count} · le streamer ferme quand il veut`
   if (view.status === 'closed') return host.value ? `Fermée à ${templeTime(view.closedAt)} · tes orbes s’éveillent : glisse-en une sur ta carte` : `Fermée à ${templeTime(view.closedAt)} · ${count} · plus personne ne peut entrer`
   if (view.status === 'resolved' && view.host) {
-    return [templeOutcomeLabels[view.host.outcome], movement.value?.label, tally.value.map(([outcome, n]) => `${n} × ${templeOutcomeLabels[outcome]}`).join(', ')].filter(Boolean).join(' · ')
+    // The verdict lives in this line: under the Altar it would cover the satellites.
+    const before = cards.value.get(view.host.uid)?.name, after = view.host.resultUid ? cards.value.get(view.host.resultUid)?.name : undefined
+    return [templeOutcomeLabels[view.host.outcome], after ? `${before} → ${after}` : before, placed.value.length > 1 ? `${placed.value.length} cartes ont subi le même sort` : placed.value.length ? 'une carte a subi le même sort' : ''].filter(Boolean).join(' · ')
   }
   return statusLine.value
 })
 const assembly = computed<AssemblyEntry[]>(() => placed.value.map(entry => ({
   login: entry.login, card: cards.value.get(entry.uid), foil: entry.foil, outcome: entry.outcome, mine: entry.playerId === room.value?.viewer,
+  result: entry.resultUid ? cards.value.get(entry.resultUid) : undefined,
 })))
 // A player's own card is on their Altar: the satellites are the others, and the streamer's Altar.
 const satellites = computed(() => host.value ? assembly.value : assembly.value.filter(entry => !entry.mine))
@@ -212,7 +215,10 @@ const hostAltar = computed(() => {
   if (host.value || !view) return undefined
   const login = view.host?.login ?? view.openedBy
   if (!login) return undefined
-  return { login, card: view.host ? cards.value.get(view.host.uid) : undefined, foil: view.host?.foil, outcome: view.host?.outcome }
+  return {
+    login, card: view.host ? cards.value.get(view.host.uid) : undefined, foil: view.host?.foil, outcome: view.host?.outcome,
+    result: view.host?.resultUid ? cards.value.get(view.host.resultUid) : undefined,
+  }
 })
 const myCard = computed(() => mine.value ? cards.value.get(mine.value.uid) : undefined)
 </script>
@@ -225,7 +231,7 @@ const myCard = computed(() => mine.value ? cards.value.get(mine.value.uid) : und
         :offering-hint="hint" :season-cards="collection" :season-catalogue="seasonCards"
         :season-live="host" :season-balance="orbs" :season-hide-orbs="!host"
         :season-orbs-locked="temple.status !== 'closed'" :season-locked="!host && temple.status !== 'open'"
-        :season-corrupt="host ? sacrifice : undefined"
+        :season-corrupt="host ? sacrifice : undefined" :season-can-force="dev && host" :season-force-live="dev && host"
         :season-initial="!host && mine?.status === 'placed' ? { uid: mine.uid, foil: mine.foil } : undefined"
         @offering="offer">
         <template #banner>

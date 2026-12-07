@@ -304,6 +304,7 @@ DECLARE
   replacement integer;
   coins integer;
   gauge record;
+  forced text;
 BEGIN
   IF p_actor IS NULL OR p_actor !~ '^[0-9]+$' OR p_request IS NULL OR p_uid IS NULL OR p_foil IS NULL THEN
     RAISE EXCEPTION 'Invalid Temple sacrifice' USING ERRCODE='22023';
@@ -330,9 +331,15 @@ BEGIN
     RAISE EXCEPTION 'Card unavailable for corruption' USING ERRCODE='P0002';
   END IF;
 
-  -- The host: the plain Altar odds, no Atlas Influence, no passive.
+  -- The host: the plain Altar odds, no Atlas Influence, no passive. A test may impose the outcome
+  -- for the length of its transaction (collector.test_outcome); the site only does so in development.
+  forced := nullif(current_setting('collector.test_outcome', true), '');
+  IF forced IS NOT NULL AND forced <> ALL (CASE WHEN p_foil THEN ARRAY['synthesised','lose_foil','destroyed']
+      ELSE ARRAY['nothing','foil','destroyed','transform','duplicate'] END) THEN
+    RAISE EXCEPTION 'Invalid test outcome' USING ERRCODE='22023';
+  END IF;
   SELECT a.applied_outcome, a.result_uid INTO host_result, host_replacement
-    FROM collector.apply_outcome(p_actor, p_uid, p_foil, collector.roll_outcome(p_foil, false), session.set_id) a;
+    FROM collector.apply_outcome(p_actor, p_uid, p_foil, COALESCE(forced, collector.roll_outcome(p_foil, false)), session.set_id) a;
   UPDATE collector.players SET vaal_orbs=vaal_orbs-1 WHERE twitch_id=p_actor;
   -- The host spends a real orb: their gauge drops. The free placements never touch the gauges.
   SELECT * INTO gauge FROM collector.no_balls_debit(p_actor, statement_timestamp());
