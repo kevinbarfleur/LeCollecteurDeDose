@@ -1,7 +1,7 @@
 ---
 id: task-024
 title: Animer les ascendances en 3D
-status: backlog
+status: doing
 order: c4
 depends:
   - task-020
@@ -32,4 +32,33 @@ Animations 3D, à faire en dernier, avec la technologie de l'Autel 3D (`utils/al
 - les battants qui se referment au changement.
 
 Base 2D : `design/ascendances.design` et `components/ascendancy/`.
+
+**7 décembre 2026 · laboratoire 3D du Labyrinthe** : `/atelier-labyrinthe-3d`, en dev seulement. Chaque pièce a deux propositions et un bouton par animation :
+1. **La porte d'épreuve**, avec le choix de l'ascendance et d'un emblème en or massif ou en cristal :
+   - A, porte de pierre : battants, trois lampes d'épreuve, poussière et lumière à l'ouverture, halo de couronnement ;
+   - B, voile divin : arche de marbre doré, dalle qui se fissure puis éclate, voile vivant traversé par l'emblème.
+2. **La machine du Gambler**, sur la vraie table de gains :
+   - A, la roue, avec des secteurs à la taille réelle des chances, un cliquet et une pluie de pièces ;
+   - B, le bandit, avec un cabinet laqué, trois rouleaux et un levier.
+3. **Le bouclier Karui** :
+   - A, bouclier sculpté et dôme des ancêtres que l'éclair fait voler en éclats ;
+   - B, trois totems de Tukohama reliés par des arcs verts.
+4. **Le livre de runes** :
+   - A, grimoire, runes en orbite, cercle de glyphes et carte gardée ;
+   - B, forge kalguurane, avec six alvéoles et une colonne de feu bleu.
+5. **Le sursis du Priest** :
+   - A, pyramide vaal veinée de sang, tourbillon et anneau de runes qui s'éteignent ;
+   - B, sablier de sang.
+
+Le code est dans `utils/labyrinth3d/` :
+- `stage.ts` : rendu, halo lumineux, interpolations ;
+- `materials.ts` : pierre, marbre, or, bronze, bois, cuir, parchemin, tous générés en code ;
+- `emblems.ts`, `door.ts`, `gambler.ts`, `karui.ts`, `explorer.ts`, `priest.ts`, `card.ts`.
+
+La page est `components/labyrinth3d/LabStage.vue` et `pages/atelier-labyrinthe-3d.vue`.
+
+**Reste** :
+1. Les choix de l'utilisateur, proposition par proposition.
+2. Une deuxième passe d'art sur les pièces retenues.
+3. L'intégration dans la vraie page des ascendances et à l'Autel, avec repli 2D sans WebGL.
 

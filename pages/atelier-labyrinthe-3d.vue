@@ -57,6 +57,15 @@ const pieces: Piece[] = [
     actions: [{ id: 'pack', label: 'Ouvrir un paquet' }, { id: 'craft', label: 'Graver une recette' }, { id: 'reset', label: 'Recommencer' }],
     load: async (canvas, query) => (await import('~/utils/labyrinth3d/explorer')).createExplorer(canvas, { variant: query.variant === 'forge' ? 'forge' : 'book' }),
   },
+  {
+    id: 'priest', name: 'Le sursis du Priest', about: 'Une carte détruite à l’Autel n’est pas perdue tout de suite : elle attend dix minutes. Rachetée, elle revient et repasse sous la Vaal ; sinon, elle disparaît.',
+    variants: [
+      { id: 'pyramid', name: 'A · La pyramide du sursis', about: 'Une ziggourat vaal veinée de sang. La carte détruite est aspirée au sommet, dans un tourbillon rouge, sous un anneau de runes qui s’éteignent. Le rachat : la pyramide boit les orbes et recrache la carte. L’expiration : la carte tombe en cendres dans la pierre.' },
+      { id: 'hourglass', name: 'B · Le sablier de sang', about: 'La carte est prisonnière d’un grand sablier ; le sable de sang qui coule est le compte à rebours. Le rachat : le verre éclate et libère la carte. L’expiration : le sable l’engloutit.' },
+    ],
+    actions: [{ id: 'destroy', label: 'L’Autel détruit la carte' }, { id: 'redeem', label: 'Racheter (6 orbes)' }, { id: 'expire', label: 'Laisser expirer' }, { id: 'reset', label: 'Recommencer' }],
+    load: async (canvas, query) => (await import('~/utils/labyrinth3d/priest')).createPriest(canvas, { variant: query.variant === 'hourglass' ? 'hourglass' : 'pyramid' }),
+  },
 ]
 
 const route = useRoute()
