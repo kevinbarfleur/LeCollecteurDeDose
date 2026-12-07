@@ -133,9 +133,10 @@ La page fonctionne comme la porte du Temple : une scène 3D plein écran entre l
 - **La scène est l'interface.** Son objet répond à la main. Au survol, une inscription suit le pointeur ; au clic, l'action se lance. Les objets sont marqués par `userData.action` et le picking est fait par `LabStage.pick` :
   - la roue du Gambler : seules ses icônes sont peintes ; survoler une case met sa ligne en relief dans la table de la maison (et inversement), et c'est l'îlot du centre, ou le bouton du bas, qui lance la roue ;
   - le livre de l'Explorer : ouvrir ou fermer les recettes ;
-  - les gardiens du Karui : lever le bouclier ;
+  - les stèles et le bouclier du Karui : lever le bouclier ;
   - le sablier du Priest : racheter la carte.
 - **Les registres latéraux.** Le Gambler a sa table des gains, toujours visible, chaque ligne précédée de l'icône de sa case sur la roue (`utils/prizeIcons.ts`) ; seul l'intérieur des boîtes défile, leur cadre et ses ornements restent fixes ; l'Explorer a ses runes à gauche et son livre de recettes à droite. Les deux sont faits de `RunicBox`, `RunicButton` et `RunicSelect`.
+- **Le Karui.** Deux stèles de pierre gravées comme l'Autel (l'emblème karui, une épine de jade, des korus, les dents du taniwha) encadrent le bouclier lui-même : l'emblème de l'ascendance en pounamu incrusté d'or, un jade taillé au cœur, deux plumes de huia, posé dans un berceau de bronze (`utils/labyrinth3d/karui.ts`). Lever le bouclier : le jade monte les stèles, le feu des ancêtres s'allume en vert à leur tête, deux fils d'esprit rejoignent le bouclier, qui s'élève. Puis ses éclats de lumière s'assemblent en un quadrillage (les dents du taniwha) qui couvre toute la vue, éclatant, avant de s'apaiser en un voile à peine visible : chaque trait a sa propre présence, la plupart presque éteints, et des nappes d'énergie le traversent lentement. Une menace le brûle en rouge depuis le point d'impact et le fait voler en éclats ; le bouclier retombe dans son berceau, les feux s'éteignent.
 - **Le Priest.** Le sable du sablier suit le vrai temps restant du sursis. Une carte rachetée est rendue, puis le sablier se reforme ; une carte que le sursis laisse filer tombe en cendres.
 
 ## Sur l'Autel

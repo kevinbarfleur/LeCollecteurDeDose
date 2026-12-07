@@ -75,11 +75,17 @@ const gambler: EmblemLayer[] = [
 ]
 
 // ---- Karui Guardian: the war shield of the ancestors, two korus facing, feathers below ----
+/** The outline of the Karui shield, cubic segments from its top point (the 3D shield and its ward follow it too). */
+export const karuiShieldOutline: [number, number][] = [[50, 8], [71, 18], [76, 38], [74, 53], [72, 70], [62, 82], [50, 91], [38, 82], [28, 70], [26, 53], [24, 38], [29, 18], [50, 8]]
+/** Its inner line, segment for segment with the outline. */
+export const karuiShieldInner: [number, number][] = [[50, 16], [67.6, 25], [71.5, 41.6], [69.7, 53.3], [67.9, 67.3], [59.4, 77.3], [50, 84.5], [40.6, 77.3], [32.1, 67.3], [30.3, 53.3], [28.5, 41.6], [32.4, 25], [50, 16]]
+const cubicPath = (points: [number, number][]) => `M${points[0]!.join(' ')} ${Array.from({ length: (points.length - 1) / 3 }, (_, k) => `C${points.slice(k * 3 + 1, k * 3 + 4).map(point => point.join(' ')).join(' ')}`).join(' ')} Z`
+export const karuiShieldPath = cubicPath(karuiShieldOutline)
 const karui: EmblemLayer[] = [
   { kind: 'plate', d: 'M33 70 Q26 82 30 95 Q37 84 33 70 Z M67 70 Q74 82 70 95 Q63 84 67 70 Z', fine: true },
   { kind: 'line', d: poly([[32, 74], [30.5, 90]]) + poly([[68, 74], [69.5, 90]]), fine: true },
-  { kind: 'plate', d: 'M50 8 C71 18 76 38 74 53 C72 70 62 82 50 91 C38 82 28 70 26 53 C24 38 29 18 50 8 Z' },
-  { kind: 'line', d: 'M50 16 C67.6 25 71.5 41.6 69.7 53.3 C67.9 67.3 59.4 77.3 50 84.5 C40.6 77.3 32.1 67.3 30.3 53.3 C28.5 41.6 32.4 25 50 16 Z', fx: 'b' },
+  { kind: 'plate', d: karuiShieldPath },
+  { kind: 'line', d: cubicPath(karuiShieldInner), fx: 'b' },
   { kind: 'line', d: koru(40.5, 55, 8.5, 1.55, 1, [47, 22], [36, 34]) + koru(59.5, 55, 8.5, 1.55, -1, [53, 22], [64, 34]), fx: 'g' },
   { kind: 'line', d: poly([[50, 66], [50, 80]]) + poly([[46.5, 71], [50, 74.5], [53.5, 71]]), fine: true },
   { kind: 'gem', d: poly([[50, 40], [54, 47], [50, 54], [46, 47]], true) },

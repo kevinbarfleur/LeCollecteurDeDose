@@ -39,7 +39,7 @@ const pieces: Piece[] = [
   {
     id: 'karui', name: 'Le bouclier Karui', about: 'Un bouclier des ancêtres, sans limite de temps, qui tient jusqu’à la première menace : la carte reste, le bouclier tombe.',
     variants: [
-      { id: 'totems', name: 'Les totems de Tukohama', about: 'Trois totems taillés comme l’Autel : visages des ancêtres empilés (arcades, yeux de jade, langue du haka, koru sur les joues), éventail de plumes sculptées. Ils sortent du sol, leurs yeux s’allument un à un, des arcs de jade les relient. L’éclair brise la barrière ; les totems se fendent et s’enfoncent.' },
+      { id: 'steles', name: 'Les stèles des ancêtres', about: 'Deux stèles de pierre gravées comme l’Autel (l’emblème karui, une épine de jade, des korus, les dents du taniwha) et, entre elles, le bouclier de l’emblème en pounamu incrusté d’or, un jade taillé au cœur, deux plumes de huia. Levé : le jade monte les stèles, le feu des ancêtres s’allume, deux fils d’esprit rejoignent le bouclier qui s’élève, puis ses éclats de lumière s’assemblent en un grand bouclier devant toi. Une menace le brûle en rouge depuis le point d’impact et le fait voler en éclats.' },
     ],
     actions: [{ id: 'raise', label: 'Lever le bouclier' }, { id: 'strike', label: 'Une menace frappe' }, { id: 'reset', label: 'Recommencer' }],
     load: async canvas => (await import('~/utils/labyrinth3d/karui')).createKarui(canvas),
