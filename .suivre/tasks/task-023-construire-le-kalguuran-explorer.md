@@ -7,7 +7,7 @@ depends:
   - task-018
   - task-014
 created: 2026-12-06T18:00:00.000Z
-updated: 2026-12-07T09:00:00.000Z
+updated: 2026-12-07T18:00:00.000Z
 ---
 
 Kalguuran Explorer : runes et livre de recettes. Spec : docs/ASCENDANCES.md (section « Kalguuran Explorer » et « Le moteur commun et son édition »).
@@ -37,3 +37,17 @@ Kalguuran Explorer : runes et livre de recettes. Spec : docs/ASCENDANCES.md (sec
 4. Vérifier la garde sur un vrai événement du chat. Contexte technique complet : docs/CHANTIER_TECHNIQUE.md. Méthode : l'interface se spécifie d'abord avec l'utilisateur dans Hideout (`design/*.design`, CLI `node C:/Users/kbarf/AppData/Local/Programs/Hideout/resources/cli.cjs`), puis s'intègre ; les animations 3D viennent à la fin (task-024).
 
 **Avancement (2026-12-07)** : le pouvoir est jouable en plein écran derrière sa porte (`components/ascendancy/AscendancyPower.vue`). L'objet 3D se clique, et le bandeau d'action et les registres latéraux utilisent le design system. Pour le Karui, l'Explorer et le Priest, l'effet est aussi affiché sous l'Autel réel (`AscendancyAltarNote.vue`) : bouclier tenu, sceau brisé, sursis avec rachat. Reste : la validation par l'utilisateur.
+
+## État au 7 décembre 2026, fin de journée (avant compactage)
+
+Les lignes « Reste » plus haut sont remplacées par celles-ci.
+
+**Fait (commits `50ba078` à `64479f9`)** : un paquet de runes s'ouvre en lâchant une orbe de Vaal sur un vrai livre ; chaque rune a un seul glyphe partout et une orbite qui ne se chevauche jamais ; la gravure fait fondre les runes dans les pages, le livre frémit en bleu ; vraie lumière, pages qui tournent en se courbant.
+
+**Testé** : captures dans l'atelier et sur la page. Pas de validation explicite de l'utilisateur sur la dernière version du livre.
+
+**Reste à faire**
+1. Le retour de l'utilisateur sur le livre.
+2. Fixer le vrai contenu (runes, recettes, paquets) avec l'utilisateur, dans l'admin.
+3. Vérifier la garde sur un vrai événement du chat, et contre les nouvelles pertes du Gambler (`destroy_card`, `dull_card`).
+4. Afficher les cartes gardées dans le Coffre (prévu, pas fait).

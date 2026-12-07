@@ -7,7 +7,7 @@ depends:
   - task-018
   - task-008
 created: 2026-12-06T18:00:00.000Z
-updated: 2026-12-07T09:00:00.000Z
+updated: 2026-12-07T18:00:00.000Z
 ---
 
 Karui Guardian. Spec : docs/ASCENDANCES.md.
@@ -27,3 +27,30 @@ Karui Guardian. Spec : docs/ASCENDANCES.md.
 4. Vérifier sur le vrai chat lors de l'activation. Contexte technique complet : docs/CHANTIER_TECHNIQUE.md. Méthode : l'interface se spécifie d'abord avec l'utilisateur dans Hideout (`design/*.design`, CLI `node C:/Users/kbarf/AppData/Local/Programs/Hideout/resources/cli.cjs`), puis s'intègre ; les animations 3D viennent à la fin (task-024).
 
 **Avancement (2026-12-07)** : le pouvoir est jouable en plein écran derrière sa porte (`components/ascendancy/AscendancyPower.vue`). L'objet 3D se clique, et le bandeau d'action et les registres latéraux utilisent le design system. Pour le Karui, l'Explorer et le Priest, l'effet est aussi affiché sous l'Autel réel (`AscendancyAltarNote.vue`) : bouclier tenu, sceau brisé, sursis avec rachat. Reste : la validation par l'utilisateur.
+
+## État au 7 décembre 2026, fin de journée (avant compactage)
+
+Les lignes « Reste » plus haut sont remplacées par celles-ci. Les répliques des ancêtres sont déjà modifiables dans l'admin (commit `8172eab`, migration 017).
+
+**Validé par l'utilisateur**
+- La nouvelle scène Karui (`utils/labyrinth3d/karui.ts`, commit `ee40c34`), qui remplace les totems à visages et le bouclier à « yeux globuleux » jugés ridicules :
+  - deux stèles de pierre gravées comme l'Autel : l'emblème karui à leur tête, une épine de jade avec quatre nœuds, des korus, les dents du taniwha, une vasque de bronze ;
+  - le bouclier, qui est l'emblème validé en 3D : pounamu poli incrusté d'or, dents du taniwha autour du bord, un jade taillé au cœur dans un chaton d'or, deux plumes de huia, posé dans un berceau de bronze sur un socle gravé. Le contour vient de `karuiShieldOutline` (`utils/ascendancyEmblems.ts`), le même que l'emblème 2D.
+- La levée : le jade monte les stèles, le feu des ancêtres s'allume en vert, deux fils d'esprit rejoignent le bouclier, qui se lève de son berceau.
+- La barrière : un quadrillage triangulaire (les dents du taniwha) qui couvre toute la vue, lancé en éclats depuis le cœur du bouclier, éclatant, puis apaisé en voile. La géométrie reste régulière ; chaque trait a sa propre opacité (la plupart presque éteints), et des nappes d'énergie le traversent lentement (« beaucoup mieux, c'est ce à quoi je m'attendais »).
+- Retirés à la demande de l'utilisateur, à ne pas remettre : le contour en forme de bouclier autour de la barrière, l'ondulation et le décalage des nœuds, les décharges électrostatiques, l'onde de choc au clic.
+
+**Vidéo teaser**
+- `C:\Users\kbarf\Videos\karui-activation.mp4` (1920×1080, 30 i/s, 16 s) : la levée complète avec un léger travelling avant.
+- Méthode qui marche : une fenêtre Chrome visible, rendue par la carte graphique, filmée par le screencast du protocole DevTools, puis réassemblée par ffmpeg (script `screencast.mjs`, dans le dossier temporaire de session). Le Chrome sans écran (SwiftShader) et une horloge virtuelle donnaient des images noires : à éviter.
+
+**Testé**
+- Types sans nouvelle erreur, captures dans l'atelier `/atelier-labyrinthe-3d?piece=karui`, levée filmée en temps réel par le GPU.
+- Pas testé : l'animation de brisure (« Une menace frappe » dans l'atelier : la barrière brûle en rouge depuis un point d'impact, vole en éclats vers le joueur, le bouclier retombe, les feux s'éteignent) n'a pas été revue par l'utilisateur. La levée réelle depuis la page n'a pas été rejouée avec un vrai achat de bouclier.
+
+**Reste à faire**
+1. Le retour de l'utilisateur sur la brisure.
+2. Tester sur la page réelle : acheter le bouclier (10 orbes) depuis `/ascendances` avec le compte streamer, vérifier que la scène se lève et que, à la réouverture, un bouclier actif est bien levé.
+3. Décider si, à la réouverture de la page, la levée complète (environ 9 s) se rejoue à chaque fois ou si la scène arrive directement levée.
+4. Jouer la brisure quand le bouclier sert vraiment (aujourd'hui elle n'existe que dans l'atelier ; le bouclier consommé à l'Autel est seulement signalé par `AscendancyAltarNote`).
+5. Vérifier sur le vrai chat, à l'activation, qu'une menace consomme le bouclier et que le bot dit une réplique des ancêtres.

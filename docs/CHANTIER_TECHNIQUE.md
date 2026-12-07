@@ -5,7 +5,7 @@
 ## Où en est le code
 
 - **Branche :** `feat/autel-3d-et-temple`, poussée sur GitHub. `main` n'a pas bougé.
-- **Production :** rien n'est déployé. Les migrations 008 à 014 ne sont appliquées que sur la branche Neon de développement. La mise en production est task-027.
+- **Production :** rien n'est déployé. Les migrations 008 à 019 ne sont appliquées que sur la branche Neon de développement. La mise en production est task-027.
 - **Méthode de travail retenue avec l'utilisateur :**
   - On construit d'abord tout le serveur, tout ce qui peut l'être sans interface.
   - Les interfaces se spécifient ensuite **ensemble dans Hideout** (`design/*.design`), surtout celles qui utilisent la 3D.
@@ -24,6 +24,10 @@
 | `013_ascendancies.sql` | `player_ascendancies`, `ascendancy_history`, `ascendancy_unlocks`, `karui_shields`, `priest_reprieves`, `ascendancy_lines` ; `registry_percent`, `ascendancy_state` (enregistre les déblocages), `choose_ascendancy`, `admin_set_ascendancy`, `karui_buy_shield`, `karui_absorb`, `priest_redeem` ; `corrupt_card` avec bouclier et sursis ; `claim_vaals` avec le bonus du Priest ; `corruptions.blocked_outcome` et `reprieve_id` |
 | `014_trades.sql` | `trade_offers` (offre puis historique), `expire_trade_offers`, `trade_offer_create/withdraw/accept`, `trade_market`, `normal_duplicates`, `trades_today` ; `trade_partners` réel (exploit de l'Explorer) |
 | `015_gambler_explorer.sql` | moteur de tables pondérées d'effets : `effect_pools`, `effect_pool_entries`, `apply_effect`, `draw_pool_entry`, `pool_expectation` ; Gambler (`gambler_spin`, `gambler_state`) ; Explorer (`explorer_runes`, `rune_inventory`, `explorer_recipes`, `explorer_recipe_runes`, `explorer_buy_pack`, `explorer_craft`, `explorer_state`) ; gardes de cartes (`card_wards`, `ward_absorb`, `corruptions.ward_id`, `corrupt_card` les consulte avant le Karui) ; journal `ascendancy_actions` ; édition admin (`admin_ascendancy_content`, `admin_set_effect_pool`, `admin_set_explorer_content`) ; contenu de départ semé une seule fois (`content_seeds`) |
+| `016_temple_room.sql` | la salle du Temple : `temple_view` dit qui a ouvert la session (`openedBy`) ; `temple_sacrifice` accepte une issue imposée le temps de sa transaction (`collector.test_outcome`), que le site ne pose qu'en développement, pour les répétitions |
+| `017_bot_lines.sql` | répliques des ascendances modifiables dans l'admin (task-026) : les ancêtres karuis quand un bouclier tient, les runes de l'Explorer quand une garde tient ; il en reste toujours au moins une. Les annonces du Temple passent par les messages d'événements (scénario `temple`) |
+| `018_priest_hold.sql` | Vaal Priest : choix immédiat à l'Autel, `priest_save`, `priest_release`, `priest_hold` ; la carte sauvée est retenue, seule vaalable, par le déclencheur `priest_hold_guard` sur `corruptions` |
+| `019_gambler_losses.sql` | pertes `destroy_card` et `dull_card` pour la machine, les paquets et les recettes (une garde les arrête), table de départ du Gambler plus dure |
 
 - **Appliquer les migrations :** `npm run db:admin`. Le script `tools/catalog/admin-schema.mjs` liste les migrations 003 et suivantes et accorde les droits aux rôles du site et du bot. Toute nouvelle migration s'y ajoute, avec ses droits.
 - **Tests SQL :** `npm run test:db`. Ils tournent sur un vrai Postgres en mémoire (PGlite, `tools/db/harness.mjs`) : 66 tests dans `tools/db/*.test.mjs`. La référence de l'Autel solo est vérifiée sur 720 tirages déterministes ; l'outil de comparaison est un script jetable, hors du dépôt.

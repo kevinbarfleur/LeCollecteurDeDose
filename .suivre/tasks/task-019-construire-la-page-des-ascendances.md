@@ -6,7 +6,7 @@ order: b7
 depends:
   - task-018
 created: 2026-12-06T18:00:00.000Z
-updated: 2026-12-07T09:00:00.000Z
+updated: 2026-12-07T18:00:00.000Z
 ---
 
 Page des ascendances. Spec : docs/ASCENDANCES.md (indices de chaque section : docs/ASCENDANCES_ET_ECHANGES.md).
@@ -36,3 +36,26 @@ Page des ascendances. Spec : docs/ASCENDANCES.md (indices de chaque section : do
 
 
 **Avancement (2026-12-07)** : la page `/ascendances` est en plein écran, comme la porte du Temple (`components/ascendancy/LabyrinthView.vue`, détails dans docs/ASCENDANCES.md § La page du Labyrinthe). La salle montre les quatre portes, avec une inscription sous chacune et un bandeau qui raconte la porte lue. Prendre une couronne passe par la modale de confirmation, puis la caméra entre dans la porte. Le joueur qui porte une ascendance arrive directement derrière sa porte. « Changer d'ascendance » fait ressortir la caméra. L'admin → Joueurs permet d'attribuer une ascendance. Reste : la validation par l'utilisateur.
+
+## État au 7 décembre 2026, fin de journée (avant compactage)
+
+Branche `feat/autel-3d-et-temple`, poussée. Les lignes « Reste » plus haut sont remplacées par celles-ci.
+
+**Validé par l'utilisateur**
+- Les nouveaux emblèmes des ascendances (« géniales ») : `utils/ascendancyEmblems.ts`, rendus par `AscendancyEmblem.vue`, maquette `design/ascendances-emblemes.design` (marquée validée), atelier `/atelier-emblemes`. Intégrés partout, sans ancien emblème restant : clés de voûte des portes, blason derrière la porte, « Tu portes », bandeau, `CrownDialog`, `PriestSaveDialog`, `AscendancyAltarNote`, fiche joueur de l'admin (`SeasonDashboard`), `AscendancyDoor` de l'atelier. Supprimés : `AscendancySigil.vue`, `utils/labyrinth3d/emblems.ts`.
+
+**Fait, en attente du retour de l'utilisateur**
+- Clés de voûte : emblème agrandi (`KEY_R` 0,58) et animé, propre à chaque ascendance (`emblemLight` dans `labyrinth.ts`) : battement et larme de sang du Vaal, lampes en ronde du Gambler, onde du Karui, flamme et rayons de l'Explorer.
+- Traversée des portes refaite comme celle du Temple : un vrai passage voûté derrière chaque porte, éclairé dans la couleur de l'ascendance, la caméra qui s'y enfonce jusqu'au noir, puis le pouvoir qui en sort (et l'inverse en sortant). L'ancien halo raté a été retiré.
+- Après « Pas encore » dans la modale de couronne, la caméra se recentre.
+- Boîtes latérales (`RunicBox`) : seul l'intérieur défile, verticalement ; cadre et ornements fixes ; plus de défilement horizontal.
+
+**Testé**
+- Captures dans Chrome sans écran : entrée et sortie de porte, clés de voûte lisibles, blason, modale de couronne, panneau qui défile.
+- Pas testé : la fluidité en temps réel de la traversée (la capture sans écran tourne à 2 images/s) ; l'affichage mobile du Labyrinthe ; un navigateur sans WebGL.
+
+**Reste à faire**
+1. Le retour de l'utilisateur sur la traversée, les clés de voûte animées et le recentrage.
+2. Vérifier l'affichage mobile et petits écrans (cadrage des quatre portes, bandeau, blason).
+3. Prévoir un repli sans WebGL (task-024).
+4. Le compte de test joueur1 (`900000001`) a été passé en Perandus Gambler sur la base de dev pendant les essais ; son Labyrinthe est scellé (seuil du registre). Le remettre à « aucune » si l'utilisateur le souhaite. Le compte streamer est en Karui Guardian, choisi par l'utilisateur : ne pas y toucher.

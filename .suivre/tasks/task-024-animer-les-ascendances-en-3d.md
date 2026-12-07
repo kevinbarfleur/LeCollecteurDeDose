@@ -9,7 +9,7 @@ depends:
   - task-022
   - task-023
 created: 2026-12-06T18:00:00.000Z
-updated: 2026-12-07T09:00:00.000Z
+updated: 2026-12-07T18:00:00.000Z
 ---
 
 Animations 3D, à faire en dernier, avec la technologie de l'Autel 3D (`utils/altar3d/seal3d.ts`, `stoneMaps.ts`, `shatter.ts`, `sacrifice.ts`, `components/altar/AltarVaalSeal3D.vue`, labo `/atelier-autel-3d`). Méthode validée sur l'Autel : textures générées par le code (jamais de photos), lumières avec une source visible, vérification image par image par capture (Chrome headless, protocole DevTools).
@@ -94,3 +94,28 @@ La page est `components/labyrinth3d/LabStage.vue` et `pages/atelier-labyrinthe-3
 - la traversée d'une porte est jouée par la caméra (`act('enter')` et `act('emerge')` dans labyrinth.ts, `stage.travel` pour le recul dans la scène du pouvoir), avec un voile de lumière dans la couleur de l'ascendance ;
 - le sablier du Priest a été refait au niveau des autres scènes (salle maçonnée, socle-ziggourat gravé, runes de sang, sable synchronisé sur le sursis) ;
 - le Priest garde la variante sablier ; la pyramide reste dans l'atelier si l'utilisateur la préfère.
+
+## État au 7 décembre 2026, fin de journée (avant compactage)
+
+**Où en est chaque scène** (toutes dans `utils/labyrinth3d/`, jouées en plein écran par `components/ascendancy/AscendancyPower.vue`)
+- Salle des portes (`labyrinth.ts`) : passage voûté derrière chaque porte, traversée comme au Temple, clés de voûte animées. En attente du retour de l'utilisateur.
+- Gambler (`gambler.ts`) : roue d'icônes, réactions mécaniques. Îlot central validé, le reste en attente (task-022).
+- Karui (`karui.ts`) : refaite et validée, sauf la brisure (task-020).
+- Explorer (`explorer.ts`) : livre retravaillé, en attente (task-023).
+- Priest (`hoard.ts`) : tas d'orbes au-dessus de l'abîme, en attente (task-021). Le sablier (`priest.ts`) reste dans l'atelier.
+
+**Règles de l'utilisateur pour toutes les scènes** (à garder)
+- Scènes en plein écran, caméra qui entre et sort par les portes, interface du design system posée dans la scène, jamais dans une boîte.
+- Une mise en avant se ressent mécaniquement dans l'objet (une pièce qui se soulève, des clous qui s'allument, une pierre qui s'avance), jamais par un calque ou une zone surlignée.
+- Pas d'effets gratuits qui sortent de l'objet (pièces, fumée, étincelles) : ils ont été jugés ratés.
+- Qualité égale partout : textures générées par le graveur (`carving.ts`) et la maçonnerie (`masonry.ts`), pas d'objet nu à côté d'un objet détaillé. Pas de visages sculptés procéduraux : ils rendent ridicule.
+
+**Outils**
+- Captures : Chrome sans écran par le protocole DevTools (2 images/s, suffisant pour des images fixes).
+- Vidéo fluide : fenêtre Chrome visible et screencast DevTools (voir task-020).
+
+**Reste à faire**
+1. Les retours en attente listés ci-dessus.
+2. Un repli sans WebGL pour `/ascendances` (aujourd'hui la page suppose WebGL).
+3. Vérifier la tenue sur une machine modeste et sur mobile (poids des textures gravées, ombres, halo lumineux).
+4. Temple : la vision du rendu final reste dans docs/TEMPLE.md ; la porte 3D et la salle des Autels en orbite sont faites (commits du 6 décembre).

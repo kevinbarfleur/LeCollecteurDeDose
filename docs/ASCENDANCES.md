@@ -49,15 +49,18 @@ Quand le joueur approche de l'exploit, sa section affiche sa progression sans r�
 
 - **+5 orbes par jour**, ajoutées à la première réclamation du jour (`collector.claim_vaals`).
 - **Le sursis.** Quand l'Autel détruit une carte du Priest, elle n'est pas effacée : elle passe en sursis pendant **10 minutes** (réglable). Pendant ce temps, elle est retirée de l'inventaire, donc on ne peut ni l'échanger, ni la vaaler, ni la perdre par un événement.
-- **Le rachat.** Il coûte **5 orbes**, plus **1 orbe** pour la revaaler aussitôt. Les deux se paient en une seule fois. La nouvelle Vaal est une vraie corruption, avec ses chances normales. Si elle détruit encore la carte, un nouveau sursis commence. Le joueur peut recommencer autant de fois qu'il veut.
-- **Si le délai expire ou si le joueur renonce,** la destruction devient définitive.
+- **Le choix, tout de suite, à l'Autel** (migration 018, `components/ascendancy/PriestSaveDialog.vue`). Dès que la Vaal détruit une carte du Priest, une fenêtre lui demande :
+  - **la laisser partir** (`priest_release`) : la destruction est définitive ;
+  - **la sauver** pour le prix réglé dans l'admin (`priest.redeem_cost`, 5 orbes ; il faut en plus 1 orbe en poche pour la Vaal qu'elle doit) (`priest_save`). La carte revient sur l'Autel, **retenue** : c'est la seule carte que le joueur peut vaaler tant qu'elle n'est pas repassée sous la Vaal. Quitter la page n'y change rien : un déclencheur sur `corruptions` refuse toute autre corruption tant qu'une carte est retenue (`priest_hold`, `priest_hold_guard`).
+- **La boucle.** Si la Vaal détruit encore la carte retenue, un nouveau sursis commence, et la même question revient.
+- **Si le délai expire sans réponse,** la destruction devient définitive.
 - **On ne change pas d'ascendance** tant qu'une carte est en sursis.
 
 ### Perandus Gambler · la machine
 
 - **Mise.** 5 orbes par partie, réglable (`gambler.stake`). Une partie tire une ligne de la table « Machine du Perandus Gambler ».
 - **Garde-fou.** L'admin affiche le gain moyen de la table et la part de la mise rendue en moyenne. Il refuse une table dont le gain moyen atteint la mise, et refuse aussi de baisser la mise sous ce gain.
-- **Contenu de départ, modifiable à volonté :**
+- **Première table (remplacée par la migration 019, plus dure ; la table en vigueur se lit dans l'admin) :**
 
   | Ligne | Poids | Effet |
   |---|---|---|
@@ -80,6 +83,7 @@ Quand le joueur approche de l'exploit, sa section affiche sa progression sans r�
 - **« Ternir une foil » (`dull_card`)** : une foil redevient normale.
 
 Les deux frappent une carte tirée au sort. Une carte sous un sceau de garde de l'Explorer y survit, et le sceau se brise. La table de départ de la machine rend « rien » ou une perte près d'une fois sur deux : orbes perdues, foil ternie, doublon détruit, carte détruite. Le gain moyen reste bien sous la mise.
+
 ### Kalguuran Explorer · runes et recettes
 
 - **Paquets.** Achetés en orbes : 5 orbes, 3 runes, réglables (`explorer.pack_cost`, `explorer.pack_size`). Chaque rune est tirée dans la table « Paquet de runes ». Ces orbes dépensées hors de l'Autel ne font pas baisser la jauge *No Balls* : c'est voulu.
@@ -134,17 +138,17 @@ La page fonctionne comme la porte du Temple : une scène 3D plein écran entre l
   - la roue du Gambler : seules ses icônes sont peintes ; survoler une case met sa ligne en relief dans la table de la maison (et inversement), et c'est l'îlot du centre, ou le bouton du bas, qui lance la roue ;
   - le livre de l'Explorer : ouvrir ou fermer les recettes ;
   - les stèles et le bouclier du Karui : lever le bouclier ;
-  - le sablier du Priest : racheter la carte.
+  - le Priest n'a rien à manipuler derrière sa porte : son pouvoir agit à l'Autel.
 - **Les registres latéraux.** Le Gambler a sa table des gains, toujours visible, chaque ligne précédée de l'icône de sa case sur la roue (`utils/prizeIcons.ts`) ; seul l'intérieur des boîtes défile, leur cadre et ses ornements restent fixes ; l'Explorer a ses runes à gauche et son livre de recettes à droite. Les deux sont faits de `RunicBox`, `RunicButton` et `RunicSelect`.
 - **Le Karui.** Deux stèles de pierre gravées comme l'Autel (l'emblème karui, une épine de jade, des korus, les dents du taniwha) encadrent le bouclier lui-même : l'emblème de l'ascendance en pounamu incrusté d'or, un jade taillé au cœur, deux plumes de huia, posé dans un berceau de bronze (`utils/labyrinth3d/karui.ts`). Lever le bouclier : le jade monte les stèles, le feu des ancêtres s'allume en vert à leur tête, deux fils d'esprit rejoignent le bouclier, qui s'élève. Puis ses éclats de lumière s'assemblent en un quadrillage (les dents du taniwha) qui couvre toute la vue, éclatant, avant de s'apaiser en un voile à peine visible : chaque trait a sa propre présence, la plupart presque éteints, et des nappes d'énergie le traversent lentement. Une menace le brûle en rouge depuis le point d'impact et le fait voler en éclats ; le bouclier retombe dans son berceau, les feux s'éteignent.
-- **Le Priest.** Le sable du sablier suit le vrai temps restant du sursis. Une carte rachetée est rendue, puis le sablier se reforme ; une carte que le sursis laisse filer tombe en cendres.
+- **Le Priest.** Un pilier au-dessus de l'abîme, les murs qui s'enfoncent dans le noir, et un tas d'orbes de Vaal (l'image du site, face au joueur) tenu par une petite simulation physique : des orbes tombent d'en haut, bousculent le tas, roulent et tombent dans le vide (`utils/labyrinth3d/hoard.ts`). Le bandeau explique le pouvoir et renvoie à l'Autel quand une carte est en sursis ou retenue. Le sablier (`priest.ts`) reste dans l'atelier.
 
 ## Sur l'Autel
 
 Sous l'Autel réel, `components/ascendancy/AscendancyAltarNote.vue` dit ce que l'ascendance a changé au rituel :
 - **Karui :** le bouclier levé avant l'orbe, puis « Le bouclier des ancêtres a tenu » quand il a servi.
 - **Explorer :** la carte gardée par un sceau, puis le sceau brisé quand il a servi.
-- **Priest :** la carte détruite passe en sursis, avec son compte à rebours et le bouton « Racheter ». La carte rachetée revient sur l'Autel, et la nouvelle Vaal joue dessus, avec l'animation 3D complète.
+- **Priest :** la carte détruite ouvre aussitôt la fenêtre de la spirale (la laisser partir, ou la sauver). Une carte sauvée revient sur l'Autel, retenue ; la note rappelle qu'elle est la seule carte qu'on peut vaaler tant qu'elle n'y est pas repassée.
 
 ## Tester en local
 

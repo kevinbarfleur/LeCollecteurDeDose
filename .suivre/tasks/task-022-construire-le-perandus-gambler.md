@@ -7,7 +7,7 @@ depends:
   - task-018
   - task-016
 created: 2026-12-06T18:00:00.000Z
-updated: 2026-12-07T09:00:00.000Z
+updated: 2026-12-07T18:00:00.000Z
 ---
 
 Perandus Gambler : machine à sous. Spec : docs/ASCENDANCES.md (section « Perandus Gambler » et « Le moteur commun et son édition »).
@@ -30,3 +30,25 @@ Perandus Gambler : machine à sous. Spec : docs/ASCENDANCES.md (section « Peran
 3. Fixer le vrai contenu de la table avec l'utilisateur, directement dans l'admin. Contexte technique complet : docs/CHANTIER_TECHNIQUE.md. Méthode : l'interface se spécifie d'abord avec l'utilisateur dans Hideout (`design/*.design`, CLI `node C:/Users/kbarf/AppData/Local/Programs/Hideout/resources/cli.cjs`), puis s'intègre ; les animations 3D viennent à la fin (task-024).
 
 **Avancement (2026-12-07)** : le pouvoir est jouable en plein écran derrière sa porte (`components/ascendancy/AscendancyPower.vue`). L'objet 3D se clique, et le bandeau d'action et les registres latéraux utilisent le design system. Pour le Karui, l'Explorer et le Priest, l'effet est aussi affiché sous l'Autel réel (`AscendancyAltarNote.vue`) : bouclier tenu, sceau brisé, sursis avec rachat. Reste : la validation par l'utilisateur.
+
+## État au 7 décembre 2026, fin de journée (avant compactage)
+
+Les lignes « Reste » plus haut sont remplacées par celles-ci.
+
+**Fait (commits `5060a05` à `814e20b`)**
+- Migration 019 : deux pertes (`destroy_card`, `dull_card`) pour la machine, les paquets et les recettes, et une table de départ plus dure (« rien » ou une perte près d'une fois sur deux).
+- Une seule série d'icônes pour les gains (`utils/prizeIcons.ts`), peintes à partir des images du site (orbe de Vaal, logo des cartes) : orbes, gros lot, orbes perdues, carte, booster, foil, foil ternie, carte brûlée, doublon brûlé, rien.
+- Table de la maison toujours visible, chaque ligne précédée de son icône.
+- Roue : plus aucun texte, seulement les icônes, posées directement sur l'émail (les cercles autour ont été retirés), fond travaillé (émail, guilloché, grain).
+- Survoler une case met sa ligne en relief dans la table, et survoler une ligne fait réagir la case. Ce sont des réactions mécaniques dans l'objet, jamais un calque : l'icône se soulève, ses clous s'allument, les lampes se rassemblent sous la case.
+- On ne lance la roue que par l'îlot central (un bouton de pierre qui s'avance et s'allume au survol, s'enfonce au clic) ou par le bouton du bas.
+- Plus d'effets de pièces, fumée ou étincelles. La case gagnée garde son icône levée jusqu'au lancer suivant.
+
+**Validé par l'utilisateur** : l'îlot central (« magnifique »). Le reste de la roue est en attente de son retour (dernier changement : les cercles retirés).
+
+**Testé** : captures dans l'atelier `/atelier-labyrinthe-3d?piece=gambler`, qui charge l'ancienne table de 10 gains alors que la vraie en a 13. Pas testé en temps réel sur la page réelle.
+
+**Reste à faire**
+1. Le retour de l'utilisateur sur la roue (icônes, survol mécanique).
+2. Jouer quelques parties sur la page réelle avec la vraie table de 13 gains : lisibilité des petites cases, fluidité.
+3. Fixer le vrai contenu de la table avec l'utilisateur, directement dans l'admin (Équilibrage › Perandus Gambler).

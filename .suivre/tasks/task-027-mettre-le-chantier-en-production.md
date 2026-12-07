@@ -6,7 +6,7 @@ order: a1
 depends:
   - task-006
 created: 2026-12-07T03:40:00.000Z
-updated: 2026-12-07T03:40:00.000Z
+updated: 2026-12-07T18:00:00.000Z
 ---
 
 **Sur feu vert explicite de l'utilisateur uniquement** (action sur la production).
@@ -21,3 +21,10 @@ updated: 2026-12-07T03:40:00.000Z
 8. Puis l'essai du Temple en live (task-007).
 
 Points d'attention : en production n'existent ni la connexion de test `/auth/dev`, ni les ateliers, ni la foule de test, ni les issues forcées (répétitions) : un sacrifice y est toujours réel. L'Autel d'entraînement du navigateur garde ses chances codées en dur (`types/vaalOutcome.ts`), identiques aux valeurs par défaut. Contexte technique complet : docs/CHANTIER_TECHNIQUE.md et docs/TEMPLE.md.
+
+## Mise à jour du 7 décembre 2026, fin de journée
+
+- Les migrations à passer en production vont maintenant de **008 à 019** (018 : la carte retenue du Priest ; 019 : les pertes du Gambler). Le point 3 ci-dessus doit se lire « Migrations 008 à 019 ».
+- `npm run test:db` : **72 tests**, tous verts le 7 décembre au soir. La vérification des types ne montre que les erreurs anciennes, hors chantier (bot Deno, journaux, `CardEditPanel`, `LegacyDashboard`, `SeasonDashboard`, `atelier-porte`…).
+- À refaire avant la mise en production, car beaucoup a changé depuis : le build de production avec les variables de saison, `npm run e2e:temple`, et un tour complet de `/ascendances` sur le build.
+- La branche `feat/autel-3d-et-temple` est poussée sur `origin`. Toujours **sur feu vert explicite de l'utilisateur uniquement**.
