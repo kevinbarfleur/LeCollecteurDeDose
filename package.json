@@ -15,7 +15,8 @@
     "preview:sets": "npm run preview -- --dotenv .env.neon.local --port 43189",
     "test:db": "node --test tools/db/*.test.mjs",
     "db:test-players": "node --env-file-if-exists=.env.neon.local tools/db/seed-test-players.mjs",
-    "db:test-temple": "node --env-file-if-exists=.env.neon.local tools/db/seed-temple.mjs"
+    "db:test-temple": "node --env-file-if-exists=.env.neon.local tools/db/seed-temple.mjs",
+    "e2e:temple": "node --env-file-if-exists=.env.neon.local tools/e2e/temple-flow.mjs"
   },
   "dependencies": {
     "@codemirror/lang-json": "^6.0.2",
