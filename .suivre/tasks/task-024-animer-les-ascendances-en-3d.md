@@ -62,3 +62,17 @@ La page est `components/labyrinth3d/LabStage.vue` et `pages/atelier-labyrinthe-3
 2. Une deuxième passe d'art sur les pièces retenues.
 3. L'intégration dans la vraie page des ascendances et à l'Autel, avec repli 2D sans WebGL.
 
+**Deuxième passe, 7 décembre 2026, d'après les retours de l'utilisateur.** Tout doit atteindre le niveau de travail de l'Autel 3D.
+- **Le graveur** (`utils/labyrinth3d/carving.ts`) généralise la méthode de l'Autel :
+  - un dessin unique (silhouette, plaques, creux, gravures incrustées de bronze, gemmes, fissures, inscriptions) devient un vrai relief ;
+  - ce relief donne toutes les textures : couleur de pierre avec la saleté des creux, normales, ombrage des creux, rugosité, métal, lueur ;
+  - la palette est celle de l'Autel.
+- **Le décor commun** (`hall.ts`) : maçonnerie et frise, dalles, torches, lumière principale.
+- **Choix retenus** :
+  - porte de pierre (A) ;
+  - roue (A) en style aztèque, devenue une pierre du soleil ;
+  - totems de Tukohama (B) ;
+  - grimoire (A).
+- **Porte** : derrière les battants ouverts, rien que le noir. « Traverser » est une transition de page : la caméra passe le seuil, l'Autel apparaît au loin (doublure tirée du vrai dessin du sceau), la caméra le rejoint, puis la vraie page de l'Autel prend le relais en fondu. En production, le conteneur occupera presque tout l'écran, avec l'en-tête et le pied de page visibles.
+- **Priest** : en attente de la réflexion de l'utilisateur.
+

@@ -92,6 +92,11 @@ export function createEngraver(width: number, height: number, options: { resolut
         c.restore();
       }
     },
+    /** An engraved line that glows (runes): carved, then lit by the glow map. */
+    glowLine(path: Path2D, widthUnits: number) {
+      stroke('groove', path, widthUnits * 2);
+      stroke('gem', path, widthUnits);
+    },
     /** A gem set in the stone (lit by the glow map). */
     gem(path: Path2D) { fill('gem', path); fill('lift', path, .25); },
     crack(path: Path2D, widthUnits = .012) { stroke('crack', path, widthUnits); },

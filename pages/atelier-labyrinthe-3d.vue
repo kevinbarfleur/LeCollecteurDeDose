@@ -47,11 +47,10 @@ const pieces: Piece[] = [
   {
     id: 'explorer', name: 'Le livre de runes', about: 'Des paquets de runes tirées au hasard, et des recettes qui consomment des runes pour un effet garanti sur une carte.',
     variants: [
-      { id: 'book', name: 'A · Le grimoire runique', about: 'Un grimoire ouvert sur un lutrin, des pierres runiques en orbite. Un paquet éclate et ses runes rejoignent l’orbite ; une recette les fait plonger dans le livre, les pages tournent, un cercle de glyphes s’allume et la carte s’élève, gardée.' },
-      { id: 'forge', name: 'B · La forge kalguurane', about: 'Une table de pierre à six alvéoles autour d’une enclume. Les runes s’y encastrent, s’allument une à une, tournoient et fusionnent en une colonne de feu bleu qui grave la carte.' },
+      { id: 'grimoire', name: 'Le grimoire runique', about: 'Un lutrin de pierre gravée, un grimoire relié de cuir repoussé aux coins de bronze, des pages enluminées à l’encre et à la feuille d’or. Des pierres runiques taillées, au glyphe gravé et luisant, tournent au-dessus. Un paquet éclate et ses runes rejoignent l’orbite ; une recette les fait plonger dans le livre, les pages tournent, le cercle de la page s’allume et la carte s’élève, gardée.' },
     ],
     actions: [{ id: 'pack', label: 'Ouvrir un paquet' }, { id: 'craft', label: 'Graver une recette' }, { id: 'reset', label: 'Recommencer' }],
-    load: async (canvas, query) => (await import('~/utils/labyrinth3d/explorer')).createExplorer(canvas, { variant: query.variant === 'forge' ? 'forge' : 'book' }),
+    load: async canvas => (await import('~/utils/labyrinth3d/explorer')).createExplorer(canvas),
   },
   {
     id: 'priest', name: 'Le sursis du Priest', about: 'Une carte détruite à l’Autel n’est pas perdue tout de suite : elle attend dix minutes. Rachetée, elle revient et repasse sous la Vaal ; sinon, elle disparaît.',
