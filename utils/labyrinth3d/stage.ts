@@ -71,8 +71,9 @@ export function createStage(canvas: HTMLCanvasElement, options: { fov?: number, 
   function loop(now: number) {
     if (!running) return;
     frame = requestAnimationFrame(loop);
-    // A scene hidden by its page (display: none) waits without rendering.
-    if (!canvas.getClientRects().length) { last = now; return; }
+    // A scene hidden by its page (display: none) keeps its clock (a scene built in the background
+    // finishes building) but draws nothing.
+    const hidden = !canvas.getClientRects().length;
     // A slow device skips time rather than slowing the animations (the lab captures run at a few
     // frames per second without a GPU).
     const delta = Math.min((window as { __labMaxDelta?: number }).__labMaxDelta ?? .1, (now - last) / 1000);
@@ -91,7 +92,7 @@ export function createStage(canvas: HTMLCanvasElement, options: { fov?: number, 
     }
     camera.lookAt(look);
     for (const tick of ticks) tick(time, delta);
-    composer.render(delta);
+    if (!hidden) composer.render(delta);
   }
   frame = requestAnimationFrame(loop);
 

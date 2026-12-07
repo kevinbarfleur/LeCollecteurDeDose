@@ -13,6 +13,7 @@
 import type { AscendancyId, AscendancyState } from '~/types/ascendancy'
 import LabStage, { type LabScene } from '~/components/labyrinth3d/LabStage.vue'
 import AscendancyPower from '~/components/ascendancy/AscendancyPower.vue'
+import CrownDialog from '~/components/ascendancy/CrownDialog.vue'
 import type { Labyrinth } from '~/utils/labyrinth3d/labyrinth'
 import { ascendancies, ascendancyById } from '~/utils/ascendancies'
 
@@ -211,7 +212,8 @@ function place() {
 onMounted(() => { frame = requestAnimationFrame(place) })
 
 // ---- A click on a door ----
-const { confirm } = useConfirmModal()
+/** The crown being offered, and the answer awaited. */
+const asking = shallowRef<{ id: AscendancyId, resolve: (agreed: boolean) => void } | null>(null)
 async function open(index: number) {
   const door = doors.value[index]
   if (!door || travelling.value || props.busy) return
@@ -219,15 +221,8 @@ async function open(index: number) {
   if (door.state === 'active') return crossInto(index)
   labyrinth?.act('push', index)
   if (door.state !== 'open' || blocked.value || props.state.orbs < price.value) return
-  const worn = current.value
-  const agreed = await confirm({
-    title: worn ? `Changer pour ${door.info.name}` : `Prendre la couronne de ${door.info.name}`,
-    message: worn
-      ? `${door.info.power} Ce changement coûte ${props.state.changeCost} orbes (il t’en restera ${props.state.orbs - props.state.changeCost}) et tu perds le pouvoir de ${worn.name}${props.state.current === 'karui_guardian' && props.state.shield ? ', avec ton bouclier levé, sans remboursement' : ''}. Tu pourras revenir plus tard, au même prix.`
-      : `${door.info.power} Ton premier choix est gratuit ; changer ensuite coûtera ${props.state.changeCost} orbes.`,
-    confirmText: worn ? `Changer · ${props.state.changeCost} orbes` : 'Prendre la couronne',
-    cancelText: 'Pas encore',
-  })
+  const agreed = await new Promise<boolean>(resolve => { asking.value = { id: door.info.id, resolve } })
+  asking.value = null
   if (!agreed) return
   travelling.value = true
   if (!await props.choose(door.info.id)) { travelling.value = false; return }
@@ -238,6 +233,8 @@ async function open(index: number) {
 <template>
   <Teleport to="body">
     <div class="maze" :style="{ top: `${top}px` }">
+      <CrownDialog v-if="asking" :id="asking.id" :worn="state.current" :cost="state.changeCost" :orbs="state.orbs"
+        :shield-lost="state.current === 'karui_guardian' && Boolean(state.shield)" @confirm="asking.resolve(true)" @cancel="asking.resolve(false)" />
       <!-- ===== Behind the door worn: its power ===== -->
       <div v-if="powerLayer.mounted && state.current" v-show="powerLayer.shown" class="maze__place maze__place--power" :style="{ opacity: powerLayer.opacity }">
         <AscendancyPower ref="power" :current="state.current" :state="state" :hud="mode === 'power' && !travelling" @changed="emit('changed')" />
