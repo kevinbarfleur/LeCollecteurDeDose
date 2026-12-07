@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { createCard } from '~/utils/labyrinth3d/card';
 import { altarPalette, chamfered, circle, createEngraver, cracks, glyph, polygon, polyline, rect, sigil, type Palette } from '~/utils/labyrinth3d/carving';
-import { keyLight, masonryWall, sideStoneMaterial, slabFloor, torches } from '~/utils/labyrinth3d/hall';
+import { keyLight, masonryWall, sideStoneMaterial, slabFloor, torches, prepareStone } from '~/utils/labyrinth3d/hall';
 import { bronzeMaterial, goldMaterial, stoneMaterial, paint, canvasTexture } from '~/utils/labyrinth3d/materials';
 import { noise } from '~/utils/altar3d/stoneMaps';
 import { createStage, ease, glowTexture, motes, tween, wait, type Stage } from '~/utils/labyrinth3d/stage';
@@ -32,7 +32,7 @@ export function plinthFace(width: number, height: number, seed: number) {
     carve.glowLine(glyph(k * 3 + seed + 1, width - x, height / 2, height * .3, (1 - k % 3) * .1), .007);
   }
   carve.crack(cracks(seed + 9, Math.round(width * 2), [0, 0, width, height], .25), .006);
-  return carve.build();
+  return carve.buildAsync();
 }
 
 /** The band around a drum of the hourglass: a frieze of glyphs between two engraved lines. */
@@ -47,7 +47,7 @@ export function drumBand(radius: number, height: number, seed: number) {
     else carve.engrave(glyph(k * 7 + seed, x, height / 2, height * .42), .008);
   }
   carve.crack(cracks(seed + 2, 8, [0, 0, width, height], .2), .006);
-  return carve.build();
+  return carve.buildAsync();
 }
 /** Dark stone with glowing veins of blood, as an emissive map. */
 function veinedStone(stage: Stage, seed: number) {
@@ -82,13 +82,14 @@ export async function createPriest(canvas: HTMLCanvasElement, options: {
   countdown?: () => number
 }) {
   const stage = createStage(canvas, { fov: 30, bloom: .9 });
+  await prepareStone();
   const { scene } = stage;
   scene.fog = new THREE.Fog(0x070304, 11, 24);
   scene.background = new THREE.Color(0x070304);
   // The hall of the Labyrinth, as for the other ascendancies: carved masonry, a Vaal frieze, torches.
   keyLight(stage, [0, 2, 0], 40);
-  masonryWall(stage, { width: 26, height: 9, z: -2.6, frieze: 7.2, seed: 41, soot: [-4.4, 4.4] });
-  slabFloor(stage, { from: -2.8, seed: 47 });
+  await masonryWall(stage, { width: 26, height: 9, z: -2.6, frieze: 7.2, seed: 41, soot: [-4.4, 4.4] });
+  await slabFloor(stage, { from: -2.8, seed: 47 });
   torches(stage, [[-4.4, 3.2, -2.45], [4.4, 3.2, -2.45]]);
   const blood = new THREE.PointLight(RED, 2, 7, 1.5);
   scene.add(blood);
@@ -176,7 +177,7 @@ export async function createPriest(canvas: HTMLCanvasElement, options: {
     const LIFT = .85;
     let y = 0;
     for (const [index, [width, height]] of ([[3.6, .45], [2.9, .4]] as const).entries()) {
-      const face = plinthFace(width, height, 50 + index * 7);
+      const face = await plinthFace(width, height, 50 + index * 7);
       const material = face.material({ glowColour: 0xc8200f, glowIntensity: .3 });
       plinthMaterials.push(material);
       const step = new THREE.Mesh(new THREE.BoxGeometry(width, height, width), [material, material, stone, stone, material, material]);
@@ -208,7 +209,7 @@ export async function createPriest(canvas: HTMLCanvasElement, options: {
     glassParts.push(glass);
     // Two drums of carved stone hold the glass, banded with glyphs.
     for (const [index, py] of [.2, 4.5].entries()) {
-      const band = drumBand(1.45, .42, 60 + index * 5).material({ glowColour: 0xc8200f, glowIntensity: .3 });
+      const band = (await drumBand(1.45, .42, 60 + index * 5)).material({ glowColour: 0xc8200f, glowIntensity: .3 });
       plinthMaterials.push(band);
       const drum = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.5, .42, 64), [band, stone, stone]);
       drum.position.y = py;
@@ -501,6 +502,7 @@ export async function createPriest(canvas: HTMLCanvasElement, options: {
   runes.forEach(rune => { (rune.material as THREE.MeshBasicMaterial).opacity = 0; });
   if (options.idle) { card.visible = false; card.scale.setScalar(.001); }
 
+  await stage.compile();
   await wait(stage, .05);
   return {
     stage,

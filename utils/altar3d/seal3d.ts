@@ -7,7 +7,7 @@ import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 import polygonClipping, { type MultiPolygon, type Pair, type Ring } from 'polygon-clipping';
 import { VAAL_SYNTHESIS_CHARGE_MS } from '~/utils/vaalScreenGlitch';
 import { seeded, shatter } from './shatter';
-import { MAP_HEIGHT, MAP_WIDTH, boundsOf, buildRelief, edgeDistance, partMap, sideStone, type Sigil } from './stoneMaps';
+import { MAP_HEIGHT, MAP_WIDTH, boundsOf, buildRelief, edgeDistance, nearEdge, partMap, sideStone, type Sigil } from './stoneMaps';
 import { breathe, signalSeal } from './signals';
 
 // The 3D seal is built from the 2D seal's own SVG: same outline, same engraving, same cuts.
@@ -248,7 +248,9 @@ export async function createSeal3D(canvas: HTMLCanvasElement, source: SVGSVGElem
   renderer.setClearColor(0x000000, 0);
   renderer.toneMapping = THREE.NoToneMapping;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  // PCFSoftShadowMap is gone from Three.js (it falls back to this one on the first frame, after the
+  // shaders were compiled for the other: they would all compile again).
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   const disposables: Array<{ dispose(): void }> = [];
   const keep = <T extends { dispose(): void }>(item: T) => (disposables.push(item), item);
   // Every map of the top surface is addressed in SVG units, like the shape coordinates.
@@ -377,7 +379,7 @@ export async function createSeal3D(canvas: HTMLCanvasElement, source: SVGSVGElem
     const points = geometry.attributes.position;
     const cut = new Float32Array(points.count);
     const shade = new Float32Array(points.count).fill(.78 + tones() * .4);
-    for (let i = 0; i < points.count; i++) cut[i] = edgeDistance([points.getX(i), -points.getY(i)], plate) > 1.2 ? 1 : 0;
+    for (let i = 0; i < points.count; i++) cut[i] = nearEdge([points.getX(i), -points.getY(i)], plate, 1.2) ? 0 : 1;
     geometry.setAttribute('aCut', new THREE.BufferAttribute(cut, 1));
     geometry.setAttribute('aShade', new THREE.BufferAttribute(shade, 1));
     geometry.computeBoundingSphere();
@@ -422,17 +424,24 @@ export async function createSeal3D(canvas: HTMLCanvasElement, source: SVGSVGElem
     return group;
   }
 
-  const shards = shardCuts.map((cut, i) => part(cut, 0, i + 1, movement[i].pivot, seal));
+  // Piece by piece, a frame drawn between them: the page keeps moving while the stone is cut.
+  const shards: THREE.Group[] = [];
+  for (const [i, cut] of shardCuts.entries()) {
+    shards.push(part(cut, 0, i + 1, movement[i].pivot, seal));
+    await breathe();
+  }
   const random = seeded(9157);
   let chipIndex = 0;
-  const pieces = chipSets.map((chips, i) => {
+  type Chip = { group: THREE.Group; small: boolean; outward: THREE.Vector2; outline: Ring; home: THREE.Vector3; delay: number; rise: number; drift: number; axis: THREE.Vector3; tumble: number; spin: number; speed: number; phase: number };
+  const pieces: { group: THREE.Group; pivot: Pair; chips: Chip[] }[] = [];
+  for (const [i, chipList] of chipSets.entries()) {
     const pivot: Pair = [180 + suspension[i].x * 117, 225 + suspension[i].y * 159];
     const group = new THREE.Group();
     seal.add(group);
     group.visible = false;
-    return {
-      group, pivot,
-      chips: chips.map(chip => {
+    const chips: Chip[] = [];
+    for (const chip of chipList) {
+      chips.push((() => {
         const small = chip.share < .3;
         // Small chips are flakes torn from the surface: they leave a rough broken stump on their slab.
         const lowest = Math.min(...chip.polygons[0][0].map(([x, y]) => relief.sample(x, y)), relief.sample(...chip.centre));
@@ -459,9 +468,11 @@ export async function createSeal3D(canvas: HTMLCanvasElement, source: SVGSVGElem
           speed: .5 + random() * 1.2,
           phase: random() * Math.PI * 2,
         };
-      }),
-    };
-  });
+      })());
+      await breathe();
+    }
+    pieces.push({ group, pivot, chips });
+  }
   const chipsAll = pieces.flatMap(piece => piece.chips);
 
   // The fire under the stone.

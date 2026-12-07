@@ -92,9 +92,49 @@ export function edgeDistance([x, y]: Pair, ring: Ring) {
     const [ax, ay] = ring[j], [bx, by] = ring[i];
     const dx = bx - ax, dy = by - ay;
     const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
-    best = Math.min(best, Math.hypot(x - ax - dx * t, y - ay - dy * t));
+    const ex = x - ax - dx * t, ey = y - ay - dy * t, d2 = ex * ex + ey * ey;
+    if (d2 < best) best = d2;
   }
-  return best;
+  return Math.sqrt(best);
+}
+
+/** Whether a point lies within `limit` of the edge of a ring (stops at the first edge that is). */
+export function nearEdge([x, y]: Pair, ring: Ring, limit: number) {
+  const limit2 = limit * limit;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [ax, ay] = ring[j], [bx, by] = ring[i];
+    // Far from the box of the segment: not this one.
+    if (x < Math.min(ax, bx) - limit || x > Math.max(ax, bx) + limit || y < Math.min(ay, by) - limit || y > Math.max(ay, by) + limit) continue;
+    const dx = bx - ax, dy = by - ay;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+    const ex = x - ax - dx * t, ey = y - ay - dy * t;
+    if (ex * ex + ey * ey <= limit2) return true;
+  }
+  return false;
+}
+
+/**
+ * Where the edges of rings cross the horizontal line `y`, sorted: a point of that line is inside
+ * (the same even-odd rule as `inside`) where an odd number of crossings lie at or before it.
+ */
+function crossingsAt(rings: Ring[], y: number, out: number[] = []) {
+  out.length = 0;
+  for (const ring of rings) {
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const [xi, yi] = ring[i], [xj, yj] = ring[j];
+      if ((yi > y) !== (yj > y)) out.push((xj - xi) * (y - yi) / (yj - yi) + xi);
+    }
+  }
+  return out.sort((a, b) => a - b);
+}
+
+/** Walks a row from left to right: `at(x)` says whether x is inside, for x never decreasing. */
+function rowWalker(crossings: number[]) {
+  let k = 0;
+  return (x: number) => {
+    while (k < crossings.length && crossings[k] <= x) k++;
+    return k % 2 === 1;
+  };
 }
 
 export function boundsOf(rings: Ring[]) {
@@ -174,13 +214,17 @@ export async function buildRelief({ face, plate, rim, floor, sigils, grooves, in
   // The socket: a bevel from the rim down to a flat floor.
   if (rim && floor) {
     const box = boundsOf([rim]);
+    const rimCrossings: number[] = [], floorCrossings: number[] = [];
     for (let y = Math.floor(box.minY / TEXEL); y <= Math.ceil(box.maxY / TEXEL); y++) {
       await pace();
+      const inRim = rowWalker(crossingsAt([rim], (y + .5) * TEXEL, rimCrossings));
+      const inFloor = rowWalker(crossingsAt([floor], (y + .5) * TEXEL, floorCrossings));
       for (let x = Math.floor(box.minX / TEXEL); x <= Math.ceil(box.maxX / TEXEL); x++) {
         const point: Pair = [(x + .5) * TEXEL, (y + .5) * TEXEL];
-        if (!inside(point, rim)) continue;
+        const withinFloor = inFloor(point[0]);
+        if (!inRim(point[0])) continue;
         const i = y * MAP_WIDTH + x;
-        if (inside(point, floor)) {
+        if (withinFloor) {
           height[i] = floorHeight + (grain(x / 8, y / 8, 2) - .5) * .25 - crack[i] * 1.2;
           continue;
         }
@@ -194,15 +238,19 @@ export async function buildRelief({ face, plate, rim, floor, sigils, grooves, in
   // Sigils: a raised plate, a second step, and a faceted stone in the middle.
   for (const sigil of sigils) {
     const box = boundsOf([sigil.rings[0]]);
+    const rows = sigil.rings.map(() => [] as number[]);
     for (let y = Math.floor(box.minY / TEXEL) - 1; y <= Math.ceil(box.maxY / TEXEL) + 1; y++) {
       await pace();
+      const [in0, in1, in2] = sigil.rings.map((ring, k) => rowWalker(crossingsAt([ring], (y + .5) * TEXEL, rows[k])));
       for (let x = Math.floor(box.minX / TEXEL) - 1; x <= Math.ceil(box.maxX / TEXEL) + 1; x++) {
         const point: Pair = [(x + .5) * TEXEL, (y + .5) * TEXEL];
-        if (!inside(point, sigil.rings[0])) continue;
+        // Every walker steps along the row, whether or not the point is kept.
+        const within = [in0!(point[0]), in1!(point[0]), in2!(point[0])];
+        if (!within[0]) continue;
         const i = y * MAP_WIDTH + x;
         let lift = Math.min(1, edgeDistance(point, sigil.rings[0]) / 1.4) * gem * .55;
-        if (inside(point, sigil.rings[1])) lift += Math.min(1, edgeDistance(point, sigil.rings[1]) / 1.1) * gem * .3;
-        if (inside(point, sigil.rings[2])) {
+        if (within[1]) lift += Math.min(1, edgeDistance(point, sigil.rings[1]) / 1.1) * gem * .3;
+        if (within[2]) {
           lift += Math.min(2.4, edgeDistance(point, sigil.rings[2])) * .7;
           gemMask[i] = 1;
         }
@@ -292,19 +340,35 @@ export async function buildRelief({ face, plate, rim, floor, sigils, grooves, in
 /**
  * Which piece owns each texel: red for the six corruption shards, green for the synthesis chips.
  * Texel centres are tested against the exact polygons, so neighbours never overlap nor leave a gap.
+ * Row by row: where the edges of a polygon (its outline and its holes) cross the row of texel
+ * centres, sorted, bound the spans inside it (the same even-odd rule as `inside`, without testing
+ * every texel against every edge).
  */
 export async function partMap(shards: MultiPolygon[], chips: MultiPolygon[]) {
   const pace = slicer();
   const data = new Uint8Array(MAP_WIDTH * MAP_HEIGHT * 4);
+  const crossings: number[] = [];
   const paint = async (parts: MultiPolygon[], channel: number) => {
     for (const [index, polygons] of parts.entries()) {
       const box = boundsOf(polygons.map(polygon => polygon[0]));
       for (let y = Math.max(0, Math.floor(box.minY / TEXEL)); y <= Math.min(MAP_HEIGHT - 1, Math.ceil(box.maxY / TEXEL)); y++) {
         await pace();
-        for (let x = Math.max(0, Math.floor(box.minX / TEXEL)); x <= Math.min(MAP_WIDTH - 1, Math.ceil(box.maxX / TEXEL)); x++) {
-          const point: Pair = [(x + .5) * TEXEL, (y + .5) * TEXEL];
-          if (!polygons.some(([outer, ...holes]) => inside(point, outer) && !holes.some(hole => inside(point, hole)))) continue;
-          data[((MAP_HEIGHT - 1 - y) * MAP_WIDTH + x) * 4 + channel] = index + 1;
+        const py = (y + .5) * TEXEL, row = (MAP_HEIGHT - 1 - y) * MAP_WIDTH;
+        for (const polygon of polygons) {
+          crossings.length = 0;
+          for (const ring of polygon) {
+            for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+              const [xi, yi] = ring[i]!, [xj, yj] = ring[j]!;
+              if ((yi > py) !== (yj > py)) crossings.push((xj - xi) * (py - yi) / (yj - yi) + xi);
+            }
+          }
+          crossings.sort((a, b) => a - b);
+          for (let k = 0; k + 1 < crossings.length; k += 2) {
+            // Texel centres (x + .5) * TEXEL in [from, to).
+            const first = Math.max(0, Math.ceil(crossings[k]! / TEXEL - .5));
+            const last = Math.min(MAP_WIDTH - 1, Math.ceil(crossings[k + 1]! / TEXEL - .5) - 1);
+            for (let x = first; x <= last; x++) data[(row + x) * 4 + channel] = index + 1;
+          }
         }
       }
     }

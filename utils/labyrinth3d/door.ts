@@ -4,7 +4,8 @@ import { arc, chamfered, circle, createEngraver, cracks, glyph, polygon, polylin
 import { bronzeMaterial } from '~/utils/labyrinth3d/materials';
 import { createStage, ease, glowTexture, tween, wait } from '~/utils/labyrinth3d/stage';
 import { torch } from '~/utils/labyrinth3d/torch';
-import { blockWall, builtStone, grime, grimeCanvas, random, slabFloor, slabs, stoneSurface } from '~/utils/labyrinth3d/masonry';
+import { blockWallAsync, builtStone, grime, grimeCanvasAsync, random, slabFloorAsync, slabs, stoneSurface } from '~/utils/labyrinth3d/masonry';
+import { prepareStone } from '~/utils/labyrinth3d/hall';
 
 // The trial door of the Labyrinth, carved like the 3D Altar: masonry with an inscribed frieze,
 // an arch whose band of glyphs is inlaid with bronze and set with three trial sigils, two leaves
@@ -116,6 +117,7 @@ export type AltarProjection = { x: number, y: number, height: number, presence: 
  */
 export async function createDoor(canvas: HTMLCanvasElement, options: { seal?: SVGSVGElement | null, overlay?: boolean } = {}) {
   const stage = createStage(canvas, { fov: 30, bloom: .7, transparent: options.overlay });
+  await prepareStone();
   const { scene } = stage;
   const home = { position: new THREE.Vector3(0, 2.05, 12.5), look: new THREE.Vector3(0, 1.95, 0) };
   stage.frame(home.position.toArray(), home.look.toArray());
@@ -147,7 +149,7 @@ export async function createDoor(canvas: HTMLCanvasElement, options: { seal?: SV
   const wallW = 22, wallH = options.overlay ? 14 : 7.5;
   const friezeY = TOP + FRAME + .95, friezeW = 7.5, friezeH = .6;
   const archOut = HALF + FRAME + .025, medallion = { r: .47, y: TOP + FRAME + .32 };
-  const blocks = new THREE.Mesh(blockWall({
+  const blocks = new THREE.Mesh(await blockWallAsync({
     width: wallW, height: wallH, z: .15, seed: 12, surface: wallStone,
     floorOf: x => {
       let top = -Infinity;
@@ -161,7 +163,7 @@ export async function createDoor(canvas: HTMLCanvasElement, options: { seal?: SV
   blocks.castShadow = blocks.receiveShadow = true;
   scene.add(blocks);
   // Soot above the torches, damp and dust at the foot, rain of old water under the frieze, cracks.
-  grime(blocks.material as THREE.MeshStandardMaterial, grimeCanvas(wallW, wallH, 12, (g, to) => {
+  grime(blocks.material as THREE.MeshStandardMaterial, await grimeCanvasAsync(wallW, wallH, 12, (g, to) => {
     const x = (wx: number) => wx + wallW / 2;
     for (const side of [-1, 1]) {
       g.save();
@@ -227,7 +229,7 @@ export async function createDoor(canvas: HTMLCanvasElement, options: { seal?: SV
     }
     friezeCarve.crack(cracks(15, 4, [0, 0, friezeW, friezeH], .3), .008);
   }
-  const friezeMaps = friezeCarve.build();
+  const friezeMaps = (await friezeCarve.buildAsync());
   const friezeShape = new THREE.Shape();
   friezeShape.moveTo(-friezeW / 2, friezeY - friezeH / 2); friezeShape.lineTo(friezeW / 2, friezeY - friezeH / 2);
   friezeShape.lineTo(friezeW / 2, friezeY + friezeH / 2); friezeShape.lineTo(-friezeW / 2, friezeY + friezeH / 2); friezeShape.lineTo(-friezeW / 2, friezeY - friezeH / 2);
@@ -239,10 +241,10 @@ export async function createDoor(canvas: HTMLCanvasElement, options: { seal?: SV
 
   // ---- The floor: slabs worn smooth, some broken, stopping at the threshold ----
   const floorMaterial = builtStone(floorStone, { normal: 1.2 });
-  const floor = new THREE.Mesh(slabFloor({ x: [-14, 14], z: [-.25, 15], seed: 33, surface: floorStone }), floorMaterial);
+  const floor = new THREE.Mesh(await slabFloorAsync({ x: [-14, 14], z: [-.25, 15], seed: 33, surface: floorStone }), floorMaterial);
   floor.receiveShadow = true;
   scene.add(floor);
-  grime(floorMaterial, grimeCanvas(28, 15.25, 33, (g, to) => {
+  grime(floorMaterial, await grimeCanvasAsync(28, 15.25, 33, (g, to) => {
     // Dust gathered along the wall, swept away before the steps; a darker, polished way to them.
     const dust = g.createLinearGradient(0, to(0, 0)[1], 0, to(0, 1.6)[1]);
     dust.addColorStop(0, 'rgba(175, 162, 145, .45)'); dust.addColorStop(1, 'rgba(175, 162, 145, 0)');
@@ -299,7 +301,7 @@ export async function createDoor(canvas: HTMLCanvasElement, options: { seal?: SV
     for (const a of sigilAngles) sigil(archCarve, ...p(Math.cos(a) * mid, SPRING + Math.sin(a) * mid), .2, Math.PI / 2 - a);
     archCarve.crack(cracks(41, 7, [0, 0, archW, archH], .5), .01);
   }
-  const archMaps = archCarve.build();
+  const archMaps = (await archCarve.buildAsync());
   const archShape = new THREE.Shape();
   archShape.moveTo(-HALF - FRAME, 0); archShape.lineTo(-HALF - FRAME, SPRING);
   archShape.absarc(0, SPRING, HALF + FRAME, Math.PI, 0, true);
@@ -331,7 +333,7 @@ export async function createDoor(canvas: HTMLCanvasElement, options: { seal?: SV
   for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; keyCarve.engrave(polyline([[.5 + Math.cos(a) * .09, .5 + Math.sin(a) * .09], [.5 + Math.cos(a) * .16, .5 + Math.sin(a) * .16]]), .008); }
   keyCarve.gem(circle(.5, .5, .045));
   for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2; keyCarve.engrave(glyph(i, .5 + Math.cos(a) * .41, .5 + Math.sin(a) * .41, .06, a + Math.PI / 2), .006); }
-  const keyMaps = keyCarve.build();
+  const keyMaps = (await keyCarve.buildAsync());
   const keyMaterial = keyMaps.material({ glowColour: 0xff5020, glowIntensity: 1.2 });
   const keystone = new THREE.Mesh(new THREE.CylinderGeometry(.42, .44, .16, 72), [sideStone, keyMaterial, sideStone]);
   keystone.rotation.x = Math.PI / 2;
@@ -372,7 +374,7 @@ export async function createDoor(canvas: HTMLCanvasElement, options: { seal?: SV
     leafCarve.line(polyline([p(0, 0), p(0, TOP)]), .03);
     leafCarve.crack(cracks(77, 6, [0, 0, leafW, leafH], .45), .01);
   }
-  const leafMaps = leafCarve.build();
+  const leafMaps = (await leafCarve.buildAsync());
   const leaves: THREE.Group[] = [];
   for (const side of [-1, 1]) {
     const pivot = new THREE.Group();
@@ -640,6 +642,7 @@ export async function createDoor(canvas: HTMLCanvasElement, options: { seal?: SV
     }
   }
 
+  await stage.compile();
   await wait(stage, .05);
   return {
     stage,

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { emblems } from '~/utils/ascendancyEmblems';
 import { altarPalette, chamfered, circle, createEngraver, cracks, glyph, polyline, rect, type Palette } from '~/utils/labyrinth3d/carving';
-import { keyLight, masonryWall, sideStoneMaterial, slabFloor } from '~/utils/labyrinth3d/hall';
+import { keyLight, masonryWall, sideStoneMaterial, slabFloor, prepareStone } from '~/utils/labyrinth3d/hall';
 import { bronzeMaterial } from '~/utils/labyrinth3d/materials';
 import { builtStone, grime, grimeCanvas, random, slabs, stoneSurface } from '~/utils/labyrinth3d/masonry';
 import { torch } from '~/utils/labyrinth3d/torch';
@@ -89,7 +89,7 @@ function altarFace() {
     g.closePath();
     g.fill();
   }
-  return carve.build();
+  return carve.buildAsync();
 }
 
 /** The ring carved in the table under the orb: runes of blood around the spiral of the Vaal. */
@@ -108,7 +108,7 @@ function tableRing() {
   for (let k = 0; k <= 120; k++) { const t = k / 120, a = t * Math.PI * 5.2, r = .02 + t * .27; spiral.push([c + Math.cos(a) * r, c + Math.sin(a) * r]); }
   carve.glowLine(polyline(spiral), .007);
   carve.crack(cracks(641, 3, [0, 0, S, S], .2), .004);
-  return carve.build();
+  return carve.buildAsync();
 }
 
 /** A tube that thins to a point: a horn. */
@@ -215,14 +215,15 @@ const orbFragment = /* glsl */ `
 
 export async function createVeneration(canvas: HTMLCanvasElement) {
   const stage = createStage(canvas, { fov: 30, bloom: .85 });
+  await prepareStone();
   const { scene } = stage;
   stage.frame([0, 3.2, 10.8], [0, 1.95, 0]);
   scene.fog = new THREE.Fog(0x040203, 12, 27);
   scene.background = new THREE.Color(0x040203);
   // The hall is dark: the beam rules it, and the torches only show the walls.
   keyLight(stage, [0, 1.4, 0], 16);
-  masonryWall(stage, { width: 28, height: 12, z: -3.4, frieze: 6.9, seed: 47, soot: [-5, 5] });
-  slabFloor(stage, { from: -3.6, seed: 52 });
+  await masonryWall(stage, { width: 28, height: 12, z: -3.4, frieze: 6.9, seed: 47, soot: [-5, 5] });
+  await slabFloor(stage, { from: -3.6, seed: 52 });
   for (const [index, x] of [-5, 5].entries()) torch(stage, [x, 3.1, -3.25], { seed: index * 31 + 7, intensity: 1.2, shadow: false });
   const bronze = bronzeMaterial(23);
   bronze.color.setScalar(.38);
@@ -255,7 +256,7 @@ export async function createVeneration(canvas: HTMLCanvasElement) {
   }), [-3, Z - 2.6, 6, 4.4], 'xz');
 
   // The body of the altar, its carved face toward the one who looks.
-  const face = altarFace().material({ glowColour: RED, glowIntensity: 1.2, normalScale: 1.5 });
+  const face = (await altarFace()).material({ glowColour: RED, glowIntensity: 1.2, normalScale: 1.5 });
   face.alphaTest = 0;
   const side = sideStoneMaterial();
   side.color.setHex(0x6a5c56);
@@ -265,7 +266,7 @@ export async function createVeneration(canvas: HTMLCanvasElement) {
   scene.add(body);
 
   // The ring in the table, under the orb.
-  const ring = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.1), tableRing().material({ glowColour: RED, glowIntensity: .9, normalScale: 1.4 }));
+  const ring = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.1), (await tableRing()).material({ glowColour: RED, glowIntensity: .9, normalScale: 1.4 }));
   const ringMaterial = ring.material as THREE.MeshStandardMaterial;
   ringMaterial.polygonOffset = true;
   ringMaterial.polygonOffsetFactor = -2;
@@ -448,6 +449,7 @@ export async function createVeneration(canvas: HTMLCanvasElement) {
     void delta;
   });
 
+  await stage.compile();
   await wait(stage, .05);
   return {
     stage,

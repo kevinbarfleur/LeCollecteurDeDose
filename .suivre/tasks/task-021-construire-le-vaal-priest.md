@@ -58,3 +58,13 @@ Les lignes « Reste » plus haut sont remplacées par celles-ci. Le flux du Prie
 **Reste à faire**
 1. Le retour de l'utilisateur sur l'autel de vénération.
 2. La fenêtre de la spirale, le flux complet à l'Autel réel et l'annonce du bonus dans `!vaals` (points 2 et 3 de la section précédente).
+
+## Vérification du 7 décembre 2026 (question de l'utilisateur)
+
+Le choix à l'Autel est bien implémenté de bout en bout :
+- **Base** : sursis créé par la corruption pour un Priest seulement (`current_ascendancy = 'vaal_priest'`, migration 015) ; `priest_save`, `priest_release` et la carte retenue (018).
+- **API** : `POST /api/sets/ascendancies`, actions `save` et `release`.
+- **Autel** : `SeasonAltar.vue` ouvre `PriestSaveDialog` en mode réel seulement, pour un Priest seulement, environ 3 s après l'effritement de la carte.
+- **Tests SQL** : sauvegarde, refus, rejeu sans double paiement, expiration, boucle.
+
+Il reste à jouer ce flux dans un vrai navigateur. Le streamer est en ce moment en Vaal Priest (changé par l'utilisateur) : la scène de l'autel de vénération a été vérifiée sur la vraie page `/ascendances` avec son bandeau.

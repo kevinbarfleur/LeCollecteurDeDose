@@ -55,7 +55,7 @@ Point complet avant compactage de la discussion. Le détail par sujet est dans l
 
 ## Comptes de test (base de dev)
 
-- Streamer `263566677` : en Karui Guardian, choisi par l'utilisateur. Ne pas changer son ascendance.
+- Streamer `263566677` : en Vaal Priest depuis le 7 décembre au soir (changé par l'utilisateur ; il était en Karui Guardian). Ne pas changer son ascendance.
 - joueur1 `900000001` : passé en Perandus Gambler pendant les essais. Son Labyrinthe est scellé. Le remettre à « aucune » si l'utilisateur le souhaite.
 - Connexion : `http://streamer.localhost:3000/auth/dev?as=263566677&to=/ascendances`. Ateliers de développement : `/atelier-labyrinthe-3d?piece=karui|gambler|…`, `/atelier-emblemes`.
 
@@ -64,3 +64,7 @@ Point complet avant compactage de la discussion. Le détail par sujet est dans l
 - Validés : traversée des portes et clés de voûte, roue du Gambler, livre de l'Explorer.
 - Priest refait en autel de vénération (`veneration.ts`), en attente de retour.
 - Karui : la scène arrive déjà levée quand le bouclier est actif ; la levée ne se joue qu'à l'achat. La brisure n'a pas encore été regardée.
+
+## Passe de performance
+
+Gels supprimés sur `/ascendances` (transitions comprises), l'Autel et le Temple : voir task-024 et docs/CHANTIER_TECHNIQUE.md. Le streamer est en Vaal Priest (choix de l'utilisateur) ; ne pas le changer.

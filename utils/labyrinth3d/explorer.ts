@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { altarPalette, chamfered, circle, createEngraver, cracks, glyph, polygon, rect, type Palette } from '~/utils/labyrinth3d/carving';
-import { keyLight, masonryWall, place, sideStoneMaterial, slabFloor, torches } from '~/utils/labyrinth3d/hall';
+import { keyLight, masonryWall, place, sideStoneMaterial, slabFloor, torches, prepareStone } from '~/utils/labyrinth3d/hall';
 import { goldMaterial, leatherMaterial, parchmentCanvas } from '~/utils/labyrinth3d/materials';
 import { createStage, ease, glowTexture, motes, tween, wait, type Stage } from '~/utils/labyrinth3d/stage';
 import { lightRays } from '~/utils/labyrinth3d/lightrays';
@@ -29,10 +29,10 @@ function runeFace(index: number) {
   carve.glowLine(glyph(index, .5, .5, .42), .045);
   for (let k = 0; k < 6; k++) { const a = (k + .5) / 6 * Math.PI * 2; carve.plate(circle(.5 + Math.cos(a) * .45, .5 + Math.sin(a) * .45, .018), 1.2); }
   carve.crack(cracks(index * 7 + 1, 2, [0, 0, 1, 1], .25), .01);
-  return carve.build();
+  return carve.buildAsync();
 }
 
-function runeStone(maps: ReturnType<typeof runeFace>, stone: THREE.Material) {
+function runeStone(maps: Awaited<ReturnType<typeof runeFace>>, stone: THREE.Material) {
   const face = maps.material({ glowColour: BLUE, glowIntensity: 2.4 });
   const mesh = new THREE.Mesh(new THREE.CylinderGeometry(.2, .2, .1, 6), [stone, face, face]);
   mesh.rotation.x = Math.PI / 2;
@@ -165,13 +165,14 @@ export function orbitGlyphs(runes: HeldRune[], max = ORBIT_MAX) {
 
 export async function createExplorer(canvas: HTMLCanvasElement, options: { runes?: HeldRune[] } = {}) {
   const stage = createStage(canvas, { fov: 30, bloom: .8 });
+  await prepareStone();
   const { scene } = stage;
   stage.frame([0, 5.3, 6.9], [0, 2.05, 0]);
   scene.fog = new THREE.Fog(0x050304, 9, 20);
   scene.background = new THREE.Color(0x050304);
   keyLight(stage, [0, 1.8, 0], 40);
-  masonryWall(stage, { width: 24, height: 8, z: -2.6, frieze: 6.2, seed: 22, soot: [-3.6, 3.6] });
-  slabFloor(stage, { from: -2.8, seed: 34 });
+  await masonryWall(stage, { width: 24, height: 8, z: -2.6, frieze: 6.2, seed: 22, soot: [-3.6, 3.6] });
+  await slabFloor(stage, { from: -2.8, seed: 34 });
   torches(stage, [[-3.6, 2.8, -2.45], [3.6, 2.8, -2.45]]);
   const stone = sideStoneMaterial();
 
@@ -181,7 +182,7 @@ export async function createExplorer(canvas: HTMLCanvasElement, options: { runes
   pedestalCarve.socket(chamfered(.1, .1, .7, 1.3, .08), 1.4);
   pedestalCarve.engrave(chamfered(.14, .14, .62, 1.22, .06), .007);
   for (let k = 0; k < 5; k++) pedestalCarve.engrave(glyph(k * 2 + 1, .45, .32 + k * .21, .14), .008);
-  const pedestalMaterial = pedestalCarve.build().material();
+  const pedestalMaterial = (await pedestalCarve.buildAsync()).material();
   const pedestal = new THREE.Mesh(new THREE.BoxGeometry(.9, 1.5, .9), [pedestalMaterial, pedestalMaterial, stone, stone, pedestalMaterial, pedestalMaterial]);
   pedestal.position.y = .75;
   pedestal.castShadow = pedestal.receiveShadow = true;
@@ -191,7 +192,7 @@ export async function createExplorer(canvas: HTMLCanvasElement, options: { runes
   deskCarve.shape(rect(0, 0, 2.8, 1.8));
   deskCarve.engrave(chamfered(.06, .06, 2.68, 1.68, .1), .01);
   for (let k = 0; k < 24; k++) { deskCarve.engrave(glyph(k, .2 + k * .105, .1, .07), .005); deskCarve.engrave(glyph(k + 3, .2 + k * .105, 1.7, .07), .005); }
-  const desk = new THREE.Mesh(new THREE.BoxGeometry(2.8, .12, 1.8), [stone, stone, deskCarve.build().material(), stone, stone, stone]);
+  const desk = new THREE.Mesh(new THREE.BoxGeometry(2.8, .12, 1.8), [stone, stone, (await deskCarve.buildAsync()).material(), stone, stone, stone]);
   desk.position.y = 1.56;
   desk.rotation.x = -.25;
   desk.castShadow = desk.receiveShadow = true;
@@ -212,7 +213,7 @@ export async function createExplorer(canvas: HTMLCanvasElement, options: { runes
   const leatherSide = leatherMaterial(7, [70, 34, 26]);
   for (const side of [-1, 1]) {
     // Each board a little tilted up from the spine, as an open book lies.
-    const board = new THREE.Mesh(new THREE.BoxGeometry(1.25, .06, 1.62), [leatherSide, leatherSide, place(coverCarve.build().material(), side < 0 ? 0 : -1.25, 0, 2.5, 1.62), leatherSide, leatherSide, leatherSide]);
+    const board = new THREE.Mesh(new THREE.BoxGeometry(1.25, .06, 1.62), [leatherSide, leatherSide, place((await coverCarve.buildAsync()).material(), side < 0 ? 0 : -1.25, 0, 2.5, 1.62), leatherSide, leatherSide, leatherSide]);
     board.position.set(side * .63, 0, 0);
     board.rotation.z = side * .04;
     board.castShadow = board.receiveShadow = true;
@@ -295,7 +296,8 @@ export async function createExplorer(canvas: HTMLCanvasElement, options: { runes
   scene.add(candle, holder, flame, candleLight);
 
   // ---- The runes: stones in orbit, each on its own place, evenly spaced, never touching ----
-  const runeMaps = Array.from({ length: 8 }, (_, i) => runeFace(i));
+  const runeMaps: Awaited<ReturnType<typeof runeFace>>[] = [];
+  for (let i = 0; i < 8; i++) runeMaps.push(await runeFace(i));
   type Orbiting = { rune: THREE.Group, glyph: number, offset: number, target: number, height: number, flying: boolean, leaving: boolean }
   const orbit: Orbiting[] = [];
   let spin = 0;
@@ -644,6 +646,7 @@ export async function createExplorer(canvas: HTMLCanvasElement, options: { runes
     return { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys) - .06, bottom: Math.max(...ys) };
   }
 
+  await stage.compile();
   await wait(stage, .05);
   return {
     stage,

@@ -28,18 +28,5 @@ export function forgetSeal() {
   ready = false
 }
 
-/** Gives the page a frame to breathe in the middle of a long computation. */
-export function breathe() {
-  const scheduler = (globalThis as { scheduler?: { yield?: () => Promise<void> } }).scheduler
-  return scheduler?.yield ? scheduler.yield() : new Promise<void>(resolve => setTimeout(resolve, 0))
-}
-
-/** A slicer for long loops: call it often, it yields once the slice has run for `budget` ms. */
-export function slicer(budget = 8) {
-  let start = performance.now()
-  return async () => {
-    if (performance.now() - start < budget) return
-    await breathe()
-    start = performance.now()
-  }
-}
+// The slicing of long computations lives in utils/cooperative.ts (shared with the Labyrinth).
+export { breathe, slicer } from '~/utils/cooperative'

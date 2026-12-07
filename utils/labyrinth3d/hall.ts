@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { chamfered, circle, createEngraver, cracks, glyph, polygon, rect } from '~/utils/labyrinth3d/carving';
-import { blockWall, builtStone, grime, grimeCanvas, random, slabFloor as slabGeometry, stoneSurface } from '~/utils/labyrinth3d/masonry';
+import { blockWallAsync, builtStone, grime, grimeCanvasAsync, random, slabFloorAsync as slabGeometry, stoneSurface, stoneSurfaceAsync } from '~/utils/labyrinth3d/masonry';
 import { torch } from '~/utils/labyrinth3d/torch';
 import type { Stage } from '~/utils/labyrinth3d/stage';
 
@@ -8,8 +8,18 @@ import type { Stage } from '~/utils/labyrinth3d/stage';
 // (utils/labyrinth3d/masonry.ts): a wall of real stone blocks in courses, a carved frieze slab set
 // in its course, a floor of worn slabs, soot above the torches and dust at the foot of the wall.
 
-const wallStone = () => stoneSurface(12, { metres: 2.4 });
-const floorStone = () => stoneSurface(33, { metres: 2.4, polish: .5, chisel: .6, strata: .25 });
+const WALL = [12, { metres: 2.4 }] as const;
+const FLOOR = [33, { metres: 2.4, polish: .5, chisel: .6, strata: .25 }] as const;
+const wallStone = () => stoneSurface(...WALL);
+
+/**
+ * Computes the stones of the hall a slice at a time, before a scene is built: afterwards every
+ * piece that asks for them (`sideStoneMaterial`, the walls, the floors) finds them ready.
+ */
+export async function prepareStone() {
+  await stoneSurfaceAsync(...WALL);
+  await stoneSurfaceAsync(...FLOOR);
+}
 
 /** The plain stone of the sides of carved pieces, from the same surface as the walls. */
 export const sideStoneMaterial = () => {
@@ -32,20 +42,20 @@ export function place(material: THREE.MeshStandardMaterial, x0: number, y0: numb
  * The back wall of a hall, its face at `z`: blocks in courses from the floor up to `height`, a
  * carved frieze course at `frieze`, soot above the torches at `soot` (their x).
  */
-export function masonryWall(stage: Stage, options: { width: number, height: number, z: number, frieze?: number, seed?: number, soot?: number[], base?: number }) {
+export async function masonryWall(stage: Stage, options: { width: number, height: number, z: number, frieze?: number, seed?: number, soot?: number[], base?: number }) {
   const { width: W, height: H, z } = options, seed = options.seed ?? 12;
   // `base`: where the wall starts (below the floor, for a wall that goes down into a pit).
   const base = options.base ?? 0;
   // The frieze and the soot are given in the world's height; the wall draws them in its own.
   const friezeY = options.frieze === undefined ? undefined : options.frieze - base;
-  const surface = wallStone();
+  const surface = await stoneSurfaceAsync(...WALL);
   const friezeW = Math.min(8, W - 2), friezeH = .5;
   const bands = friezeY === undefined ? [] : [{ y: friezeY - friezeH / 2, height: friezeH, clear: friezeW / 2 + .03 }];
-  const blocks = new THREE.Mesh(blockWall({ width: W, height: H, z, seed, surface, bands }), builtStone(surface, { normal: 1.4 }));
+  const blocks = new THREE.Mesh(await blockWallAsync({ width: W, height: H, z, seed, surface, bands }), builtStone(surface, { normal: 1.4 }));
   blocks.castShadow = blocks.receiveShadow = true;
   blocks.position.y = base;
   stage.scene.add(blocks);
-  grime(blocks.material as THREE.MeshStandardMaterial, grimeCanvas(W, H, seed, (g, to) => {
+  grime(blocks.material as THREE.MeshStandardMaterial, await grimeCanvasAsync(W, H, seed, (g, to) => {
     const x = (wx: number) => wx + W / 2;
     for (const tx of options.soot ?? []) {
       g.save();
@@ -108,7 +118,7 @@ export function masonryWall(stage: Stage, options: { width: number, height: numb
     shape.moveTo(-friezeW / 2, fy - friezeH / 2); shape.lineTo(friezeW / 2, fy - friezeH / 2);
     shape.lineTo(friezeW / 2, fy + friezeH / 2); shape.lineTo(-friezeW / 2, fy + friezeH / 2); shape.lineTo(-friezeW / 2, fy - friezeH / 2);
     const frieze = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: .24, bevelEnabled: true, bevelSize: .014, bevelThickness: .014, bevelSegments: 2 }),
-      [place(carve.build().material(), -friezeW / 2, fy - friezeH / 2, friezeW, friezeH), sideStoneMaterial()]);
+      [place((await carve.buildAsync()).material(), -friezeW / 2, fy - friezeH / 2, friezeW, friezeH), sideStoneMaterial()]);
     frieze.position.set(0, base, z - .22);
     frieze.castShadow = frieze.receiveShadow = true;
     stage.scene.add(frieze);
@@ -117,14 +127,14 @@ export function masonryWall(stage: Stage, options: { width: number, height: numb
 }
 
 /** The floor of a hall: slabs worn smooth, some broken, from the wall at `from` toward the camera. */
-export function slabFloor(stage: Stage, options: { seed?: number, from?: number, width?: number, depth?: number } = {}) {
+export async function slabFloor(stage: Stage, options: { seed?: number, from?: number, width?: number, depth?: number } = {}) {
   const seed = options.seed ?? 33, from = options.from ?? -2.8, width = options.width ?? 32, depth = options.depth ?? 20;
-  const surface = floorStone();
+  const surface = await stoneSurfaceAsync(...FLOOR);
   const material = builtStone(surface, { normal: 1.2 });
-  const floor = new THREE.Mesh(slabGeometry({ x: [-width / 2, width / 2], z: [from, from + depth], seed, surface }), material);
+  const floor = new THREE.Mesh(await slabGeometry({ x: [-width / 2, width / 2], z: [from, from + depth], seed, surface }), material);
   floor.receiveShadow = true;
   stage.scene.add(floor);
-  grime(material, grimeCanvas(width, depth, seed, (g, to) => {
+  grime(material, await grimeCanvasAsync(width, depth, seed, (g, to) => {
     // Dust gathered along the wall; a darker way worn toward the middle.
     const dust = g.createLinearGradient(0, to(0, 0)[1], 0, to(0, 1.6)[1]);
     dust.addColorStop(0, 'rgba(175, 162, 145, .45)'); dust.addColorStop(1, 'rgba(175, 162, 145, 0)');

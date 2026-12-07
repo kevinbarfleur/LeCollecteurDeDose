@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { arc, chamfered, circle, createEngraver, cracks, glyph, polygon, polyline, rect } from '~/utils/labyrinth3d/carving';
 import { bronzeMaterial } from '~/utils/labyrinth3d/materials';
-import { blockWall, builtStone, grime, grimeCanvas, random, slabFloor, stoneSurface } from '~/utils/labyrinth3d/masonry';
+import { blockWallAsync, builtStone, grime, grimeCanvasAsync, random, slabFloorAsync, stoneSurface } from '~/utils/labyrinth3d/masonry';
+import { prepareStone } from '~/utils/labyrinth3d/hall';
 import { createStage, ease, glowTexture, tween, wait } from '~/utils/labyrinth3d/stage';
 import { torch } from '~/utils/labyrinth3d/torch';
 import { emblems } from '~/utils/ascendancyEmblems';
@@ -50,11 +51,11 @@ function leafMaps() {
   carve.engrave(arc(...p(0, SPRING + .06), .2, Math.PI, 0), .01);
   carve.line(polyline([p(0, 0), p(0, TOP)]), .026);
   carve.crack(cracks(91, 5, [0, 0, leafW, leafH], .35), .008);
-  return carve.build();
+  return carve.buildAsync();
 }
 
 /** The arch of a door: fillets, a band of glyphs, three sigil sockets, plinths. Shared too. */
-function archMaps() {
+async function archMaps() {
   const archW = 2 * (HALF + FRAME), archH = TOP + FRAME;
   const carve = createEngraver(archW, archH, { resolution: 190, seed: 73 });
   const p = at(-archW / 2, archH);
@@ -86,7 +87,7 @@ function archMaps() {
     carve.engrave(polygon([p(side * mid, .4), p(side * mid + .07, .28), p(side * mid, .16), p(side * mid - .07, .28)]), .01);
   }
   carve.crack(cracks(17, 5, [0, 0, archW, archH], .4), .009);
-  return { maps: carve.build(), sockets, mid };
+  return { maps: await carve.buildAsync(), sockets, mid };
 }
 
 /** How much of its keystone an emblem covers (emblem units, 0..100, to the keystone's 0..1). */
@@ -195,7 +196,7 @@ function emblemLight(id: string | null, hue: THREE.Color, size: number) {
 }
 
 /** The emblem of an ascendancy carved in its keystone, glowing in its colour. */
-function keystoneMaterial(id: string | null, hue: THREE.ColorRepresentation) {
+async function keystoneMaterial(id: string | null, hue: THREE.ColorRepresentation) {
   const carve = createEngraver(1, 1, { resolution: 300, seed: 7 + (id?.length ?? 0) * 13 });
   carve.shape(circle(.5, .5, .48));
   carve.plate(circle(.5, .5, .36), 1.2);
@@ -214,11 +215,12 @@ function keystoneMaterial(id: string | null, hue: THREE.ColorRepresentation) {
     else carve.glowLine(path, .013);
   }
   carve.crack(cracks(31 + (id?.length ?? 0), 3, [0, 0, 1, 1], .25), .006);
-  return carve.build().material({ glowColour: hue, glowIntensity: id ? 1.4 : .25 });
+  return (await carve.buildAsync()).material({ glowColour: hue, glowIntensity: id ? 1.4 : .25 });
 }
 
 export async function createLabyrinth(canvas: HTMLCanvasElement, options: { doors: LabyrinthDoor[] }) {
   const stage = createStage(canvas, { fov: 30, bloom: .75 });
+  await prepareStone();
   const { scene } = stage;
   const home = { position: new THREE.Vector3(0, 2.1, 11.6), look: new THREE.Vector3(0, 1.95, 0) };
   stage.frame(home.position.toArray(), home.look.toArray());
@@ -256,14 +258,14 @@ export async function createLabyrinth(canvas: HTMLCanvasElement, options: { door
     }
     return top;
   };
-  const blocks = new THREE.Mesh(blockWall({
+  const blocks = new THREE.Mesh(await blockWallAsync({
     width: wallW, height: wallH, z: .15, seed: 31, surface: wallStone, floorOf,
     breaks: xs.flatMap(cx => [cx - archOut, cx + archOut, cx - medallion.r, cx + medallion.r]),
     bands: [{ y: friezeY - friezeH / 2, height: friezeH, clear: friezeW / 2 + .03 }],
   }), builtStone(wallStone, { normal: 1.4 }));
   blocks.castShadow = blocks.receiveShadow = true;
   scene.add(blocks);
-  grime(blocks.material as THREE.MeshStandardMaterial, grimeCanvas(wallW, wallH, 31, (g, to) => {
+  grime(blocks.material as THREE.MeshStandardMaterial, await grimeCanvasAsync(wallW, wallH, 31, (g, to) => {
     const x = (wx: number) => wx + wallW / 2;
     for (const tx of [-SPACING * 2, -SPACING, 0, SPACING, SPACING * 2]) {
       g.save();
@@ -305,7 +307,7 @@ export async function createLabyrinth(canvas: HTMLCanvasElement, options: { door
       else { carve.engrave(glyph(k * 5 + 1, ...p(x, friezeY), .1, (k % 3 - 1) * .08), .007); x += .14; }
     }
     carve.crack(cracks(23, 6, [0, 0, friezeW, friezeH], .3), .007);
-    const maps = carve.build();
+    const maps = (await carve.buildAsync());
     const shape = new THREE.Shape();
     shape.moveTo(-friezeW / 2, friezeY - friezeH / 2); shape.lineTo(friezeW / 2, friezeY - friezeH / 2);
     shape.lineTo(friezeW / 2, friezeY + friezeH / 2); shape.lineTo(-friezeW / 2, friezeY + friezeH / 2); shape.lineTo(-friezeW / 2, friezeY - friezeH / 2);
@@ -322,7 +324,7 @@ export async function createLabyrinth(canvas: HTMLCanvasElement, options: { door
 
   // ---- The floor ----
   const floorMaterial = builtStone(floorStone, { normal: 1.2 });
-  const floor = new THREE.Mesh(slabFloor({ x: [-16, 16], z: [-.25, 17], seed: 52, surface: floorStone }), floorMaterial);
+  const floor = new THREE.Mesh(await slabFloorAsync({ x: [-16, 16], z: [-.25, 17], seed: 52, surface: floorStone }), floorMaterial);
   floor.receiveShadow = true;
   scene.add(floor);
 
@@ -330,8 +332,8 @@ export async function createLabyrinth(canvas: HTMLCanvasElement, options: { door
   [-SPACING * 2, -SPACING, 0, SPACING, SPACING * 2].forEach((x, index) => torch(stage, [x, 2.3, .16], { seed: index * 17 + 3, intensity: 1.7, distance: 5, scale: .9, shadow: index === 1 || index === 3 }));
 
   // ---- The four doors ----
-  const leaves = leafMaps();
-  const arch = archMaps();
+  const leaves = await leafMaps();
+  const arch = await archMaps();
   const archW = 2 * (HALF + FRAME);
   const archShape = new THREE.Shape();
   archShape.moveTo(-HALF - FRAME, 0); archShape.lineTo(-HALF - FRAME, SPRING);
@@ -366,7 +368,10 @@ export async function createLabyrinth(canvas: HTMLCanvasElement, options: { door
     shape.lineTo(0, 0);
     return new THREE.ExtrudeGeometry(shape, { depth: .14, bevelEnabled: true, bevelSize: .012, bevelThickness: .012, bevelSegments: 2, curveSegments: 40 });
   });
-  const unknownKeystone = keystoneMaterial(null, 0xd08040);
+  const unknownKeystone = await keystoneMaterial(null, 0xd08040);
+  // The carved keystone of every door, made before the doors (a slice at a time).
+  const knownKeystones: THREE.Material[] = [];
+  for (const entry of options.doors) knownKeystones.push(await keystoneMaterial(entry.id, entry.hue));
   // The passage behind every door: the opening extruded deep into the wall, seen from inside.
   const passageGeometry = (() => {
     const shape = new THREE.Shape();
@@ -406,7 +411,7 @@ export async function createLabyrinth(canvas: HTMLCanvasElement, options: { door
       scene.add(pivot);
       return pivot;
     });
-    const known = keystoneMaterial(entry.id, hue);
+    const known = knownKeystones[index]!;
     const keystoneShape = new THREE.CylinderGeometry(KEY_R, KEY_R + .02, .16, 64);
     // Turned on its axis so the carving stands upright once the disc faces the hall.
     keystoneShape.rotateY(Math.PI / 2);
@@ -604,6 +609,7 @@ export async function createLabyrinth(canvas: HTMLCanvasElement, options: { door
     return { left: (a.x + 1) / 2, right: (b.x + 1) / 2, top: (1 - b.y) / 2, bottom: (1 - a.y) / 2 };
   }
 
+  await stage.compile();
   await wait(stage, .05);
   return {
     stage,

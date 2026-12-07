@@ -67,6 +67,38 @@
   - `chat-boosters.mjs` : piques.
   - `season-event-store.mjs` : Einhar sous *No Balls*, garde de l'Explorer (`lostCards`, `ward_absorb`) puis bouclier Karui (`threatenedCards`).
 
+## Fluidité des scènes 3D (passe du 7 décembre 2026)
+
+Aucune scène ne doit bloquer la page : ni à l'arrivée, ni pendant une traversée de porte, ni pendant le chargement de l'Autel. Les règles à suivre pour toute nouvelle scène :
+
+- **Le travail lourd se découpe** (`utils/cooperative.ts`). Un calcul de pixels ou de géométrie s'écrit comme un générateur qui fait `yield` souvent (chaque ligne, chaque bloc). `runSliced` l'exécute par tranches de 8 ms, et `breathe()` attend qu'une image soit dessinée avant de reprendre. `scheduler.yield()` et un simple message ne suffisent pas : Chrome les exécute avant l'image due et ne dessine alors que toutes les ~100 ms.
+- **Les scènes du Labyrinthe utilisent les versions asynchrones** :
+  - `await carve.buildAsync()` pour les gravures ;
+  - `await prepareStone()` en tête de scène, pour les pierres de la salle ;
+  - `await masonryWall(...)` et `await slabFloor(...)` ;
+  - `blockWallAsync`, `slabFloorAsync`, `grimeCanvasAsync` et `stoneSurfaceAsync` pour la maçonnerie directe.
+
+  Les versions synchrones restent disponibles, mais elles bloquent la page.
+- **Les shaders sont compilés avant le premier dessin** : `await stage.compile()` à la fin de chaque scène. La scène ne dessine rien avant. Ce qui est préparé :
+  - les programmes tels que le compositeur les dessine (avec une cible de rendu) ;
+  - ceux des cartes d'ombres (doublures sous les lumières de la scène, sans brouillard, instanciées si besoin) ;
+  - ceux du bloom et de la sortie.
+
+  Ensuite, les textures partent vers la carte graphique, une par image.
+- **Ombres** : `PCFShadowMap`. `PCFSoftShadowMap` n'existe plus dans Three.js r187. Il était remplacé au premier dessin, ce qui obligeait à tout recompiler.
+- **L'Autel** (`utils/altar3d`) suit les mêmes règles :
+  - les tests « point dans un polygone » se font par balayage de lignes (`partMap`, le creux, les sceaux) ;
+  - les éclats et les copeaux se construisent un par un, une image entre chacun.
+- **Mesures** sur une fenêtre Chrome visible, en profilant le CPU et en relevant les images de plus de 45 ms :
+
+  | Page | Gels avant | Gels après |
+  |---|---|---|
+  | `/ascendances` à chaud | 3,7 s | moins de 0,7 s, aucune image au-delà de 100 ms, transitions comprises |
+  | `/ascendances` au tout premier passage du navigateur | 7,5 s | environ 2 s |
+  | `/altar` | 5,3 s, dont 4 s à 9 images/s | 0,6 s |
+
+  Au premier passage, le reste vient de l'environnement de reflets (PMREM) et du code JavaScript pas encore optimisé ; Chrome garde ensuite les shaders sur disque.
+
 ## Maquettes Hideout utiles
 
 - *No Balls* : `design/sceau-vaal-bureau.design` et `design/sceau-vaal-mobile.design` (référence), plus anciennes `vaal-or-no-balls.design`, `vaal-integration.design`.

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { breathe } from '~/utils/cooperative';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -21,7 +22,9 @@ export function createStage(canvas: HTMLCanvasElement, options: { fov?: number, 
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = .92;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  // PCFSoftShadowMap is gone from Three.js (it falls back to this one on the first frame, after the
+  // shaders were compiled for the other: they would all compile again).
+  renderer.shadowMap.type = THREE.PCFShadowMap;
 
   const scene = new THREE.Scene();
   scene.background = options.transparent ? null : new THREE.Color(options.background ?? 0x07060a);
@@ -40,7 +43,31 @@ export function createStage(canvas: HTMLCanvasElement, options: { fov?: number, 
   // Only what shines past white blooms: emissive glows, not lit stone or gold.
   const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), options.bloom ?? .9, .5, .92);
   if (!options.transparent) composer.addPass(bloom);
-  composer.addPass(new OutputPass());
+  const output = new OutputPass();
+  composer.addPass(output);
+
+  /**
+   * The programs of the composer's passes (the bloom's filters, the output's tone mapping), made
+   * ready from stand-ins as they will be drawn.
+   */
+  function compilePasses() {
+    const quads = new THREE.Scene();
+    // The passes draw a single triangle with a position and uv only (FullScreenQuad).
+    const plane = keep(new THREE.BufferGeometry());
+    plane.setAttribute('position', new THREE.Float32BufferAttribute([-1, 3, 0, -1, -1, 0, 3, -1, 0], 3));
+    plane.setAttribute('uv', new THREE.Float32BufferAttribute([0, 2, 0, 0, 2, 0], 2));
+    const bloomPass = bloom as unknown as { materialHighPassFilter: THREE.Material, separableBlurMaterials: THREE.Material[], compositeMaterial: THREE.Material, blendMaterial: THREE.Material };
+    const materials = options.transparent ? [] : [bloomPass.materialHighPassFilter, ...bloomPass.separableBlurMaterials, bloomPass.compositeMaterial, bloomPass.blendMaterial];
+    // The output pass sets its defines on its first frame, from the renderer: set them now.
+    const out = output as unknown as { material: THREE.RawShaderMaterial, _outputColorSpace: string, _toneMapping: THREE.ToneMapping };
+    out.material.defines = { SRGB_TRANSFER: '', ACES_FILMIC_TONE_MAPPING: '' };
+    out._outputColorSpace = renderer.outputColorSpace;
+    out._toneMapping = renderer.toneMapping;
+    for (const material of [...materials, out.material]) {
+      quads.add(new THREE.Mesh(plane, material));
+    }
+    return renderer.compileAsync(quads, camera);
+  }
 
   const disposables: Array<{ dispose(): void }> = [];
   const keep = <T extends { dispose(): void }>(item: T) => (disposables.push(item), item);
@@ -55,6 +82,9 @@ export function createStage(canvas: HTMLCanvasElement, options: { fov?: number, 
   let frame = 0;
   let last = performance.now();
   let running = true;
+  // Nothing is drawn until the shaders are ready (`compile`): a first frame that compiles them
+  // would hold the whole page for a second or more.
+  let held = true;
 
   function resize() {
     const width = canvas.clientWidth || 1, height = canvas.clientHeight || 1;
@@ -92,7 +122,7 @@ export function createStage(canvas: HTMLCanvasElement, options: { fov?: number, 
     }
     camera.lookAt(look);
     for (const tick of ticks) tick(time, delta);
-    if (!hidden) composer.render(delta);
+    if (!hidden && !held) composer.render(delta);
   }
   frame = requestAnimationFrame(loop);
 
@@ -104,6 +134,74 @@ export function createStage(canvas: HTMLCanvasElement, options: { fov?: number, 
       look.set(...target);
     },
     onTick(tick: Tick) { ticks.add(tick); return () => ticks.delete(tick); },
+    /**
+     * Prepares every shader of the scene in the background, as the frames will draw it (through
+     * the composer, and into the shadow maps), then lets the stage draw. Call it once the scene is
+     * built; whatever is added later compiles on its first frame.
+     */
+    async compile() {
+      // The composer draws the scene into its own target: the programs differ from those drawn on
+      // the screen (no tone mapping, linear colour), so they are compiled with a target bound.
+      const previous = renderer.getRenderTarget();
+      renderer.setRenderTarget(composer.readBuffer);
+      // The shadow maps draw what casts a shadow with depth materials: their programs are made
+      // ready too, from stand-ins that share their parameters (programs are shared by key).
+      const shadows = new THREE.Scene();
+      const pointShadows = scene.getObjectsByProperty('isPointLight', true).some(light => (light as THREE.PointLight).castShadow);
+      const depth = new Map<string, THREE.Material>();
+      const stand = (key: string, make: () => THREE.Material) => {
+        let material = depth.get(key);
+        if (!material) { material = keep(make()); depth.set(key, material); }
+        return material;
+      };
+      scene.traverse(object => {
+        const mesh = object as THREE.Mesh;
+        if (!mesh.isMesh || !mesh.castShadow) return;
+        for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+          const side = material.shadowSide ?? (material.side === THREE.FrontSide ? THREE.BackSide : material.side === THREE.BackSide ? THREE.FrontSide : THREE.DoubleSide);
+          const textured = (material as THREE.MeshStandardMaterial).map && material.alphaTest > 0;
+          const variant = (base: () => THREE.Material, kind: string) => stand(`${kind}:${side}:${textured ? 'a' : ''}`, () => {
+            const made = base();
+            made.side = side;
+            if (textured) { (made as THREE.MeshDepthMaterial).map = (material as THREE.MeshStandardMaterial).map; made.alphaTest = material.alphaTest; }
+            return made;
+          });
+          const casters = [mesh.customDepthMaterial ?? variant(() => new THREE.MeshDepthMaterial(), 'depth')];
+          if (pointShadows) casters.push(mesh.customDistanceMaterial ?? variant(() => new THREE.MeshDistanceMaterial(), 'distance'));
+          for (const caster of casters) {
+            // Instanced casters compile with instancing (and their colours).
+            const instanced = (mesh as THREE.InstancedMesh).isInstancedMesh;
+            const proxy = instanced ? new THREE.InstancedMesh(mesh.geometry, caster, 1) : new THREE.Mesh(mesh.geometry, caster);
+            if (instanced && (mesh as THREE.InstancedMesh).instanceColor) (proxy as THREE.InstancedMesh).setColorAt(0, new THREE.Color());
+            shadows.add(proxy);
+          }
+        }
+      });
+      // The stand-ins are compiled under the lights of the scene (the programs of the shadow maps
+      // count them too) but without its fog (the shadow maps are drawn without it).
+      const compiled = renderer.compileAsync(scene, camera);
+      const fog = scene.fog;
+      scene.fog = null;
+      const shadowed = renderer.compileAsync(shadows, camera, scene);
+      scene.fog = fog;
+      const ready = Promise.all([compiled, shadowed, compilePasses()]);
+      renderer.setRenderTarget(previous);
+      await ready.catch(() => undefined);
+      // The textures go to the graphics card one per frame, not all on the first frame.
+      const textures = new Set<THREE.Texture>();
+      scene.traverse(object => {
+        const mesh = object as THREE.Mesh;
+        for (const material of !mesh.material ? [] : Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+          for (const value of Object.values(material)) if (value instanceof THREE.Texture && !(value as THREE.CubeTexture).isCubeTexture) textures.add(value);
+          for (const uniform of Object.values((material as THREE.ShaderMaterial).uniforms ?? {})) if (uniform?.value instanceof THREE.Texture) textures.add(uniform.value);
+        }
+      });
+      for (const texture of textures) {
+        renderer.initTexture(texture);
+        await breathe();
+      }
+      held = false;
+    },
     pointer(x: number, y: number) { pointer.set(x, y); },
     /** How much the camera follows the pointer (0 holds it still, for exact framings). */
     setLean(amount: number) { lean = amount; },

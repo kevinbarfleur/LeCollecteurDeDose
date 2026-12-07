@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { noise } from '~/utils/altar3d/stoneMaps';
+import { runSliced, runSync, type Work } from '~/utils/cooperative';
 
 // Stone that is built rather than painted. Every block of a wall, every slab of a floor is its own
 // piece of geometry: cut a little irregular, chipped at the corners, bevelled, set a hair out of
@@ -56,14 +57,33 @@ const surfaces = new Map<string, StoneSurface>();
  * pits and the marks of the chisel. `polish` smooths it (a floor walked on for centuries).
  * Textures are shared between scenes; UVs are in metres.
  */
-export function stoneSurface(seed: number, options: { size?: number, metres?: number, chisel?: number, polish?: number, strata?: number } = {}): StoneSurface {
+type SurfaceOptions = { size?: number, metres?: number, chisel?: number, polish?: number, strata?: number };
+const surfaceKey = (seed: number, options: SurfaceOptions) => [seed, options.size ?? 1024, options.metres ?? 2.4, options.polish ?? 0, options.chisel ?? 1, options.strata ?? 1].join(':');
+const pendingSurfaces = new Map<string, Promise<StoneSurface>>();
+export function stoneSurface(seed: number, options: SurfaceOptions = {}): StoneSurface {
+  return surfaces.get(surfaceKey(seed, options)) ?? runSync(surfaceWork(seed, options));
+}
+/** The same stone, computed a slice at a time (the page keeps drawing); shared with `stoneSurface`. */
+export function stoneSurfaceAsync(seed: number, options: SurfaceOptions = {}): Promise<StoneSurface> {
+  const key = surfaceKey(seed, options);
+  const known = surfaces.get(key);
+  if (known) return Promise.resolve(known);
+  let pending = pendingSurfaces.get(key);
+  if (!pending) {
+    pending = runSliced(surfaceWork(seed, options)).finally(() => pendingSurfaces.delete(key));
+    pendingSurfaces.set(key, pending);
+  }
+  return pending;
+}
+function* surfaceWork(seed: number, options: SurfaceOptions): Work<StoneSurface> {
   const N = options.size ?? 1024, metres = options.metres ?? 2.4, polish = options.polish ?? 0, chisel = options.chisel ?? 1, bedding = options.strata ?? 1;
-  const key = [seed, N, metres, polish, chisel, bedding].join(':');
+  const key = surfaceKey(seed, options);
   const known = surfaces.get(key);
   if (known) return known;
   const n = tileNoise(seed), rand = random(seed * 7 + 1);
   const height = new Float32Array(N * N), base = new Float32Array(N * N), hue = new Float32Array(N * N);
   for (let y = 0; y < N; y++) {
+    yield;
     const v = y / N;
     for (let x = 0; x < N; x++) {
       const u = x / N, i = y * N + x;
@@ -83,6 +103,7 @@ export function stoneSurface(seed: number, options: { size?: number, metres?: nu
   const strokes = Math.round(240 * chisel * (1 - polish * .7));
   const scale = N / 1024;
   for (let s = 0; s < strokes; s++) {
+    if (s % 8 === 0) yield;
     const cx = rand() * N, cy = rand() * N;
     const angle = n(cx / N, cy / N, 3, 3, 1, 50) * Math.PI * 1.6 + rand() * .3;
     const along: Point = [Math.cos(angle), Math.sin(angle)], across: Point = [-along[1], along[0]];
@@ -100,14 +121,17 @@ export function stoneSurface(seed: number, options: { size?: number, metres?: nu
       }
     }
   }
-  const canvas = (paint: (i: number, x: number, y: number) => [number, number, number]) => {
+  const canvas = function* (paint: (i: number, x: number, y: number) => [number, number, number]): Work<HTMLCanvasElement> {
     const c = document.createElement('canvas');
     c.width = c.height = N;
     const context = c.getContext('2d')!;
     const image = context.createImageData(N, N);
-    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-      const i = y * N + x, [r, g, b] = paint(i, x, y);
-      image.data[i * 4] = r; image.data[i * 4 + 1] = g; image.data[i * 4 + 2] = b; image.data[i * 4 + 3] = 255;
+    for (let y = 0; y < N; y++) {
+      yield;
+      for (let x = 0; x < N; x++) {
+        const i = y * N + x, [r, g, b] = paint(i, x, y);
+        image.data[i * 4] = r; image.data[i * 4 + 1] = g; image.data[i * 4 + 2] = b; image.data[i * 4 + 3] = 255;
+      }
     }
     context.putImageData(image, 0, 0);
     return c;
@@ -115,7 +139,7 @@ export function stoneSurface(seed: number, options: { size?: number, metres?: nu
   const at = (x: number, y: number) => height[(((y % N) + N) % N) * N + (((x % N) + N) % N)]!;
   // Colour: a warm and a greyer stone mixed in clouds; hollows darker; grains of mineral.
   const warm = [70, 52, 42], grey = [60, 53, 48];
-  const colour = canvas((i, x, y) => {
+  const colour = yield* canvas((i, x, y) => {
     const local = height[i]! - (at(x - 3, y) + at(x + 3, y) + at(x, y - 3) + at(x, y + 3)) / 4;
     const t = Math.min(1, Math.max(0, (hue[i]! - .35) * 2.2));
     let k = .55 + base[i]! * .9 + local * 3.2;
@@ -125,13 +149,13 @@ export function stoneSurface(seed: number, options: { size?: number, metres?: nu
   });
   // Normals from the height, green up (the texture is flipped on upload).
   const strength = 30 * scale;
-  const normal = canvas((_, x, y) => {
+  const normal = yield* canvas((_, x, y) => {
     let nx = -(at(x + 1, y) - at(x - 1, y)) * strength, ny = (at(x, y + 1) - at(x, y - 1)) * strength;
     const l = Math.hypot(nx, ny, 1);
     nx /= l; ny /= l;
     return [(nx * .5 + .5) * 255, (ny * .5 + .5) * 255, (1 / l * .5 + .5) * 255];
   });
-  const roughness = canvas((i, x, y) => {
+  const roughness = yield* canvas((i, x, y) => {
     const local = height[i]! - (at(x - 4, y) + at(x + 4, y) + at(x, y - 4) + at(x, y + 4)) / 4;
     const r = Math.max(.35, Math.min(1, .9 - polish * .25 - local * 2.5 * (1 + polish))) * 255;
     return [r, r, r];
@@ -184,7 +208,15 @@ export function grime(material: THREE.MeshStandardMaterial, canvas: HTMLCanvasEl
 }
 
 /** A grime canvas of `width` × `height` metres; `paint` draws on it in metres, y up from 0. */
-export function grimeCanvas(width: number, height: number, seed: number, paint?: (context: CanvasRenderingContext2D, toCanvas: (x: number, y: number) => Point) => void, perMetre = 40) {
+type GrimePaint = (context: CanvasRenderingContext2D, toCanvas: (x: number, y: number) => Point) => void;
+export function grimeCanvas(width: number, height: number, seed: number, paint?: GrimePaint, perMetre = 40) {
+  return runSync(grimeWork(width, height, seed, paint, perMetre));
+}
+/** The same grime, a slice at a time. */
+export function grimeCanvasAsync(width: number, height: number, seed: number, paint?: GrimePaint, perMetre = 40) {
+  return runSliced(grimeWork(width, height, seed, paint, perMetre));
+}
+function* grimeWork(width: number, height: number, seed: number, paint?: GrimePaint, perMetre = 40): Work<HTMLCanvasElement> {
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(width * perMetre); canvas.height = Math.round(height * perMetre);
   const context = canvas.getContext('2d')!;
@@ -192,6 +224,7 @@ export function grimeCanvas(width: number, height: number, seed: number, paint?:
   const n = noise(seed);
   const image = context.createImageData(canvas.width, canvas.height);
   for (let y = 0; y < canvas.height; y++) for (let x = 0; x < canvas.width; x++) {
+    if (x === 0) yield;
     const v = 128 + (n(x / perMetre * .45, y / perMetre * .45, 4) - .5) * 70 + (n(x / perMetre * 2.2 + 40, y / perMetre * 2.2, 3) - .5) * 26;
     const i = (y * canvas.width + x) * 4;
     image.data[i] = v; image.data[i + 1] = v * .985; image.data[i + 2] = v * .97; image.data[i + 3] = 255;
@@ -330,10 +363,14 @@ function clipBelow(x0: number, x1: number, yb: number, yt: number, floorOf: (x: 
  * `floorOf` cuts the blocks around an opening that rises from the ground; `bands` keep a course
  * of the given height free across `clear` (a frieze slab goes there).
  */
-export function blockWall(options: {
+type WallOptions = {
   width: number, height: number, z: number, seed: number, surface: StoneSurface,
   depth?: number, floorOf?: (x: number) => number, breaks?: number[], bands?: { y: number, height: number, clear: number }[],
-}) {
+};
+export const blockWall = (options: WallOptions) => runSync(blockWallWork(options));
+/** The same wall, a few blocks at a time. */
+export const blockWallAsync = (options: WallOptions) => runSliced(blockWallWork(options));
+function* blockWallWork(options: WallOptions): Work<THREE.BufferGeometry> {
   const rand = random(options.seed);
   const { width: W, height: H, z } = options, depth = options.depth ?? .3, joint = .016;
   // Course boundaries, fitted around the bands.
@@ -372,6 +409,7 @@ export function blockWall(options: {
           matrix.multiplyMatrices(back, rotation).multiply(toCentre);
           geometry.applyMatrix4(matrix);
           geometries.push(geometry);
+          yield;
         }
       }
     }
@@ -385,7 +423,11 @@ export function blockWall(options: {
  * A floor of slabs, top at y = 0, over [x0, x1] × [z0, z1]: rows of irregular slabs, each a hair
  * tilted, some broken in two.
  */
-export function slabFloor(options: { x: [number, number], z: [number, number], seed: number, surface: StoneSurface, thickness?: number, cracked?: number }) {
+type FloorOptions = { x: [number, number], z: [number, number], seed: number, surface: StoneSurface, thickness?: number, cracked?: number };
+export const slabFloor = (options: FloorOptions) => runSync(slabFloorWork(options));
+/** The same floor, a few slabs at a time. */
+export const slabFloorAsync = (options: FloorOptions) => runSliced(slabFloorWork(options));
+function* slabFloorWork(options: FloorOptions): Work<THREE.BufferGeometry> {
   const rand = random(options.seed);
   const thickness = options.thickness ?? .12, joint = .02;
   const geometries: THREE.BufferGeometry[] = [];
@@ -402,6 +444,7 @@ export function slabFloor(options: { x: [number, number], z: [number, number], s
     const rowDepth = .8 + rand() * .55, z0 = z, z1 = Math.min(options.z[1], z + rowDepth);
     z = z1;
     for (let x = options.x[0] - rand() * .8; x < options.x[1];) {
+      yield;
       const width = .7 + rand() * .9, x0 = Math.max(options.x[0], x), x1 = Math.min(options.x[1], x + width);
       x += width;
       if (x1 - x0 < .15) continue;

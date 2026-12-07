@@ -125,3 +125,19 @@ La page est `components/labyrinth3d/LabStage.vue` et `pages/atelier-labyrinthe-3
 **Validé par l'utilisateur** : la traversée des portes et les clés de voûte animées, la roue du Gambler, le livre de l'Explorer.
 **Refait** : le Priest (autel de vénération, task-021). **Changé** : le Karui arrive déjà levé si son bouclier est actif (task-020).
 **Pas encore regardé** : la brisure du bouclier Karui.
+
+## Passe de performance (7 décembre 2026)
+
+Demande de l'utilisateur : des gels partout entre les scènes, à l'arrivée sur une page, pendant les chargements asynchrones et les transitions.
+
+**Fait** (détail et règles dans docs/CHANTIER_TECHNIQUE.md, « Fluidité des scènes 3D »)
+- `utils/cooperative.ts` : travail découpé synchronisé sur les images (`breathe`, `slicer`, `runSliced`). L'Autel l'utilise aussi : l'ancien `scheduler.yield()` affamait l'écran (9 images/s pendant 4 s).
+- Gravures, pierres, murs, sols et crasse calculés par tranches dans toutes les scènes du Labyrinthe et dans la porte du Temple.
+- `stage.compile()` : shaders précompilés en arrière-plan, exactement comme ils seront dessinés (compositeur, ombres, bloom, sortie), puis les textures envoyées une par image. Le passage à `PCFShadowMap` évite une recompilation complète au premier dessin.
+- Autel : balayage par lignes au lieu de tests pixel par pixel, éclats et copeaux construits un par un.
+
+**Mesuré** : `/ascendances` à chaud passe de 3,7 s de gels à moins de 0,7 s, aucune image au-delà de 100 ms, sortie et retour par la porte compris. L'Autel passe de 5,3 s à 0,6 s. Le Temple est à 0,25 s. Toutes les scènes de l'atelier ont été recapturées sans changement d'aspect.
+
+**Reste**
+- Au tout premier passage d'un navigateur : l'environnement de reflets (PMREM, ~200 ms par scène) et le code pas encore optimisé.
+- À tester par l'utilisateur sur sa machine, et sur une machine modeste.

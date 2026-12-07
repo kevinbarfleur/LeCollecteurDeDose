@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { noise } from '~/utils/altar3d/stoneMaps';
+import { runSliced, runSync } from '~/utils/cooperative';
 
 // The engraver of the Labyrinth: the same craft as the 3D Altar (utils/altar3d/stoneMaps.ts),
 // for any carved surface. A piece is drawn once with a few gestures — raised plates, sunk
@@ -104,7 +105,10 @@ export function createEngraver(width: number, height: number, options: { resolut
     wear(path: Path2D, amount = 1) { fill('wear', path, amount); },
     /** Paint directly on the colour (for washes, stains, tints). */
     get colour() { return paintContext; },
-    build: () => build(),
+    /** The maps, computed at once (holds the page while it works). */
+    build: () => runSync(build()),
+    /** The maps, computed a slice at a time: the page keeps drawing meanwhile. */
+    buildAsync: () => runSliced(build()),
   };
 
   function luma(canvas: HTMLCanvasElement) {
@@ -137,18 +141,27 @@ export function createEngraver(width: number, height: number, options: { resolut
   }
   const hex = (value: string) => { const n = parseInt(value.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
 
-  function build() {
+  function* build() {
     const px = resolution / 100; // Blur radii are tuned at 100 texels per unit.
     const top = options.top ?? 8;
     const mask = blur(layers.mask, 4 * px + .5);
-    const lift = blur(layers.lift, 1.2 * px + .5), sink = blur(layers.sink, 1.6 * px + .5);
+    yield;
+    const lift = blur(layers.lift, 1.2 * px + .5);
+    yield;
+    const sink = blur(layers.sink, 1.6 * px + .5);
+    yield;
     const groove = blur(layers.groove, .6 * px + .3), inlay = luma(layers.inlay);
-    const gem = blur(layers.gem, .8 * px + .3), crack = blur(layers.crack, .5 * px + .3), wear = blur(layers.wear, 3 * px + .5);
+    yield;
+    const gem = blur(layers.gem, .8 * px + .3), crack = blur(layers.crack, .5 * px + .3);
+    yield;
+    const wear = blur(layers.wear, 3 * px + .5);
+    yield;
     const broad = noise(seed + 11), grain = noise(seed + 29), pits = noise(seed + 53), chips = noise(seed + 97);
     const heights = new Float32Array(W * H);
     const shadeNoise = new Float32Array(W * H);
     const f = 100 / resolution;
     for (let y = 0; y < H; y++) {
+      yield;
       for (let x = 0; x < W; x++) {
         const i = y * W + x;
         const ramp = Math.max(0, Math.min(1, (mask[i]! - .5) / .47));
@@ -169,6 +182,7 @@ export function createEngraver(width: number, height: number, options: { resolut
     const normalImage = normal.getContext('2d')!.createImageData(W, H);
     const k = 1 / (2 * f);
     for (let y = 0; y < H; y++) {
+      yield;
       for (let x = 0; x < W; x++) {
         const i = y * W + x;
         const left = heights[i - (x > 0 ? 1 : 0)]!, right = heights[i + (x < W - 1 ? 1 : 0)]!;
@@ -182,7 +196,9 @@ export function createEngraver(width: number, height: number, options: { resolut
     normal.getContext('2d')!.putImageData(normalImage, 0, 0);
 
     // The stone colour, painted from the height and the palette, then the artist's paint above.
+    yield;
     const soft = blurValues(heights, 7 * px + 1, max);
+    yield;
     const colour = document.createElement('canvas');
     colour.width = W; colour.height = H;
     const colourContext = colour.getContext('2d')!;
@@ -198,6 +214,7 @@ export function createEngraver(width: number, height: number, options: { resolut
     const gemTone = hex(palette.gem);
     const patches = noise(seed + 131), stains = noise(seed + 177);
     for (let y = 0; y < H; y++) {
+      yield;
       for (let x = 0; x < W; x++) {
         const i = y * W + x;
         const metal = Math.min(1, inlay[i]! * 1.5) * (1 - Math.min(1, gem[i]! * 2));

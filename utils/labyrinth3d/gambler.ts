@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { bronzeMaterial, goldMaterial, canvasTexture } from '~/utils/labyrinth3d/materials';
 import { chamfered, circle, createEngraver, cracks, glyph, polygon, polyline } from '~/utils/labyrinth3d/carving';
-import { keyLight, masonryWall, sideStoneMaterial, slabFloor, torches } from '~/utils/labyrinth3d/hall';
+import { keyLight, masonryWall, sideStoneMaterial, slabFloor, torches, prepareStone } from '~/utils/labyrinth3d/hall';
 import { createStage, tween, wait, type Stage } from '~/utils/labyrinth3d/stage';
 import { paintPrizeIcon, prizeKind, prizePictures, type PrizeKind } from '~/utils/prizeIcons';
 
@@ -228,7 +228,7 @@ async function buildWheel(stage: Stage, prizes: Prize[]) {
   }
   carve.gem(circle(c, c, .05));
   carve.crack(cracks(19, 9, [0, 0, D, D], .6), .009);
-  const maps = carve.build();
+  const maps = (await carve.buildAsync());
 
   const wheel = new THREE.Group();
   wheel.position.set(0, 3, 0);
@@ -352,7 +352,7 @@ async function buildWheel(stage: Stage, prizes: Prize[]) {
   plinthCarve.engrave(circle(3.5, PLINTH / 2, .2), .009);
   plinthCarve.gem(circle(3.5, PLINTH / 2, .06));
   plinthCarve.crack(cracks(8, 6, [0, 0, 7, PLINTH], .3), .007);
-  const plinthMaterial = plinthCarve.build().material({ glowColour: 0xff6a2a, glowIntensity: .6 });
+  const plinthMaterial = (await plinthCarve.buildAsync()).material({ glowColour: 0xff6a2a, glowIntensity: .6 });
   const plinth = new THREE.Mesh(new THREE.BoxGeometry(7, PLINTH, 1.7), [stone, stone, stone, stone, plinthMaterial, stone]);
   plinth.position.set(0, PLINTH / 2, -.05);
   plinth.castShadow = plinth.receiveShadow = true;
@@ -363,7 +363,7 @@ async function buildWheel(stage: Stage, prizes: Prize[]) {
   pillarCarve.engrave(chamfered(.14, .3, .42, 4.4, .06), .007);
   for (let k = 0; k < 13; k++) pillarCarve.engrave(glyph(k * 3, .35, .62 + k * .32, .17), .008);
   pillarCarve.crack(cracks(5, 3, [0, 0, .7, 5], .5), .008);
-  const pillarMaps = pillarCarve.build();
+  const pillarMaps = (await pillarCarve.buildAsync());
   for (const side of [-1, 1]) {
     const pillar = new THREE.Mesh(new THREE.BoxGeometry(.7, 5, .7), [stone, stone, stone, stone, pillarMaps.material(), stone]);
     pillar.position.set(side * 2.75, PLINTH + 2.5, -.1);
@@ -377,7 +377,7 @@ async function buildWheel(stage: Stage, prizes: Prize[]) {
   lintelCarve.text('PERANDUS', 3.3, .32, .26, { font: '700' });
   for (const x of [.6, 1.1, 5.5, 6]) { lintelCarve.engrave(circle(x, .31, .1), .008); lintelCarve.gem(circle(x, .31, .035)); }
   lintelCarve.crack(cracks(3, 4, [0, 0, 6.6, .62], .3), .007);
-  const lintel = new THREE.Mesh(new THREE.BoxGeometry(6.6, .62, .9), [stone, stone, stone, stone, lintelCarve.build().material({ glowColour: 0xff6a2a, glowIntensity: .7 }), stone]);
+  const lintel = new THREE.Mesh(new THREE.BoxGeometry(6.6, .62, .9), [stone, stone, stone, stone, (await lintelCarve.buildAsync()).material({ glowColour: 0xff6a2a, glowIntensity: .7 }), stone]);
   lintel.position.set(0, PLINTH + 5.31, -.1);
   lintel.castShadow = lintel.receiveShadow = true;
   scene.add(lintel);
@@ -492,14 +492,16 @@ async function buildWheel(stage: Stage, prizes: Prize[]) {
 export async function createGambler(canvas: HTMLCanvasElement, options: { prizes?: Prize[] } = {}) {
   const table = options.prizes?.length ? options.prizes : prizes;
   const stage = createStage(canvas, { fov: 30, bloom: .75 });
+  await prepareStone();
   stage.frame([0, 3.2, 14.5], [0, 3, 0]);
   stage.scene.fog = new THREE.Fog(0x050304, 12, 26);
   stage.scene.background = new THREE.Color(0x050304);
   keyLight(stage, [0, 3, 0], 50);
-  masonryWall(stage, { width: 26, height: 9, z: -1.2, frieze: 7.4, seed: 14, soot: [-4.4, 4.4] });
-  slabFloor(stage, { from: -1.4, seed: 35 });
+  await masonryWall(stage, { width: 26, height: 9, z: -1.2, frieze: 7.4, seed: 14, soot: [-4.4, 4.4] });
+  await slabFloor(stage, { from: -1.4, seed: 35 });
   torches(stage, [[-4.4, 3.4, -1.05], [4.4, 3.4, -1.05]]);
   const machine = await buildWheel(stage, table);
+  await stage.compile();
   let busy = false;
 
   async function play(prize: Prize) {

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { emblems, karuiShieldInner, karuiShieldOutline, karuiShieldPath } from '~/utils/ascendancyEmblems';
 import { altarPalette, createEngraver, cracks, polygon, polyline, rect, type Palette } from '~/utils/labyrinth3d/carving';
-import { keyLight, masonryWall, place, sideStoneMaterial, slabFloor, torches } from '~/utils/labyrinth3d/hall';
+import { keyLight, masonryWall, place, sideStoneMaterial, slabFloor, torches, prepareStone } from '~/utils/labyrinth3d/hall';
 import { bronzeMaterial, goldMaterial, woodMaterial } from '~/utils/labyrinth3d/materials';
 import { builtStone, random, slabs, stoneSurface } from '~/utils/labyrinth3d/masonry';
 import { createStage, ease, glowTexture, tween, wait, type Stage } from '~/utils/labyrinth3d/stage';
@@ -155,7 +155,7 @@ function steleCarving() {
   soot.addColorStop(0, 'rgba(8, 6, 5, .45)'); soot.addColorStop(1, 'rgba(8, 6, 5, 0)');
   g.fillStyle = soot;
   g.fillRect(0, 0, SW, .9);
-  return carve.build();
+  return carve.buildAsync();
 }
 
 /** The fire of the ancestors: a tongue of jade, white at its heart. */
@@ -347,7 +347,7 @@ function feather(stage: Stage, cord: THREE.Material, bead: THREE.Material) {
   return group;
 }
 
-function shield(stage: Stage) {
+async function shield(stage: Stage) {
   const carve = createEngraver(FW, FH, { resolution: 420, seed: 211, palette: pounamu });
   const toCanvas = ([ex, ey]: Point): Point => [(ex - 50) * S + FW / 2, (ey - 50) * S + FH / 2];
   const outline = new Path2D();
@@ -372,7 +372,7 @@ function shield(stage: Stage) {
   polish.addColorStop(0, 'rgba(140, 230, 200, .12)'); polish.addColorStop(1, 'rgba(140, 230, 200, 0)');
   g.fillStyle = polish;
   g.fillRect(0, 0, FW, FH);
-  const maps = carve.build();
+  const maps = (await carve.buildAsync());
   const material = maps.material({ glowColour: JADE, glowIntensity: 0, normalScale: 1.25 });
   material.roughness = .5;
   const geometry = new THREE.PlaneGeometry(FW, FH, 140, 230);
@@ -423,7 +423,7 @@ function shield(stage: Stage) {
 }
 
 /** The cradle of bronze the shield rests in, on its plinth with a carved band. */
-function plinth(stage: Stage, bronze: THREE.Material) {
+async function plinth(stage: Stage, bronze: THREE.Material) {
   const group = new THREE.Group();
   const surface = stoneSurface(12, { metres: 2.4 });
   const box = (x: number, z0: number, z1: number): [number, number][] => [[-x, z0], [x, z0], [x, z1], [-x, z1]];
@@ -446,7 +446,7 @@ function plinth(stage: Stage, bronze: THREE.Material) {
     }
   }
   carve.crack(cracks(78, 2, [0, 0, BW, BH], .12), .004);
-  const band = new THREE.Mesh(new THREE.PlaneGeometry(BW, BH), carve.build().material({ glowColour: JADE, glowIntensity: 0 }));
+  const band = new THREE.Mesh(new THREE.PlaneGeometry(BW, BH), (await carve.buildAsync()).material({ glowColour: JADE, glowIntensity: 0 }));
   band.position.set(0, .34, .025);
   group.add(band);
   // Two prongs of bronze that hold the foot of the shield.
@@ -650,18 +650,19 @@ function ward() {
 
 export async function createKarui(canvas: HTMLCanvasElement) {
   const stage = createStage(canvas, { fov: 30, bloom: .8 });
+  await prepareStone();
   const { scene } = stage;
   stage.frame([0, 3, 13.2], [0, 2.05, 0]);
   scene.fog = new THREE.Fog(0x050304, 12, 26);
   scene.background = new THREE.Color(0x050304);
   keyLight(stage, [0, 1.8, 0], 44);
-  masonryWall(stage, { width: 26, height: 9, z: -2.4, frieze: 6.6, seed: 18, soot: [-4.6, 4.6] });
-  slabFloor(stage, { from: -2.6, seed: 36 });
+  await masonryWall(stage, { width: 26, height: 9, z: -2.4, frieze: 6.6, seed: 18, soot: [-4.6, 4.6] });
+  await slabFloor(stage, { from: -2.6, seed: 36 });
   torches(stage, [[-4.6, 3.1, -2.25], [4.6, 3.1, -2.25]]);
   const bronze = bronzeMaterial(14);
 
   // The two stelae, either side, turned a little toward the shield.
-  const steleMaps = steleCarving();
+  const steleMaps = await steleCarving();
   const steleMaterial = place(steleMaps.material({ glowColour: JADE, glowIntensity: 0, normalScale: 1.4 }), -SW / 2, 0, SW, SH);
   // The geometry draws the outline: the face is whole to its edges.
   steleMaterial.alphaTest = 0;
@@ -676,10 +677,10 @@ export async function createKarui(canvas: HTMLCanvasElement) {
   });
 
   // The plinth, its cradle, and the shield resting in it.
-  const base = plinth(stage, bronze);
+  const base = await plinth(stage, bronze);
   base.group.position.z = -.25;
   scene.add(base.group);
-  const guard = shield(stage);
+  const guard = await shield(stage);
   const rest = { y: 1.62, z: -.5, tilt: -.14 }, lifted = { y: 2.45, z: .2, tilt: 0 };
   guard.group.position.set(0, rest.y, rest.z);
   guard.group.rotation.x = rest.tilt;
@@ -821,6 +822,7 @@ export async function createKarui(canvas: HTMLCanvasElement) {
     blowLight.intensity = 0;
   }
 
+  await stage.compile();
   await wait(stage, .05);
   return {
     stage,
