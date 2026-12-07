@@ -80,6 +80,8 @@ const props = defineProps<{
   seasonInitial?: { uid: number; foil: boolean; synthesised?: boolean };
   /** The outcome may be forced even on the live Altar (the Temple in development). */
   seasonForceLive?: boolean;
+  /** Vaal Priest: the saved card, held for the Vaal; while set, it is the only card offered. */
+  seasonOnly?: { uid: number; foil: boolean } | null;
 }>();
 const emit = defineEmits<{
   restart: []; retry: []; 'toggle-live': []; offering: [card: Card | null];
@@ -330,7 +332,9 @@ onBeforeUnmount(() => {
 });
 
 // User's collection - points to local session copy
-const collection = computed(() => localCollection.value);
+const collection = computed(() => props.seasonOnly
+  ? localCollection.value.filter(card => Math.floor(card.uid) === props.seasonOnly!.uid && Boolean(card.foil) === props.seasonOnly!.foil && !card.synthesised)
+  : localCollection.value);
 
 // ==========================================
 // CARD GROUPING WITH VARIATIONS
@@ -2555,7 +2559,7 @@ async function templePlay(outcome: AnyVaalOutcome, newCard?: import('~/types/vaa
 }
 // Vaal Priest: a card bought back from its reprieve returns to the Altar, and the new Vaal (already
 // decided by the server) plays on it like any corruption.
-async function priestReturn(uid: number, foil: boolean, outcome: AnyVaalOutcome, newCard?: import('~/types/vaalOutcome').VaalOutcomeNewCard, orbs?: number) {
+async function priestReturn(uid: number, foil: boolean, outcome?: AnyVaalOutcome, newCard?: import('~/types/vaalOutcome').VaalOutcomeNewCard, orbs?: number) {
   if (isAnimating.value || isBlockingInteractions.value) return false;
   const card = props.seasonCatalogue?.find(entry => Math.floor(entry.uid) === uid);
   if (!card) return false;
@@ -2570,8 +2574,14 @@ async function priestReturn(uid: number, foil: boolean, outcome: AnyVaalOutcome,
     setTimeout(wait, 500);
   });
   await new Promise(resolve => setTimeout(resolve, 450));
+  // Saved without a new Vaal yet: the card waits on the Altar for the player's orb.
+  if (!outcome) return true;
   return templePlay(outcome, newCard);
 }
+// The card held for the Vaal comes onto the Altar by itself.
+watch(() => props.seasonOnly, held => {
+  if (held) setTimeout(() => { if (!isCardOnAltar.value) templeSelect(held.uid, held.foil); }, 400);
+}, { immediate: true });
 
 onMounted(() => {
   if (props.seasonInitial) setTimeout(() => templeSelect(props.seasonInitial!.uid, props.seasonInitial!.foil, Boolean(props.seasonInitial!.synthesised)), 400);

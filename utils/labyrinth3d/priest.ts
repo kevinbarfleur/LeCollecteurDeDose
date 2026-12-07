@@ -20,7 +20,7 @@ const RUNES = 12;
 const vaalPalette: Palette = { ...altarPalette, gem: '#ff3a24', warm: '#9a4a3a' };
 
 /** A step of the Vaal plinth: a band of glyphs, a sigil in the middle, blood runes that glow. */
-function plinthFace(width: number, height: number, seed: number) {
+export function plinthFace(width: number, height: number, seed: number) {
   const carve = createEngraver(width, height, { resolution: 150, seed, palette: vaalPalette });
   carve.shape(rect(0, 0, width, height));
   carve.engrave(rect(.05, .05, width - .1, height - .1), .008);
@@ -36,7 +36,7 @@ function plinthFace(width: number, height: number, seed: number) {
 }
 
 /** The band around a drum of the hourglass: a frieze of glyphs between two engraved lines. */
-function drumBand(radius: number, height: number, seed: number) {
+export function drumBand(radius: number, height: number, seed: number) {
   const width = Math.PI * 2 * radius;
   const carve = createEngraver(width, height, { resolution: 110, seed, palette: vaalPalette });
   carve.shape(rect(0, 0, width, height));

@@ -13,6 +13,7 @@ const messages: Record<string, string> = {
   'The card was already bought back': 'Cette carte a déjà été rachetée.',
   'The reprieve is over': 'Le sursis est terminé : la destruction est définitive.',
   'Only a Vaal Priest can buy a card back': 'Seul un Vaal Priest peut racheter une carte.',
+  'A card is held for the Vaal': 'Une carte sauvée attend la Vaal : vaale-la d’abord.',
 }
 
 export default defineEventHandler(async event => {
@@ -55,6 +56,16 @@ export default defineEventHandler(async event => {
       noBalls: row.no_balls_before === null ? null : { before: Number(row.no_balls_before), after: Number(row.no_balls_after) },
       newCard: replacement && { uid: replacement.uid, id: replacement.id, name: replacement.name, tier: replacement.tier, game_data: replacement.gameData },
     }
+  }
+  // Vaal Priest: save a destroyed card (it comes back held for the Vaal), or let it go.
+  if (body.action === 'save' || body.action === 'release') {
+    if (typeof body.reprieveId !== 'string' || !uuidPattern.test(body.reprieveId)) throw createError({ statusCode: 400 })
+    if (body.action === 'release') {
+      const { rows: [{ result }] } = await db.query('SELECT collector.priest_release($1,$2) AS result', [user.id, body.reprieveId]).catch(refused)
+      return result
+    }
+    const { rows: [{ result }] } = await db.query('SELECT collector.priest_save($1,$2,$3) AS result', [user.id, body.requestId, body.reprieveId]).catch(refused)
+    return { uid: result.uid, foil: result.foil, vaalOrbs: result.orbs }
   }
   throw createError({ statusCode: 400 })
 })

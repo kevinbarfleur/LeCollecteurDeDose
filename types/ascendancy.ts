@@ -18,6 +18,10 @@ export type AscendancyState = {
   /** Game settings the page shows (added by the route). */
   priestBonus?: number
   reprieveMinutes?: number
+  /** Vaal Priest: the price to save a destroyed card. */
+  saveCost?: number
+  /** Vaal Priest: the saved card, held for the Vaal: the only one that may be corrupted. */
+  held?: { id: string, uid: number, foil: boolean, savedAt: string } | null
 }
 
 export type EffectOdds = { id: string, label: string, effect: EffectKind, amount: number, params: EffectParams, chance: number }

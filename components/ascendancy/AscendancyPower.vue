@@ -191,55 +191,8 @@ async function raise() {
   } finally { busy.value = false }
 }
 
-// ---- Vaal Priest ----
-const priestResult = ref('')
+// ---- Vaal Priest: no power to use here; its spiral acts at the Altar ----
 const now = ref(Date.now())
-const clock = computed(() => {
-  const held = props.state.reprieve
-  if (!held) return ''
-  const seconds = Math.max(0, Math.round((Date.parse(held.expiresAt) - now.value) / 1000))
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
-})
-const canRedeem = computed(() => Boolean(props.state.reprieve && props.state.orbs >= props.state.reprieve.cost && clock.value !== '0:00' && !busy.value))
-async function redeem() {
-  const reprieve = props.state.reprieve
-  if (!canRedeem.value || !reprieve) return
-  busy.value = true
-  failure.value = ''
-  priestResult.value = ''
-  try {
-    const result = await post<{ outcome: string, resultUid: number | null, reprieveId: string | null }>(`redeem:${reprieve.id}`, '/api/sets/ascendancies', { action: 'redeem', reprieveId: reprieve.id })
-    await stage.value?.act('redeem')
-    const name = cardName(reprieve.uid)
-    priestResult.value = result.outcome === 'destroyed'
-      ? `${name} est revenue… et la Vaal l’a reprise. Elle repart en sursis.`
-      : `${name} est revenue de la spirale. La nouvelle Vaal a parlé : ${(templeOutcomeLabels[result.outcome] ?? result.outcome).toLowerCase()}${result.resultUid ? ` (${cardName(result.resultUid)})` : ''}.`
-    emit('changed')
-  } catch (cause) {
-    failure.value = reason(cause, 'Le rachat n’a pas abouti. Réessaie : il ne sera payé qu’une fois.')
-  } finally { busy.value = false }
-}
-// What is left of the reprieve, from 1 to 0, for the sand of the hourglass.
-function reprieveLeft() {
-  const held = props.state.reprieve
-  if (!held) return 0
-  const total = (props.state.reprieveMinutes ?? 10) * 60000
-  return Math.max(0, Math.min(1, (new Date(held.expiresAt).getTime() - Date.now()) / total))
-}
-// The reprieve runs out while the page is open: the card falls to ash, and the page reloads.
-let expiry: ReturnType<typeof setTimeout> | undefined
-watch(() => props.state.reprieve, held => {
-  clearTimeout(expiry)
-  if (!held || props.current !== 'vaal_priest') return
-  expiry = setTimeout(async () => {
-    await stage.value?.act('expire')
-    emit('changed')
-  }, Math.max(0, new Date(held.expiresAt).getTime() - Date.now()) + 300)
-}, { immediate: true })
-// The hourglass is built again for each new card in reprieve (it holds that card), not when the
-// card leaves it: the buy-back has already played on the scene.
-const priestKey = ref(props.state.reprieve?.id ?? '')
-watch(() => props.state.reprieve?.id, id => { if (id) priestKey.value = id })
 
 // ---- The scene ----
 const scene = computed<null | ((canvas: HTMLCanvasElement) => Promise<LabScene>)>(() => {
@@ -261,27 +214,18 @@ const scene = computed<null | ((canvas: HTMLCanvasElement) => Promise<LabScene>)
     if (props.state.shield) void built.act('raise')
     return built as unknown as LabScene
   }
-  return async canvas => {
-    // The hourglass rests, its sand run out; a card in reprieve is drawn into it, and the sand
-    // follows the real time left.
-    const held = props.state.reprieve
-    const built = await (await import('~/utils/labyrinth3d/priest')).createPriest(canvas, {
-      variant: 'hourglass', idle: true, card: held ? cardName(held.uid) : undefined, countdown: reprieveLeft,
-    })
-    if (held) void built.act('destroy')
-    return built as unknown as LabScene
-  }
+  // The hoard of the Vaal Priest: a heap of orbs, nothing to do but look.
+  return async canvas => await (await import('~/utils/labyrinth3d/hoard')).createHoard(canvas) as unknown as LabScene
 })
 
 // ---- The hand on the scene: what it points at, what a click does ----
 const hint = reactive({ text: '', x: 0, y: 0, ready: false })
 const actions: Record<string, () => void> = {
-  spin: () => void spin(), raise: () => void raise(), redeem: () => void redeem(),
+  spin: () => void spin(), raise: () => void raise(),
 }
 function hintFor(action: string | null) {
   if (action === 'spin' && gambler.value) return { text: canSpin.value ? `Tirer le levier · ${gambler.value.stake} orbes` : busy.value ? 'La roue tourne…' : `Il te faut ${gambler.value.stake} orbes`, ready: canSpin.value }
   if (action === 'raise') return { text: props.state.shield ? 'Le bouclier est levé' : canRaise.value ? `Lever le bouclier · ${props.state.shieldCost} orbes` : `Il te faut ${props.state.shieldCost} orbes`, ready: canRaise.value }
-  if (action === 'redeem' && props.state.reprieve) return { text: busy.value ? 'La spirale tourne…' : canRedeem.value ? `Racheter · ${props.state.reprieve.cost} orbes` : `Il te faut ${props.state.reprieve.cost} orbes`, ready: canRedeem.value }
   return null
 }
 let picking = false
@@ -317,7 +261,7 @@ async function load() {
 watch(() => props.current, load, { immediate: true })
 let tick: ReturnType<typeof setInterval> | undefined
 onMounted(() => { tick = setInterval(() => { now.value = Date.now() }, 1000) })
-onBeforeUnmount(() => { clearInterval(tick); clearTimeout(expiry) })
+onBeforeUnmount(() => clearInterval(tick))
 
 defineExpose({
   /** The scene is built and drawing. */
@@ -330,7 +274,7 @@ defineExpose({
 <template>
   <div class="power" :class="{ 'power--quiet': hud === false }" :style="{ '--hue': info.hue }" @pointermove="onMove" @pointerleave="onLeave" @click="onClick">
     <ClientOnly>
-      <LabStage v-if="scene" :key="current === 'vaal_priest' ? current + priestKey : current" ref="stage" class="power__stage" :create="scene" />
+      <LabStage v-if="scene" :key="current" ref="stage" class="power__stage" :create="scene" />
     </ClientOnly>
     <p v-if="hint.text" class="power__hint" :class="{ 'power__hint--ready': hint.ready }" :style="{ left: `${hint.x}px`, top: `${hint.y}px` }" aria-hidden="true">{{ hint.text }}</p>
 
@@ -441,21 +385,17 @@ defineExpose({
       <p v-if="failure" class="power__failure" role="alert">{{ failure }}</p>
     </div>
 
-    <!-- ===== Vaal Priest: the hourglass and the card it holds ===== -->
+    <!-- ===== Vaal Priest: the hoard, and what the spiral does at the Altar ===== -->
     <div v-else-if="current === 'vaal_priest'" class="power__dock" @click.stop>
-      <div class="power__verdict" role="status" aria-live="polite">
-        <template v-if="state.reprieve">
-          <strong class="power__prize is-loss">{{ cardName(state.reprieve.uid) }}{{ state.reprieve.foil ? ' · foil' : '' }}</strong>
-          <p class="power__caption">attend ton jugement · <span class="power__clock">{{ clock }}</span></p>
-        </template>
-        <p v-else-if="priestResult" class="power__caption">{{ priestResult }}</p>
-        <p v-else class="power__caption">Le sablier est vide : l’Autel n’a rien pris récemment. Une carte qu’il détruira y restera {{ state.reprieveMinutes ?? 10 }} minutes.</p>
-        <p class="power__fine">+{{ state.priestBonus ?? 5 }} orbes chaque jour, à ta première réclamation (<code>!vaals</code>).</p>
+      <div class="power__verdict">
+        <strong class="power__prize is-loss">La spirale</strong>
+        <p class="power__caption">À l’Autel, quand la Vaal détruit une de tes cartes, la spirale la retient {{ state.reprieveMinutes ?? 10 }} minutes : sauve-la pour {{ state.saveCost ?? 5 }} orbes, et elle retourne sous la Vaal. Tant qu’elle n’y est pas repassée, c’est la seule carte que tu peux vaaler.</p>
+        <p class="power__fine">Et chaque jour, +{{ state.priestBonus ?? 5 }} orbes à ta première réclamation (<code>!vaals</code>).</p>
       </div>
-      <div v-if="state.reprieve" class="power__actions">
-        <RunicButton :disabled="!canRedeem" @click="redeem">Racheter et revaaler · {{ state.reprieve.cost }} orbes</RunicButton>
+      <div v-if="state.reprieve || state.held" class="power__actions">
+        <p class="power__fine">{{ state.held ? `${cardName(state.held.uid)} attend la Vaal sur l’Autel.` : `${cardName(state.reprieve!.uid)} est dans la spirale : la sauver se décide à l’Autel.` }}</p>
+        <RunicButton to="/altar" :external="false" size="sm">Aller à l’Autel</RunicButton>
       </div>
-      <p v-if="failure" class="power__failure" role="alert">{{ failure }}</p>
     </div>
 
     <p v-else-if="failure" class="power__dock power__failure" role="alert">{{ failure }}</p>

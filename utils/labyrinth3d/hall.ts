@@ -32,19 +32,24 @@ export function place(material: THREE.MeshStandardMaterial, x0: number, y0: numb
  * The back wall of a hall, its face at `z`: blocks in courses from the floor up to `height`, a
  * carved frieze course at `frieze`, soot above the torches at `soot` (their x).
  */
-export function masonryWall(stage: Stage, options: { width: number, height: number, z: number, frieze?: number, seed?: number, soot?: number[] }) {
+export function masonryWall(stage: Stage, options: { width: number, height: number, z: number, frieze?: number, seed?: number, soot?: number[], base?: number }) {
   const { width: W, height: H, z } = options, seed = options.seed ?? 12;
+  // `base`: where the wall starts (below the floor, for a wall that goes down into a pit).
+  const base = options.base ?? 0;
+  // The frieze and the soot are given in the world's height; the wall draws them in its own.
+  const friezeY = options.frieze === undefined ? undefined : options.frieze - base;
   const surface = wallStone();
   const friezeW = Math.min(8, W - 2), friezeH = .5;
-  const bands = options.frieze === undefined ? [] : [{ y: options.frieze - friezeH / 2, height: friezeH, clear: friezeW / 2 + .03 }];
+  const bands = friezeY === undefined ? [] : [{ y: friezeY - friezeH / 2, height: friezeH, clear: friezeW / 2 + .03 }];
   const blocks = new THREE.Mesh(blockWall({ width: W, height: H, z, seed, surface, bands }), builtStone(surface, { normal: 1.4 }));
   blocks.castShadow = blocks.receiveShadow = true;
+  blocks.position.y = base;
   stage.scene.add(blocks);
   grime(blocks.material as THREE.MeshStandardMaterial, grimeCanvas(W, H, seed, (g, to) => {
     const x = (wx: number) => wx + W / 2;
     for (const tx of options.soot ?? []) {
       g.save();
-      g.translate(...to(x(tx), 3.4));
+      g.translate(...to(x(tx), 3.4 - base));
       g.scale(1, 2.4);
       const soot = g.createRadialGradient(0, 0, 0, 0, 0, 34);
       soot.addColorStop(0, 'rgba(18, 13, 11, .9)'); soot.addColorStop(.55, 'rgba(26, 19, 16, .5)'); soot.addColorStop(1, 'rgba(40, 30, 25, 0)');
@@ -58,7 +63,7 @@ export function masonryWall(stage: Stage, options: { width: number, height: numb
     g.fillRect(0, to(0, 1.3)[1], g.canvas.width, to(0, 0)[1] - to(0, 1.3)[1]);
     const rand = random(seed + 5);
     for (let k = 0; k < 30; k++) {
-      const wx = (rand() - .5) * W * .8, top = (options.frieze ?? H * .8) - .3 - rand() * .3, length = .8 + rand() * 2.6;
+      const wx = (rand() - .5) * W * .8, top = (friezeY ?? H * .8) - .3 - rand() * .3, length = .8 + rand() * 2.6;
       const [cx, cy] = to(x(wx), top), w = 3 + rand() * 7;
       const streak = g.createLinearGradient(0, cy, 0, cy + length * 40);
       streak.addColorStop(0, `rgba(40, 32, 27, ${.2 + rand() * .25})`); streak.addColorStop(1, 'rgba(40, 32, 27, 0)');
@@ -74,15 +79,15 @@ export function masonryWall(stage: Stage, options: { width: number, height: numb
       for (let step = 0; step < 6 + rand() * 8; step++) { cx += (rand() - .5) * 18; cy += 4 + rand() * 12; g.lineTo(cx, cy); }
       g.stroke();
     }
-  }), [-W / 2, 0, W, H], 'xy');
+  }), [-W / 2, base, W, H], 'xy');
   // The mortar of the joints, behind the blocks.
   const mortar = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshStandardMaterial({ map: surface.map, normalMap: surface.normalMap, color: 0x5a4c44, roughness: 1 }));
-  mortar.position.set(0, H / 2, z - .32);
+  mortar.position.set(0, base + H / 2, z - .32);
   stage.scene.add(mortar);
 
-  if (options.frieze !== undefined) {
+  if (friezeY !== undefined) {
     // The frieze: a carved slab set in its course, glyphs grouped between ornaments.
-    const fy = options.frieze;
+    const fy = friezeY;
     const carve = createEngraver(friezeW, friezeH, { resolution: 200, seed: seed + 2 });
     const p = (px: number, py: number) => [px + friezeW / 2, fy + friezeH / 2 - py] as [number, number];
     carve.shape(rect(0, 0, friezeW, friezeH));
@@ -104,7 +109,7 @@ export function masonryWall(stage: Stage, options: { width: number, height: numb
     shape.lineTo(friezeW / 2, fy + friezeH / 2); shape.lineTo(-friezeW / 2, fy + friezeH / 2); shape.lineTo(-friezeW / 2, fy - friezeH / 2);
     const frieze = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: .24, bevelEnabled: true, bevelSize: .014, bevelThickness: .014, bevelSegments: 2 }),
       [place(carve.build().material(), -friezeW / 2, fy - friezeH / 2, friezeW, friezeH), sideStoneMaterial()]);
-    frieze.position.z = z - .22;
+    frieze.position.set(0, base, z - .22);
     frieze.castShadow = frieze.receiveShadow = true;
     stage.scene.add(frieze);
   }

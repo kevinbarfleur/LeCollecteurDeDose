@@ -126,6 +126,34 @@ test('a destroyed card of a Priest can be bought back and corrupted again', asyn
   assert.equal(await orbs('p'), 3, 'a replay costs nothing')
 })
 
+test('a saved card is held: it alone can go under the Vaal, until it does, and the loop goes on', async () => {
+  await addPlayer(db, 'p', { orbs: 20, cards: [[3, false, 1], [4, false, 1]] })
+  await give('p', 'vaal_priest')
+  const hold = () => db.query('SELECT collector.priest_hold($1) AS h', ['p']).then(r => r.rows[0].h)
+  const destroyed = await corrupt('p', 3, false, 'destroyed')
+  assert.equal(await hold(), null, 'nothing is held before the choice')
+  const request = randomUUID()
+  const saved = (await db.query('SELECT collector.priest_save($1,$2,$3) AS s', ['p', request, destroyed.reprieve_id])).rows[0].s
+  assert.deepEqual([saved.uid, saved.foil], [3, false])
+  assert.equal(await orbs('p'), 14, '20 - 1 Vaal - 5 to save it')
+  assert.deepEqual(await inventory('p'), [{ uid: 3, foil: false, quantity: 1 }, { uid: 4, foil: false, quantity: 1 }], 'the card is back in the hand')
+  const replay = (await db.query('SELECT collector.priest_save($1,$2,$3) AS s', ['p', request, destroyed.reprieve_id])).rows[0].s
+  assert.equal(replay.uid, 3)
+  assert.equal(await orbs('p'), 14, 'a replayed save is paid once')
+  assert.equal((await hold()).uid, 3, 'the card is held')
+  assert.equal((await state('p')).reprieve, null, 'no reprieve is left to answer')
+  await savepoint(() => fails(corrupt('p', 4, false, 'nothing'), 'P0001'))
+  // The Vaal destroys it again: a new reprieve, the hold is settled, the loop goes on.
+  const again = await corrupt('p', 3, false, 'destroyed')
+  assert.ok(again.reprieve_id && again.reprieve_id !== destroyed.reprieve_id)
+  assert.equal(await hold(), null)
+  // Let go this time: the destruction is final, and any card may be corrupted.
+  assert.equal((await db.query('SELECT collector.priest_release($1,$2) AS r', ['p', again.reprieve_id])).rows[0].r.released, true)
+  assert.equal((await state('p')).reprieve, null)
+  await savepoint(() => fails(db.query('SELECT collector.priest_save($1,gen_random_uuid(),$2)', ['p', again.reprieve_id]), 'P0001'))
+  assert.equal((await corrupt('p', 4, false, 'nothing')).outcome, 'nothing')
+})
+
 test('a reprieve that has expired cannot be bought back', async () => {
   await addPlayer(db, 'p', { orbs: 10, cards: [[3, false, 1]] })
   await give('p', 'vaal_priest')

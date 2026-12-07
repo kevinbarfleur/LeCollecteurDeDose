@@ -12,12 +12,14 @@ export default defineEventHandler(async event => {
   if (import.meta.dev && getQuery(event).refill !== undefined) {
     await db.query('UPDATE collector.players SET vaal_orbs = GREATEST(vaal_orbs, 500) WHERE twitch_id = $1', [user.id])
   }
-  const [{ rows: [{ state }] }, { rows: settings }] = await Promise.all([
+  const [{ rows: [{ state }] }, { rows: settings }, { rows: [{ held }] }] = await Promise.all([
     db.query('SELECT collector.ascendancy_state($1) AS state', [user.id]),
     // The Priest's numbers, for the page to say them (game settings, editable in the admin).
     db.query<{ key: string, value: number }>(
-      "SELECT key, value::float8 AS value FROM collector.game_settings WHERE key IN ('priest.daily_bonus','priest.reprieve_minutes')"),
+      "SELECT key, value::float8 AS value FROM collector.game_settings WHERE key IN ('priest.daily_bonus','priest.reprieve_minutes','priest.redeem_cost')"),
+    // Vaal Priest: the saved card that must go under the Vaal before any other.
+    db.query('SELECT collector.priest_hold($1) AS held', [user.id]),
   ])
   const setting = (key: string) => settings.find(row => row.key === key)?.value
-  return { ...state, priestBonus: setting('priest.daily_bonus') ?? 5, reprieveMinutes: setting('priest.reprieve_minutes') ?? 10 }
+  return { ...state, held, priestBonus: setting('priest.daily_bonus') ?? 5, reprieveMinutes: setting('priest.reprieve_minutes') ?? 10, saveCost: setting('priest.redeem_cost') ?? 5 }
 })

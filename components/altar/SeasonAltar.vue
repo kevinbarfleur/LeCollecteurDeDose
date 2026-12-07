@@ -2,6 +2,7 @@
 import LegacyAltar from "~/components/altar/LegacyAltar.vue";
 import NoBallsAltarNote from "~/components/noBalls/NoBallsAltarNote.vue";
 import AscendancyAltarNote, { type AltarPowerEcho } from "~/components/ascendancy/AscendancyAltarNote.vue";
+import PriestSaveDialog from "~/components/ascendancy/PriestSaveDialog.vue";
 import type { AscendancyState, ExplorerState } from "~/types/ascendancy";
 import type { AnyVaalOutcome, VaalOutcomeNewCard } from "~/types/vaalOutcome";
 import { cardByUid, resolveSeasonCard, seasonCards } from "~/utils/staticCardCatalog";
@@ -84,13 +85,11 @@ onMounted(() => {
   }, { immediate: true });
 });
 
-// ---- The ascendancy worn, on the real Altar (Karui shield, Explorer ward, Priest reprieve) ----
+// ---- The ascendancy worn, on the real Altar (Karui shield, Explorer ward, Priest spiral) ----
 const altar = ref<InstanceType<typeof LegacyAltar>>();
 const ascendancy = shallowRef<AscendancyState>();
 const wards = shallowRef<ExplorerState["wards"]>([]);
 const echo = shallowRef<AltarPowerEcho | null>(null);
-const redeeming = ref(false);
-const redeemError = ref("");
 async function loadAscendancy() {
   if (!twitchId.value || !live.value) return;
   try {
@@ -100,35 +99,63 @@ async function loadAscendancy() {
   } catch { ascendancy.value = undefined; }
 }
 watch([live, twitchId], () => { echo.value = null; void loadAscendancy(); });
+// Vaal Priest: after a destruction, the spiral asks once the card has crumbled on the Altar.
+const spiralReady = ref(true);
+let spiralTimer: ReturnType<typeof setTimeout> | undefined;
 function corrupted(result: { outcome: AnyVaalOutcome; noBalls?: import("~/types/noBalls").NoBallsDrop | null; shielded?: string | null; warded?: boolean; reprieveId?: string | null }) {
   noBalls.recordRitual(result.noBalls);
   echo.value = { outcome: result.outcome, shielded: result.shielded, warded: result.warded, reprieveId: result.reprieveId };
+  if (result.reprieveId) {
+    spiralReady.value = false;
+    clearTimeout(spiralTimer);
+    spiralTimer = setTimeout(() => { spiralReady.value = true; }, 2800);
+  }
   void loadAscendancy();
 }
+onBeforeUnmount(() => clearTimeout(spiralTimer));
 // The new card chosen clears what the last verdict said.
-function offering() { if (!redeeming.value) echo.value = null; }
-// One request id per reprieve until it succeeds: a retried click buys the card back once.
-const redeemRequests = new Map<string, string>();
-async function redeem() {
-  const held = ascendancy.value?.reprieve;
-  if (!held || redeeming.value) return;
-  redeeming.value = true;
-  redeemError.value = "";
-  if (!redeemRequests.has(held.id)) redeemRequests.set(held.id, crypto.randomUUID());
+function offering() { if (!saving.value) echo.value = null; }
+/** The card the spiral holds, while the player has not answered. */
+const spiral = computed(() => live.value && spiralReady.value && ascendancy.value?.current === "vaal_priest" ? ascendancy.value.reprieve : null);
+/** The saved card, held for the Vaal: the only one the Altar offers until it has gone under it. */
+const held = computed(() => live.value && ascendancy.value?.held ? { uid: ascendancy.value.held.uid, foil: ascendancy.value.held.foil } : null);
+const saving = ref(false);
+const spiralError = ref("");
+const fail = (cause: unknown, fallback: string) => (cause as { data?: { statusMessage?: string } }).data?.statusMessage ?? fallback;
+// One request id per reprieve until it succeeds: a retried click saves the card once.
+const saveRequests = new Map<string, string>();
+async function save() {
+  const reprieve = ascendancy.value?.reprieve;
+  if (!reprieve || saving.value) return;
+  saving.value = true;
+  spiralError.value = "";
+  if (!saveRequests.has(reprieve.id)) saveRequests.set(reprieve.id, crypto.randomUUID());
   try {
-    const result = await $fetch<{ outcome: AnyVaalOutcome; reprieveId: string | null; vaalOrbs: number; noBalls: import("~/types/noBalls").NoBallsDrop | null; newCard?: VaalOutcomeNewCard }>(
-      "/api/sets/ascendancies", { method: "POST", body: { action: "redeem", reprieveId: held.id, requestId: redeemRequests.get(held.id) } });
-    redeemRequests.delete(held.id);
+    const result = await $fetch<{ uid: number; foil: boolean; vaalOrbs: number }>("/api/sets/ascendancies",
+      { method: "POST", body: { action: "save", reprieveId: reprieve.id, requestId: saveRequests.get(reprieve.id) } });
+    saveRequests.delete(reprieve.id);
     ascendancy.value = { ...ascendancy.value!, reprieve: null };
-    echo.value = null;
-    // The card comes back from the spiral onto the Altar, and the new Vaal plays on it.
-    await altar.value?.priestReturn(held.uid, held.foil, result.outcome, result.newCard, result.vaalOrbs);
-    noBalls.recordRitual(result.noBalls);
-    echo.value = { outcome: result.outcome, reprieveId: result.reprieveId, redeemed: true };
+    echo.value = { outcome: "saved", redeemed: true };
+    // The card comes back from the spiral onto the Altar; it waits there for the player's orb.
+    await altar.value?.priestReturn(result.uid, result.foil, undefined, undefined, result.vaalOrbs);
     await loadAscendancy();
   } catch (cause) {
-    redeemError.value = (cause as { data?: { statusMessage?: string } }).data?.statusMessage ?? "Le rachat n’a pas abouti. Réessaie : il ne sera payé qu’une fois.";
-  } finally { redeeming.value = false; }
+    spiralError.value = fail(cause, "La spirale n’a pas répondu. Réessaie : elle ne sera payée qu’une fois.");
+  } finally { saving.value = false; }
+}
+async function release() {
+  const reprieve = ascendancy.value?.reprieve;
+  if (!reprieve || saving.value) return;
+  saving.value = true;
+  spiralError.value = "";
+  try {
+    await $fetch("/api/sets/ascendancies", { method: "POST", body: { action: "release", reprieveId: reprieve.id, requestId: crypto.randomUUID() } });
+    ascendancy.value = { ...ascendancy.value!, reprieve: null };
+    echo.value = { outcome: "released" };
+    await loadAscendancy();
+  } catch (cause) {
+    spiralError.value = fail(cause, "La spirale n’a pas répondu. Réessaie.");
+  } finally { saving.value = false; }
 }
 const cardName = (uid: number) => cardByUid.get(uid)?.name ?? "Une carte";
 </script>
@@ -138,13 +165,16 @@ const cardName = (uid: number) => cardByUid.get(uid)?.name ?? "Une carte";
     :season-cards="cards" :season-catalogue="catalogue" :season-demo="demo"
     :season-loading="loading" :season-failed="failed" :season-can-force="canForce"
     :season-live="live" :season-balance="balance" :season-can-play-live="canPlayLive"
+    :season-only="held"
     @toggle-live="live = !live" @restart="revision++" @retry="retry++"
     @corrupted="corrupted" @offering="offering">
     <template #altar-note="{ card, live: playing, verdict, drop, orbs }">
       <NoBallsAltarNote :selected="Boolean(card)" :demo="!playing" :verdict="verdict" :drop="drop" :orbs="orbs" />
       <AscendancyAltarNote v-if="playing" :state="ascendancy ? { ...ascendancy, orbs } : undefined"
         :card="card ? { uid: Math.floor(card.uid), foil: Boolean(card.foil) } : null" :wards="wards"
-        :echo="verdict ? echo : null" :card-name="cardName" :busy="redeeming" :error="redeemError" @redeem="redeem" />
+        :echo="echo" :card-name="cardName" />
     </template>
   </LegacyAltar>
+  <PriestSaveDialog v-if="spiral" :name="cardName(spiral.uid)" :foil="spiral.foil" :cost="ascendancy?.saveCost ?? 5"
+    :orbs="ascendancy?.orbs ?? 0" :expires-at="spiral.expiresAt" :busy="saving" :error="spiralError" @save="save" @release="release" />
 </template>

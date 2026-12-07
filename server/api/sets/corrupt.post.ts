@@ -24,6 +24,9 @@ export default defineEventHandler(async event => {
     'SELECT outcome,result_uid,no_balls_before,no_balls_after,blocked_outcome,reprieve_id,ward_id FROM collector.corrupt_card($1,$2,$3,$4)',
     [user.id, body.requestId, body.uid, body.foil],
   ).catch((error: { code?: string }) => {
+    if (error.code === 'P0001' && (error as { message?: string }).message === 'A card is held for the Vaal') {
+      throw createError({ statusCode: 409, statusMessage: 'Une carte sauvée attend la Vaal : vaale-la d’abord.' })
+    }
     if (error.code === 'P0001' || error.code === 'P0002') {
       throw createError({ statusCode: 409, statusMessage: 'Unavailable card or Vaal Orb' })
     }

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Under the real Altar, what the ascendancy worn changes to the ritual (docs/ASCENDANCES.md):
-// the Karui shield standing or fallen, the Explorer's ward on the card or broken, the Priest's card
-// in reprieve with its countdown and its buy-back. Nothing in practice mode, nothing without power.
+// the Karui shield standing or fallen, the Explorer's ward on the card or broken, the Priest's saved
+// card held for the Vaal (the choice itself is asked by PriestSaveDialog). Nothing in practice mode.
 import type { AscendancyState } from '~/types/ascendancy'
 import { ascendancyById } from '~/utils/ascendancies'
 
@@ -16,47 +16,25 @@ const props = defineProps<{
   /** The last real corruption, while its verdict is shown. */
   echo?: AltarPowerEcho | null
   cardName: (uid: number) => string
-  busy?: boolean
-  error?: string
 }>()
-const emit = defineEmits<{ redeem: [] }>()
 
 const current = computed(() => props.state?.current ?? null)
 const info = computed(() => current.value ? ascendancyById[current.value] : undefined)
 const warded = computed(() => Boolean(props.card && props.wards?.some(ward => ward.uid === props.card!.uid && ward.foil === props.card!.foil)))
 
-// The reprieve's countdown, by the second.
-const now = ref(Date.now())
-let clock: ReturnType<typeof setInterval> | undefined
-onMounted(() => { clock = setInterval(() => { now.value = Date.now() }, 1000) })
-onBeforeUnmount(() => clearInterval(clock))
-const reprieve = computed(() => {
-  const held = props.state?.reprieve
-  if (!held) return undefined
-  const left = Math.max(0, new Date(held.expiresAt).getTime() - now.value)
-  const minutes = Math.floor(left / 60000), seconds = Math.floor(left / 1000) % 60
-  return { ...held, left, clock: `${minutes}:${String(seconds).padStart(2, '0')}`, name: props.cardName(held.uid) + (held.foil ? ' (foil)' : '') }
-})
-const affordable = computed(() => Boolean(reprieve.value && props.state && props.state.orbs >= reprieve.value.cost))
+// The saved card, held for the Vaal.
+const held = computed(() => props.state?.held ? { ...props.state.held, name: props.cardName(props.state.held.uid) + (props.state.held.foil ? ' · foil' : '') } : null)
 
 const blockedLabel = (outcome?: string | null) => outcome === 'lose_foil' ? 'La perte de brillance' : 'La destruction'
 </script>
 
 <template>
   <div v-if="state && current" class="power-note" :style="{ '--hue': info?.hue }" role="status" aria-live="polite">
-    <!-- The Priest's card in reprieve: the first thing to see, until it is bought back or lost. -->
-    <section v-if="current === 'vaal_priest' && reprieve && reprieve.left > 0" class="power-note__reprieve">
-      <p class="power-note__title"><span class="power-note__glyph" aria-hidden="true">✦</span> Sursis du Vaal Priest</p>
-      <p class="power-note__line"><strong>{{ reprieve.name }}</strong> n’est pas encore perdue.</p>
-      <p class="power-note__clock" :class="{ 'is-urgent': reprieve.left < 60000 }"><span>{{ reprieve.clock }}</span> pour la racheter</p>
-      <RunicButton size="sm" :disabled="busy || !affordable" @click="emit('redeem')">
-        {{ busy ? 'La spirale tourne…' : `Racheter · ${reprieve.cost} orbes` }}
-      </RunicButton>
-      <p class="power-note__help">
-        {{ affordable ? 'Elle revient sur l’Autel et retourne aussitôt sous la Vaal : un nouveau verdict, qui peut encore la détruire.'
-          : `Il te faut ${reprieve.cost} orbes, dont celle de la nouvelle Vaal.` }}
-      </p>
-      <p v-if="error" class="power-note__error" role="alert">{{ error }}</p>
+    <!-- The Priest's saved card: it alone may go under the Vaal, until it has. -->
+    <section v-if="current === 'vaal_priest' && held && !echo?.shielded" class="power-note__reprieve">
+      <p class="power-note__title"><span class="power-note__glyph" aria-hidden="true">✦</span> Sauvée de la spirale</p>
+      <p class="power-note__line"><strong>{{ held.name }}</strong> attend la Vaal.</p>
+      <p class="power-note__help">C’est la seule carte que tu peux vaaler tant qu’elle n’est pas repassée sous la Vaal : glisse une orbe sur elle.</p>
     </section>
 
     <!-- After a verdict: what the power did. -->
@@ -67,8 +45,8 @@ const blockedLabel = (outcome?: string | null) => outcome === 'lose_foil' ? 'La 
     <p v-else-if="echo?.warded" class="power-note__echo">
       <strong>Le sceau de garde a tenu.</strong> {{ blockedLabel(echo.shielded) }} devient « rien » ; le sceau s’est brisé.
     </p>
-    <p v-else-if="echo?.redeemed && echo.outcome !== 'destroyed'" class="power-note__echo">
-      <strong>Rachetée à la spirale.</strong> La nouvelle Vaal a parlé, et son verdict est enregistré dans ton Coffre.
+    <p v-else-if="echo?.outcome === 'released'" class="power-note__echo">
+      Tu l’as laissée partir : la destruction est définitive.
     </p>
     <p v-else-if="echo && echo.outcome === 'destroyed' && current === 'vaal_priest' && !echo.reprieveId" class="power-note__echo">
       La spirale n’a rien retenu cette fois : la destruction est définitive.
