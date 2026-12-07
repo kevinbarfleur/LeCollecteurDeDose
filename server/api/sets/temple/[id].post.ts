@@ -1,3 +1,4 @@
+import { summonTestCrowd } from '~/server/utils/templeTestCrowd'
 // Every move in a session: players place, change or withdraw their card; admins close, sacrifice or cancel.
 export default defineEventHandler(async event => {
   requireTempleSeason(event)

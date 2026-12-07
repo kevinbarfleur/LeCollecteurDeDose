@@ -1,3 +1,4 @@
+import { summonTestCrowd } from '~/server/utils/templeTestCrowd'
 // Opens a session of the Temple. Admins only; the same request id returns the same session.
 export default defineEventHandler(async event => {
   requireTempleSeason(event)
