@@ -107,8 +107,15 @@ Décidé avec l'utilisateur le 7 décembre 2026. Pour l'instant on construit les
 
 ## La salle de l'Autel : deux propositions (6 décembre 2026)
 
-Maquette : `design/temple-autel.design`, tirée du prototype `/atelier-temple-autel` (développement). En attente du choix de l'utilisateur.
+Maquette : `design/temple-autel.design`, tirée du prototype `/atelier-temple-autel` (développement). **B retenue par l'utilisateur, avec l'Autel du streamer en satellite pour les joueurs, et intégrée à `/temple/<id>`** (mise en page commune : `assets/css/temple-room.css`).
 
 - **Rôles.** Le joueur n'a que le choix de sa carte, qui apparaît sur son Autel : ni orbes, ni sacrifices récents. Le streamer a son offrande et son réservoir d'orbes de Vaal, sous l'offrande. Tout le monde voit en petit chaque participant et sa carte. Le grand en-tête devient une seule ligne (titre, statut, commandes du streamer) pour que la salle tienne dans un écran.
 - **A · l'Assemblée** (`components/temple/TempleAssembly.vue`) : à droite de l'Autel, une colonne de miniatures (illustration encadrée à la couleur du tier, reflet si foil) avec le pseudo ; la carte du joueur est marquée « toi » ; survol = carte en grand.
 - **B · les satellites** (`components/temple/TempleSatellites.vue`, idée de l'utilisateur) : chaque participant est un petit Autel en orbite autour du grand, en arrière-plan. Trois orbites concentriques dans la même perspective, légèrement inclinées en sens alternés, tournant lentement ; les satellites du fond sont plus petits et plus sombres. Un nouveau venu rejoint l'orbite la moins remplie (une orbite extérieure s'ouvre à 70 % des intérieures), à la place la plus en avant qui reste visible hors de la silhouette du grand Autel, dans un éclat ; les autres glissent pour garder un espacement égal. Survol : les orbites s'arrêtent, infobulle tier, carte et finition. Clic : la carte en grand. Portes fermées : orbites presque immobiles et rougeoyantes, un sceau sur chaque satellite.
+
+**Intégration de B (6 décembre 2026).**
+- Pendant la session, `/temple/<id>` est la salle : une ligne d'état (titre, statut, participants, Copier le lien, et pour le streamer Fermer les portes et Annuler), l'offrande à gauche (et les orbes du streamer dessous), l'Autel et ses satellites sur le reste de l'écran. Après le verdict, la ligne d'état donne l'issue, le mouvement et le décompte ; chaque satellite affiche le sort de sa carte.
+- Pour un joueur, son Autel est le grand ; au-dessus plane l'Autel du streamer, plus grand et immobile, socle vide jusqu'au sacrifice (`temple_view` renvoie désormais `openedBy`, le pseudo de celui qui a ouvert la session). Les satellites sont les autres participants.
+- Sous 1280 px de large, pas d'orbites : l'Assemblée (proposition A) en grille sous l'Autel.
+- Pour essayer : `COLLECTEUR_ALLOW_TEST_PLAYERS=1 npm run db:test-temple -- 20` ouvre une session (ou reprend celle en cours) avec 20 joueurs de test qui ont chacun posé une carte, puis `/auth/dev` pour entrer comme streamer ou comme joueur.
+- Reste : les animations du verdict qui se propagent du grand Autel aux satellites (task-024), et l'entrée par les portes 3D.

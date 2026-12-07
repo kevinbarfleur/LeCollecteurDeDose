@@ -10,6 +10,7 @@ import TempleAssembly, { type AssemblyEntry } from '~/components/temple/TempleAs
 import TempleSatellites from '~/components/temple/TempleSatellites.vue'
 import { cardByUid, seasonCards } from '~/utils/staticCardCatalog'
 import { templeStatusLabels } from '~/utils/templeOutcomes'
+import '~/assets/css/temple-room.css'
 import type { Card } from '~/types/card'
 
 if (!import.meta.dev) throw createError({ statusCode: 404 })
@@ -57,7 +58,7 @@ const hint = computed(() => host.value
 </script>
 
 <template>
-  <div class="temple-room" :class="[host ? 'temple-room--host' : 'temple-room--guest', orbit ? 'temple-room--orbit' : 'temple-room--column']">
+  <div :class="orbit ? ['temple-room', host ? 'temple-room--host' : 'temple-room--guest'] : ['temple-room-a', host ? 'temple-room-a--host' : '']">
     <LegacyAltar season-practice carved-socket header-title="Le Temple"
       header-subtitle="Pose ta carte sur l’Autel du streamer. Ce que subit la sienne, la tienne le subira."
       :offering-hint="hint" :season-cards="samples" :season-catalogue="seasonCards"
@@ -82,54 +83,33 @@ const hint = computed(() => host.value
       </template>
       <template v-if="orbit" #altar-note>
         <!-- The viewer's own card is on the main Altar; the satellites are the others. -->
-        <TempleSatellites :entries="entries.filter(entry => !entry.mine)" :status="status" :inspect="inspect" :reveal="reveal" />
+        <TempleSatellites :entries="entries.filter(entry => !entry.mine)" :status="status" :inspect="inspect" :reveal="reveal"
+          :host="host ? undefined : { login: 'LeCollecteurDeDose' }" />
       </template>
     </LegacyAltar>
   </div>
 </template>
 
 <style>
-/* Left: you. Centre: the Altar. Right: the assembly. The streamer's orbs sit under his offering. */
+/* Proposal B is the real layout (assets/css/temple-room.css). Proposal A, kept for the mockup:
+   left you, centre the Altar, right the assembly; the streamer's orbs under his offering. */
 @media (min-width: 1280px) {
-  /* Proposal B: no right column; the Altar and its satellites take all the room. */
-  .temple-room--orbit .altar-workbench { grid-template-columns: 300px minmax(0, 1fr) 0 !important; column-gap: 1rem; }
-  .temple-room--orbit .altar-workbench > .altar-area { height: max(640px, calc(100vh - 215px)); min-height: 0; position: relative; top: 0; align-self: start; }
-  .temple-room--orbit .altar-platform { z-index: 60; }
-  /* The streamer's column: his offering, then his orbs, all on screen. */
-  .temple-room--host .altar-offering__hint, .temple-room--host .vaal-header__subtitle, .temple-room--host .vaal-info-link { display: none; }
-  .temple-room--host .altar-offering { margin-bottom: 1rem; }
-  .temple-room--host.temple-room--orbit .altar-workbench .vaal-orbs-physics-container { height: 200px; min-height: 200px; }
-  .temple-room .altar-workbench { grid-template-columns: 300px minmax(0, 1fr) 390px; grid-template-areas: "offering altar assembly"; }
-  .temple-room--host .altar-workbench {
+  .temple-room-a .altar-workbench { grid-template-columns: 300px minmax(0, 1fr) 390px; grid-template-areas: "offering altar assembly"; }
+  .temple-room-a--host .altar-workbench {
     grid-template-rows: auto auto 1fr;
     grid-template-areas: "offering altar assembly" "orbs-head altar assembly" "orbs altar assembly";
     row-gap: 0;
   }
-  .temple-room .altar-workbench .vaal-orbs-section { display: contents; }
-  .temple-room .altar-workbench .assembly { grid-area: assembly; position: sticky; top: 114px; }
-  .temple-room--host .altar-offering { position: static; margin-bottom: 1.5rem; }
-  .temple-room--host .vaal-header-wrapper { grid-area: orbs-head; }
-  .temple-room--host .vaal-orbs-box { grid-area: orbs; align-self: start; }
-  .temple-room--host .altar-workbench .vaal-orbs-physics-container { height: 220px; min-height: 220px; }
-  .temple-room--host .altar-workbench > .altar-area { grid-row: 1 / span 3; }
+  .temple-room-a .altar-workbench .vaal-orbs-section { display: contents; }
+  .temple-room-a .altar-workbench .assembly { grid-area: assembly; position: sticky; top: 114px; }
+  .temple-room-a--host .altar-offering { position: static; margin-bottom: 1rem; }
+  .temple-room-a--host .altar-offering__hint, .temple-room-a--host .vaal-header__subtitle, .temple-room-a--host .vaal-info-link { display: none; }
+  .temple-room-a--host .vaal-header-wrapper { grid-area: orbs-head; }
+  .temple-room-a--host .vaal-orbs-box { grid-area: orbs; align-self: start; }
+  .temple-room-a--host .altar-workbench .vaal-orbs-physics-container { height: 220px; min-height: 220px; }
+  .temple-room-a--host .altar-workbench > .altar-area { grid-row: 1 / span 3; }
 }
-.temple-room .altar-page { gap: 1.2rem; }
-/* One line instead of the big header: the room has to fit on one screen, on stream too. */
-.temple-room .altar-selector-section, .temple-room .altar-chronicle { display: none; }
-.temple-room .altar-offering a[href="/auth/twitch/start"] { display: none; }
-.temple-room__title { margin: 0 8px 0 0; color: #ede0c4; font: 700 1.6rem/1 "Cinzel", Georgia, serif; letter-spacing: .12em; text-transform: uppercase; }
-.temple-room__bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; padding: 6px 0 2px; gap: 10px 18px; width: min(1360px, 100% - 32px); margin: 0 auto; }
-.temple-room__spacer { flex: 1; }
-.temple-room__bar p { margin: 0; color: #c9baa1; font: italic 1.05rem/1.3 "Crimson Text", Georgia, serif; }
-.temple-room__chip {
-  display: inline-flex; align-items: center; gap: 8px; padding: 4px 14px; border: 1px solid; border-radius: 999px;
-  font: 700 .74rem/1.4 "Cinzel", Georgia, serif; letter-spacing: .1em; text-transform: uppercase;
-}
-.temple-room__chip::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
-.temple-room__chip--open { color: #c7e09a; background: #16200f; border-color: #6f8f3f; }
-.temple-room__chip--closed { color: #f2b98f; background: #241510; border-color: #9a5a35; }
-.temple-room__call {
-  width: min(760px, 100% - 32px); margin: 8px auto 0; padding: 8px 16px; text-align: center; color: #f2d5ae;
-  background: #261b12; border: 1px solid #775735; border-radius: 4px; font: italic 1.05rem/1.3 "Crimson Text", Georgia, serif;
-}
+.temple-room-a .altar-page { gap: 1.2rem; }
+.temple-room-a .altar-selector-section, .temple-room-a .altar-chronicle { display: none; }
+.temple-room-a .altar-offering a[href="/auth/twitch/start"] { display: none; }
 </style>

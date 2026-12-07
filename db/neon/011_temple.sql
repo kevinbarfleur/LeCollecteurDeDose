@@ -231,6 +231,8 @@ SET search_path = pg_catalog, collector, pg_temp AS $$
   SELECT jsonb_build_object(
     'id', t.id, 'status', t.status, 'version', t.version, 'setId', t.set_id,
     'openedAt', t.opened_at, 'closedAt', t.closed_at, 'resolvedAt', t.resolved_at,
+    -- The streamer who opened it: the room shows his Altar before he has chosen his card.
+    'openedBy', ap.login,
     'host', CASE WHEN t.host_id IS NULL THEN NULL ELSE jsonb_build_object(
       'playerId', t.host_id, 'login', hp.login, 'uid', t.host_uid, 'foil', t.host_foil,
       'outcome', t.host_outcome, 'resultUid', t.host_result_uid) END,
@@ -240,6 +242,7 @@ SET search_path = pg_catalog, collector, pg_temp AS $$
       FROM collector.temple_entries e JOIN collector.players p ON p.twitch_id=e.player_id
       WHERE e.temple_id=t.id), '[]'::jsonb))
   FROM collector.temples t LEFT JOIN collector.players hp ON hp.twitch_id=t.host_id
+    LEFT JOIN collector.players ap ON ap.twitch_id=t.author
   WHERE t.id=p_temple
 $$;
 

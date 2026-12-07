@@ -1,17 +1,22 @@
 <script setup lang="ts">
 import GameCard from '~/components/card/GameCard.vue'
-import { TIER_CONFIG } from '~/types/card'
+import { TIER_CONFIG, type Card } from '~/types/card'
 import type { AssemblyEntry } from '~/components/temple/TempleAssembly.vue'
+import { templeOutcomeLabels } from '~/utils/templeOutcomes'
 
 // The participants of the Temple as small Altars orbiting the main one, like satellites.
 //
 // Each ring is a circular orbit seen from above (an ellipse), all in the same perspective, each
 // tilted a little the other way from the next, like an armillary sphere around the main Altar.
 // They stay in the background: on the far (upper) half of its orbit a satellite is smaller and
-// dimmer, on the near (lower) half larger and brighter, and the main Altar is always in front. A newcomer goes to the ring that is the least full (an outer ring
-// opens once the inner ones are well filled), at the place of that ring nearest to the viewer;
-// the others glide aside so that every ring stays evenly spaced. Hovering a satellite holds the
-// orbits still and tells its card; clicking shows the card.
+// dimmer, on the near (lower) half larger and brighter, and the main Altar is always in front.
+// A newcomer goes to the ring that is the least full (an outer ring opens once the inner ones are
+// well filled), at the most forward place of that ring that the main Altar does not hide; the
+// others glide aside so that every ring stays evenly spaced. Hovering a satellite holds the orbits
+// still and tells its card; clicking shows the card.
+//
+// For a player the main Altar is their own: the streamer's Altar then hovers above it, larger,
+// still, its socket empty until the sacrifice reveals his card.
 
 const props = defineProps<{
   entries: AssemblyEntry[]
@@ -20,6 +25,8 @@ const props = defineProps<{
   inspect?: number
   /** Index of the entry whose card is shown large (mockups). */
   reveal?: number
+  /** The streamer's Altar, shown to the players above their own. */
+  host?: { login: string, card?: Card, foil?: boolean, outcome?: string | null }
 }>()
 
 type Member = { key: string, offset: number, born: number }
@@ -31,6 +38,9 @@ const frame = ref(0)
 const hovered = ref<string | null>(null)
 const opened = ref<AssemblyEntry | null>(null)
 const byKey = computed(() => new Map(props.entries.map(entry => [entry.login, entry])))
+const HOST = '\u0000host'
+const hostEntry = computed<AssemblyEntry | null>(() => props.host ? { login: props.host.login, card: props.host.card, foil: Boolean(props.host.foil), outcome: props.host.outcome } : null)
+const hostAt = ref<{ x: number, y: number }>()
 const finish = (entry: AssemblyEntry) => entry.foil ? 'Foil' : 'Standard'
 
 // ---- The stage: the main Altar's centre and size, the room around it ----
@@ -161,6 +171,12 @@ function tick(now: number) {
     })
   }
   shown.value = list
+  // The streamer's Altar: above the main one if there is room, else beside its shoulder.
+  if (props.host) {
+    const above = stage.cy - stage.altarH / 2 - 64
+    const bob = Math.sin(now / 1400) * 4
+    hostAt.value = above > 56 ? { x: stage.cx, y: above + bob } : { x: stage.cx - stage.altarW / 2 - 96, y: stage.cy - stage.altarH * .3 + bob }
+  }
   // The orbits themselves, faint, behind everything.
   orbits.value = rings.flatMap(ring => [true, false].map(back => {
     const points: string[] = []
@@ -221,7 +237,7 @@ watch(() => props.reveal, index => { opened.value = index === undefined ? null :
     </svg>
     <template v-if="seal">
       <button v-for="item in shown" :key="item.key" type="button" class="satellite"
-        :class="{ 'satellite--far': item.depth < -.3, 'satellite--fresh': item.fresh > 0, 'satellite--tip': tipKey === item.key }"
+        :class="{ 'satellite--far': item.depth < -.3, 'satellite--fresh': item.fresh > 0, 'satellite--tip': tipKey === item.key, [`satellite--${byKey.get(item.key)?.outcome}`]: byKey.get(item.key)?.outcome }"
         :style="{ transform: `translate(${item.x}px, ${item.y}px) translate(-50%, -50%) scale(${item.scale})`, opacity: item.opacity, zIndex: tipKey === item.key ? 200 : item.z, '--flash': item.fresh }"
         :aria-label="`@${item.key}`"
         @mouseenter="hovered = item.key" @mouseleave="hovered = null" @focus="hovered = item.key" @blur="hovered = null"
@@ -235,10 +251,38 @@ watch(() => props.reveal, index => { opened.value = index === undefined ? null :
           <span v-if="status === 'closed'" class="satellite__seal">◆</span>
         </span>
         <span class="satellite__login">@{{ item.key }}</span>
+        <span v-if="byKey.get(item.key)?.outcome" class="satellite__outcome">{{ templeOutcomeLabels[byKey.get(item.key)!.outcome!] }}</span>
         <span v-if="tipKey === item.key && byKey.get(item.key)?.card" class="satellite__tip" role="tooltip">
           <span class="satellite__tier" :style="{ color: TIER_CONFIG[byKey.get(item.key)!.card!.tier].glowColor }">{{ byKey.get(item.key)!.card!.tier }}</span>
           <strong>{{ byKey.get(item.key)!.card!.name }}</strong>
           <span>{{ finish(byKey.get(item.key)!) }} · clique pour voir la carte</span>
+        </span>
+      </button>
+      <!-- The streamer's Altar, for the players. -->
+      <button v-if="hostEntry && hostAt" type="button" class="satellite satellite--host" :class="{ 'satellite--tip': tipKey === HOST }"
+        :style="{ transform: `translate(${hostAt.x}px, ${hostAt.y}px) translate(-50%, -50%)`, zIndex: tipKey === HOST ? 200 : 55 }"
+        :aria-label="`Autel de @${hostEntry.login}`"
+        @mouseenter="hovered = HOST" @mouseleave="hovered = null" @focus="hovered = HOST" @blur="hovered = null"
+        @click="opened = hostEntry.card ? hostEntry : null">
+        <span class="satellite__altar">
+          <img class="satellite__stone" :src="seal.url" alt="">
+          <span class="satellite__socket" :style="{ left: `${seal.socket.x * 100}%`, top: `${seal.socket.y * 100}%`, width: `${seal.socket.w * 100}%`, height: `${seal.socket.h * 100}%` }">
+            <img v-if="hostEntry.card?.gameData?.img" :src="hostEntry.card.gameData.img" alt="" :class="{ 'satellite__art--foil': hostEntry.foil }">
+            <span v-else class="satellite__ember" />
+          </span>
+        </span>
+        <span class="satellite__login">@{{ hostEntry.login }}</span>
+        <span class="satellite__role">{{ hostEntry.outcome ? templeOutcomeLabels[hostEntry.outcome] : 'le streamer' }}</span>
+        <span v-if="tipKey === HOST" class="satellite__tip" role="tooltip">
+          <span class="satellite__tier">L’Autel du streamer</span>
+          <template v-if="hostEntry.card">
+            <strong>{{ hostEntry.card.name }}</strong>
+            <span>{{ finish(hostEntry) }} · clique pour voir la carte</span>
+          </template>
+          <template v-else>
+            <strong>Sa carte reste secrète</strong>
+            <span>Elle se révèle au sacrifice. Ce qu’elle subira, la tienne le subira.</span>
+          </template>
         </span>
       </button>
     </template>
@@ -269,6 +313,21 @@ watch(() => props.reveal, index => { opened.value = index === undefined ? null :
 .satellite__stone { position: absolute; inset: 0; width: 100%; height: 100%; }
 .satellite__socket { position: absolute; overflow: hidden; border-radius: 2px; }
 .satellite__socket img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; }
+.satellite__outcome { color: #c9baa1; font: 700 .58rem/1.2 "Cinzel", Georgia, serif; letter-spacing: .06em; text-transform: uppercase; text-shadow: 0 1px 3px #000; }
+.satellite--foil .satellite__outcome { color: #f0cf9a; }
+.satellite--synthesised .satellite__outcome { color: #9fd3e6; }
+.satellite--duplicate .satellite__outcome { color: #a9d1a0; }
+.satellite--destroyed .satellite__outcome { color: #e08a6c; }
+.satellite--destroyed .satellite__socket img { filter: grayscale(.9) brightness(.4); }
+/* The streamer's Altar: larger, haloed, still. */
+.satellite--host .satellite__altar { width: 84px; height: 105px; filter: drop-shadow(0 0 14px rgba(255, 160, 80, .45)) drop-shadow(0 8px 12px rgba(0, 0, 0, .8)); }
+.satellite--host .satellite__login { color: #f0cf9a; font-size: .86rem; }
+.satellite__role { color: #daa158; font: 700 .58rem/1.2 "Cinzel", Georgia, serif; letter-spacing: .14em; text-transform: uppercase; text-shadow: 0 1px 3px #000; }
+.satellite__ember {
+  position: absolute; inset: 0; background: radial-gradient(circle at 50% 55%, rgba(255, 120, 50, .55), rgba(60, 20, 10, .2) 45%, transparent 70%);
+  animation: satellite-ember 2.6s ease-in-out infinite;
+}
+@keyframes satellite-ember { 50% { opacity: .45; } }
 .satellite__art--foil { filter: saturate(1.4) hue-rotate(-12deg) brightness(1.1); }
 .satellite__login {
   max-width: 120px; overflow: hidden; color: #d9c8aa; font: 600 .74rem/1.1 "Crimson Text", Georgia, serif; text-overflow: ellipsis; white-space: nowrap;
@@ -300,7 +359,7 @@ watch(() => props.reveal, index => { opened.value = index === undefined ? null :
   font: .85rem/1.3 "Crimson Text", Georgia, serif; color: #a2937c;
 }
 .satellite__tip strong { color: #ede0c4; font: 700 .86rem/1.3 "Cinzel", Georgia, serif; letter-spacing: .03em; }
-.satellite__tier { font: 700 .66rem/1.2 "Cinzel", Georgia, serif; letter-spacing: .14em; }
+.satellite__tier { color: #daa158; font: 700 .66rem/1.2 "Cinzel", Georgia, serif; letter-spacing: .14em; }
 .satellite-reveal { position: fixed; inset: 0; z-index: 400; display: grid; place-items: center; background: rgba(5, 3, 3, .78); backdrop-filter: blur(3px); cursor: zoom-out; }
 .satellite-reveal figure { display: grid; gap: 14px; justify-items: center; margin: 0; }
 .satellite-reveal__card { --card-width: 300px; --card-height: 420px; width: 300px; }
