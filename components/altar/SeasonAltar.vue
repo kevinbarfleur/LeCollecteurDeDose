@@ -4,7 +4,9 @@ import NoBallsAltarNote from "~/components/noBalls/NoBallsAltarNote.vue";
 import { cardByUid, resolveSeasonCard, seasonCards } from "~/utils/staticCardCatalog";
 import type { Card, CardTier } from "~/types/card";
 
-const { setsTwitchLogin, setsLiveAltar } = useRuntimeConfig().public;
+const { setsTwitchLogin, setsLiveAltar, altar3d: altar3dEnabled } = useRuntimeConfig().public;
+// The 3D Altar, as in the Temple: always in development, in production when NUXT_PUBLIC_ALTAR_3D is set.
+const altar3d = import.meta.dev || Boolean(altar3dEnabled);
 const { user } = useUserSession();
 const { data: settings } = useFetch('/api/sets/settings');
 const fetchSeason = useRequestFetch();
@@ -81,7 +83,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <LegacyAltar :key="revision" season-practice carved-socket
+  <LegacyAltar :key="revision" season-practice carved-socket :seal3d="altar3d"
     :season-cards="cards" :season-catalogue="catalogue" :season-demo="demo"
     :season-loading="loading" :season-failed="failed" :season-can-force="canForce"
     :season-live="live" :season-balance="balance" :season-can-play-live="canPlayLive"
