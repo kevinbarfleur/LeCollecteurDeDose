@@ -48,6 +48,15 @@ const pieces: Piece[] = [
     actions: [{ id: 'raise', label: 'Lever le bouclier' }, { id: 'strike', label: 'Une menace frappe' }, { id: 'reset', label: 'Recommencer' }],
     load: async (canvas, query) => (await import('~/utils/labyrinth3d/karui')).createKarui(canvas, { variant: query.variant === 'totems' ? 'totems' : 'shield' }),
   },
+  {
+    id: 'explorer', name: 'Le livre de runes', about: 'Des paquets de runes tirées au hasard, et des recettes qui consomment des runes pour un effet garanti sur une carte.',
+    variants: [
+      { id: 'book', name: 'A · Le grimoire runique', about: 'Un grimoire ouvert sur un lutrin, des pierres runiques en orbite. Un paquet éclate et ses runes rejoignent l’orbite ; une recette les fait plonger dans le livre, les pages tournent, un cercle de glyphes s’allume et la carte s’élève, gardée.' },
+      { id: 'forge', name: 'B · La forge kalguurane', about: 'Une table de pierre à six alvéoles autour d’une enclume. Les runes s’y encastrent, s’allument une à une, tournoient et fusionnent en une colonne de feu bleu qui grave la carte.' },
+    ],
+    actions: [{ id: 'pack', label: 'Ouvrir un paquet' }, { id: 'craft', label: 'Graver une recette' }, { id: 'reset', label: 'Recommencer' }],
+    load: async (canvas, query) => (await import('~/utils/labyrinth3d/explorer')).createExplorer(canvas, { variant: query.variant === 'forge' ? 'forge' : 'book' }),
+  },
 ]
 
 const route = useRoute()
