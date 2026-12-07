@@ -161,7 +161,25 @@ function glyphCircle(stage: Stage, radius: number) {
   }));
 }
 
-export async function createExplorer(canvas: HTMLCanvasElement) {
+/** The runes the player holds, by glyph (the index of the rune in the book), for the orbit. */
+export type HeldRune = { glyph: number, quantity: number }
+/** At most this many rune stones orbit the book, whatever the player holds. */
+const ORBIT_MAX = 10;
+
+/** Which glyphs orbit: every kind held at least once, the rest shared by the quantities held. */
+export function orbitGlyphs(runes: HeldRune[], max = ORBIT_MAX) {
+  const held = runes.filter(rune => rune.quantity > 0);
+  const total = held.reduce((sum, rune) => sum + rune.quantity, 0);
+  if (total <= max) return held.flatMap(rune => Array.from({ length: rune.quantity }, () => rune.glyph));
+  const shown = held.slice(0, max).map(rune => ({ glyph: rune.glyph, count: 1, share: rune.quantity / total }));
+  for (let left = max - shown.length; left > 0; left--) {
+    shown.sort((a, b) => b.share * max - b.count - (a.share * max - a.count));
+    shown[0]!.count++;
+  }
+  return shown.flatMap(rune => Array.from({ length: rune.count }, () => rune.glyph));
+}
+
+export async function createExplorer(canvas: HTMLCanvasElement, options: { runes?: HeldRune[] } = {}) {
   const stage = createStage(canvas, { fov: 30, bloom: .8 });
   const { scene } = stage;
   stage.frame([0, 5.3, 6.9], [0, 2.05, 0]);
@@ -274,16 +292,52 @@ export async function createExplorer(canvas: HTMLCanvasElement) {
   candleLight.position.set(-1.4, 2.35, -.4);
   scene.add(candle, holder, flame, candleLight);
 
-  // ---- The runes ----
+  // ---- The runes: stones in orbit, each on its own place, evenly spaced, never touching ----
   const runeMaps = Array.from({ length: 8 }, (_, i) => runeFace(i));
-  const orbit: { rune: THREE.Group, angle: number, height: number }[] = [];
-  let runeIndex = 0;
-  const makeRune = () => runeStone(runeMaps[runeIndex++ % runeMaps.length]!, stone);
-  for (let i = 0; i < 4; i++) {
-    const rune = makeRune();
-    scene.add(rune);
-    orbit.push({ rune, angle: i / 4 * Math.PI * 2, height: (i % 2) * .22 });
+  type Orbiting = { rune: THREE.Group, glyph: number, offset: number, target: number, height: number, flying: boolean, leaving: boolean }
+  const orbit: Orbiting[] = [];
+  let spin = 0;
+  const makeRune = (glyph: number) => runeStone(runeMaps[glyph % runeMaps.length]!, stone);
+  /** Spreads the stones evenly round the orbit, one high, one low. */
+  function layout() {
+    const staying = orbit.filter(entry => !entry.leaving);
+    staying.forEach((entry, i) => { entry.target = i / staying.length * Math.PI * 2; entry.height = (i % 2) * .26; });
   }
+  const slot = (entry: Orbiting, time: number, into = new THREE.Vector3()) => {
+    const angle = spin + entry.offset;
+    return into.set(Math.cos(angle) * 1.5, centreY + entry.height + Math.sin(time * 1.3 + entry.offset * 2) * .06, Math.sin(angle) * .9);
+  };
+  function add(glyph: number, flying = false) {
+    const rune = makeRune(glyph);
+    scene.add(rune);
+    const entry: Orbiting = { rune, glyph, offset: 0, target: 0, height: 0, flying, leaving: false };
+    orbit.push(entry);
+    return entry;
+  }
+  function leave(entry: Orbiting) {
+    entry.leaving = true;
+    void tween(stage, .5, t => entry.rune.scale.setScalar(Math.max(.001, 1 - t))).then(() => {
+      scene.remove(entry.rune);
+      orbit.splice(orbit.indexOf(entry), 1);
+    });
+  }
+  /** Brings the orbit to the glyphs wanted: stones that are not wanted fade, missing ones appear. */
+  function sync(wanted: number[]) {
+    const left = [...wanted];
+    for (const entry of orbit) {
+      if (entry.leaving) continue;
+      const at = left.indexOf(entry.glyph);
+      if (at >= 0) left.splice(at, 1); else if (!entry.flying) leave(entry);
+    }
+    for (const glyph of left) {
+      const entry = add(glyph);
+      entry.rune.scale.setScalar(.001);
+      void tween(stage, .6, t => entry.rune.scale.setScalar(Math.max(.001, t)), ease.out);
+    }
+    layout();
+    for (const entry of orbit) if (entry.rune.scale.x < .01) entry.offset = entry.target;
+  }
+  sync(orbitGlyphs(options.runes ?? [{ glyph: 0, quantity: 1 }, { glyph: 1, quantity: 1 }, { glyph: 2, quantity: 1 }, { glyph: 3, quantity: 1 }]));
   const runeLight = new THREE.PointLight(BLUE, 1.2, 5, 1.6);
   runeLight.position.set(0, 2.9, .3);
   scene.add(runeLight);
@@ -299,11 +353,16 @@ export async function createExplorer(canvas: HTMLCanvasElement) {
 
   const centreY = 2.9;
   stage.onTick((time, delta) => {
+    spin += delta * .32;
     for (const entry of orbit) {
-      entry.angle += delta * .32;
-      entry.rune.position.set(Math.cos(entry.angle) * 1.3, centreY + entry.height + Math.sin(time * 1.3 + entry.angle * 2) * .07, Math.sin(entry.angle) * .78);
-      entry.rune.rotation.y = -entry.angle + Math.PI / 2;
-      entry.rune.rotation.z = Math.sin(time + entry.angle) * .2;
+      // Each stone glides to its place along the orbit by the shortest way.
+      const gap = Math.atan2(Math.sin(entry.target - entry.offset), Math.cos(entry.target - entry.offset));
+      entry.offset += gap * Math.min(1, delta * 2.2);
+      if (entry.flying) continue;
+      slot(entry, time, entry.rune.position);
+      const angle = spin + entry.offset;
+      entry.rune.rotation.y = -angle + Math.PI / 2;
+      entry.rune.rotation.z = Math.sin(time + entry.offset) * .2;
     }
     moteSeeds.forEach(([a, h, r, p], i) => {
       const t = (time * .08 + p!) % 1;
@@ -432,7 +491,7 @@ export async function createExplorer(canvas: HTMLCanvasElement) {
     void tween(stage, .6, t => { glow = .55 * (1 - t); runeLight.intensity = 4.2 - t * 3; });
   }
   /** The runes drawn: light bursts from the pages, a column rises, the runes spiral out of it. */
-  async function openPack() {
+  async function openPack(gained: number[] = [0, 1, 2]) {
     if (busy) return;
     if (!absorbing) absorb();
     busy = true;
@@ -445,24 +504,26 @@ export async function createExplorer(canvas: HTMLCanvasElement) {
     scene.add(burst);
     void tween(stage, .5, t => { glow = .55 + t * .2; }, ease.out);
     const at = new THREE.Vector3(0, 1.9, .1);
-    const fresh = [0, 1, 2].map(() => { const rune = makeRune(); rune.position.copy(at); rune.scale.setScalar(.2); scene.add(rune); return rune; });
-    await Promise.all(fresh.map((rune, i) => {
-      const angle = (orbit.length + i) / (orbit.length + 3) * Math.PI * 2;
-      const target = new THREE.Vector3(Math.cos(angle) * 1.3, centreY + (i % 2) * .22, Math.sin(angle) * .78);
-      return wait(stage, i * .22).then(() => {
-        const turn = i / 3 * Math.PI * 2;
-        let rise = new THREE.Vector3();
-        return tween(stage, 1.5, t => {
-          // Up the column in a spiral, then out to its place in the orbit.
-          const up = Math.min(1, t / .6), out = Math.max(0, (t - .55) / .45);
-          const a = turn + up * Math.PI * 2.2;
-          rise = new THREE.Vector3(Math.cos(a) * .32 * up, at.y + up * 1.25, at.z + Math.sin(a) * .2 * up);
-          rune.position.lerpVectors(rise, target, ease.inOut(out));
-          rune.scale.setScalar(.2 + Math.min(1, t * 1.6) * .8);
-          rune.rotation.y += .3;
-        }, x => x).then(() => { orbit.push({ rune, angle, height: (i % 2) * .22 }); });
-      });
-    }));
+    // The new stones take their places in the orbit; past the most it shows, the oldest fade.
+    const fresh = gained.map(glyph => { const entry = add(glyph, true); entry.rune.position.copy(at); entry.rune.scale.setScalar(.2); return entry; });
+    const staying = orbit.filter(entry => !entry.leaving);
+    for (const entry of staying.slice(0, Math.max(0, staying.length - ORBIT_MAX))) leave(entry);
+    layout();
+    for (const entry of fresh) entry.offset = entry.target;
+    const target = new THREE.Vector3();
+    await Promise.all(fresh.map((entry, i) => wait(stage, i * .22).then(() => {
+      const turn = i / 3 * Math.PI * 2;
+      const rise = new THREE.Vector3();
+      return tween(stage, 1.5, t => {
+        // Up the column in a spiral, then out to its place in the orbit.
+        const up = Math.min(1, t / .6), out = Math.max(0, (t - .55) / .45);
+        const a = turn + up * Math.PI * 2.2;
+        rise.set(Math.cos(a) * .32 * up, at.y + up * 1.25, at.z + Math.sin(a) * .2 * up);
+        entry.rune.position.lerpVectors(rise, slot(entry, performance.now() / 1000, target), ease.inOut(out));
+        entry.rune.scale.setScalar(.2 + Math.min(1, t * 1.6) * .8);
+        entry.rune.rotation.y += .3;
+      }, x => x).then(() => { entry.flying = false; });
+    })));
     void tween(stage, .9, t => { burst.intensity = 12 * (1 - t); glow = .75 * (1 - t); runeLight.intensity = 4.2 - t * 3; }, ease.out).then(() => scene.remove(burst));
     busy = false;
   }
@@ -470,10 +531,12 @@ export async function createExplorer(canvas: HTMLCanvasElement) {
   async function craft() {
     if (busy) return;
     busy = true;
-    const used = orbit.splice(0, Math.min(3, orbit.length));
+    const used = orbit.filter(entry => !entry.leaving && !entry.flying).slice(0, 3);
+    for (const entry of used) { entry.flying = true; entry.leaving = true; }
+    layout();
     const into = new THREE.Vector3(-.56, 1.85, .06);
     await Promise.all(used.map((entry, i) => wait(stage, i * .2).then(() => fly(entry.rune, into, .9, .5)).then(() => tween(stage, .2, t => entry.rune.scale.setScalar(Math.max(.001, 1 - t))))));
-    used.forEach(entry => scene.remove(entry.rune));
+    used.forEach(entry => { scene.remove(entry.rune); orbit.splice(orbit.indexOf(entry), 1); });
     stage.shake(.4);
     await riffle(k => k < 5, .14, .5);
     await tween(stage, .8, t => { (circleMesh.material as THREE.MeshBasicMaterial).opacity = t; runeLight.intensity = 1.2 + t * 4; }, ease.out);
@@ -510,7 +573,8 @@ export async function createExplorer(canvas: HTMLCanvasElement) {
   return {
     stage,
     act(name: string, payload?: unknown) {
-      if (name === 'pack') return openPack();
+      if (name === 'pack') return openPack(payload as number[] | undefined);
+      if (name === 'runes') return sync(orbitGlyphs(payload as HeldRune[]));
       if (name === 'absorb') return absorb();
       if (name === 'calm') return calm();
       if (name === 'tremble') { tremble = Math.max(0, Math.min(1, Number(payload) || 0)); return; }

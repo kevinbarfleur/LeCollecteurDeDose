@@ -310,7 +310,7 @@ export function sigil(engraver: ReturnType<typeof createEngraver>, x: number, y:
 }
 
 /** Carved glyphs of the Labyrinth (strokes in a unit box), to write inscriptions. */
-const glyphStrokes: [number, number][][][] = [
+export const glyphStrokes: [number, number][][][] = [
   [[[.5, 0], [.5, 1]], [[.5, .3], [.15, .05]], [[.5, .3], [.85, .05]]],
   [[[.2, 0], [.2, 1]], [[.2, 0], [.8, .25]], [[.8, .25], [.2, .5]]],
   [[[.1, .1], [.9, .9]], [[.9, .1], [.1, .9]], [[.5, 0], [.5, 1]]],

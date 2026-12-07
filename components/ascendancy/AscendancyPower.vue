@@ -8,6 +8,7 @@ import type { AscendancyId, AscendancyState, EffectResult, ExplorerState, Gamble
 import type { Card, CardTier } from '~/types/card'
 import LabStage, { type LabScene } from '~/components/labyrinth3d/LabStage.vue'
 import VaalOrbReservoir from '~/components/altar/VaalOrbReservoir.vue'
+import RuneGlyph from '~/components/ascendancy/RuneGlyph.vue'
 import { ascendancyById } from '~/utils/ascendancies'
 import { describeEffect } from '~/utils/ascendancyEffects'
 import { cardByUid, resolveSeasonCard } from '~/utils/staticCardCatalog'
@@ -89,7 +90,15 @@ const chosen = reactive<Record<string, string>>({})
 async function loadExplorer() { explorer.value = await $fetch<ExplorerState>('/api/sets/explorer') }
 const runeName = computed(() => Object.fromEntries((explorer.value?.runes ?? []).map(rune => [rune.id, rune.name])))
 const held = computed(() => Object.fromEntries((explorer.value?.runes ?? []).map(rune => [rune.id, rune.quantity])))
-const runeGlyph = (name: string) => name.replace(/^Rune (de |d’|du )?/i, '').charAt(0).toUpperCase()
+// Each rune keeps one glyph everywhere: its place in the book (the order the server gives).
+const runeIndex = (id: string) => Math.max(0, (explorer.value?.runes ?? []).findIndex(rune => rune.id === id))
+const heldRunes = () => (explorer.value?.runes ?? []).map((rune, glyph) => ({ glyph, quantity: rune.quantity }))
+/** The glyphs of the runes a pack gave, in order. */
+const gainedGlyphs = (items: EffectResult[]) => items.flatMap(function runes(item: EffectResult): number[] {
+  if (item.then) return runes(item.then)
+  return item.effect === 'rune' && item.rune ? Array.from({ length: Math.min(6, Math.max(1, item.amount || 1)) }, () => runeIndex(item.rune!)) : []
+})
+watch(() => explorer.value?.runes, () => { if (props.current === 'kalguuran_explorer') void stage.value?.act('runes', heldRunes()) })
 const cardOptions = computed(() => owned.value.map(card => ({ value: `${card.uid}:${card.foil}`, label: card.name })))
 const said = (item: EffectResult): string => item.then ? said(item.then)
   : item.effect === 'rune' ? (runeName.value[item.rune ?? ''] ?? 'Une rune')
@@ -115,7 +124,7 @@ async function pack() {
   void stage.value?.act('absorb')
   try {
     const result = await post<{ items: EffectResult[] }>('pack', '/api/sets/explorer', { action: 'pack' })
-    await stage.value?.act('pack')
+    await stage.value?.act('pack', gainedGlyphs(result.items))
     explorerResult.value = result.items
     spins.value++
     await loadExplorer()
@@ -225,8 +234,9 @@ const scene = computed<null | ((canvas: HTMLCanvasElement) => Promise<LabScene>)
       return module.createGambler(canvas, { prizes: module.prizesFromOdds(odds) }) as unknown as LabScene
     }
   }
-  if (props.current === 'kalguuran_explorer') return async canvas => {
-    return await (await import('~/utils/labyrinth3d/explorer')).createExplorer(canvas) as unknown as LabScene
+  // The orbit shows the runes held: the scene waits for them.
+  if (props.current === 'kalguuran_explorer') return !explorer.value ? null : async canvas => {
+    return await (await import('~/utils/labyrinth3d/explorer')).createExplorer(canvas, { runes: heldRunes() }) as unknown as LabScene
   }
   if (props.current === 'karui_guardian') return async canvas => {
     const built = await (await import('~/utils/labyrinth3d/karui')).createKarui(canvas)
@@ -355,7 +365,7 @@ defineExpose({
           <h2 class="power__heading">Tes runes</h2>
           <ul class="power__runes">
             <li v-for="rune in explorer.runes" :key="rune.id" :class="{ 'is-empty': !rune.quantity }" :title="rune.help">
-              <span class="power__glyph" aria-hidden="true">{{ runeGlyph(rune.name) }}</span>
+              <RuneGlyph :index="runeIndex(rune.id)" :size="30" :dim="!rune.quantity" />
               <span>{{ rune.name }}</span><b>× {{ rune.quantity }}</b>
             </li>
           </ul>
@@ -376,7 +386,7 @@ defineExpose({
               <p>{{ recipe.help }}</p>
               <ul class="power__cost">
                 <li v-for="cost in recipe.runes" :key="cost.rune" :class="{ 'is-missing': (held[cost.rune] ?? 0) < cost.quantity }">
-                  <span class="power__glyph power__glyph--small" aria-hidden="true">{{ runeGlyph(runeName[cost.rune] ?? cost.rune) }}</span>{{ cost.quantity }} × {{ runeName[cost.rune] ?? cost.rune }}
+                  <RuneGlyph :index="runeIndex(cost.rune)" :size="20" :dim="(held[cost.rune] ?? 0) < cost.quantity" />{{ cost.quantity }} × {{ runeName[cost.rune] ?? cost.rune }}
                 </li>
               </ul>
               <RunicSelect v-if="recipe.needsCard && recipe.craftable" :model-value="chosen[recipe.id] ?? ''" :options="cardOptions" size="sm" searchable
@@ -525,6 +535,7 @@ defineExpose({
 .power__recipe h3 { margin: 0; color: #f1e2cc; font: 700 .95rem/1.2 "Cinzel", serif; }
 .power__recipe.is-ready h3 { color: #bfe0ff; text-shadow: 0 0 10px rgba(91, 143, 208, .6); }
 .power__recipe p { margin: 0; color: #c9b9a2; font-size: .95rem; line-height: 1.35; }
+.power__cost li { display: inline-flex; align-items: center; gap: 6px; }
 .power__cost { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0; padding: 0; list-style: none; color: #d9c9b2; font-size: .9rem; }
 .power__cost .is-missing { color: #8f8576; }
 .power__recipe :deep(.runic-button) { justify-self: start; }
