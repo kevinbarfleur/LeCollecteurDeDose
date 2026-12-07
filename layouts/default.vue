@@ -16,6 +16,7 @@ const navItems = computed(() => [
   { path: "/collection", label: t("nav.collection"), short: t("nav.collectionShort"), icon: "user" },
   { path: "/altar", label: t("nav.altar"), icon: "altar" },
   ...(cardSets && setsLiveAltar ? [{ path: "/temple", label: t("nav.temple"), icon: "altar" }] : []),
+  ...(cardSets && setsLiveAltar ? [{ path: "/ascendances", label: t("nav.ascendancies"), icon: "altar" }] : []),
   { path: "/ladder", label: t("nav.ladder"), icon: "trophy" },
   { path: "/about", label: t("nav.about"), icon: "info" },
 ]);

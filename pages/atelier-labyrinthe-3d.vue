@@ -24,9 +24,9 @@ const pieces: Piece[] = [
       { id: 'stone', name: 'Porte de pierre', about: 'Mur appareillé et frise de glyphes, arche au bandeau d’inscriptions incrustées de bronze et trois sceaux d’épreuve sertis de gemmes, battants creusés de panneaux à pans coupés et du losange de l’Autel.' },
     ],
     actions: [{ id: 'trial', label: 'Épreuve franchie' }, { id: 'open', label: 'Ouvrir la porte' }, { id: 'traverse', label: 'Traverser' }, { id: 'seal', label: 'Refermer' }],
-    load: async canvas => (await import('~/utils/labyrinth3d/door')).createDoor(canvas, {
+    load: async canvas => (await (await import('~/utils/labyrinth3d/door')).createDoor(canvas, {
       seal: document.querySelector<SVGSVGElement>('.lab3d__seal-source svg.vaal-seal__stone'),
-    }),
+    })) as never,
   },
   {
     id: 'gambler', name: 'La machine du Gambler', about: 'Une partie tire une ligne de la vraie table de gains : la roue rend visible la chance, le suspense, puis le verdict.',

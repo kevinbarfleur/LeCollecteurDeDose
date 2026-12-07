@@ -3,9 +3,10 @@
 // Presentational: the page gives the state and runs the actions (see pages/ascendances.vue).
 import type { AscendancyId, AscendancyState } from '~/types/ascendancy'
 import AscendancyDoor from '~/components/ascendancy/AscendancyDoor.vue'
+import LabyrinthStage from '~/components/ascendancy/LabyrinthStage.vue'
 import { ascendancies, ascendancyById } from '~/utils/ascendancies'
 
-const props = defineProps<{ state: AscendancyState, busy?: boolean, error?: string, cardName?: (uid: number) => string }>()
+const props = defineProps<{ state: AscendancyState, busy?: boolean, error?: string, cardName?: (uid: number) => string, relief?: boolean }>()
 const emit = defineEmits<{ choose: [id: AscendancyId] }>()
 
 const asking = ref<AscendancyId | null>(null)
@@ -15,6 +16,24 @@ const doors = computed(() => ascendancies.map(info => {
   return { info, state, feat: entry?.feat ?? { value: 0, target: 1 } }
 }))
 const price = computed(() => props.state.current ? props.state.changeCost : 0)
+// The doors of the 3D Labyrinth: sealed, known, or worn; three sigils for the feat's thirds.
+const labyrinthDoors = computed(() => doors.value.map(door => ({
+  id: door.info.id, hue: door.info.hue, state: props.state.visible ? door.state : 'sealed' as const,
+  trials: door.state !== 'sealed' ? 3 : Math.min(3, Math.floor(Math.min(1, door.feat.value / Math.max(1, door.feat.target)) * 3 + 1e-9)),
+})))
+const called = ref<AscendancyId | null>(null)
+const focus = ref<number | null>(null)
+/** A door clicked in the Labyrinth: a known one asks for the crown, the others show their plaque. */
+function selectDoor(index: number) {
+  const door = doors.value[index]
+  if (!door) return
+  focus.value = index
+  called.value = null
+  nextTick(() => { called.value = door.info.id })
+  if (props.state.visible && door.state === 'open' && !blocked.value && props.state.orbs >= price.value && !props.busy) asking.value = door.info.id
+  else if (door.state === 'active') document.querySelector('.hall__power')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  else document.querySelector(`[data-door="${door.info.id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+}
 const blocked = computed(() => props.state.current && props.state.reprieve
   ? 'Une carte est en sursis : rachète-la ou laisse passer le sursis avant de changer.' : '')
 const percent = (value: number) => `${value.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} %`
@@ -50,9 +69,12 @@ function confirm() {
       <p v-if="error" class="hall__error" role="alert">{{ error }}</p>
     </template>
 
+    <LabyrinthStage v-if="relief" :doors="labyrinthDoors" :focus="focus" @select="selectDoor" />
+
     <div class="hall__doors" :class="{ 'hall__doors--dormant': !state.visible }">
       <AscendancyDoor v-for="door in doors" :id="door.info.id" :key="door.info.id" :state="state.visible ? door.state : 'sealed'"
-        :feat="door.feat" :dormant="!state.visible">
+        :feat="door.feat" :dormant="!state.visible" :bare="relief" :called="called === door.info.id" :data-door="door.info.id"
+        @mouseenter="relief && (focus = doors.indexOf(door))">
         <template v-if="state.visible && door.state === 'open'">
           <button type="button" class="hall__choose" :disabled="busy || Boolean(blocked) || state.orbs < price" @click="asking = door.info.id">
             {{ state.current ? `Changer · ${state.changeCost} orbes` : 'Choisir · gratuit' }}

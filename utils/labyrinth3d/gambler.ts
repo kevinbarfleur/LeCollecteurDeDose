@@ -10,7 +10,24 @@ import { createStage, ease, glowTexture, motes, tween, wait, type Stage } from '
 // studs; coins rain on the jackpot.
 // Actions: spin (a real weighted draw), jackpot, loss, nothing.
 
-type Prize = { id: string, label: string, short: string, chance: number, kind: 'nothing' | 'orbs' | 'jackpot' | 'booster' | 'card' | 'foil' | 'loss' }
+export type Prize = { id: string, label: string, short: string, chance: number, kind: 'nothing' | 'orbs' | 'jackpot' | 'booster' | 'card' | 'foil' | 'loss' }
+
+/** The machine's prizes from the server's table (GET /api/sets/gambler), as the stone shows them. */
+export function prizesFromOdds(odds: { id: string, label: string, effect: string, amount: number, chance: number }[]): Prize[] {
+  const top = Math.max(0, ...odds.filter(entry => entry.effect === 'orbs').map(entry => entry.amount))
+  return odds.map(entry => {
+    const kind: Prize['kind'] = entry.effect === 'nothing' ? 'nothing'
+      : entry.effect === 'orbs' ? (entry.amount === top && top >= 20 ? 'jackpot' : 'orbs')
+      : entry.effect === 'booster' ? 'booster'
+      : entry.effect === 'card' ? 'card'
+      : entry.effect === 'foil_card' ? 'foil'
+      : ['lose_orbs', 'destroy_duplicate', 'destroy_card', 'dull_card'].includes(entry.effect) ? 'loss' : 'card'
+    const short = kind === 'nothing' ? 'Rien' : kind === 'jackpot' ? 'Gros lot' : kind === 'orbs' ? `${entry.amount} orbes`
+      : entry.effect === 'lose_orbs' ? `−${entry.amount}` : kind === 'booster' ? 'Booster' : kind === 'foil' ? 'Foil'
+      : entry.effect === 'destroy_duplicate' ? 'Doublon' : entry.label.split(/[\s:·,]/)[0]!.slice(0, 10)
+    return { id: entry.id, label: entry.label, short, chance: entry.chance, kind }
+  }).filter(prize => prize.chance > 0)
+}
 
 // The starting table of db/neon/015_gambler_explorer.sql.
 export const prizes: Prize[] = [
@@ -134,7 +151,7 @@ function smoke(stage: Stage) {
 
 // ---------- The Sun Stone of Perandus ----------
 
-async function buildWheel(stage: Stage) {
+async function buildWheel(stage: Stage, prizes: Prize[]) {
   const { scene } = stage;
   const R = 2.18, D = 4.4, c = D / 2;
   const total = prizes.reduce((sum, prize) => sum + prize.chance, 0);
@@ -324,7 +341,8 @@ async function buildWheel(stage: Stage) {
 
 // ---------- The scene ----------
 
-export async function createGambler(canvas: HTMLCanvasElement) {
+export async function createGambler(canvas: HTMLCanvasElement, options: { prizes?: Prize[] } = {}) {
+  const table = options.prizes?.length ? options.prizes : prizes;
   const stage = createStage(canvas, { fov: 30, bloom: .75 });
   stage.frame([0, 3.2, 14.5], [0, 3, 0]);
   stage.scene.fog = new THREE.Fog(0x050304, 12, 26);
@@ -333,7 +351,7 @@ export async function createGambler(canvas: HTMLCanvasElement) {
   masonryWall(stage, { width: 26, height: 9, z: -1.2, frieze: 7.4, seed: 14 });
   slabFloor(stage);
   torches(stage, [[-4.4, 3.4, -1.05], [4.4, 3.4, -1.05]]);
-  const machine = await buildWheel(stage);
+  const machine = await buildWheel(stage, table);
   const sign = banner(stage, 4.4, .75, 1.8);
   const coins = coinShower(stage);
   const puff = smoke(stage);
@@ -376,8 +394,9 @@ export async function createGambler(canvas: HTMLCanvasElement) {
 
   return {
     stage,
-    act(name: string) {
-      if (name === 'spin') return play(draw());
+    act(name: string, payload?: unknown) {
+      // spin with a prize id: the server has drawn, the stone lands on it. Without: a local draw.
+      if (name === 'spin') return play(table.find(prize => prize.id === payload) ?? (options.prizes ? table[0]! : draw()));
       if (name === 'jackpot') return play(prizes.find(prize => prize.kind === 'jackpot')!);
       if (name === 'loss') return play(prizes.find(prize => prize.id === 'lose_orbs')!);
       if (name === 'nothing') return play(prizes[0]!);

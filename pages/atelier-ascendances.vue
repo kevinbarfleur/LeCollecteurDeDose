@@ -129,9 +129,9 @@ async function traverse() {
   leaving.value = true
   setTimeout(() => navigateTo('/atelier-autel-3d'), 900)
 }
-const loadDoor = async (canvas: HTMLCanvasElement) => (await import('~/utils/labyrinth3d/door')).createDoor(canvas, {
+const loadDoor = async (canvas: HTMLCanvasElement) => (await (await import('~/utils/labyrinth3d/door')).createDoor(canvas, {
   seal: document.querySelector<SVGSVGElement>('.atelier-labyrinth__seal svg.vaal-seal__stone'),
-})
+})) as unknown as Scene
 </script>
 
 <template>

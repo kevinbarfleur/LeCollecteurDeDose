@@ -15,6 +15,9 @@ export type AscendancyState = {
   shieldCost: number
   reprieve: { id: string, uid: number, foil: boolean, expiresAt: string, cost: number } | null
   orbs: number
+  /** Game settings the page shows (added by the route). */
+  priestBonus?: number
+  reprieveMinutes?: number
 }
 
 export type EffectOdds = { id: string, label: string, effect: EffectKind, amount: number, params: EffectParams, chance: number }

@@ -12,6 +12,10 @@ const props = defineProps<{
   feat: { value: number, target: number }
   /** Hidden until the page itself is unlocked (registry gate): every door stays dark. */
   dormant?: boolean
+  /** Only the plaque: the door itself stands in the 3D Labyrinth above. */
+  bare?: boolean
+  /** Drawn to the eye (the door was clicked in the Labyrinth). */
+  called?: boolean
 }>()
 
 const info = computed(() => ascendancyById[props.id])
@@ -21,9 +25,9 @@ const trialNames = ['Aucune épreuve franchie', 'Première épreuve franchie', '
 </script>
 
 <template>
-  <article class="door" :class="[`door--${state}`, { 'door--dormant': dormant }]" :style="{ '--hue': info.hue }"
+  <article class="door" :class="[`door--${state}`, { 'door--dormant': dormant, 'door--bare': bare, 'door--called': called }]" :style="{ '--hue': info.hue }"
     :aria-label="state === 'sealed' ? 'Porte scellée' : info.name">
-    <div class="door__arch">
+    <div v-if="!bare" class="door__arch">
       <div class="door__light" aria-hidden="true" />
       <div class="door__sigil" :style="{ '--sigil-hue': info.hue }">
         <AscendancySigil :id="id" :hidden="state === 'sealed'" />
@@ -38,7 +42,8 @@ const trialNames = ['Aucune épreuve franchie', 'Première épreuve franchie', '
       <p class="door__eyebrow">{{ state === 'sealed' ? 'Épreuve scellée' : info.epithet }}</p>
       <h3 class="door__name">{{ state === 'sealed' ? 'Porte sans nom' : info.name }}</h3>
       <template v-if="state === 'sealed'">
-        <p class="door__text">{{ info.feat(feat.target) }}</p>
+        <!-- Before its feat is done, the door only whispers it. -->
+        <p class="door__hint">« {{ info.hint }} »</p>
         <div class="door__trials" role="img"
           :aria-label="`${feat.value} sur ${feat.target} ${info.unit(feat.target)} · ${trialNames[trials]}`">
           <span class="door__bar"><span :style="{ width: progress * 100 + '%' }" /></span>
@@ -54,6 +59,11 @@ const trialNames = ['Aucune épreuve franchie', 'Première épreuve franchie', '
 </template>
 
 <style scoped>
+.door--bare { grid-template-rows: 1fr; }
+.door--bare .door__plaque { border-top: 2px solid color-mix(in srgb, var(--hue) 60%, #3a2c20); }
+.door__hint { margin: 0; color: #d8c6aa; font: italic 1rem/1.45 "Crimson Text", Georgia, serif; text-align: center; }
+.door--called .door__plaque { animation: door-called 1.6s ease; }
+@keyframes door-called { 0%, 100% { box-shadow: none; } 30% { box-shadow: 0 0 0 2px var(--hue), 0 0 30px color-mix(in srgb, var(--hue) 55%, transparent); } }
 .door { --gold: #c99a5b; display: grid; grid-template-rows: auto 1fr; gap: 0; min-width: 0; }
 
 .door__arch {

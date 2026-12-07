@@ -6,6 +6,13 @@ export default defineEventHandler(async event => {
   if (!cardSets || !setsTwitchLogin) throw createError({ statusCode: 404 })
   const { user } = await requireUserSession(event)
   if (!user?.id) throw createError({ statusCode: 401 })
-  const { rows: [{ state }] } = await seasonDb().query('SELECT collector.ascendancy_state($1) AS state', [user.id])
-  return state
+  const db = seasonDb()
+  const [{ rows: [{ state }] }, { rows: settings }] = await Promise.all([
+    db.query('SELECT collector.ascendancy_state($1) AS state', [user.id]),
+    // The Priest's numbers, for the page to say them (game settings, editable in the admin).
+    db.query<{ key: string, value: number }>(
+      "SELECT key, value::float8 AS value FROM collector.game_settings WHERE key IN ('priest.daily_bonus','priest.reprieve_minutes')"),
+  ])
+  const setting = (key: string) => settings.find(row => row.key === key)?.value
+  return { ...state, priestBonus: setting('priest.daily_bonus') ?? 5, reprieveMinutes: setting('priest.reprieve_minutes') ?? 10 }
 })
