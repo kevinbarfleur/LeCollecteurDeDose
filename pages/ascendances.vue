@@ -14,17 +14,18 @@ const dev = import.meta.dev
 const state = shallowRef<AscendancyState>()
 const failure = ref('')
 const busy = ref(false)
-async function load() {
+async function load(refill = false) {
   if (!loggedIn.value) return
   try {
-    state.value = await $fetch<AscendancyState>('/api/sets/ascendancies')
+    // In development, opening the page refills the orbs (see the route).
+    state.value = await $fetch<AscendancyState>('/api/sets/ascendancies', { query: dev && refill ? { refill: 1 } : undefined })
     failure.value = ''
   } catch (cause) {
     failure.value = (cause as { data?: { statusMessage?: string } }).data?.statusMessage ?? 'Le Labyrinthe est inaccessible pour le moment. Recharge la page.'
   }
 }
-onMounted(load)
-watch(loggedIn, load)
+onMounted(() => load(true))
+watch(loggedIn, () => load(true))
 
 // A choice or a change: one request id until it succeeds, so a retried click is paid once.
 let chooseRequest: { id: string, key: AscendancyId } | undefined

@@ -7,6 +7,11 @@ export default defineEventHandler(async event => {
   const { user } = await requireUserSession(event)
   if (!user?.id) throw createError({ statusCode: 401 })
   const db = seasonDb()
+  // In development only: opening the page tops the player's orbs up to 500, to try every
+  // ascendancy and every power without running dry.
+  if (import.meta.dev && getQuery(event).refill !== undefined) {
+    await db.query('UPDATE collector.players SET vaal_orbs = GREATEST(vaal_orbs, 500) WHERE twitch_id = $1', [user.id])
+  }
   const [{ rows: [{ state }] }, { rows: settings }] = await Promise.all([
     db.query('SELECT collector.ascendancy_state($1) AS state', [user.id]),
     // The Priest's numbers, for the page to say them (game settings, editable in the admin).
