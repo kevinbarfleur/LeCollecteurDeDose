@@ -190,7 +190,9 @@ function planVerdict(now: number) {
     const step = (span: number) => rank * Math.min(70, span / n)
     let launch = now, hit = now
     if (outcome === 'foil' || outcome === 'synthesised') { launch = now + 750 + step(1300); hit = launch + 820 + Math.random() * 260 }
-    else if (outcome === 'destroyed') { hit = now + 380 + step(800); launch = hit }
+    // In step with the 3D ritual: the stone opens at .7 s, draws the card in until 2.3 s and slams
+    // shut at 2.5 s. The cards crumble at once and their dust reaches the stone before it closes.
+    else if (outcome === 'destroyed') { hit = now + 250 + step(450); launch = hit }
     else if (outcome === 'transform') { hit = now + 1250 + step(1500); launch = hit }
     else if (outcome === 'duplicate') { hit = now + 1050 + step(1500); launch = hit }
     else { hit = now + 900 + step(900); launch = hit }
@@ -383,10 +385,10 @@ function spawnDust(at: { x: number, y: number, scale: number }, born: number) {
     const mx = (x0 + tx) / 2, my = (y0 + ty) / 2
     const hot = Math.random() < .3
     grains.push({
-      x0, y0, tx, ty, born: born + Math.random() * 260,
+      x0, y0, tx, ty, born: born + Math.random() * 180,
       // The curve swirls a little around the Altar before it is swallowed.
       cx: mx + (Math.random() - .5) * 160, cy: my - 40 - Math.random() * 120,
-      travel: 1.1 + Math.random() * .7, size: 1.2 + Math.random() * (hot ? 1.8 : 2.6), hot,
+      travel: .95 + Math.random() * .4, size: 1.2 + Math.random() * (hot ? 1.8 : 2.6), hot,
       colour: hot ? emberColours[Math.floor(Math.random() * emberColours.length)]! : sootColours[Math.floor(Math.random() * sootColours.length)]!,
     })
   }
@@ -560,7 +562,7 @@ watch(() => props.reveal, index => { opened.value = index === undefined ? null :
 /* The strike: a burst of the tier's light, fading. */
 .satellite[data-outcome]:not([data-outcome=""]) .satellite__altar::before {
   content: ""; position: absolute; inset: -34px; z-index: -1; border-radius: 50%; opacity: var(--impact);
-  background: radial-gradient(circle, rgba(255, 255, 255, .9), color-mix(in srgb, var(--tier) 70%, transparent) 30%, transparent 70%);
+  background: radial-gradient(circle, rgba(255, 255, 255, .9), color-mix(in srgb, var(--strike, var(--tier)) 70%, transparent) 30%, transparent 70%);
 }
 /* Blessed: the small Altar shines in the colour of its card's tier, the card turns foil. */
 .satellite[data-outcome="foil"] .satellite__altar {
@@ -572,12 +574,12 @@ watch(() => props.reveal, index => { opened.value = index === undefined ? null :
   background-image: linear-gradient(125deg, transparent 20%, rgba(255, 120, 200, .55) 38%, rgba(120, 220, 255, .6) 50%, rgba(255, 240, 140, .55) 62%, transparent 80%);
 }
 @keyframes satellite-sheen { from { background-position: 100% 0; } to { background-position: -160% 0; } }
-.satellite[data-outcome="synthesised"] { --tier: #78e1f0; }
+.satellite[data-outcome="synthesised"] { --strike: #78e1f0; }
 .satellite[data-outcome="synthesised"] .satellite__altar { filter: drop-shadow(0 0 10px rgba(120, 225, 240, .7)) drop-shadow(0 6px 10px rgba(0, 0, 0, .7)); }
 .satellite[data-outcome="synthesised"] .satellite__art { filter: hue-rotate(150deg) saturate(1.3) contrast(1.15); animation: satellite-glitch 2.4s steps(1) infinite; }
 @keyframes satellite-glitch { 0%, 92%, 100% { transform: none; } 94% { transform: translateX(2px); } 97% { transform: translateX(-2px); } }
 /* The shine goes out. */
-.satellite[data-outcome="lose_foil"] { --tier: #b4aaa0; }
+.satellite[data-outcome="lose_foil"] { --strike: #b4aaa0; }
 .satellite[data-outcome="lose_foil"] .satellite__art { filter: saturate(.85); }
 /* Transformed: the card turns over and shows its new face. */
 .satellite[data-turning] .satellite__socket:not(.satellite__twin) { animation: satellite-turn .7s ease-in-out; }
@@ -592,7 +594,7 @@ watch(() => props.reveal, index => { opened.value = index === undefined ? null :
 .satellite[data-outcome="duplicate"] .satellite__twin { opacity: 1; transform: translate(13px, -9px) rotate(11deg); }
 /* Destroyed: the strike is an ember red, the card crumbles away (its dust flies to the main Altar); the socket stays dark. */
 .satellite__art { transition: opacity .9s ease, filter .9s ease; }
-.satellite[data-outcome="destroyed"] { --tier: #d2553c; }
+.satellite[data-outcome="destroyed"] { --strike: #d2553c; }
 .satellite[data-outcome="destroyed"] .satellite__art { opacity: 0; filter: blur(3px) brightness(.4) sepia(.6); }
 .satellite[data-outcome="destroyed"] .satellite__stone { filter: brightness(.75); transition: filter 1.2s ease; }
 

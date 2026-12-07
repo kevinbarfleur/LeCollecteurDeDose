@@ -81,7 +81,7 @@ const hint = computed(() => host.value
 
 <template>
   <div :class="orbit ? ['temple-room', host ? 'temple-room--host' : 'temple-room--guest'] : ['temple-room-a', host ? 'temple-room-a--host' : '']">
-    <LegacyAltar ref="altar" season-practice carved-socket header-title="Le Temple"
+    <LegacyAltar ref="altar" season-practice carved-socket :seal3d="route.query.relief !== '2d'" header-title="Le Temple"
       header-subtitle="Pose ta carte sur l’Autel du streamer. Ce que subit la sienne, la tienne le subira."
       :offering-hint="hint" :season-cards="samples" :season-catalogue="seasonCards"
       :season-live="host" :season-balance="9" :season-hide-orbs="!host"

@@ -235,7 +235,8 @@ const myCard = computed(() => mine.value ? cards.value.get(mine.value.uid) : und
 <template>
     <!-- Live session: the real Altar, with the same selection, the same flight and the same verdicts. -->
     <div v-if="onAltar && temple && collection" class="temple-room" :class="host ? 'temple-room--host' : 'temple-room--guest'">
-      <LegacyAltar ref="altar" season-practice carved-socket header-title="Le Temple"
+      <!-- In development, the 3D Altar and its ritual (as in /atelier-autel-3d); the 2D seal elsewhere. -->
+      <LegacyAltar ref="altar" season-practice carved-socket :seal3d="dev" header-title="Le Temple"
         header-subtitle="Pose ta carte sur l’Autel du streamer. Ce que subit la sienne, la tienne le subira."
         :offering-hint="hint" :season-cards="collection" :season-catalogue="seasonCards"
         :season-live="host" :season-balance="orbs" :season-hide-orbs="!host"
