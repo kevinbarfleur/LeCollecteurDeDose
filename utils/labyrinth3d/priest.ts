@@ -167,7 +167,7 @@ export async function createPriest(canvas: HTMLCanvasElement, options: {
     vortex.position.copy(held).add(new THREE.Vector3(0, 0, -.1));
     scene.add(vortex);
   } else {
-    stage.frame([0, 3.3, 15.2], [0, 2.75, 0]);
+    stage.frame([0, 3.6, 17.6], [0, 2.45, 0]);
     // The Vaal plinth: two carved steps, blood runes in their faces.
     const stone = sideStoneMaterial();
     const LIFT = .85;
@@ -184,6 +184,8 @@ export async function createPriest(canvas: HTMLCanvasElement, options: {
     }
     const hourglass = new THREE.Group();
     hourglass.position.y = LIFT;
+    // The page buys the card back when the hourglass is clicked.
+    hourglass.userData.action = 'redeem';
     scene.add(hourglass);
     // The glass turned from a profile, blood sand in both bulbs.
     const profile: THREE.Vector2[] = [];

@@ -49,6 +49,9 @@ export function createStage(canvas: HTMLCanvasElement, options: { fov?: number, 
   const leaning = new THREE.Vector2();
   let shake = 0;
   let lean = 1;
+  // How far the camera stands on its line of sight, from its target (0) to its rest (1): the
+  // travelling in and out of a scene through a door.
+  let reach = 1;
   let frame = 0;
   let last = performance.now();
   let running = true;
@@ -68,13 +71,18 @@ export function createStage(canvas: HTMLCanvasElement, options: { fov?: number, 
   function loop(now: number) {
     if (!running) return;
     frame = requestAnimationFrame(loop);
+    // A scene hidden by its page (display: none) waits without rendering.
+    if (!canvas.getClientRects().length) { last = now; return; }
     // A slow device skips time rather than slowing the animations (the lab captures run at a few
     // frames per second without a GPU).
     const delta = Math.min((window as { __labMaxDelta?: number }).__labMaxDelta ?? .1, (now - last) / 1000);
     last = now;
     const time = now / 1000;
     leaning.lerp(pointer.clone().multiplyScalar(lean), 1 - Math.exp(-delta * 3));
-    camera.position.set(rest.x + leaning.x * .45, rest.y - leaning.y * .3, rest.z);
+    camera.position.set(
+      look.x + (rest.x - look.x) * reach + leaning.x * .45 * reach,
+      look.y + (rest.y - look.y) * reach - leaning.y * .3 * reach,
+      look.z + (rest.z - look.z) * reach);
     if (shake > 0) {
       shake = Math.max(0, shake - delta * 1.6);
       const amount = shake * shake * .08;
@@ -98,6 +106,22 @@ export function createStage(canvas: HTMLCanvasElement, options: { fov?: number, 
     pointer(x: number, y: number) { pointer.set(x, y); },
     /** How much the camera follows the pointer (0 holds it still, for exact framings). */
     setLean(amount: number) { lean = amount; },
+    /** Puts the camera at once at a fraction of its distance to its target (1: its rest). */
+    setReach(value: number) { reach = value; },
+    /** Moves the camera along its line of sight, to a fraction of its distance (1: its rest). */
+    travel(to: number, seconds: number, curve: (t: number) => number = ease.inOut): Promise<void> {
+      const from = reach;
+      let elapsed = 0;
+      return new Promise(resolve => {
+        const step: Tick = (_, delta) => {
+          elapsed += delta;
+          const t = Math.min(1, elapsed / seconds);
+          reach = from + (to - from) * curve(t);
+          if (t >= 1) { ticks.delete(step); resolve(); }
+        };
+        ticks.add(step);
+      });
+    },
     shake(amount = 1) { shake = Math.max(shake, amount); },
     dispose() {
       running = false;

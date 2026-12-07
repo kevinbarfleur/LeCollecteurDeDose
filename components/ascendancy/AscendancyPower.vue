@@ -1,22 +1,21 @@
 <script setup lang="ts">
-// The power of the ascendancy worn, under the doors of the Labyrinth: its 3D scene (carved like the
-// Altar) above, its readable panel below, both driven by the server. The scene only plays what the
-// server decided: the Gambler's stone lands on the prize drawn, the Explorer's pack bursts once
-// the runes are bought, the Karui totems rise once the shield is paid, the Priest's hourglass
-// breaks once the card is bought back.
+// The power of the ascendancy worn, full screen behind its door (docs/ASCENDANCES.md). The 3D scene
+// is the interface: its object answers the hand (the wheel of the Gambler, the book of the Explorer,
+// the guardians of the Karui, the hourglass of the Priest) and plays what the server decided. The
+// page only adds, over the scene, what words must say: a dock at the foot of the scene with the
+// state and the main action, and for the Gambler and the Explorer their ledgers on the sides.
 import type { AscendancyId, AscendancyState, EffectResult, ExplorerState, GamblerState } from '~/types/ascendancy'
 import type { Card, CardTier } from '~/types/card'
 import LabStage, { type LabScene } from '~/components/labyrinth3d/LabStage.vue'
-import GamblerMachine from '~/components/ascendancy/GamblerMachine.vue'
-import ExplorerBook from '~/components/ascendancy/ExplorerBook.vue'
-import KaruiShield from '~/components/ascendancy/KaruiShield.vue'
-import PriestSpiral from '~/components/ascendancy/PriestSpiral.vue'
+import { ascendancyById } from '~/utils/ascendancies'
+import { describeEffect } from '~/utils/ascendancyEffects'
 import { cardByUid, resolveSeasonCard } from '~/utils/staticCardCatalog'
 import { templeOutcomeLabels } from '~/utils/templeOutcomes'
 
 const props = defineProps<{ current: AscendancyId, state: AscendancyState }>()
 const emit = defineEmits<{ changed: [] }>()
 
+const info = computed(() => ascendancyById[props.current])
 const stage = ref<InstanceType<typeof LabStage>>()
 const busy = ref(false)
 const failure = ref('')
@@ -29,8 +28,9 @@ async function post<T>(intent: string, url: string, body: Record<string, unknown
   pending.delete(intent)
   return result
 }
+const plural = (value: number, word: string) => `${value} ${word}${Math.abs(value) > 1 ? 's' : ''}`
 
-// ---- The cards of the player, by name (for the Explorer's recipes and the Priest's card) ----
+// ---- The cards of the player, by name (for the Explorer's recipes) ----
 type CatalogRow = { uid: number, tier: CardTier, normal: number, foil: number, reservedNormal?: number, reservedFoil?: number, descriptor: Card | null }
 const owned = shallowRef<{ uid: number, foil: boolean, name: string }[]>([])
 async function loadCards() {
@@ -41,7 +41,7 @@ async function loadCards() {
       if (!card) return []
       return [
         ...(row.normal - (row.reservedNormal ?? 0) > 0 ? [{ uid: row.uid, foil: false, name: card.name }] : []),
-        ...(row.foil - (row.reservedFoil ?? 0) > 0 ? [{ uid: row.uid, foil: true, name: `${card.name} (foil)` }] : []),
+        ...(row.foil - (row.reservedFoil ?? 0) > 0 ? [{ uid: row.uid, foil: true, name: `${card.name} · foil` }] : []),
       ]
     }).sort((a, b) => a.name.localeCompare(b.name, 'fr'))
   } catch { owned.value = [] }
@@ -51,9 +51,20 @@ const cardName = (uid: number) => cardByUid.get(uid)?.name ?? 'Une carte'
 // ---- Perandus Gambler ----
 const gambler = shallowRef<GamblerState>()
 const gamblerResult = ref<EffectResult | null>(null)
+const ledger = ref(false)
 async function loadGambler() { gambler.value = await $fetch<GamblerState>('/api/sets/gambler') }
+const canSpin = computed(() => Boolean(gambler.value && gambler.value.orbs >= gambler.value.stake && !busy.value))
+const tone = (prize: { effect: string }) => ['lose_orbs', 'destroy_duplicate'].includes(prize.effect) ? 'loss' : prize.effect === 'nothing' ? 'nothing' : 'win'
+const gain = (prize: EffectResult) => {
+  if (prize.missed) return 'Rien à prendre, pour cette fois.'
+  if (prize.cards?.length) return `${plural(prize.cards.length, 'carte')} dans ton Coffre`
+  if (prize.orbs) return `${prize.orbs > 0 ? '+' : '−'}${plural(Math.abs(prize.orbs), 'orbe')}`
+  if (prize.outcome === 'foil') return 'Une carte devient foil'
+  if (prize.outcome === 'destroyed') return 'Un doublon part en fumée'
+  return describeEffect(prize.effect, prize.amount)
+}
 async function spin() {
-  if (busy.value) return
+  if (!canSpin.value) return
   busy.value = true
   failure.value = ''
   gamblerResult.value = null
@@ -71,9 +82,22 @@ async function spin() {
 // ---- Kalguuran Explorer ----
 const explorer = shallowRef<ExplorerState>()
 const explorerResult = ref<EffectResult[] | null>(null)
+const bookOpen = ref(true)
+const chosen = reactive<Record<string, string>>({})
 async function loadExplorer() { explorer.value = await $fetch<ExplorerState>('/api/sets/explorer') }
+const runeName = computed(() => Object.fromEntries((explorer.value?.runes ?? []).map(rune => [rune.id, rune.name])))
+const held = computed(() => Object.fromEntries((explorer.value?.runes ?? []).map(rune => [rune.id, rune.quantity])))
+const runeGlyph = (name: string) => name.replace(/^Rune (de |d’|du )?/i, '').charAt(0).toUpperCase()
+const cardOptions = computed(() => owned.value.map(card => ({ value: `${card.uid}:${card.foil}`, label: card.name })))
+const said = (item: EffectResult): string => item.then ? said(item.then)
+  : item.effect === 'rune' ? (runeName.value[item.rune ?? ''] ?? 'Une rune')
+  : item.ward ? `${cardName(item.uid!)} est gardée`
+  : item.outcome === 'duplicate' ? `${cardName(item.uid!)} est dupliquée`
+  : item.outcome === 'foil' ? `${cardName(item.uid!)} devient foil`
+  : item.missed ? 'Le destin n’a rien trouvé à prendre'
+  : describeEffect(item.effect, item.amount, item.params)
 async function pack() {
-  if (busy.value) return
+  if (busy.value || !explorer.value || explorer.value.orbs < explorer.value.packCost) return
   busy.value = true
   failure.value = ''
   try {
@@ -86,14 +110,21 @@ async function pack() {
     failure.value = reason(cause, 'Le paquet n’a pas pu s’ouvrir. Réessaie : il ne sera payé qu’une fois.')
   } finally { busy.value = false }
 }
-async function craft(recipe: string, card?: { uid: number, foil: boolean }) {
+async function craft(recipe: ExplorerState['recipes'][number]) {
   if (busy.value) return
+  let card: { uid: number, foil: boolean } | undefined
+  if (recipe.needsCard) {
+    const [uid, foil] = (chosen[recipe.id] ?? '').split(':')
+    if (!uid) return
+    card = { uid: Number(uid), foil: foil === 'true' }
+  }
   busy.value = true
   failure.value = ''
   try {
-    const result = await post<{ effect: EffectResult }>(`craft:${recipe}:${card?.uid ?? ''}:${card?.foil ?? ''}`, '/api/sets/explorer', { action: 'craft', recipe, ...(card ?? {}) })
+    const result = await post<{ effect: EffectResult }>(`craft:${recipe.id}:${card?.uid ?? ''}:${card?.foil ?? ''}`, '/api/sets/explorer', { action: 'craft', recipe: recipe.id, ...(card ?? {}) })
     await stage.value?.act('craft')
     explorerResult.value = [result.effect]
+    delete chosen[recipe.id]
     await Promise.all([loadExplorer(), loadCards()])
     emit('changed')
   } catch (cause) {
@@ -102,8 +133,11 @@ async function craft(recipe: string, card?: { uid: number, foil: boolean }) {
 }
 
 // ---- Karui Guardian ----
+const since = computed(() => props.state.shield
+  ? new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', timeZone: 'Europe/Paris' }).format(new Date(props.state.shield.boughtAt)) : '')
+const canRaise = computed(() => !props.state.shield && props.state.orbs >= props.state.shieldCost && !busy.value)
 async function raise() {
-  if (busy.value) return
+  if (!canRaise.value) return
   busy.value = true
   failure.value = ''
   try {
@@ -117,9 +151,17 @@ async function raise() {
 
 // ---- Vaal Priest ----
 const priestResult = ref('')
+const now = ref(Date.now())
+const clock = computed(() => {
+  const held = props.state.reprieve
+  if (!held) return ''
+  const seconds = Math.max(0, Math.round((Date.parse(held.expiresAt) - now.value) / 1000))
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
+})
+const canRedeem = computed(() => Boolean(props.state.reprieve && props.state.orbs >= props.state.reprieve.cost && clock.value !== '0:00' && !busy.value))
 async function redeem() {
   const reprieve = props.state.reprieve
-  if (busy.value || !reprieve) return
+  if (!canRedeem.value || !reprieve) return
   busy.value = true
   failure.value = ''
   priestResult.value = ''
@@ -152,7 +194,6 @@ watch(() => props.state.reprieve, held => {
     emit('changed')
   }, Math.max(0, new Date(held.expiresAt).getTime() - Date.now()) + 300)
 }, { immediate: true })
-onBeforeUnmount(() => clearTimeout(expiry))
 // The hourglass is built again for each new card in reprieve (it holds that card), not when the
 // card leaves it: the buy-back has already played on the scene.
 const priestKey = ref(props.state.reprieve?.id ?? '')
@@ -169,8 +210,7 @@ const scene = computed<null | ((canvas: HTMLCanvasElement) => Promise<LabScene>)
     }
   }
   if (props.current === 'kalguuran_explorer') return async canvas => {
-    const built = await (await import('~/utils/labyrinth3d/explorer')).createExplorer(canvas)
-    return built as unknown as LabScene
+    return await (await import('~/utils/labyrinth3d/explorer')).createExplorer(canvas) as unknown as LabScene
   }
   if (props.current === 'karui_guardian') return async canvas => {
     const built = await (await import('~/utils/labyrinth3d/karui')).createKarui(canvas)
@@ -190,6 +230,39 @@ const scene = computed<null | ((canvas: HTMLCanvasElement) => Promise<LabScene>)
   }
 })
 
+// ---- The hand on the scene: what it points at, what a click does ----
+const hint = reactive({ text: '', x: 0, y: 0, ready: false })
+const actions: Record<string, () => void> = {
+  spin: () => void spin(), book: () => { bookOpen.value = !bookOpen.value }, raise: () => void raise(), redeem: () => void redeem(),
+}
+function hintFor(action: string | null) {
+  if (action === 'spin' && gambler.value) return { text: canSpin.value ? `Tirer le levier · ${gambler.value.stake} orbes` : busy.value ? 'La roue tourne…' : `Il te faut ${gambler.value.stake} orbes`, ready: canSpin.value }
+  if (action === 'book') return { text: bookOpen.value ? 'Refermer le livre de recettes' : 'Ouvrir le livre de recettes', ready: true }
+  if (action === 'raise') return { text: props.state.shield ? 'Le bouclier est levé' : canRaise.value ? `Lever le bouclier · ${props.state.shieldCost} orbes` : `Il te faut ${props.state.shieldCost} orbes`, ready: canRaise.value }
+  if (action === 'redeem') return { text: props.state.reprieve ? canRedeem.value ? `Racheter · ${props.state.reprieve.cost} orbes` : `Il te faut ${props.state.reprieve.cost} orbes` : 'Le sablier attend', ready: canRedeem.value }
+  return null
+}
+let picking = false
+async function onMove(event: PointerEvent) {
+  const box = (event.currentTarget as HTMLElement).getBoundingClientRect()
+  hint.x = event.clientX - box.left
+  hint.y = event.clientY - box.top
+  if (picking) return
+  picking = true
+  const pointed = await stage.value?.pick(event.clientX, event.clientY) ?? null
+  picking = false
+  const shown = hintFor(pointed)
+  hint.text = shown?.text ?? ''
+  hint.ready = Boolean(shown?.ready)
+  if (stage.value?.canvas) stage.value.canvas.style.cursor = shown ? 'pointer' : ''
+}
+function onLeave() { hint.text = '' }
+async function onClick(event: MouseEvent) {
+  const action = await stage.value?.pick(event.clientX, event.clientY)
+  if (action) actions[action]?.()
+  hint.text = hintFor(action ?? null)?.text ?? ''
+}
+
 async function load() {
   failure.value = ''
   try {
@@ -200,36 +273,224 @@ async function load() {
   }
 }
 watch(() => props.current, load, { immediate: true })
+let tick: ReturnType<typeof setInterval> | undefined
+onMounted(() => { tick = setInterval(() => { now.value = Date.now() }, 1000) })
+onBeforeUnmount(() => { clearInterval(tick); clearTimeout(expiry) })
+
+defineExpose({
+  /** The scene is built and drawing. */
+  ready: computed(() => Boolean(stage.value?.ready)),
+  travel: (to: number, seconds: number) => stage.value?.travel(to, seconds) ?? Promise.resolve(),
+  setReach: (value: number) => stage.value?.setReach(value),
+})
 </script>
 
 <template>
-  <div class="power">
-    <div class="power__stage">
-      <ClientOnly>
-        <LabStage v-if="scene" :key="current === 'vaal_priest' ? current + priestKey : current" ref="stage" :create="scene" />
-      </ClientOnly>
+  <div class="power" :style="{ '--hue': info.hue }" @pointermove="onMove" @pointerleave="onLeave" @click="onClick">
+    <ClientOnly>
+      <LabStage v-if="scene" :key="current === 'vaal_priest' ? current + priestKey : current" ref="stage" class="power__stage" :create="scene" />
+    </ClientOnly>
+    <p v-if="hint.text" class="power__hint" :class="{ 'power__hint--ready': hint.ready }" :style="{ left: `${hint.x}px`, top: `${hint.y}px` }" aria-hidden="true">{{ hint.text }}</p>
+
+    <!-- ===== Perandus Gambler: the house's ledger, and the window of the machine ===== -->
+    <template v-if="current === 'perandus_gambler' && gambler">
+      <Transition name="power-side">
+        <aside v-if="ledger" class="power__side power__side--right" @click.stop>
+          <RunicBox padding="sm">
+            <h2 class="power__heading">La table de la maison</h2>
+            <ul class="power__table">
+              <li v-for="prize in gambler.prizes" :key="prize.id" :class="`is-${tone(prize)}`"><span>{{ prize.label }}</span><b>{{ prize.chance.toLocaleString('fr-FR', { maximumFractionDigits: 1 }) }} %</b></li>
+            </ul>
+            <p class="power__fine">Les chances du moment. La maison peut changer sa table, jamais pour rendre plus que la mise en moyenne.</p>
+            <template v-if="gambler.history.length">
+              <h2 class="power__heading">Tes dernières parties</h2>
+              <ul class="power__table">
+                <li v-for="entry in gambler.history.slice(0, 5)" :key="entry.requestId" :class="`is-${tone(entry.result.prize)}`">
+                  <span>{{ entry.result.prize.label }}</span><small>{{ gain(entry.result.prize) }}</small>
+                </li>
+              </ul>
+            </template>
+          </RunicBox>
+        </aside>
+      </Transition>
+      <div class="power__dock" @click.stop>
+        <div class="power__verdict" role="status" aria-live="polite">
+          <template v-if="busy"><p class="power__caption">La roue tourne…</p></template>
+          <template v-else-if="gamblerResult">
+            <strong class="power__prize" :class="`is-${tone(gamblerResult)}`">{{ gamblerResult.label }}</strong>
+            <p class="power__caption">{{ gain(gamblerResult) }}<template v-if="gamblerResult.line"> · « {{ gamblerResult.line }} »</template></p>
+          </template>
+          <p v-else class="power__caption">Approche, exilé. Une partie coûte {{ gambler.stake }} orbes : clique la roue ou tire le levier.</p>
+        </div>
+        <div class="power__actions">
+          <RunicButton :disabled="!canSpin" @click="spin">Tirer le levier · {{ gambler.stake }} orbes</RunicButton>
+          <RunicButton variant="secondary" size="sm" @click="ledger = !ledger">{{ ledger ? 'Fermer la table' : 'La table des gains' }}</RunicButton>
+        </div>
+        <p v-if="failure" class="power__failure" role="alert">{{ failure }}</p>
+        <p v-else-if="gambler.orbs < gambler.stake" class="power__fine">Il te faut {{ gambler.stake }} orbes : tape <code>!vaals</code> dans le chat.</p>
+      </div>
+    </template>
+
+    <!-- ===== Kalguuran Explorer: the runes on the left, the open book of recipes on the right ===== -->
+    <template v-else-if="current === 'kalguuran_explorer' && explorer">
+      <aside class="power__side power__side--left" @click.stop>
+        <RunicBox padding="sm">
+          <h2 class="power__heading">Tes runes</h2>
+          <ul class="power__runes">
+            <li v-for="rune in explorer.runes" :key="rune.id" :class="{ 'is-empty': !rune.quantity }" :title="rune.help">
+              <span class="power__glyph" aria-hidden="true">{{ runeGlyph(rune.name) }}</span>
+              <span>{{ rune.name }}</span><b>× {{ rune.quantity }}</b>
+            </li>
+          </ul>
+          <details class="power__details">
+            <summary>Ce que contient un paquet</summary>
+            <ul class="power__table"><li v-for="odd in explorer.packOdds" :key="odd.id"><span>{{ odd.label }}</span><b>{{ odd.chance.toLocaleString('fr-FR') }} %</b></li></ul>
+          </details>
+          <template v-if="explorer.wards.length">
+            <h2 class="power__heading">Cartes gardées</h2>
+            <p class="power__fine">{{ explorer.wards.map(ward => cardName(ward.uid) + (ward.foil ? ' · foil' : '')).join(' · ') }}</p>
+          </template>
+        </RunicBox>
+      </aside>
+      <Transition name="power-side">
+        <aside v-if="bookOpen" class="power__side power__side--right" @click.stop>
+          <RunicBox padding="sm">
+            <h2 class="power__heading">Livre de recettes</h2>
+            <article v-for="recipe in explorer.recipes" :key="recipe.id" class="power__recipe" :class="{ 'is-ready': recipe.craftable }">
+              <h3>{{ recipe.name }}</h3>
+              <p>{{ recipe.help }}</p>
+              <ul class="power__cost">
+                <li v-for="cost in recipe.runes" :key="cost.rune" :class="{ 'is-missing': (held[cost.rune] ?? 0) < cost.quantity }">
+                  <span class="power__glyph power__glyph--small" aria-hidden="true">{{ runeGlyph(runeName[cost.rune] ?? cost.rune) }}</span>{{ cost.quantity }} × {{ runeName[cost.rune] ?? cost.rune }}
+                </li>
+              </ul>
+              <RunicSelect v-if="recipe.needsCard && recipe.craftable" :model-value="chosen[recipe.id] ?? ''" :options="cardOptions" size="sm" searchable
+                placeholder="Choisir la carte…" :aria-label="`Carte pour ${recipe.name}`" @update:model-value="value => chosen[recipe.id] = String(value)" />
+              <RunicButton size="sm" variant="secondary" :disabled="busy || !recipe.craftable || (recipe.needsCard && !chosen[recipe.id])" @click="craft(recipe)">Graver</RunicButton>
+            </article>
+          </RunicBox>
+        </aside>
+      </Transition>
+      <div class="power__dock" @click.stop>
+        <div class="power__verdict" role="status" aria-live="polite">
+          <template v-if="busy"><p class="power__caption">Les runes s’éveillent…</p></template>
+          <template v-else-if="explorerResult?.length">
+            <strong class="power__prize is-win">Les runes ont parlé</strong>
+            <p class="power__caption">{{ explorerResult.map(said).join(' · ') }}</p>
+          </template>
+          <p v-else class="power__caption">Un paquet donne {{ plural(explorer.packSize, 'rune') }}. Grave-les dans le livre pour garder une carte, la dupliquer, ou provoquer le destin.</p>
+        </div>
+        <div class="power__actions">
+          <RunicButton :disabled="busy || explorer.orbs < explorer.packCost" @click="pack">Ouvrir un paquet · {{ explorer.packCost }} orbes</RunicButton>
+          <RunicButton variant="secondary" size="sm" @click="bookOpen = !bookOpen">{{ bookOpen ? 'Refermer le livre' : 'Ouvrir le livre' }}</RunicButton>
+        </div>
+        <p v-if="failure" class="power__failure" role="alert">{{ failure }}</p>
+      </div>
+    </template>
+
+    <!-- ===== Karui Guardian: the guardians stand or sleep ===== -->
+    <div v-else-if="current === 'karui_guardian'" class="power__dock" @click.stop>
+      <div class="power__verdict" role="status" aria-live="polite">
+        <strong class="power__prize" :class="state.shield ? 'is-win' : 'is-nothing'">{{ state.shield ? 'Le bouclier est levé' : 'Les ancêtres dorment' }}</strong>
+        <p v-if="state.shield" class="power__caption">Depuis le {{ since }}. La prochaine destruction, ou la prochaine perte de brillance, deviendra « rien », à l’Autel comme dans le chat.</p>
+        <p v-else class="power__caption">Pour {{ state.shieldCost }} orbes, les gardiens se lèvent devant tes cartes jusqu’à la première menace, sans limite de temps.</p>
+      </div>
+      <div v-if="!state.shield" class="power__actions">
+        <RunicButton :disabled="!canRaise" @click="raise">Lever le bouclier · {{ state.shieldCost }} orbes</RunicButton>
+      </div>
+      <p v-if="failure" class="power__failure" role="alert">{{ failure }}</p>
     </div>
-    <div class="power__panel">
-      <GamblerMachine v-if="current === 'perandus_gambler' && gambler" :state="gambler" :result="gamblerResult" :busy="busy" :error="failure" @spin="spin" />
-      <ExplorerBook v-else-if="current === 'kalguuran_explorer' && explorer" :state="explorer" :cards="owned" :result="explorerResult"
-        :busy="busy" :error="failure" @pack="pack" @craft="craft" />
-      <KaruiShield v-else-if="current === 'karui_guardian'" :shield="state.shield" :cost="state.shieldCost" :orbs="state.orbs"
-        :busy="busy" :error="failure" @raise="raise" />
-      <PriestSpiral v-else-if="current === 'vaal_priest'" :bonus="state.priestBonus ?? 5" :minutes="state.reprieveMinutes ?? 10"
-        :reprieve="state.reprieve" :card-name="state.reprieve ? cardName(state.reprieve.uid) : undefined" :orbs="state.orbs"
-        :busy="busy" :error="failure" :result="priestResult" @redeem="redeem" />
-      <p v-else-if="failure" class="power__error" role="alert">{{ failure }}</p>
-      <p v-else class="power__loading" role="status">Le pouvoir s’éveille…</p>
+
+    <!-- ===== Vaal Priest: the hourglass and the card it holds ===== -->
+    <div v-else-if="current === 'vaal_priest'" class="power__dock" @click.stop>
+      <div class="power__verdict" role="status" aria-live="polite">
+        <template v-if="state.reprieve">
+          <strong class="power__prize is-loss">{{ cardName(state.reprieve.uid) }}{{ state.reprieve.foil ? ' · foil' : '' }}</strong>
+          <p class="power__caption">attend ton jugement · <span class="power__clock">{{ clock }}</span></p>
+        </template>
+        <p v-else-if="priestResult" class="power__caption">{{ priestResult }}</p>
+        <p v-else class="power__caption">Le sablier est vide : l’Autel n’a rien pris récemment. Une carte qu’il détruira y restera {{ state.reprieveMinutes ?? 10 }} minutes.</p>
+        <p class="power__fine">+{{ state.priestBonus ?? 5 }} orbes chaque jour, à ta première réclamation (<code>!vaals</code>).</p>
+      </div>
+      <div v-if="state.reprieve" class="power__actions">
+        <RunicButton :disabled="!canRedeem" @click="redeem">Racheter et revaaler · {{ state.reprieve.cost }} orbes</RunicButton>
+      </div>
+      <p v-if="failure" class="power__failure" role="alert">{{ failure }}</p>
     </div>
+
+    <p v-else-if="failure" class="power__dock power__failure" role="alert">{{ failure }}</p>
   </div>
 </template>
 
 <style scoped>
-.power { display: grid; gap: 22px; }
-.power__stage {
-  position: relative; height: clamp(360px, 52vh, 560px); overflow: hidden; border: 1px solid #3a2c20; border-radius: 4px;
-  background: #07060a; box-shadow: inset 0 0 60px rgba(0, 0, 0, .8);
+.power { position: absolute; inset: 0; overflow: hidden; font-family: "Crimson Text", Georgia, serif; }
+.power__stage { position: absolute; inset: 0; }
+/* The hand on the scene: a small inscription under the pointer. */
+.power__hint {
+  position: absolute; z-index: 3; margin: 0; padding: 6px 12px; transform: translate(14px, 14px); pointer-events: none; white-space: nowrap;
+  color: #cdbca5; background: rgba(10, 7, 6, .88); border: 1px solid #4a3828; border-radius: 2px;
+  font: 700 .7rem/1.2 "Cinzel", serif; letter-spacing: .1em; text-transform: uppercase; box-shadow: 0 6px 18px rgba(0, 0, 0, .6);
 }
-.power__error { color: #e08a6c; font-style: italic; }
-.power__loading { color: #a2937c; font-style: italic; }
+.power__hint--ready { color: #f3e0c0; border-color: color-mix(in srgb, var(--hue) 60%, #8a6a44); box-shadow: 0 0 14px color-mix(in srgb, var(--hue) 35%, transparent), 0 6px 18px rgba(0, 0, 0, .6); }
+/* The dock: at the foot of the scene, over a band of shadow, the state and the main action. */
+.power__dock {
+  position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; display: grid; justify-items: center; gap: 12px; padding: 90px 24px 26px;
+  text-align: center; background: linear-gradient(180deg, transparent, rgba(5, 3, 4, .72) 45%, rgba(5, 3, 4, .9));
+  pointer-events: none;
+}
+.power__dock > * { pointer-events: auto; }
+.power__verdict { display: grid; gap: 4px; justify-items: center; max-width: 720px; }
+.power__prize {
+  color: #f6e3c4; font: 700 clamp(1.3rem, 2.4vw, 1.9rem)/1.15 "Cinzel", serif; letter-spacing: .04em;
+  text-shadow: 0 0 22px color-mix(in srgb, var(--hue) 70%, transparent), 0 2px 6px #000;
+}
+.power__prize.is-loss { color: #f2b4a2; text-shadow: 0 0 22px rgba(196, 71, 58, .7), 0 2px 6px #000; }
+.power__prize.is-nothing { color: #d9cbb6; text-shadow: 0 2px 6px #000; }
+.power__caption { margin: 0; color: #e8d6b8; font: italic 1.12rem/1.4 "Crimson Text", Georgia, serif; text-shadow: 0 1px 4px #000, 0 0 12px #000; }
+.power__clock { color: #ff9a80; font: 700 1.25rem/1 "Cinzel", serif; font-style: normal; font-variant-numeric: tabular-nums; }
+.power__fine { margin: 0; color: #a8977f; font-size: .88rem; font-style: italic; text-shadow: 0 1px 3px #000; }
+.power__fine code { color: #f1e2cc; font-style: normal; }
+.power__failure { margin: 0; color: #f0b4a2; font: italic 1rem/1.3 "Crimson Text", Georgia, serif; text-shadow: 0 1px 4px #000; }
+.power__actions { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 12px; }
+/* The ledgers on the sides of the scene. */
+.power__side { position: absolute; z-index: 2; top: 150px; bottom: 170px; width: min(330px, 30vw); display: flex; flex-direction: column; overflow: hidden; }
+.power__side--left { left: 24px; }
+.power__side--right { right: 24px; }
+.power__side :deep(.runic-box) { max-height: 100%; overflow: auto; scrollbar-width: thin; scrollbar-color: #5c4630 transparent; }
+.power__side :deep(.runic-box__content) { display: grid; gap: 12px; }
+.power__heading { margin: 0; color: #daa158; font: 700 .78rem/1.4 "Cinzel", Georgia, serif; letter-spacing: .14em; text-transform: uppercase; }
+.power__table { display: grid; margin: 0; padding: 0; list-style: none; }
+.power__table li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid #2a221b; color: #d9c9b2; font-size: .95rem; }
+.power__table li:last-child { border-bottom: 0; }
+.power__table b { color: #f1e2cc; font: 600 .88rem/1.4 "Cinzel", serif; white-space: nowrap; }
+.power__table small { color: #a8977f; text-align: right; }
+.power__table .is-win span:first-child { color: #f0d8a8; }
+.power__table .is-loss span:first-child { color: #e9a08a; }
+.power__table .is-nothing span:first-child { color: #a8977f; }
+.power__runes { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.power__runes li { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; color: #e2d3bc; font-size: 1rem; }
+.power__runes li.is-empty { opacity: .45; }
+.power__runes b { color: #f1e2cc; font: 600 .86rem/1 "Cinzel", serif; }
+.power__glyph {
+  display: inline-grid; place-items: center; width: 28px; height: 28px; color: #bfe0ff; background: radial-gradient(circle, #1d2a3a, #0e131b);
+  border: 1px solid #4f78a8; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  font: 700 .9rem/1 "Cinzel", serif; text-shadow: 0 0 8px #5b8fd0;
+}
+.power__glyph--small { width: 20px; height: 20px; margin-right: 6px; font-size: .66rem; vertical-align: middle; }
+.power__details summary { cursor: pointer; color: #b8a68e; font-style: italic; }
+.power__details .power__table { margin-top: 6px; }
+.power__recipe { display: grid; gap: 7px; padding: 12px 0; border-top: 1px solid #2a221b; }
+.power__recipe:first-of-type { border-top: 0; padding-top: 2px; }
+.power__recipe h3 { margin: 0; color: #f1e2cc; font: 700 .95rem/1.2 "Cinzel", serif; }
+.power__recipe.is-ready h3 { color: #bfe0ff; text-shadow: 0 0 10px rgba(91, 143, 208, .6); }
+.power__recipe p { margin: 0; color: #c9b9a2; font-size: .95rem; line-height: 1.35; }
+.power__cost { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0; padding: 0; list-style: none; color: #d9c9b2; font-size: .9rem; }
+.power__cost .is-missing { color: #8f8576; }
+.power__recipe :deep(.runic-button) { justify-self: start; }
+.power-side-enter-active, .power-side-leave-active { transition: opacity .35s ease, transform .35s ease; }
+.power-side-enter-from, .power-side-leave-to { opacity: 0; transform: translateX(16px); }
+@media (max-width: 900px) {
+  .power__side { top: auto; bottom: 200px; max-height: 42vh; width: auto; left: 12px; right: 12px; }
+  .power__side--left { display: none; }
+}
 </style>

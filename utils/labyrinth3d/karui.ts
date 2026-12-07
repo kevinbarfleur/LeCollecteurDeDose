@@ -158,7 +158,7 @@ function totem(index: number) {
 export async function createKarui(canvas: HTMLCanvasElement) {
   const stage = createStage(canvas, { fov: 30, bloom: .8 });
   const { scene } = stage;
-  stage.frame([0, 2.6, 11.5], [0, 1.9, 0]);
+  stage.frame([0, 3.1, 12.6], [0, 1.45, 0]);
   scene.fog = new THREE.Fog(0x050304, 11, 24);
   scene.background = new THREE.Color(0x050304);
   keyLight(stage, [0, 1.6, 0], 44);
@@ -179,10 +179,13 @@ export async function createKarui(canvas: HTMLCanvasElement) {
   const pedestalMaterial = pedestalMaps.material();
   const pedestal = new THREE.Mesh(new THREE.BoxGeometry(1.3, .95, 1.3), [pedestalMaterial, pedestalMaterial, stone, stone, pedestalMaterial, pedestalMaterial]);
   pedestal.position.y = .475;
+  // The page raises the shield when the card or its guardians are clicked.
+  pedestal.userData.action = 'raise';
   pedestal.castShadow = pedestal.receiveShadow = true;
   scene.add(pedestal);
   const { mesh: card } = await createCard(stage, 'Headhunter');
   card.position.set(0, 1.95, 0);
+  card.userData.action = 'raise';
   scene.add(card);
 
   // Ancestral flames: jade motes rising around the card.
@@ -196,6 +199,7 @@ export async function createKarui(canvas: HTMLCanvasElement) {
     const t = totem(i);
     const a = i / 3 * Math.PI * 2 - Math.PI / 2;
     t.group.position.set(Math.cos(a) * 2.1, -3.4, Math.sin(a) * 1.5 - .2);
+    t.group.userData.action = 'raise';
     scene.add(t.group);
     return t;
   });

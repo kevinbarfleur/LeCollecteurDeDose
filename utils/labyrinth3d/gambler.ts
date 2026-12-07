@@ -227,6 +227,8 @@ async function buildWheel(stage: Stage, prizes: Prize[]) {
 
   const wheel = new THREE.Group();
   wheel.position.set(0, 3, 0);
+  // The page spins the wheel when it is clicked.
+  wheel.userData.action = 'spin';
   scene.add(wheel);
   const spinner = new THREE.Group();
   wheel.add(spinner);

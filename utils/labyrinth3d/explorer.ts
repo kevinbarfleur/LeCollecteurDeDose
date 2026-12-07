@@ -139,7 +139,7 @@ function pouch() {
 export async function createExplorer(canvas: HTMLCanvasElement) {
   const stage = createStage(canvas, { fov: 30, bloom: .8 });
   const { scene } = stage;
-  stage.frame([0, 5.4, 4.9], [0, 1.95, 0]);
+  stage.frame([0, 5.3, 6.9], [0, 2.05, 0]);
   scene.fog = new THREE.Fog(0x050304, 9, 20);
   scene.background = new THREE.Color(0x050304);
   keyLight(stage, [0, 1.8, 0], 40);
@@ -173,6 +173,8 @@ export async function createExplorer(canvas: HTMLCanvasElement) {
   // ---- The book: tooled leather, bronze corners, a block of pages, two written pages ----
   const book = new THREE.Group();
   book.position.set(0, 1.64, 0);
+  // The page opens the recipes when the book is clicked.
+  book.userData.action = 'book';
   book.rotation.x = -.25;
   scene.add(book);
   const coverCarve = createEngraver(2.5, 1.62, { resolution: 160, seed: 51, palette: leatherPalette });

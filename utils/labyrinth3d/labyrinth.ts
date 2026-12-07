@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { arc, chamfered, circle, createEngraver, cracks, glyph, polygon, polyline, rect } from '~/utils/labyrinth3d/carving';
 import { bronzeMaterial, goldMaterial } from '~/utils/labyrinth3d/materials';
 import { blockWall, builtStone, grime, grimeCanvas, random, slabFloor, stoneSurface } from '~/utils/labyrinth3d/masonry';
-import { createStage, glowTexture, wait } from '~/utils/labyrinth3d/stage';
+import { createStage, ease, glowTexture, tween, wait } from '~/utils/labyrinth3d/stage';
 
 // The Labyrinth of the ascendancies: four trial doors carved in the stone of the Altar, side by
 // side in one wall. Each keystone bears the seal of its ascendancy (an unknown labyrinth while its
@@ -11,7 +11,8 @@ import { createStage, glowTexture, wait } from '~/utils/labyrinth3d/stage';
 // door of the ascendancy worn stands open on its light, crowned. Under the hand a door shudders
 // and sheds a little dust, as the door of the Temple.
 // Acts: pose (the states of the four doors, smoothly reached), tease (a door), push (a door),
-// focus (lean toward a door, or none). rect(i) tells where a door stands on the canvas.
+// focus (lean toward a door, or none), enter (the camera crosses a door into its light), emerge
+// (the camera comes back out of a door, to the hall). rect(i) tells where a door stands.
 
 export type LabyrinthDoor = { id: string, hue: string, state: 'sealed' | 'open' | 'active', trials: number }
 
@@ -450,6 +451,9 @@ export async function createLabyrinth(canvas: HTMLCanvasElement, options: { door
 
   // ---- Each frame: every door eases toward its state ----
   let focused = -1;
+  // The camera through a door: from the hall to the doorway and into the light (0 → 1).
+  let flight: { door: Door, t: number } | null = null;
+  let flare = 0;
   stage.onTick((time, delta) => {
     for (const torch of torchList) {
       const flicker = Math.sin(time * 9 + torch.seed) * .5 + Math.sin(time * 23 + torch.seed * 2) * .3 + Math.sin(time * 4.1 + torch.seed) * .2;
@@ -480,7 +484,9 @@ export async function createLabyrinth(canvas: HTMLCanvasElement, options: { door
         gem.light.intensity = on * .6;
       });
       (door.beyond.material as THREE.MeshBasicMaterial).opacity = door.light * (.85 + Math.sin(time * 1.7 + index) * .08);
-      door.glow.intensity = door.light * 9 + door.focus * .8;
+      const flaring = flight?.door === door ? flare : 0;
+      door.glow.intensity = door.light * 9 + door.focus * .8 + flaring * 30;
+      if (flaring) (door.beyond.material as THREE.MeshBasicMaterial).opacity = Math.min(1, door.light + flaring);
       const crownScale = Math.max(.001, door.crowned * 1.25);
       door.crown.scale.setScalar(crownScale);
       door.crown.position.y = medallion.y + .78 + Math.sin(time * 1.3 + index) * .04 + (1 - door.crowned) * .5;
@@ -498,12 +504,50 @@ export async function createLabyrinth(canvas: HTMLCanvasElement, options: { door
     }
     dustGeometry.attributes.position!.needsUpdate = true;
     dustGeometry.attributes.color!.needsUpdate = true;
+    // The four doors always fit the width of the screen: the camera stands back on narrow formats.
+    const across = Math.tan(THREE.MathUtils.degToRad(stage.camera.fov / 2)) * stage.camera.aspect;
+    const stand = Math.max(11.6, (SPACING * 2 + HALF + FRAME + 1.1) / across);
+    home.position.z += (stand - home.position.z) * (flight ? 0 : 1);
+    home.position.y = 2.1 + (stand - 11.6) * .06;
+    home.look.y = 1.95 - (stand - 11.6) * .09;
+    if (flight) {
+      // Hall → doorway → into the light: a curve that lines up with the door, then goes through.
+      const t = flight.t, x = flight.door.x;
+      const a = home.position, b = new THREE.Vector3(x, 1.4, 3.4), c = new THREE.Vector3(x, 1.2, -1.4);
+      const position = a.clone().multiplyScalar((1 - t) ** 2).add(b.clone().multiplyScalar(2 * t * (1 - t))).add(c.clone().multiplyScalar(t * t));
+      const look = home.look.clone().lerp(new THREE.Vector3(x, 1.2, -8), Math.min(1, t * 1.6));
+      stage.frame(position.toArray(), look.toArray());
+      return;
+    }
     // The camera leans a little toward the door in focus.
     const target = focused < 0 ? 0 : doors[focused]!.x * .18;
     home.position.x += (target - home.position.x) * ease(2);
     home.look.x += (target * .9 - home.look.x) * ease(2);
     stage.frame(home.position.toArray(), home.look.toArray());
   });
+
+  /** The camera crosses a door: its leaves swing wide, its light swells, the camera goes in. */
+  async function enter(door: Door) {
+    stage.setLean(0);
+    focused = -1;
+    door.state = 'active';
+    door.tremor = 1;
+    shed(door, 80, 1.4);
+    stage.shake(.35);
+    await wait(stage, .7);
+    flight = { door, t: 0 };
+    await tween(stage, 2.1, t => { flight!.t = t; flare = Math.max(0, (t - .45) / .55); }, ease.inOut);
+  }
+  /** The camera comes back out of a door, into the hall. */
+  async function emerge(door: Door) {
+    stage.setLean(0);
+    flight = { door, t: 1 };
+    flare = 1;
+    await tween(stage, 2.2, t => { flight!.t = 1 - t; flare = Math.max(0, 1 - t * 2); }, ease.inOut);
+    flight = null;
+    flare = 0;
+    stage.setLean(1);
+  }
 
   /** Where a door stands on the canvas, from 0 to 1 on both axes. */
   function doorRect(index: number) {
@@ -531,6 +575,8 @@ export async function createLabyrinth(canvas: HTMLCanvasElement, options: { door
       const door = doors[payload as number];
       if (name === 'focus') { focused = typeof payload === 'number' ? payload : -1; return; }
       if (!door) return;
+      if (name === 'enter') return enter(door);
+      if (name === 'emerge') return emerge(door);
       if (name === 'tease' && door.state !== 'active') { door.tremor = Math.max(door.tremor, .5); shed(door, 16, .6); }
       if (name === 'push') { door.tremor = 1; stage.shake(.3); shed(door, 60, 1.2); }
     },
