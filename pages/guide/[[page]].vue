@@ -6,6 +6,12 @@
 import { guideBlocks, guidePageOf, guideRuns, guideSections, guideSlug } from '~/utils/guide'
 import { ascendancies } from '~/utils/ascendancies'
 import { seasonCards } from '~/utils/staticCardCatalog'
+import { sanitizeCardForCatalogue } from '~/utils/dataTransform'
+import AscendancyEmblem from '~/components/ascendancy/AscendancyEmblem.vue'
+import GameCard from '~/components/card/GameCard.vue'
+import AltarArt from '~/components/nav/art/AltarArt.vue'
+import TempleArt from '~/components/nav/art/TempleArt.vue'
+import LabyrinthArt from '~/components/nav/art/LabyrinthArt.vue'
 
 definePageMeta({
   validate: route => {
@@ -98,10 +104,23 @@ const outcomes = {
   outcomesStandard: ['nothing', 'foil', 'destroyed', 'transform', 'duplicate'],
   outcomesFoil: ['lose_foil', 'destroyed', 'synthesised'],
 } as Record<string, string[]>
-const outcomeTone = (outcome: string) =>
-  ['foil', 'duplicate', 'synthesised'].includes(outcome) ? 'good' : ['destroyed', 'lose_foil'].includes(outcome) ? 'bad' : 'even'
 const verdicts = ['still', 'rise', 'fall', 'burn', 'change', 'double']
-const verdictTone = (verdict: string) => ['rise', 'double'].includes(verdict) ? 'good' : ['fall', 'burn'].includes(verdict) ? 'bad' : 'even'
+// The sigil of each verdict of the Temple: the outcome it gives every card.
+const verdictSigil: Record<string, string> = { still: 'nothing', rise: 'foil', fall: 'lose_foil', burn: 'destroyed', change: 'transform', double: 'duplicate' }
+// Cards already shown to everyone on the home page: no spoiler of the Registre.
+const official = (name: string) => seasonCards.find(card => card.name === name && card.setId === 'poe2' && !card.isLimited)
+const headhunter = official('Headhunter')
+const prism = official('Prism Guardian')
+const finishes = headhunter ? [
+  { key: 'standard', card: { ...headhunter, foil: false } },
+  { key: 'foil', card: { ...headhunter, foil: true } },
+  { key: 'synthesised', card: { ...headhunter, synthesised: true } },
+] : []
+const missingExample = (() => {
+  const card = seasonCards.find(entry => entry.setId === 'poe2' && entry.tier === 'T1')
+  return card ? sanitizeCardForCatalogue(card, false) : null
+})()
+const arts: Record<string, string> = { altarArt: 'altar', templeArt: 'temple', labyrinthArt: 'labyrinth' }
 const commands = computed(() => Object.keys(tm('guide.commands.list') as object))
 const RULES_PDF = '/documents/TCG Collector Rules.pdf'
 </script>
@@ -234,7 +253,7 @@ const RULES_PDF = '/documents/TCG Collector Rules.pdf'
 
           <ul v-else-if="block.id === 'tiers'" class="guide-tiers" role="list">
             <li v-for="row in tierCounts" :key="row.tier" class="guide-tiers__row" :class="`guide-tiers__row--${row.key}`">
-              <span class="guide-tiers__gem" aria-hidden="true" />
+              <span class="guide-tiers__back" aria-hidden="true"><img src="/images/orb.png" alt=""></span>
               <b>{{ row.tier }}</b>
               <span class="guide-tiers__name">{{ t(`guide.tiers.${row.key}`) }}</span>
               <span class="guide-tiers__count">{{ t('guide.tiers.count', { count: row.count }) }}</span>
@@ -245,7 +264,7 @@ const RULES_PDF = '/documents/TCG Collector Rules.pdf'
             <thead><tr><th>{{ t('guide.outcomes.outcome') }}</th><th>{{ t('guide.outcomes.effect') }}</th></tr></thead>
             <tbody>
               <tr v-for="outcome in outcomes[block.id]" :key="outcome">
-                <td><span class="guide__mark" :class="`guide__mark--${outcomeTone(outcome)}`" aria-hidden="true" /><b>{{ t(`vaalOutcomes.${outcome}.label`) }}</b></td>
+                <td><span class="guide__issue"><OutcomeSigil :outcome="outcome" :size="30" /><b>{{ t(`vaalOutcomes.${outcome}.label`) }}</b></span></td>
                 <td>{{ t(`guide.outcomes.${outcome}`) }}</td>
               </tr>
             </tbody>
@@ -255,7 +274,7 @@ const RULES_PDF = '/documents/TCG Collector Rules.pdf'
             <thead><tr><th>{{ t('guide.verdicts.verdict') }}</th><th>{{ t('guide.verdicts.effect') }}</th></tr></thead>
             <tbody>
               <tr v-for="verdict in verdicts" :key="verdict">
-                <td><span class="guide__mark" :class="`guide__mark--${verdictTone(verdict)}`" aria-hidden="true" /><b>{{ t(`temple.movements.${verdict}.label`) }}</b></td>
+                <td><span class="guide__issue"><OutcomeSigil :outcome="verdictSigil[verdict]!" :size="30" /><b>{{ t(`temple.movements.${verdict}.label`) }}</b></span></td>
                 <td>{{ t(`temple.movements.${verdict}.effect`) }}</td>
               </tr>
             </tbody>
@@ -271,9 +290,42 @@ const RULES_PDF = '/documents/TCG Collector Rules.pdf'
             </tbody>
           </table>
 
+          <figure v-else-if="arts[block.id]" class="guide-figure">
+            <span class="guide-figure__arch">
+              <AltarArt v-if="arts[block.id] === 'altar'" />
+              <TempleArt v-else-if="arts[block.id] === 'temple'" />
+              <LabyrinthArt v-else />
+              <svg class="guide-figure__frame" viewBox="0 0 230 300" preserveAspectRatio="none" aria-hidden="true">
+                <path d="M2 300V113C2 52 52 2 115 2s113 50 113 111v187" />
+                <path class="guide-figure__inner" d="M10 300V115C10 58 57 10 115 10s105 48 105 105v185" />
+              </svg>
+            </span>
+          </figure>
+
+          <div v-else-if="block.id === 'finishes'" class="guide-cards">
+            <figure v-for="finish in finishes" :key="finish.key" class="guide-cards__item">
+              <GameCard :card="finish.card" :owned="true" :show-flavour="false" preview-only />
+              <figcaption>{{ t(`guide.figures.${finish.key}`) }}</figcaption>
+            </figure>
+          </div>
+
+          <div v-else-if="block.id === 'vault'" class="guide-cards">
+            <figure v-if="prism" class="guide-cards__item">
+              <GameCard :card="prism" :owned="true" :show-flavour="false" preview-only />
+              <figcaption>{{ t('guide.figures.owned') }}</figcaption>
+            </figure>
+            <figure v-if="missingExample" class="guide-cards__item">
+              <MissingCardSlot :card="missingExample" />
+              <figcaption>{{ t('guide.figures.missing') }}</figcaption>
+            </figure>
+          </div>
+
           <section v-else-if="block.id === 'hints'" class="guide-doors" :aria-label="t('guide.hints.title')">
-            <div v-for="(ascendancy, n) in ascendancies" :key="ascendancy.id" class="guide-doors__door">
-              <span class="guide-doors__arch" aria-hidden="true"><span class="guide-doors__seal" /></span>
+            <div v-for="(ascendancy, n) in ascendancies" :key="ascendancy.id" class="guide-doors__door" :style="{ '--hue': ascendancy.hue }">
+              <span class="guide-doors__arch" aria-hidden="true">
+                <span class="guide-doors__leaves" />
+                <span class="guide-doors__medallion"><AscendancyEmblem :id="ascendancy.id" :size="96" fluid /></span>
+              </span>
               <b>{{ t('guide.hints.door', { number: n + 1 }) }}</b>
               <p>« {{ t(ascendancy.hintKey) }} »</p>
             </div>
@@ -373,10 +425,8 @@ const RULES_PDF = '/documents/TCG Collector Rules.pdf'
 .guide__table td { padding: 10px; border-bottom: 1px solid rgba(120, 90, 60, 0.15); vertical-align: top; }
 .guide__table td:first-child { width: 220px; color: #f1e2cc; white-space: nowrap; }
 .guide__table code { color: #f0cf9a; font: 600 0.95rem ui-monospace, "Cascadia Code", monospace; }
-.guide__mark { display: inline-block; width: 8px; height: 8px; margin-right: 10px; transform: rotate(45deg) translateY(-1px); vertical-align: middle; }
-.guide__mark--good { background: #e0b65c; box-shadow: 0 0 6px rgba(224, 182, 92, 0.6); }
-.guide__mark--bad { background: #c4473a; box-shadow: 0 0 6px rgba(196, 71, 58, 0.6); }
-.guide__mark--even { background: #6b6052; }
+.guide__table td { vertical-align: middle; }
+.guide__issue { display: inline-flex; align-items: center; gap: 12px; }
 
 .guide__pager { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 44px; }
 .guide__pager-link { display: grid; gap: 2px; padding: 14px 16px; border: 1px solid rgba(120, 90, 60, 0.3); border-radius: 3px; color: #f1e2cc; font: 600 1rem "Cinzel", serif; text-decoration: none; transition: border-color 0.2s ease, background 0.2s ease; }
@@ -429,18 +479,53 @@ const RULES_PDF = '/documents/TCG Collector Rules.pdf'
 .guide-tiers__row--t0 { --tier: 222, 176, 72; }
 .guide-tiers__row--t1 { --tier: 182, 151, 230; }
 .guide-tiers__row--t2 { --tier: 128, 177, 213; }
-.guide-tiers__gem { grid-row: span 2; width: 12px; height: 12px; transform: rotate(45deg); background: linear-gradient(135deg, #f4e6d2, rgb(var(--tier)) 65%); box-shadow: 0 0 8px rgba(var(--tier), 0.55); }
+/* a card back of the site, edged in the colour of its tier */
+.guide-tiers__back { grid-row: span 2; position: relative; display: grid; place-items: center; width: 38px; aspect-ratio: 2.5 / 3.5; margin-right: 4px; border: 1px solid rgba(var(--tier), 0.75); border-radius: 4px; background: radial-gradient(ellipse at 50% 45%, #2a1d14, #0d0907 75%); box-shadow: 0 0 10px rgba(var(--tier), 0.35), inset 0 0 0 2px #0d0907, inset 0 0 0 3px rgba(var(--tier), 0.35); }
+.guide-tiers__back img { width: 64%; opacity: 0.85; filter: drop-shadow(0 1px 2px #000); }
 .guide-tiers__row b { color: rgb(var(--tier)); font: 700 1rem "Cinzel", serif; letter-spacing: 0.06em; }
 .guide-tiers__name { color: #f1e2cc; font: 600 0.95rem "Cinzel", serif; }
 .guide-tiers__count { grid-column: 2 / -1; color: #a99a84; font-size: 1rem; }
 
+/* Widget: an illustration of « Jouer », framed as in the menu, beside the text */
+.guide-figure { float: right; width: 200px; margin: 6px 0 16px 28px; shape-outside: inset(0 round 100px 100px 0 0); }
+.guide-figure__arch { position: relative; display: block; width: 200px; height: 261px; overflow: hidden; clip-path: inset(0 round 50% 50% 0 0 / 37.7% 37.7% 0 0); background: #0b0908; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.6); }
+.guide-figure__arch > :first-child { position: absolute; inset: 0; }
+.guide-figure__frame { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; }
+.guide-figure__frame path { stroke: #c9a26b; stroke-width: 3; }
+.guide-figure__frame .guide-figure__inner { stroke: rgba(240, 207, 154, 0.35); stroke-width: 1; }
+.guide__h2, .guide__note { overflow: hidden; }
+
+/* Widget: real cards of the site, side by side */
+.guide-cards { display: flex; flex-wrap: wrap; gap: 26px; margin: 18px 0 22px; }
+.guide-cards__item { display: grid; justify-items: center; gap: 10px; width: 170px; margin: 0; }
+.guide-cards__item figcaption { color: #cdbfa8; font: 600 0.75rem "Cinzel", serif; letter-spacing: 0.12em; text-align: center; text-transform: uppercase; }
+
 /* Widget: the four sealed doors and their hints */
 .guide-doors { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; max-width: 820px; margin: 16px 0 18px; }
 .guide-doors__door { display: grid; justify-items: center; gap: 6px; text-align: center; }
-.guide-doors__arch { position: relative; display: grid; place-items: center; width: 74px; height: 96px; border-radius: 37px 37px 3px 3px; background: linear-gradient(180deg, #1d1712, #0c0a08); box-shadow: inset 0 0 0 1px #000, inset 0 0 0 4px #0f0d0b, inset 0 0 0 5px rgba(168, 116, 63, 0.6), 0 10px 20px rgba(0, 0, 0, 0.5); }
-.guide-doors__seal { width: 18px; height: 18px; transform: rotate(45deg); border: 1px solid #a8743f; background: radial-gradient(circle, #b3260f, #3a0b06); box-shadow: 0 0 10px rgba(255, 90, 40, 0.6); }
+/* each door: a stone arch, two iron leaves, the emblem of its ascendancy on a medallion over them */
+.guide-doors__arch {
+  position: relative; display: block; width: 104px; height: 138px; border-radius: 52px 52px 4px 4px;
+  background: url("/textures/stone.webp") center / 90px, linear-gradient(180deg, #6e5440, #33241a);
+  background-blend-mode: multiply;
+  box-shadow: inset 0 0 0 1px #000, inset 0 2px 0 rgba(255, 220, 180, 0.2), 0 12px 24px rgba(0, 0, 0, 0.6);
+}
+.guide-doors__leaves {
+  position: absolute; inset: 12px 12px 0; border-radius: 40px 40px 0 0;
+  background: url("/textures/iron.webp") center / 70px, linear-gradient(180deg, #4a3426, #1c130c);
+  background-blend-mode: multiply;
+  box-shadow: inset 0 0 0 1px #000, inset 0 0 0 2.5px #9a6638, inset 0 10px 18px rgba(0, 0, 0, 0.7);
+}
+.guide-doors__leaves::after { content: ""; position: absolute; top: 4px; bottom: 0; left: 50%; width: 1px; background: #050302; }
+.guide-doors__medallion {
+  position: absolute; top: 22px; left: 50%; display: grid; place-items: center; width: 64px; height: 64px; padding: 6px; box-sizing: border-box;
+  border-radius: 50%; transform: translateX(-50%);
+  background: radial-gradient(circle, #241a12, #0d0907 70%);
+  box-shadow: 0 0 0 1px #000, 0 0 0 3px #a8743f, 0 0 0 4px #000, 0 0 16px color-mix(in srgb, var(--hue) 45%, transparent);
+}
+.guide-doors__medallion :deep(svg) { width: 100%; height: 100%; filter: drop-shadow(0 1px 2px #000); }
 .guide-doors__door b { color: #f0cf9a; font: 700 0.75rem "Cinzel", serif; letter-spacing: 0.12em; text-transform: uppercase; }
-.guide-doors__door p { margin: 0; color: #cdbfa8; font-size: 1.02rem; font-style: italic; line-height: 1.3; }
+.guide-doors__door p { min-height: 3.9em; margin: 0; color: #cdbfa8; font-size: 1.02rem; font-style: italic; line-height: 1.3; }
 
 @media (max-width: 1199px) {
   .guide { grid-template-columns: 250px minmax(0, 1fr); gap: 32px; }

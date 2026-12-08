@@ -22,4 +22,4 @@ Points à observer : un onglet en arrière-plan se met en veille et rattrape l'�
 3. Choisir sa carte dans la colonne de gauche. Quand il y a assez de monde : « Fermer les portes » ; les orbes s'éveillent.
 4. Glisser une orbe sur sa carte : le verdict se joue sur l'Autel et se propage à chaque satellite ; le bot annonce le verdict.
 5. En cas de souci avant le sacrifice : « Annuler » rend toutes les cartes, rien n'est dépensé.
-À observer : nombre de participants, lisibilité à l'écran du stream, fluidité (surtout avec `NUXT_PUBLIC_ALTAR_3D`), délai de rafraîchissement (1,5 s), annonces du bot.
+À observer : nombre de participants, lisibilité à l'écran du stream, fluidité (l'Autel est en 3D), délai de rafraîchissement (1,5 s), annonces du bot.

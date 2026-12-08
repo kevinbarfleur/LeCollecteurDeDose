@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import AltarGlitch from "~/components/altar/AltarGlitch.vue";
 import AltarRunes from "~/components/altar/AltarRunes.vue";
-import AltarVaalSeal from "~/components/altar/AltarVaalSeal.vue";
 import AltarClosed from "~/components/altar/AltarClosed.vue";
 import type { Card, CardTier, CardVariation } from "~/types/card";
 import type { AltarTestCard } from "~/types/altarTest";
@@ -50,7 +49,6 @@ const props = defineProps<{
   vaalStudy?: boolean;
   carvedSocket?: boolean;
   /** Dev lab only: the seal is rendered in 3D from the same SVG. */
-  seal3d?: boolean;
   adminTestCards?: AltarTestCard[];
   seasonPractice?: boolean;
   seasonCards?: Card[];
@@ -101,10 +99,10 @@ const season = adminTest || Boolean(props.seasonPractice);
 const practice = reference || season;
 const vaalStudy = season || (reference && props.vaalStudy);
 const carvedSocket = vaalStudy && props.carvedSocket;
-// The 3D seal: in development, and in production when NUXT_PUBLIC_ALTAR_3D is set.
-const seal3d = (import.meta.dev || Boolean(useRuntimeConfig().public.altar3d)) && vaalStudy && props.seal3d;
-// Loaded only by the dev lab, so Three.js never reaches the production altar.
-const AltarVaalSeal3D = seal3d ? defineAsyncComponent(() => import("~/components/altar/AltarVaalSeal3D.vue")) : undefined;
+// The Vaal seal of the season is the 3D one, everywhere (the Altar, the Temple, the replays, the
+// home page, the admin's test). Loaded on its own, so that Three.js stays out of the other pages.
+const seal3d = vaalStudy;
+const AltarVaalSeal3D = defineAsyncComponent(() => import("~/components/altar/AltarVaalSeal3D.vue"));
 const showVerdicts = !reference || vaalStudy;
 const isLiveAltar = computed(() => !adminTest && Boolean(props.seasonLive));
 const canToggleLive = computed(() => !adminTest && Boolean(props.seasonCanPlayLive));
@@ -2762,7 +2760,7 @@ defineExpose({ showcaseState, showcaseSelect, showcasePick, showcaseMove, showca
             class="altar-platform"
             :class="vaalStudy ? 'altar-platform--vaal-study' : altarClasses"
           >
-            <component :is="seal3d ? AltarVaalSeal3D : AltarVaalSeal"
+            <AltarVaalSeal3D
               v-if="vaalStudy"
               :foil="isAltarActive && isFoilReady && !isCurrentCardSynthesised"
               :synthesised="isAltarActive && isCardOnAltar && isCurrentCardSynthesised"

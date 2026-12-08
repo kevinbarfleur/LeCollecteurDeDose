@@ -139,6 +139,6 @@ Maquette : `design/temple-autel.design`, tirée du prototype `/atelier-temple-au
 - **Session jugée** : sa salle, figée sur le verdict (carte du streamer telle que le sacrifice l'a laissée, chaque satellite dans son sort final, le verdict dans la colonne de gauche).
 - **Replis** : sans WebGL, la porte cède la place à un simple panneau avec les mêmes boutons ; avec les animations réduites (réglage du système), pas de porte, et le streamer ouvre sa session depuis la liste.
 - **Les répliques du bot** se modifient dans l'admin, vue « Répliques du bot » (task-026).
-- **L'Autel 3D en production** est un réglage : `NUXT_PUBLIC_ALTAR_3D=true` sur Vercel (désactivé par défaut ; le sceau 2D sinon, avec les mêmes satellites).
+- **L'Autel est en 3D partout**, en production comme en développement ; le sceau 2D ne sert plus que de repli sans WebGL.
 - **Test de bout en bout** : `npm run e2e:temple` (site de développement lancé) joue une session entière à plusieurs comptes et vérifie chaque règle, les notifications du bot et ses répliques. Il passe entièrement.
 - **Build de production vérifié** : `npx nuxt build --dotenv .env.neon.local` puis `npm run preview:sets` ; les pages du Temple répondent, les ateliers et la connexion de test n'existent pas, l'ouverture est refusée aux anonymes.

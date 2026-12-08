@@ -71,13 +71,51 @@ const scrolled = ref(false)
 const onScroll = () => { scrolled.value = window.scrollY > 24 }
 
 const root = ref<HTMLElement | null>(null)
+// « Jouer » opens under the pointer and closes as soon as it leaves the entry and the windows (a
+// short grace lets it cross the cornice). A click (touch, keyboard) opens it too; it closes on
+// Escape, when the focus leaves, and on any change of page.
+const canHover = ref(false)
+let openTimer: ReturnType<typeof setTimeout> | undefined
+let closeTimer: ReturnType<typeof setTimeout> | undefined
+const openedByHover = ref(false)
+function hoverIn() {
+  if (!canHover.value) return
+  clearTimeout(closeTimer)
+  if (playOpen.value) return
+  openTimer = setTimeout(() => {
+    accountOpen.value = false
+    playOpen.value = true
+    openedByHover.value = true
+  }, 90)
+}
+function hoverOut() {
+  if (!canHover.value) return
+  clearTimeout(openTimer)
+  closeTimer = setTimeout(closePlay, 240)
+}
 function closeAll() {
+  clearTimeout(openTimer)
+  clearTimeout(closeTimer)
   closePlay()
   accountOpen.value = false
 }
 function togglePlay() {
+  clearTimeout(openTimer)
+  clearTimeout(closeTimer)
   accountOpen.value = false
-  playOpen.value = !playOpen.value
+  // Opened by the pointer a moment ago: the click confirms it, it does not close it.
+  if (playOpen.value && openedByHover.value) openedByHover.value = false
+  else playOpen.value = !playOpen.value
+}
+function onPlayFocusOut(event: FocusEvent) {
+  const zone = root.value?.querySelector('.nav__play-zone')
+  if (!(event.relatedTarget instanceof Node && zone?.contains(event.relatedTarget))) closePlay()
+}
+// The windows: their centre from the middle of the page, so that their chains hang from the
+// piers of the cornice (one every 44 px, half an arch from the seal).
+const windowAt = (index: number) => {
+  const middle = (places.value.length - 1) / 2
+  return { '--x-full': `${-154 + (index - middle) * 264}px`, '--x-compact': `${-132 + (index - middle) * 220}px` }
 }
 function toggleAccount() {
   closePlay()
@@ -94,6 +132,9 @@ watch(() => route.fullPath, () => {
 })
 watch(loggedIn, () => void refresh())
 onMounted(() => {
+  // The layout is built again on each page: « Jouer » never stays open from the previous one.
+  closeAll()
+  canHover.value = matchMedia('(hover: hover) and (pointer: fine)').matches
   void refresh()
   onScroll()
   window.addEventListener('scroll', onScroll, { passive: true })
@@ -101,6 +142,8 @@ onMounted(() => {
   document.addEventListener('pointerdown', onPointer)
 })
 onBeforeUnmount(() => {
+  clearTimeout(openTimer)
+  clearTimeout(closeTimer)
   window.removeEventListener('scroll', onScroll)
   window.removeEventListener('keydown', onKey)
   document.removeEventListener('pointerdown', onPointer)
@@ -133,7 +176,7 @@ onBeforeUnmount(() => {
           >
             <span class="nav__label">{{ entry.label }}</span>
           </NuxtLink>
-          <template v-else>
+          <div v-else class="nav__play-zone" @pointerenter="hoverIn" @pointerleave="hoverOut" @focusout="onPlayFocusOut">
             <button
               type="button"
               class="nav__entry"
@@ -151,8 +194,8 @@ onBeforeUnmount(() => {
 
             <!-- « Jouer »: three windows let down on chains from the arches -->
             <Transition name="triptych">
-              <div v-if="playOpen" id="nav-places" class="triptych" :style="{ '--count': places.length }" role="group" :aria-label="t('nav.places.label')">
-                <NuxtLink v-for="place in places" :key="place.id" :to="place.to" class="window" :class="{ 'is-live': place.live }">
+              <div v-if="playOpen" id="nav-places" class="triptych" role="group" :aria-label="t('nav.places.label')">
+                <NuxtLink v-for="(place, index) in places" :key="place.id" :to="place.to" class="window" :class="{ 'is-live': place.live }" :style="windowAt(index)" @click="closeAll">
                   <span class="window__chains" aria-hidden="true"><i /><i /></span>
                   <span class="window__arch" aria-hidden="true">
                     <AltarArt v-if="place.id === 'altar'" />
@@ -168,12 +211,12 @@ onBeforeUnmount(() => {
                   <span class="window__plate">
                     <b>{{ place.name }}</b>
                     <small>{{ place.line }}</small>
-                    <em v-if="place.state"><i v-if="place.live" />{{ place.state }}</em>
+                    <em><i v-if="place.live" />{{ place.state }}</em>
                   </span>
                 </NuxtLink>
               </div>
             </Transition>
-          </template>
+          </div>
         </template>
       </nav>
 
@@ -490,48 +533,73 @@ onBeforeUnmount(() => {
 }
 @keyframes veil-in { from { opacity: 0; } }
 
-/* The triptych, hung under the cornice by chains */
+/* The triptych, hung under the cornice by chains. Each window is placed from the middle of the
+   page so that its two chains hang from piers of the cornice (--chain: their distance from the
+   window's centre; --drop: how far the arch has fallen away from its top there). */
 .triptych {
+  --w: 200px;
+  --h: 261px;
+  --chain: 66px;
+  --drop: 24px;
   position: absolute;
   top: calc(var(--app-header-height) + 52px);
-  left: clamp(calc(var(--count) * 128px + 6px), calc(50% - 154px), calc(100% - var(--count) * 128px - 6px));
-  display: grid;
-  grid-template-columns: repeat(var(--count), 230px);
-  gap: 26px;
-  transform: translateX(-50%);
+  right: 0;
+  left: 0;
+  height: 0;
 }
-.window { position: relative; display: grid; justify-items: center; gap: 10px; text-decoration: none; cursor: pointer; }
-.window__chains { position: absolute; top: -26px; right: 0; left: 0; height: 28px; }
-.window__chains i { position: absolute; top: 0; width: 2px; height: 100%; background: repeating-linear-gradient(180deg, #c9a26b 0 4px, transparent 4px 6px); opacity: 0.75; }
-.window__chains i:first-child { left: 44px; }
-.window__chains i:last-child { right: 44px; }
-.window__arch { position: relative; width: 230px; height: 300px; clip-path: path("M0 300V113C0 51 51 0 115 0s115 51 115 113v187Z"); background: #0b0908; transition: transform 0.3s ease; }
+.window {
+  --x: var(--x-compact);
+  position: absolute;
+  top: 0;
+  left: calc(50% + var(--x));
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  width: var(--w);
+  transform: translateX(-50%);
+  text-decoration: none;
+  cursor: pointer;
+}
+/* the gap between the band and the window still counts as « over the menu » */
+.window::before { content: ""; position: absolute; top: -54px; right: 0; left: 0; height: 56px; }
+.window__chains { position: absolute; top: calc(-19px - var(--drop)); right: 0; left: 0; height: calc(21px + var(--drop)); pointer-events: none; }
+.window__chains i { position: absolute; top: 0; width: 2px; height: 100%; margin-left: -1px; background: repeating-linear-gradient(180deg, #d8b07a 0 3px, #5b3d22 3px 4px, transparent 4px 6px); filter: drop-shadow(0 1px 1px #000); }
+.window__chains i:first-child { left: calc(50% - var(--chain)); }
+.window__chains i:last-child { left: calc(50% + var(--chain)); }
+.window__arch { position: relative; width: var(--w); height: var(--h); overflow: hidden; clip-path: inset(0 round 50% 50% 0 0 / 37.7% 37.7% 0 0); background: #0b0908; transition: filter 0.3s ease; }
 .window__arch > :first-child { position: absolute; inset: 0; }
-.window__shade { position: absolute; inset: 0; background: radial-gradient(ellipse 95% 80% at 50% 45%, transparent 60%, rgba(8, 6, 5, 0.55)); pointer-events: none; transition: background 0.3s ease; }
+.window__shade { position: absolute; inset: 0; background: radial-gradient(ellipse 95% 80% at 50% 45%, transparent 62%, rgba(8, 6, 5, 0.5)); pointer-events: none; transition: opacity 0.3s ease; }
 .window__frame { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; }
 .window__frame path { stroke: #c9a26b; stroke-width: 3; transition: stroke 0.3s ease; }
 .window__frame .window__inner { stroke: rgba(240, 207, 154, 0.35); stroke-width: 1; }
-.window__gem { position: absolute; top: 9px; left: 50%; width: 12px; height: 12px; transform: translateX(-50%) rotate(45deg); background: radial-gradient(circle at 35% 35%, #ffd793, #b9773a); box-shadow: 0 0 10px rgba(240, 176, 106, 0.8); }
+.window__gem { position: absolute; top: 9px; left: 50%; width: 12px; height: 12px; transform: translateX(-50%) rotate(45deg); background: radial-gradient(circle at 35% 35%, #ffd793, #b9773a); box-shadow: 0 0 10px rgba(240, 176, 106, 0.8); transition: box-shadow 0.3s ease; }
 .window.is-live .window__gem { background: radial-gradient(circle at 35% 35%, #ffb09c, #c2321e); box-shadow: 0 0 14px #e0563f; }
 .window.is-live .window__frame path:first-child { stroke: #e7895f; }
-.window:hover .window__arch, .window:focus-visible .window__arch { transform: translateY(6px); }
-.window:hover .window__frame path:first-child, .window:focus-visible .window__frame path:first-child { stroke: #ffd793; stroke-width: 4; }
-.window:hover .window__shade, .window:focus-visible .window__shade { background: radial-gradient(ellipse 95% 80% at 50% 45%, transparent 70%, rgba(8, 6, 5, 0.4)); }
+/* under the pointer: the window lights up, its frame turns to gold, its gem flares */
+.window:hover .window__arch, .window:focus-visible .window__arch { filter: brightness(1.18) saturate(1.08); }
+.window:hover .window__shade, .window:focus-visible .window__shade { opacity: 0.4; }
+.window:hover .window__frame path:first-child, .window:focus-visible .window__frame path:first-child { stroke: #ffd793; }
+.window:hover .window__gem, .window:focus-visible .window__gem { box-shadow: 0 0 18px #ffd793; }
+.window:hover .window__plate, .window:focus-visible .window__plate { border-top-color: #ffd793; }
+.window:hover .window__plate b, .window:focus-visible .window__plate b { color: #fff3dc; }
 .window:focus-visible { outline: none; }
-.window:focus-visible .window__plate { border-top-color: #ffd793; }
-.window__plate { display: grid; align-content: center; justify-items: center; gap: 2px; width: 214px; height: 96px; box-sizing: border-box; padding: 9px 10px 10px; border-top: 1px solid rgba(201, 122, 58, 0.5); border-bottom: 1px solid rgba(201, 122, 58, 0.2); background: linear-gradient(180deg, rgba(24, 20, 17, 0.92), rgba(12, 10, 9, 0.92)); text-align: center; }
-.window__plate b { color: #f6e8d2; font: 700 1.05rem "Cinzel", serif; letter-spacing: 0.06em; }
-.window__plate small { color: #b3a48d; font-size: 0.98rem; line-height: 1.2; }
-.window__plate em { display: flex; align-items: center; gap: 6px; margin-top: 3px; color: #d2a06b; font: normal 600 0.66rem "Cinzel", serif; letter-spacing: 0.14em; text-transform: uppercase; }
+.window__plate { display: grid; grid-template-rows: auto 2.4em 1.1em; align-content: center; justify-items: center; gap: 3px; width: calc(var(--w) - 16px); box-sizing: border-box; padding: 9px 10px 10px; border-top: 1px solid rgba(201, 122, 58, 0.5); border-bottom: 1px solid rgba(201, 122, 58, 0.2); background: linear-gradient(180deg, rgba(24, 20, 17, 0.95), rgba(12, 10, 9, 0.95)); text-align: center; transition: border-color 0.3s ease; }
+.window__plate b { color: #f6e8d2; font: 700 1rem "Cinzel", serif; letter-spacing: 0.06em; }
+.window__plate small { display: grid; place-items: center; color: #b3a48d; font-size: 0.95rem; line-height: 1.2; }
+.window__plate em { display: flex; align-items: center; justify-content: center; gap: 6px; color: #d2a06b; font: normal 600 0.64rem "Cinzel", serif; letter-spacing: 0.14em; text-transform: uppercase; }
 .window.is-live .window__plate em { color: #f08a72; }
 .window__plate em i { width: 7px; height: 7px; border-radius: 50%; background: #e0563f; box-shadow: 0 0 8px #e0563f; }
+@media (min-width: 1440px) {
+  .triptych { --w: 230px; --h: 300px; --chain: 44px; --drop: 9px; }
+  .window { --x: var(--x-full); }
+}
 /* The windows come down one after the other, as if let down by their chains */
-.triptych-enter-active .window { animation: window-down 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.15) both; }
-.triptych-enter-active .window:nth-child(2) { animation-delay: 0.06s; }
-.triptych-enter-active .window:nth-child(3) { animation-delay: 0.12s; }
+.triptych-enter-active .window { animation: window-down 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.1) both; }
+.triptych-enter-active .window:nth-child(2) { animation-delay: 0.05s; }
+.triptych-enter-active .window:nth-child(3) { animation-delay: 0.1s; }
 .triptych-leave-active { transition: opacity 0.15s ease; }
 .triptych-leave-to { opacity: 0; }
-@keyframes window-down { from { opacity: 0; transform: translateY(-40px); } }
+@keyframes window-down { from { opacity: 0; translate: 0 -30px; } }
 
 /* Compact desktop: the values move to the account panel */
 @media (max-width: 1279px) {

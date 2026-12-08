@@ -50,9 +50,12 @@ test.describe('l’Autel', () => {
 
   test('un rituel réel consomme un orbe et enregistre son verdict', async ({ page }) => {
     await signIn(page, PLAYER, '/altar')
+    // The Altar opens in one mode or the other: wait for either, then switch if needed.
     const enter = page.getByRole('button', { name: w('altar.live.enter') })
-    if (await enter.isVisible({ timeout: 30_000 }).catch(() => false)) await enter.click()
-    await expect(page.getByText(w('altar.live.mode'))).toBeVisible({ timeout: 15_000 })
+    const live = page.getByText(w('altar.live.mode'))
+    await expect(enter.or(live).first()).toBeVisible({ timeout: 45_000 })
+    if (await enter.isVisible()) await enter.click()
+    await expect(live).toBeVisible({ timeout: 15_000 })
     await offerFirstCard(page)
     await dragOrbOntoCard(page)
     await expect.poll(async () => (await query('SELECT count(*)::int AS n FROM collector.corruptions WHERE player_id=$1', [PLAYER.id])).rows[0].n,
@@ -63,8 +66,10 @@ test.describe('l’Autel', () => {
   test('un essai ne dépense rien et n’enregistre rien', async ({ page }) => {
     await signIn(page, PLAYER, '/altar')
     const back = page.getByRole('button', { name: w('altar.live.try') })
-    if (await back.isVisible({ timeout: 30_000 }).catch(() => false)) await back.click()
-    await expect(page.getByText(w('altar.practice.mode'))).toBeVisible({ timeout: 15_000 })
+    const practice = page.getByText(w('altar.practice.mode'))
+    await expect(back.or(practice).first()).toBeVisible({ timeout: 45_000 })
+    if (await back.isVisible()) await back.click()
+    await expect(practice).toBeVisible({ timeout: 15_000 })
     await offerFirstCard(page)
     await dragOrbOntoCard(page)
     // The trial plays its animation, then nothing is written.

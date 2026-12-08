@@ -29,7 +29,8 @@ const glyphs = [
 const inscriptions = Array.from({ length: 36 }, (_, index) => {
   const angle = ((index + .5) / 36) * 2 * Math.PI;
   return {
-    transform: `translate(${180 + 134 * Math.sin(angle)} ${225 - 176 * Math.cos(angle)}) rotate(${(index + .5) * 10})`,
+    // Rounded: the server and the browser must write the same numbers (hydration).
+    transform: `translate(${(180 + 134 * Math.sin(angle)).toFixed(2)} ${(225 - 176 * Math.cos(angle)).toFixed(2)}) rotate(${(index + .5) * 10})`,
     path: glyphs[(index * 3 + Math.floor(index / 5)) % glyphs.length],
   };
 });

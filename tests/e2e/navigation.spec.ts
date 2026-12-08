@@ -24,6 +24,29 @@ test('« Jouer » descend l’Autel, le Temple et le Labyrinthe', async ({ page 
   await expect(places).toHaveCount(0)
 })
 
+test('« Jouer » s’ouvre au survol, se referme en partant et au changement de page', async ({ page }) => {
+  await page.goto(anonymousUrl('/ladder'))
+  const play = page.getByRole('button', { name: w('nav.play') })
+  const places = page.getByRole('group', { name: w('nav.places.label') })
+  const windows = places.getByRole('link')
+  await play.hover()
+  await expect(windows.first()).toBeVisible()
+  // Down to the windows, across the cornice: it stays open.
+  const temple = places.getByRole('link', { name: new RegExp(w('nav.places.temple.name')) })
+  await temple.hover()
+  await expect(windows.first()).toBeVisible()
+  // Away: it closes.
+  await page.mouse.move(5, 880, { steps: 5 })
+  await expect(places).toHaveCount(0)
+  // Opened, then another page: closed there.
+  await play.click()
+  await expect(windows.first()).toBeVisible()
+  await page.getByRole('navigation', { name: w('nav.label') }).getByRole('link', { name: w('nav.guide') }).click()
+  await expect(page).toHaveURL(anonymousUrl('/guide'))
+  await page.mouse.move(700, 800)
+  await expect(places).toHaveCount(0)
+})
+
 test('le compte s’ouvre sur l’emblème, avec les valeurs du joueur', async ({ page }) => {
   await signIn(page, READER, '/ladder')
   await expect(page.getByText(wPattern('nav.values.cards')).first()).toBeAttached({ timeout: 30_000 })

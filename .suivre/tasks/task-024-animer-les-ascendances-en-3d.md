@@ -23,7 +23,7 @@ Animations 3D, à faire en dernier, avec la technologie de l'Autel 3D (`utils/al
 
 **Ascendances** : bouclier Karui (apparition, brisure), rachat du Priest (la pierre recrache la carte), machine Perandus et livre de runes de l'Explorer en nouvelles scènes, avec un kit commun extrait de `seal3d.ts`.
 
-**Passage en production** de la 3D avec repli 2D (aujourd'hui `seal3d` n'est actif que dans le labo de dev). Tout se spécifie d'abord dans Hideout avec l'utilisateur. Contexte technique complet : docs/CHANTIER_TECHNIQUE.md. Méthode : l'interface se spécifie d'abord avec l'utilisateur dans Hideout (`design/*.design`, CLI `node C:/Users/kbarf/AppData/Local/Programs/Hideout/resources/cli.cjs`), puis s'intègre ; les animations 3D viennent à la fin (task-024).
+**Passage en production** : fait pour l'Autel (8 décembre 2026), la 3D est partout, avec le repli 2D seulement sans WebGL. Tout se spécifie d'abord dans Hideout avec l'utilisateur. Contexte technique complet : docs/CHANTIER_TECHNIQUE.md. Méthode : l'interface se spécifie d'abord avec l'utilisateur dans Hideout (`design/*.design`, CLI `node C:/Users/kbarf/AppData/Local/Programs/Hideout/resources/cli.cjs`), puis s'intègre ; les animations 3D viennent à la fin (task-024).
 
 **Ajout du 7 décembre 2026 · le Labyrinthe des ascendances.** L'utilisateur veut une scène 3D vraiment animée pour le choix des ascendances, dans l'esprit du Labyrinthe d'Izaro. Pistes :
 - quatre portes d'épreuve qui s'ouvrent quand l'exploit est accompli ;

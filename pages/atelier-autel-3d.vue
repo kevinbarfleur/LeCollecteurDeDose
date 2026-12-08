@@ -5,10 +5,7 @@ import { legacyCards } from "~/utils/staticCardCatalog";
 if (!import.meta.dev) throw createError({ statusCode: 404 });
 useHead({ title: "Autel en relief · Atelier" });
 
-// Same altar as /atelier-animations-autel?etude=sceau-vaal&empreinte=pierre.
-// Only the seal changes: ?relief=2d brings back the SVG seal for comparison.
-const route = useRoute();
-const relief = computed(() => route.query.relief !== "2d");
+// Same altar as /atelier-animations-autel?etude=sceau-vaal&empreinte=pierre, with the 3D seal.
 const picks = ["Headhunter", "The Brass Dome", "Carcass Jack", "The Light of Meaning", "Vivinsect"];
 const cards = picks.flatMap(name => {
   const base = legacyCards.find(card => card.name === name);
@@ -19,11 +16,7 @@ const cards = picks.flatMap(name => {
 
 <template>
   <div class="relief-lab">
-    <nav class="relief-switch" aria-label="Rendu du sceau">
-      <NuxtLink :to="{ query: {} }" :class="{ active: relief }">3D</NuxtLink>
-      <NuxtLink :to="{ query: { relief: '2d' } }" :class="{ active: !relief }">2D</NuxtLink>
-    </nav>
-    <LegacyAltar :key="String(relief)" :reference-cards="cards" vaal-study carved-socket :seal3d="relief" />
+    <LegacyAltar :reference-cards="cards" vaal-study carved-socket />
   </div>
 </template>
 

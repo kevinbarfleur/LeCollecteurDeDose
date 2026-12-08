@@ -49,8 +49,33 @@ export default defineNuxtConfig({
     server: { hmr: { host: '127.0.0.1' } },
     // Nuxt disables HMR for SSR; Vite 7 otherwise still opens its own WebSocket listener.
     $server: { server: { ws: false } },
+    // Bundled when the development server starts: discovered later, on the first visit to the
+    // Altar or the Labyrinth, they made Vite reload the whole page in the middle of a visit.
+    optimizeDeps: {
+      include: [
+        'three',
+        'three/examples/jsm/environments/RoomEnvironment.js',
+        'three/examples/jsm/postprocessing/EffectComposer.js',
+        'three/examples/jsm/postprocessing/RenderPass.js',
+        'three/examples/jsm/postprocessing/UnrealBloomPass.js',
+        'three/examples/jsm/postprocessing/OutputPass.js',
+        'three/examples/jsm/loaders/GLTFLoader.js',
+        'three/examples/jsm/loaders/SVGLoader.js',
+        'three/examples/jsm/utils/BufferGeometryUtils.js',
+        'three/examples/jsm/lines/Line2.js',
+        'three/examples/jsm/lines/LineGeometry.js',
+        'three/examples/jsm/lines/LineMaterial.js',
+        'gsap',
+        'matter-js',
+        'html2canvas',
+        '@formkit/auto-animate/vue',
+        '@tanstack/vue-virtual',
+      ],
+    },
   },
-  devtools: { enabled: process.env.ALTAR_STUDY !== '1' },
+  // Nuxt DevTools add about a second to every request of the development server on this machine
+  // (measured on 8 December 2026: 1.3 s against 0.15 s): off unless asked, NUXT_DEVTOOLS=1.
+  devtools: { enabled: process.env.NUXT_DEVTOOLS === '1' },
   
   modules: [
     '@pinia/nuxt',
@@ -105,8 +130,6 @@ export default defineNuxtConfig({
       prelaunch: cardSets && prelaunch,
       setsTwitchLogin: cardSets && seasonLogin,
       setsLiveAltar: process.env.NUXT_PUBLIC_SETS_LIVE_ALTAR === 'true',
-      // The 3D Altar (and its rituals) outside development; the 2D seal otherwise.
-      altar3d: process.env.NUXT_PUBLIC_ALTAR_3D === 'true',
       supabase: {
         url: process.env.SUPABASE_URL || '',
         key: process.env.SUPABASE_KEY || '',

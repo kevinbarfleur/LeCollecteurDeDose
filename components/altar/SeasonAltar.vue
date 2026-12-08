@@ -8,9 +8,7 @@ import type { AnyVaalOutcome, VaalOutcomeNewCard } from "~/types/vaalOutcome";
 import { cardByUid, resolveSeasonCard, seasonCards } from "~/utils/staticCardCatalog";
 import type { Card, CardTier } from "~/types/card";
 
-const { setsTwitchLogin, setsLiveAltar, altar3d: altar3dEnabled } = useRuntimeConfig().public;
-// The 3D Altar, as in the Temple: always in development, in production when NUXT_PUBLIC_ALTAR_3D is set.
-const altar3d = import.meta.dev || Boolean(altar3dEnabled);
+const { setsTwitchLogin, setsLiveAltar } = useRuntimeConfig().public;
 const { user } = useUserSession();
 const { t } = useI18n();
 const { data: settings } = useFetch('/api/sets/settings');
@@ -162,7 +160,7 @@ const cardName = (uid: number) => cardByUid.get(uid)?.name ?? t("altar.season.so
 </script>
 
 <template>
-  <LegacyAltar ref="altar" :key="revision" season-practice carved-socket :seal3d="altar3d"
+  <LegacyAltar ref="altar" :key="revision" season-practice carved-socket
     :season-cards="cards" :season-catalogue="catalogue" :season-demo="demo"
     :season-loading="loading" :season-failed="failed" :season-can-force="canForce"
     :season-live="live" :season-balance="balance" :season-can-play-live="canPlayLive"

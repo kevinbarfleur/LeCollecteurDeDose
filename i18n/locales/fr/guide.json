@@ -180,6 +180,7 @@
       "finishes": {
         "title": "Standard, foil et synthétisée",
         "lede": "Une même carte existe en trois finitions.",
+        "widget_finishes": "La même carte dans ses trois finitions.",
         "h_standard": "Standard",
         "p_standard": "La version de base. C’est la plupart de ce que tu loot.",
         "h_foil": "Foil",
@@ -192,6 +193,7 @@
       "vault": {
         "title": "Doublons et cartes manquantes",
         "lede": "Ton Coffre range tout ce que tu as looté. Deux interrupteurs changent ce qu’il montre.",
+        "widget_vault": "Une carte du Coffre et une carte manquante, côte à côte.",
         "h_duplicates": "Les doublons",
         "p_duplicates": "Par défaut, chaque carte n’apparaît qu’une fois, avec son nombre d’exemplaires. Active **Afficher les doublons** pour voir chaque exemplaire séparément.",
         "h_missing": "Les cartes manquantes",
@@ -204,6 +206,7 @@
       "vaal": {
         "title": "Vaaler une carte",
         "lede": "L’Autel, c’est là que tu risques tes cartes. Une Vaal Orb, une carte, et la RNG décide.",
+        "widget_altarArt": "L’illustration de l’Autel, comme dans le menu « Jouer ».",
         "h_how": "Comment faire",
         "steps_how": {
           "1": "Va à l’Autel et choisis une carte de ton Coffre.",
@@ -248,6 +251,7 @@
       "temple": {
         "title": "Une session du Temple",
         "lede": "Le Temple, c’est une Vaal collective : le streamer vaale sa carte, et ce qui arrive à la sienne arrive à la tienne.",
+        "widget_templeArt": "L’illustration de la porte du Temple, comme dans le menu « Jouer ».",
         "h_session": "Comment ça se passe",
         "steps_session": {
           "1": "Le streamer ouvre une session pendant le live. Le lien arrive dans le chat, et un point rouge s’allume sur « Jouer ».",
@@ -272,6 +276,7 @@
       "labyrinth": {
         "title": "Les ascendances",
         "lede": "Quatre ascendances. Tu n’en portes qu’une à la fois, et chacune change une règle du jeu en ta faveur.",
+        "widget_labyrinthArt": "L’illustration du Labyrinthe, comme dans le menu « Jouer ».",
         "h_enter": "Entrer",
         "p_enter": "Le Labyrinthe reste fermé tant que ton Coffre n’est pas assez rempli. La page te dit combien du Registre il te faut.",
         "h_doors": "Les portes",
@@ -291,6 +296,13 @@
         "p_find": "Connecté, tu vois ta place en haut de la page. Dans le chat, **!classement** donne le lien.",
         "link_ladder": "Voir le classement"
       }
+    },
+    "figures": {
+      "standard": "Standard",
+      "foil": "Foil",
+      "synthesised": "Synthétisée",
+      "owned": "Dans ton Coffre",
+      "missing": "Manquante : clique pour l’indice"
     }
   }
 }
