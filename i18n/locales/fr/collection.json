@@ -62,7 +62,12 @@
         "hours": "il y a {n} h",
         "days": "il y a {n} j"
       },
-      "trades": "Échanger mes doublons"
+      "market": {
+        "name": "Le Marché",
+        "line": "Tes doublons contre ceux des autres.",
+        "fitting": "{count} offre pour toi | {count} offres pour toi",
+        "none": "Rien pour toi"
+      }
     },
     "missing": {
       "slotLabel": "Carte manquante, {tier}, {itemClass}. Voir l’indice",

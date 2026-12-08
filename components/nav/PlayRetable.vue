@@ -10,6 +10,7 @@ import type { NavPlace } from '~/composables/useNavPlaces'
 import AltarArt from '~/components/nav/art/AltarArt.vue'
 import TempleArt from '~/components/nav/art/TempleArt.vue'
 import LabyrinthArt from '~/components/nav/art/LabyrinthArt.vue'
+import MarketArt from '~/components/nav/art/MarketArt.vue'
 
 const props = withDefaults(defineProps<{ places: NavPlace[], worn?: AscendancyId | null, label: string }>(), { worn: null })
 const emit = defineEmits<{ choose: [] }>()
@@ -44,6 +45,7 @@ defineExpose({ focusFirst })
       :style="{ left: `${nicheX(i)}px`, top: `${TOP}px`, width: `${W}px`, height: `${H}px` }" aria-hidden="true">
       <AltarArt v-if="place.id === 'altar'" />
       <TempleArt v-else-if="place.id === 'temple'" :live="place.live" />
+      <MarketArt v-else-if="place.id === 'market'" :lit="lit === place.id" />
       <LabyrinthArt v-else :worn="worn" />
       <span class="retable__shade" />
     </div>
