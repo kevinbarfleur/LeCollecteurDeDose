@@ -17,6 +17,10 @@ export async function installAdminSchema(db, { siteRole, botRole } = {}) {
     await db.query('GRANT EXECUTE ON FUNCTION collector.admin_set_game_settings(text,uuid,jsonb) TO ' + role)
     await db.query('GRANT EXECUTE ON FUNCTION collector.admin_set_ascendancy_lines(text,uuid,text,text[]) TO ' + role)
     await db.query('GRANT SELECT ON collector.ascendancy_lines TO ' + role)
+    // The top bar (server/api/sets/nav.get.ts): whether the Temple is live, and the ascendancy worn
+    // (collector.current_ascendancy runs with the rights of the site).
+    await db.query('GRANT SELECT(status) ON collector.temples TO ' + role)
+    await db.query('GRANT SELECT ON collector.player_ascendancies TO ' + role)
     await db.query('GRANT EXECUTE ON FUNCTION collector.temple_open(text,uuid),collector.temple_place(text,text,integer,boolean),collector.temple_close(text,text),collector.temple_cancel(text,text),collector.temple_sacrifice(text,text,uuid,integer,boolean),collector.temple_view(text),collector.temple_list(integer) TO ' + role)
     await db.query('GRANT EXECUTE ON FUNCTION collector.admin_summary(),collector.admin_overview(),collector.admin_player(text),collector.admin_backup(uuid),collector.admin_apply(text,uuid,text,jsonb,text,text,bytea),collector.admin_set_event_messages(text,uuid,text,text,text[]),collector.record_season_twitch_account(text,text),collector.admin_set_role(text,uuid,text,text,text,text[]) TO ' + role)
   }
