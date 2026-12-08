@@ -50,6 +50,7 @@ export const EXEMPT = [
   ['twitch-bot/season-event-store.mjs', 'lines'],
   // atelier
   ['pages/atelier-', 'atelier'],
+  ['components/atelier/', 'atelier'],
   ['pages/boucles-autel.vue', 'atelier'],
   ['pages/charte.vue', 'atelier'],
   ['utils/altarAnimationCases.js', 'atelier'],
