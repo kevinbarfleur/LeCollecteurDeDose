@@ -6,7 +6,7 @@
 import { ascendancyById } from '~/utils/ascendancies'
 
 export type NavPlace = {
-  id: 'altar' | 'temple' | 'labyrinth'
+  id: 'altar' | 'temple' | 'labyrinth' | 'market'
   to: string
   name: string
   line: string

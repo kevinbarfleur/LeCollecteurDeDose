@@ -10,6 +10,7 @@ import { mergeUserDataToCards, sanitizeCardForCatalogue } from "~/utils/dataTran
 import { allCards } from "~/data/mockCards";
 import { resolveSeasonCard } from "~/utils/staticCardCatalog";
 import NoBallsSeal from "~/components/noBalls/NoBallsSeal.vue";
+import MarketNiche from "~/components/trades/MarketNiche.vue";
 
 const { t } = useI18n();
 const route = useRoute();
@@ -634,14 +635,13 @@ onMounted(() => {
                 <p v-else class="vault-sheet__empty">{{ t("collection.vault.recentEmpty") }}</p>
               </section>
 
-              <div class="vault-sheet__actions">
-                <RunicButton v-if="!cardSets" variant="secondary" size="sm" @click="isHistoryModalOpen = true">
+              <div v-if="!cardSets" class="vault-sheet__actions">
+                <RunicButton variant="secondary" size="sm" @click="isHistoryModalOpen = true">
                   {{ t("collection.history.button") }}
                 </RunicButton>
-                <RunicButton v-if="cardSets && setsLiveAltar" to="/trades" variant="secondary" size="sm">
-                  {{ t("collection.vault.trades") }}
-                </RunicButton>
               </div>
+              <!-- The way into the Marché: a niche of the retable of « Jouer » -->
+              <MarketNiche v-if="cardSets && setsLiveAltar" />
             </RunicBox>
           </aside>
 
