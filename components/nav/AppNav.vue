@@ -254,8 +254,9 @@ onActivated(() => {
             </span>
           </span>
           <button type="button" class="nav__me" :class="{ 'is-open': accountOpen }" :aria-expanded="accountOpen" aria-controls="nav-account" :title="user?.displayName" @click="toggleAccount">
-            <AscendancyEmblem v-if="ascendancy" :id="ascendancy.id" :size="30" />
-            <img v-else-if="user?.avatar && !avatarFailed" :src="user.avatar" alt="" class="nav__avatar" @error="avatarFailed = true">
+            <!-- The player's Twitch picture; their emblem only when Twitch gives none. -->
+            <img v-if="user?.avatar && !avatarFailed" :src="user.avatar" alt="" class="nav__avatar" @error="avatarFailed = true">
+            <AscendancyEmblem v-else-if="ascendancy" :id="ascendancy.id" :size="30" />
             <span v-else class="nav__initial" aria-hidden="true">{{ initial }}</span>
             <span class="sr-only">{{ t('nav.account.open') }}</span>
           </button>
@@ -263,8 +264,8 @@ onActivated(() => {
           <Transition name="account">
             <div v-if="accountOpen" id="nav-account" class="account">
               <div class="account__head">
-                <AscendancyEmblem v-if="ascendancy" :id="ascendancy.id" :size="44" />
-                <img v-else-if="user?.avatar && !avatarFailed" :src="user.avatar" alt="" class="account__avatar">
+                <img v-if="user?.avatar && !avatarFailed" :src="user.avatar" alt="" class="account__avatar" @error="avatarFailed = true">
+                <AscendancyEmblem v-else-if="ascendancy" :id="ascendancy.id" :size="44" />
                 <span v-else class="account__avatar account__avatar--initial" aria-hidden="true">{{ initial }}</span>
                 <span class="account__who">
                   <b>{{ user?.displayName }}</b>
