@@ -3,9 +3,9 @@
 // the values and the emblem at the top, four tabs under the thumb, and « Jouer » letting up a sheet
 // with the three windows of the triptych, smaller, side by side.
 import AscendancyEmblem from '~/components/ascendancy/AscendancyEmblem.vue'
-import AltarArt from '~/components/atelier/nav/art/AltarArt.vue'
-import TempleArt from '~/components/atelier/nav/art/TempleArt.vue'
-import LabyrinthArt from '~/components/atelier/nav/art/LabyrinthArt.vue'
+import AltarArt from '~/components/nav/art/AltarArt.vue'
+import TempleArt from '~/components/nav/art/TempleArt.vue'
+import LabyrinthArt from '~/components/nav/art/LabyrinthArt.vue'
 
 const props = withDefaults(defineProps<{ sheet?: boolean }>(), { sheet: true })
 const places = [

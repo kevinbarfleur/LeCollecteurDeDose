@@ -139,7 +139,7 @@ const failedAvatars = ref(new Set<string>());
           <RunicButton href="https://www.twitch.tv/les_doseurs" variant="twitch" icon="twitch" size="sm">
             {{ t("ladder.waitingCta") }}
           </RunicButton>
-          <RunicButton to="/catalogue" variant="secondary" size="sm">{{ t("home.cta.catalogue") }}</RunicButton>
+          <RunicButton to="/collection" variant="secondary" size="sm">{{ t("home.cta.collection") }}</RunicButton>
         </div>
       </RunicBox>
 

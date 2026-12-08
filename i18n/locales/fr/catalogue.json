@@ -1,46 +1,19 @@
 {
   "catalogue": {
-    "title": "Le Registre",
-    "subtitle": "Toutes les cartes de la saison. Tu ne les auras pas toutes, mais tu peux rêver.",
     "search": {
       "placeholder": "Chercher une carte…"
     },
-    "filters": {
-      "categories": "Catégories d’objets…",
-      "sort": "Trier par…"
-    },
-    "empty": "Aucune carte ne correspond.",
-    "loading": "Chargement…",
-    "auth": {
-      "title": "Connecte-toi pour voir tes cartes",
-      "description": "Tu verras ce que tu as déjà et ce qu’il te manque.",
-      "button": "Se connecter avec Twitch"
-    },
-    "ownership": {
-      "all": "Toutes",
-      "owned": "Possédées",
-      "missing": "Manquantes"
-    },
     "vault": {
-      "sheet": "Progression du Registre",
-      "sheetGuest": "Le Registre",
-      "sealOwned": "cartes trouvées",
-      "sealGuest": "cartes à trouver",
-      "guest": "Connecte-toi pour voir ce que tu as déjà, et tout ce qu’il te reste à farmer.",
-      "tabAll": "Tout le Registre",
-      "byTierOwned": "Collection par rareté",
-      "outOf": "sur"
+      "sealOwned": "cartes trouvées"
     },
     "errors": {
       "unknownSet": "Ce set de cartes n’existe pas.",
       "setUnavailable": "Ce set de cartes n’est pas disponible."
     },
     "editions": {
-      "label": "Édition du Registre",
       "poe2": "Path of Exile 2",
       "poe1": "Path of Exile 1",
       "unavailable": "Indisponible"
-    },
-    "setError": "Cette édition du Registre n’a pas pu être chargée. Réessaie dans un instant."
+    }
   }
 }

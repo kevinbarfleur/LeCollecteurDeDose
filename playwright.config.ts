@@ -38,7 +38,7 @@ export default defineConfig({
   webServer: {
     // A production build of the site, rebuilt only when its files changed (tools/e2e/serve.mjs).
     command: 'node tools/e2e/serve.mjs',
-    url: `http://127.0.0.1:${port}/about`,
+    url: `http://127.0.0.1:${port}/guide`,
     reuseExistingServer: true,
     timeout: 600_000,
     stdout: 'pipe',

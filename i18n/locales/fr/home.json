@@ -7,8 +7,7 @@
       "highlight": "Spoiler : surtout des doublons."
     },
     "cta": {
-      "collection": "Voir mon Coffre",
-      "catalogue": "Explorer le Registre"
+      "collection": "Voir mon Coffre"
     },
     "kicker": "Fansite Path of Exile · cartes à collectionner sur Twitch",
     "path": {
@@ -70,7 +69,7 @@
       "caption": "cartes",
       "title": "{count} cartes à collectionner cette saison.",
       "subtitle": "Dont {count} en T0. Tu en as combien ?",
-      "cta": "Ouvrir le Registre"
+      "cta": "Ouvrir mon Coffre"
     },
     "season": {
       "kicker": "Collection Path of Exile 2",
@@ -79,7 +78,7 @@
       "description": "Des cartes Path of Exile 2 à collectionner pendant les lives des Doseurs. Tu ouvres des boosters, tu vaales tes cartes, la RNG fait le reste.",
       "cta": {
         "collection": "Ouvrir mon Coffre",
-        "catalogue": "Voir le Registre"
+        "guide": "Lire le guide"
       },
       "steps": {
         "join": {

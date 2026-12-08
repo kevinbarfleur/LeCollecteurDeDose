@@ -19,7 +19,8 @@ Ils sont écrits avec Playwright, dans `tests/e2e/`, et tournent dans le Chrome 
 | Fichier | Scénarios |
 |---|---|
 | `smoke.spec.ts` | **Le tour des pages.** Chaque page de saison s'ouvre pour un visiteur, un joueur et un admin (les 12 onglets), sur ordinateur et sur téléphone. Elle ne doit pas déborder en largeur. L'administration refuse les visiteurs et les joueurs. |
-| `collection.spec.ts` | Le Coffre invite le visiteur à se connecter et montre ses cartes au joueur. Le Registre montre toute la saison au visiteur (dos des cartes). La recherche par nom marche pour le joueur, dans le Coffre et dans le Registre. |
+| `collection.spec.ts` | Le Coffre invite le visiteur à se connecter et montre ses cartes au joueur ; la recherche par nom marche. « Afficher les cartes manquantes » met les cartes manquantes à leur place, sans nom, avec un indice au clic. L'ancienne adresse du Registre mène au Coffre. |
+| `navigation.spec.ts` | La barre du haut : « Jouer » descend l'Autel, le Temple et le Labyrinthe, le compte s'ouvre sur l'emblème. Le Guide : chaque page s'ouvre, la recherche trouve une page, aucune page ne donne de taux. L'ancienne adresse « À propos » mène au Guide. |
 | `altar.spec.ts` | **Un rituel réel à l'Autel** : choisir sa carte et glisser l'orbe à la souris. Une orbe est consommée et le verdict est enregistré. Un essai ne dépense rien. |
 | `ascendancies.spec.ts` | **Le Labyrinthe** : porte fermée sous le seuil du registre, premier choix gratuit, « Pas encore » sans effet. Les pouvoirs : bouclier Karui payé une fois et toujours levé au retour, partie du Gambler, livre de l'Explorer, changement d'ascendance à son prix. |
 | `temple.spec.ts` | **Une session du Temple à trois navigateurs.** L'admin ouvre, deux joueurs posent une carte, l'admin ferme les portes et sacrifie. Chaque carte subit le verdict, et la session apparaît dans les archives. |

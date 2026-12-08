@@ -7,20 +7,17 @@
     "collection": {
       "title": "Coffre · Le Collecteur de Dose"
     },
-    "catalogue": {
-      "title": "Registre · Le Collecteur de Dose"
-    },
     "altar": {
       "title": "Autel · Le Collecteur de Dose"
-    },
-    "about": {
-      "title": "À propos · Le Collecteur de Dose"
     },
     "replay": {
       "title": "Replay · Le Collecteur de Dose"
     },
     "ladder": {
       "title": "Classement · Le Collecteur de Dose"
+    },
+    "guide": {
+      "title": "{page} · Guide · Le Collecteur de Dose"
     }
   }
 }

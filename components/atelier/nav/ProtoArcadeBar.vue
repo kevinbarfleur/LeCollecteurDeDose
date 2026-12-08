@@ -5,9 +5,9 @@
 // The entry in use lights its arches and lets a gold drop bead under them. « Jouer » lets down a
 // triptych of gothic windows hung from the cornice by chains, each showing its place in 3D.
 import AscendancyEmblem from '~/components/ascendancy/AscendancyEmblem.vue'
-import AltarArt from '~/components/atelier/nav/art/AltarArt.vue'
-import TempleArt from '~/components/atelier/nav/art/TempleArt.vue'
-import LabyrinthArt from '~/components/atelier/nav/art/LabyrinthArt.vue'
+import AltarArt from '~/components/nav/art/AltarArt.vue'
+import TempleArt from '~/components/nav/art/TempleArt.vue'
+import LabyrinthArt from '~/components/nav/art/LabyrinthArt.vue'
 
 const props = withDefaults(defineProps<{
   open?: 'play' | 'account' | null

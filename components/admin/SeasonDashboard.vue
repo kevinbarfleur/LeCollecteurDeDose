@@ -464,7 +464,7 @@ async function toggleMaintenance() {
       <div class="app-atmosphere" aria-hidden="true"><span class="app-atmosphere__walls"></span></div>
 
       <header v-if="!refreshInTitlebar" class="admin-shell__bar">
-        <NuxtLink v-if="!inWindowsApp" class="admin-brand" to="/catalogue" :aria-label="t('seasonAdmin.shell.brandLabel')">
+        <NuxtLink v-if="!inWindowsApp" class="admin-brand" to="/" :aria-label="t('seasonAdmin.shell.brandLabel')">
           <img src="/images/logo.png" width="38" height="38" alt="">
           <i18n-t scope="global" keypath="seasonAdmin.shell.brand" tag="span"><template #suffix><small>{{ t('seasonAdmin.shell.brandSuffix') }}</small></template></i18n-t>
         </NuxtLink>

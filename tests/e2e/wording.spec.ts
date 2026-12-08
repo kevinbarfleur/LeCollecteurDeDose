@@ -16,13 +16,13 @@ test('une page inconnue répond en français et ramène à l’accueil', async (
 
 test('le mode repérage montre les clés, puis s’éteint', async ({ page, guard }) => {
   guard.allow(/Clé du dictionnaire affichée telle quelle/)
-  await page.goto(anonymousUrl('/about?textes=cles'))
-  await expect(page.getByText('⟦nav.catalogue⟧').first()).toBeVisible()
+  await page.goto(anonymousUrl('/guide?textes=cles'))
+  await expect(page.getByText('⟦nav.guide⟧').first()).toBeVisible()
   // The mode follows from page to page…
-  await page.goto(anonymousUrl('/catalogue'))
-  await expect(page.getByText('⟦nav.catalogue⟧').first()).toBeVisible()
+  await page.goto(anonymousUrl('/ladder'))
+  await expect(page.getByText('⟦nav.guide⟧').first()).toBeVisible()
   // …until it is turned off.
-  await page.goto(anonymousUrl('/about?textes=normal'))
-  await expect(page.getByText(w('nav.catalogue')).first()).toBeVisible()
-  await expect(page.getByText('⟦nav.catalogue⟧')).toHaveCount(0)
+  await page.goto(anonymousUrl('/guide?textes=normal'))
+  await expect(page.getByText(w('nav.guide')).first()).toBeVisible()
+  await expect(page.getByText('⟦nav.guide⟧')).toHaveCount(0)
 })

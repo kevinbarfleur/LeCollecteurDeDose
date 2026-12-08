@@ -40,7 +40,7 @@ const twitchLogin = defineOAuthTwitchEventHandler({
       loggedInAt: Date.now(),
     })
 
-    return sendRedirect(event, useRuntimeConfig(event).public.cardSets ? '/catalogue' : '/collection')
+    return sendRedirect(event, '/collection')
   },
   onError(event, error) {
     console.error('Twitch OAuth error:', error)
@@ -108,7 +108,7 @@ export default defineEventHandler((event) => {
     `default-src 'none'; script-src 'nonce-${nonce}'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'`)
   return `<!doctype html><html lang="fr"><meta charset="utf-8"><title>${wording('auth.twitchReturn.title')}</title>
 <p>${wording('auth.twitchReturn.text')}</p>
-<noscript>${wording('auth.page.noscript')} <a href="/catalogue">${wording('auth.twitchReturn.back')}</a></noscript>
+<noscript>${wording('auth.page.noscript')} <a href="/collection">${wording('auth.twitchReturn.back')}</a></noscript>
 <script nonce="${nonce}">
   const result = new URLSearchParams(location.hash.slice(1));
   const cancelled = result.has('error') || new URLSearchParams(location.search).has('error');
@@ -116,7 +116,7 @@ export default defineEventHandler((event) => {
   const state = result.get('state');
   history.replaceState(null, '', location.pathname);
   if (cancelled) {
-    location.replace('/catalogue?error=auth_failed');
+    location.replace('/collection?error=auth_failed');
   } else if (!token || !state) {
     location.replace('/auth/twitch/start');
   } else {
@@ -125,8 +125,8 @@ export default defineEventHandler((event) => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ token, state })
     }).then(response => {
-      location.replace(response.ok ? '/catalogue' : '/catalogue?error=auth_failed');
-    }).catch(() => location.replace('/catalogue?error=auth_failed'));
+      location.replace(response.ok ? '/collection' : '/collection?error=auth_failed');
+    }).catch(() => location.replace('/collection?error=auth_failed'));
   }
 </script></html>`
 })

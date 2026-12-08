@@ -65,7 +65,7 @@ const steps = computed(() => [
           <p class="hero-description">{{ cardSets ? t("home.season.description") : t("home.hero.description") }}</p>
           <div class="threshold-hero__cta">
             <RunicButton to="/collection" variant="primary">{{ t("home.season.cta.collection") }}</RunicButton>
-            <RunicButton to="/catalogue" variant="secondary" rune-left="✧" rune-right="✧">{{ t("home.season.cta.catalogue") }}</RunicButton>
+            <RunicButton to="/guide" variant="secondary" rune-left="✧" rune-right="✧">{{ t("home.season.cta.guide") }}</RunicButton>
           </div>
           <a class="path-step__link comptoir-hero__down" href="#comment-jouer">{{ t("home.howToPlay.link") }} <span aria-hidden="true">↓</span></a>
         </div>
@@ -173,7 +173,7 @@ const steps = computed(() => [
             </li>
           </ul>
         </div>
-        <RunicButton to="/catalogue" variant="secondary" rune-left="✧" rune-right="✧">{{ t("home.registry.cta") }}</RunicButton>
+        <RunicButton to="/collection" variant="secondary" rune-left="✧" rune-right="✧">{{ t("home.registry.cta") }}</RunicButton>
       </RunicBox>
     </div>
   </NuxtLayout>

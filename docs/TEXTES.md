@@ -17,7 +17,8 @@ Tous les textes que voit une personne sur le site de saison viennent d'un seul d
 | `seasonAdmin.json` | Tableau d'administration : vue d'ensemble, joueurs, registre, réglages, sauvegardes, comptes, journal |
 | `adminEvents.json` | Admin : événements Twitch, file, répliques du bot, connexion du bot |
 | `adminBalance.json` | Admin : équilibrage, autel de test, aperçus de cartes |
-| `home.json`, `collection.json`, `catalogue.json`, `ladder.json`, `about.json` | Pages publiques |
+| `home.json`, `collection.json`, `catalogue.json`, `ladder.json` | Pages publiques |
+| `guide.json` | Le Guide, page par page (voir plus bas) |
 | `nav.json`, `common.json`, `meta.json`, `footer.json`, `legal.json`… | Socle commun : navigation, boutons partagés, titres d'onglet, pied de page |
 | `prelaunch.json`, `maintenance.json`, `errorPage.json`, `trades.json` | Page d'avant-lancement, maintenance, page d'erreur, refus des échanges |
 | `bot.json` | Réponses du bot Twitch aux commandes du chat (`!boosters`, `!vaals`, `!vaal`, `!collection`, `!stats`…) |
@@ -37,6 +38,7 @@ Le ton suit la charte `docs/TON.md` : simple, sec, un peu troll, le vocabulaire 
 - **Le pluriel français** : deux formes séparées par `|`. `"{count} orbe | {count} orbes"` met 0 et 1 au singulier. Avec trois formes, `"aucune orbe | une orbe | {count} orbes"` distingue zéro, un et plusieurs.
 - **Caractères réservés** : `@`, `{`, `}`, `|` et `$` ont un sens dans un message. Pour les afficher, écris `{'@'}`, `{'{'}`, etc.
 - **La typographie est conservée telle quelle** : apostrophes ’, espaces insécables, points de suspension …, guillemets « ».
+- **Le Guide** (`guide.json`) s'écrit bloc par bloc, dans l'ordre de la page, sous `guide.pages.<page>`. Le début de la clé dit ce qu'est le bloc : `h_` un titre (repris dans « Sur cette page »), `p_` un paragraphe, `list_` une liste et `steps_` des étapes numérotées (des clés `1`, `2`, `3`…), `note_` un encadré, `link_` un bouton vers un lieu du site, `goto_` un lien vers une autre page du guide, `widget_` un tableau dessiné par la page. `**mot**` met un mot en gras. Ajouter un paragraphe, c'est ajouter une clé à sa place. Les sections et l'ordre des pages sont dans `utils/guide.ts`. **Jamais de taux ni de pourcentage** : les chances de l'Autel restent secrètes, seuls les admins les voient. Le guide ne dévoile pas non plus le nom ni le pouvoir des ascendances.
 - **Mise en forme dans une phrase** (un mot en gras, un lien) : la phrase reste un seul message, avec une valeur à l'endroit du mot. La page y place le mot mis en forme (composant `<i18n-t>`).
 
 ## Dans le code

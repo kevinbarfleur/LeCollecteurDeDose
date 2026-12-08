@@ -15,12 +15,12 @@ export default async function globalSetup() {
   // The site may be restarting (a new file of the dictionary restarts it): wait for it.
   const until = Date.now() + 300_000
   for (;;) {
-    const status = await fetch(`http://127.0.0.1:${port}/about`, { signal: AbortSignal.timeout(120_000) }).then(r => r.status, () => 0)
+    const status = await fetch(`http://127.0.0.1:${port}/guide`, { signal: AbortSignal.timeout(120_000) }).then(r => r.status, () => 0)
     if (status === 200) break
     if (Date.now() > until) throw Error(`Le site ne répond pas sur le port ${port} (HTTP ${status}) : lance npm run dev:sets`)
     await new Promise(resolve => setTimeout(resolve, 3000))
   }
-  for (const path of ['/', '/collection', '/catalogue', '/altar', '/temple', '/ascendances', '/ladder', '/about', '/admin']) {
+  for (const path of ['/', '/collection', '/guide', '/altar', '/temple', '/ascendances', '/ladder', '/admin']) {
     const response = await fetch(`http://127.0.0.1:${port}${path}`, { redirect: 'manual', signal: AbortSignal.timeout(180_000) })
     if (response.status >= 500) throw Error(`${path} répond ${response.status} avant même les tests`)
   }

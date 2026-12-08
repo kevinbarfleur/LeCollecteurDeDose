@@ -27,7 +27,8 @@
         "standard": "Standard",
         "foil": "Foil",
         "synthesised": "Synthétisée"
-      }
+      },
+      "showMissing": "Afficher les cartes manquantes"
     },
     "empty": "Rien ici. Aussi vide que tes résistances. Tape !boosters pendant le live.",
     "loading": "Chargement de ton Coffre…",
@@ -62,6 +63,12 @@
         "hours": "il y a {n} h",
         "days": "il y a {n} j"
       }
+    },
+    "missing": {
+      "slotLabel": "Carte manquante, {tier}, {itemClass}. Voir l’indice",
+      "kicker": "Carte manquante",
+      "noHint": "Pas d’indice pour celle-là. Bonne chance.",
+      "drop": "Elle tombe des boosters, comme les autres."
     }
   }
 }

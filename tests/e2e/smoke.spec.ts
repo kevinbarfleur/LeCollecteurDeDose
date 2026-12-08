@@ -6,7 +6,7 @@ import { w } from './support/wording'
 // computer and on a phone, without an error, a failed request, a raw key of the dictionary, or a
 // page wider than the screen. The guards of support/fixtures.ts do most of the checking.
 
-const PUBLIC = ['/', '/catalogue', '/ladder', '/about', '/collection', '/altar', '/temple']
+const PUBLIC = ['/', '/collection', '/guide', '/ladder', '/altar', '/temple']
 const PLAYER = [...PUBLIC, '/ascendances']
 const ADMIN_TABS = ['', 'registry', 'altar', 'players', 'events', 'lines', 'balance', 'bot', 'system', 'backups', 'admins', 'audit']
 

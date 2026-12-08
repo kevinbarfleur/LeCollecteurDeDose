@@ -102,7 +102,7 @@ Aucune scène ne doit bloquer la page : ni à l'arrivée, ni pendant une travers
 ## Maquettes Hideout utiles
 
 - *No Balls* : `design/sceau-vaal-bureau.design` et `design/sceau-vaal-mobile.design` (référence), plus anciennes `vaal-or-no-balls.design`, `vaal-integration.design`.
-- Navigation, Coffre sans Registre, Guide en wiki (proposition du 8 décembre 2026) : `design/navigation.design`, prototype `/atelier-navigation?scene=nav-a|nav-b|compte|coffre|guide|mobile`.
+- Navigation, Coffre sans Registre, Guide en wiki : validés le 7 décembre 2026 (`design/navigation.design`, prototype `/atelier-navigation?scene=repos|jouer|compte|coffre|guide|mobile`), intégrés dans `components/nav/` (barre, barre du bas, illustrations), `components/card/MissingCardSlot.vue` et `pages/guide/[[page]].vue`. `/catalogue` mène au Coffre et `/about` au Guide (`middleware/redirects.global.ts`).
 - Temple : `design/temple.design`. Équilibrage : `design/administration-equilibrage.design`. Admin de référence : `design/administration-integration.design` (non versionnée, lourde).
 
 ## Tester en local
