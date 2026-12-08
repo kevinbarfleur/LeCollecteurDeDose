@@ -11,20 +11,28 @@ export type Codec<T> = { encode(value: T): Promise<unknown>, decode(stored: unkn
 
 const memory = new Map<string, Promise<unknown>>();
 const settled = new Map<string, unknown>();
-let version: string | null = null;
+let version: Promise<string | null> = Promise.resolve(null);
 let database: Promise<IDBDatabase | null> | null = null;
 
 const DB = 'collecteur-scenes', STORE = 'builds';
 
-/** Called once at start (plugins/scene-cache.client.ts): the version of the builders, or null to keep the pieces in memory only. */
-export function configureBuildCache(options: { version: string | null }) {
-  version = options.version;
+/**
+ * Called once at start (plugins/scene-cache.client.ts): the version of the builders, or null to
+ * keep the pieces in memory only. It may come later (a promise): the store waits for it, the page
+ * never does.
+ */
+export function configureBuildCache(options: { version: string | null | Promise<string | null> }) {
+  version = Promise.resolve(options.version);
   database = null;
 }
 
 function open(): Promise<IDBDatabase | null> {
-  if (!version || typeof indexedDB === 'undefined') return Promise.resolve(null);
-  database ??= new Promise(resolve => {
+  database ??= version.then(current => current && typeof indexedDB !== 'undefined' ? connect(current) : null);
+  return database;
+}
+
+function connect(version: string): Promise<IDBDatabase | null> {
+  return new Promise(resolve => {
     const request = indexedDB.open(DB, 1);
     request.onupgradeneeded = () => request.result.createObjectStore(STORE);
     request.onerror = () => resolve(null);
@@ -43,7 +51,6 @@ function open(): Promise<IDBDatabase | null> {
       check.onerror = () => resolve(null);
     };
   });
-  return database;
 }
 
 async function read(key: string): Promise<unknown> {

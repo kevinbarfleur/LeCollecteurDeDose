@@ -155,8 +155,10 @@ onMounted(async () => {
     return
   }
   await until(hallReady)
+  // The arrival: the hall comes out of the dark while the camera draws near the four doors.
+  hall.value?.setReach(1.3)
   hallLayer.opacity = 1
-  await sleep(FADE)
+  await Promise.all([sleep(FADE), hall.value?.travel(1, 2.6, ease.out)])
   travelling.value = false
 })
 watch(mode, place => { if (place === 'power') prepareHall() })

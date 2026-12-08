@@ -61,7 +61,18 @@ const caption = computed(() => {
   if (props.mode === 'closed') return t('temple.door.closed')
   return t('temple.door.open')
 })
-const canPush = computed(() => (ready.value || degraded.value) && phase.value === 'idle' && (props.mode === 'sealed' ? Boolean(props.canOpen) : props.signedIn))
+// The arrival: the scene comes out of the dark while the camera draws near the door (as in the
+// Labyrinth). The door answers once the camera has stopped.
+const arrived = ref(false)
+const easeOut = (t: number) => 1 - Math.pow(1 - t, 3)
+watch(ready, async built => {
+  if (!built) return
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { arrived.value = true; return }
+  stage.value?.setReach(1.32)
+  await stage.value?.travel(1, 2.4, easeOut)
+  arrived.value = true
+})
+const canPush = computed(() => ((ready.value && arrived.value) || degraded.value) && phase.value === 'idle' && (props.mode === 'sealed' ? Boolean(props.canOpen) : props.signedIn))
 
 // ---- The door under the hand ----
 let hovering = false, teaseTimer: ReturnType<typeof setInterval> | undefined
@@ -192,8 +203,8 @@ onBeforeUnmount(() => {
 <template>
   <Teleport to="body">
     <div class="temple-door" :class="{ 'temple-door--opaque': opaque || degraded }" :style="{ top: `${top}px` }">
-      <LabStage v-show="!degraded" ref="stage" class="temple-door__stage" :create="load" @pointermove="onMove" @pointerleave="onLeave" @click="onClick" />
-      <div class="temple-door__panel" :class="{ 'temple-door__panel--hidden': phase === 'crossing' }">
+      <LabStage v-show="!degraded" ref="stage" class="temple-door__stage" :class="{ 'is-ready': ready }" :create="load" @pointermove="onMove" @pointerleave="onLeave" @click="onClick" />
+      <div class="temple-door__panel" :class="{ 'temple-door__panel--hidden': phase === 'crossing', 'temple-door__panel--waiting': !ready && !degraded }">
         <p class="temple-door__caption" role="status">{{ caption }}</p>
         <p v-if="failure" class="temple-door__failure" role="alert">{{ failure }}</p>
         <div class="temple-door__actions">
@@ -212,12 +223,14 @@ onBeforeUnmount(() => {
 <style scoped>
 .temple-door { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; }
 .temple-door--opaque { background: #0a0a0c; }
-.temple-door__stage { position: absolute; inset: 0; background: transparent !important; }
+.temple-door__stage { position: absolute; inset: 0; background: transparent !important; opacity: 0; transition: opacity 1.1s ease; }
+.temple-door__stage.is-ready { opacity: 1; }
 .temple-door__panel {
   position: absolute; left: 50%; bottom: 22px; display: grid; gap: 10px; justify-items: center; width: min(640px, 100% - 32px);
   transform: translateX(-50%); text-align: center; transition: opacity .5s ease;
 }
 .temple-door__panel--hidden { opacity: 0; pointer-events: none; }
+.temple-door__panel--waiting { opacity: 0; }
 .temple-door__caption {
   margin: 0; color: #e8d6b8; font: italic 1.15rem/1.35 "Crimson Text", Georgia, serif; text-shadow: 0 1px 4px #000, 0 0 12px #000;
 }

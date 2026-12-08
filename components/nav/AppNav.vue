@@ -6,7 +6,9 @@
 // design/menu-jouer.design): a niche per place (Altar, Temple, Labyrinth), its illustration, its
 // name. On the right, the player's values and their emblem, which opens their account. Under 1024 px, the entries go to AppTabbar.vue.
 import AscendancyEmblem from '~/components/ascendancy/AscendancyEmblem.vue'
-import PlayRetable from '~/components/nav/PlayRetable.vue'
+// The retable is loaded on its own (its illustrations weigh), then mounted out of sight once the
+// page has settled, so that the first « Jouer » opens it at once.
+const PlayRetable = defineAsyncComponent(() => import('~/components/nav/PlayRetable.vue'))
 import { ascendancyById } from '~/utils/ascendancies'
 import { levelShort } from '~/utils/noBalls'
 import { useNavPlaces } from '~/composables/useNavPlaces'
@@ -94,6 +96,7 @@ let openTimer: ReturnType<typeof setTimeout> | undefined
 let closeTimer: ReturnType<typeof setTimeout> | undefined
 const openedByHover = ref(false)
 function hoverIn() {
+  retableMounted.value = true
   if (!canHover.value) return
   clearTimeout(closeTimer)
   if (playOpen.value) return
@@ -114,8 +117,10 @@ function closeAll() {
   closePlay()
   accountOpen.value = false
 }
-const retable = ref<InstanceType<typeof PlayRetable> | null>(null)
+const retable = ref<{ focusFirst(): void } | null>(null)
+const retableMounted = ref(false)
 function togglePlay(event: MouseEvent) {
+  retableMounted.value = true
   clearTimeout(openTimer)
   clearTimeout(closeTimer)
   accountOpen.value = false
@@ -155,6 +160,8 @@ onMounted(() => {
   // The layout is built again on each page: « Jouer » never stays open from the previous one.
   closeAll()
   canHover.value = matchMedia('(hover: hover) and (pointer: fine)').matches
+  const idle = (run: () => void) => 'requestIdleCallback' in window ? requestIdleCallback(run, { timeout: 2000 }) : setTimeout(run, 500)
+  idle(() => { retableMounted.value = true })
   // Once the bar knows the player, the 3D places are prepared in the background (once per visit).
   void refresh().then(() => preload.start(player.value?.ascendancy ?? null))
   onScroll()
@@ -274,7 +281,7 @@ onBeforeUnmount(() => {
 
     <!-- « Jouer »: the retable, let down from behind the cornice (between the veil and the cornice) -->
     <Transition name="retable">
-      <div v-if="playOpen" id="nav-places" class="nav__retable" @pointerenter="hoverIn" @pointerleave="hoverOut" @focusout="onPlayFocusOut">
+      <div v-if="retableMounted" v-show="playOpen" id="nav-places" class="nav__retable" @pointerenter="hoverIn" @pointerleave="hoverOut" @focusout="onPlayFocusOut">
         <PlayRetable ref="retable" :places="places" :worn="player?.ascendancy ?? null" :label="t('nav.places.label')" @choose="closeAll" />
       </div>
     </Transition>

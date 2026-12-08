@@ -924,6 +924,16 @@ function onArtworkLoad(event: Event) {
   artWidth.value = (event.currentTarget as HTMLImageElement).naturalWidth
   imageStatus.value = "loaded"
 }
+// An image sent by the server is often loaded (or found in the cache) before the page hydrates:
+// its `load` event fires before anyone listens, and the card would keep its spinner over the art
+// for good. Each image says so itself when it is mounted.
+function checkArtwork(element: unknown) {
+  if (!(element instanceof HTMLImageElement) || imageStatus.value !== "loading" || !element.complete) return
+  if (element.naturalWidth > 0) {
+    artWidth.value = element.naturalWidth
+    imageStatus.value = "loaded"
+  } else imageStatus.value = "error"
+}
 const showPlaceholder = computed(() => imageStatus.value === "error" || !hasImageUrl.value)
 
 const isFloating = computed(() => animationState.value !== "idle");
@@ -1067,6 +1077,7 @@ defineExpose({
                   :src="artwork"
                   loading="lazy"
                   decoding="async"
+                  :ref="checkArtwork"
                   @load="onArtworkLoad"
                   @error="imageStatus = 'error'"
                   :alt="card.name"
@@ -1158,6 +1169,7 @@ defineExpose({
                   :src="artwork"
                   loading="lazy"
                   decoding="async"
+                  :ref="checkArtwork"
                   @load="onArtworkLoad"
                   @error="imageStatus = 'error'"
                   :alt="card.name"
@@ -1439,7 +1451,8 @@ defineExpose({
             :src="artwork"
             loading="lazy"
             decoding="async"
-            @load="onArtworkLoad"
+            :ref="checkArtwork"
+                  @load="onArtworkLoad"
             @error="imageStatus = 'error'"
             :alt="card.name"
             class="game-card__image"
