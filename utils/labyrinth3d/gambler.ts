@@ -4,6 +4,7 @@ import { chamfered, circle, createEngraver, cracks, glyph, polygon, polyline } f
 import { keyLight, masonryWall, sideStoneMaterial, slabFloor, torches, prepareStone } from '~/utils/labyrinth3d/hall';
 import { createStage, tween, wait, type Stage } from '~/utils/labyrinth3d/stage';
 import { paintPrizeIcon, prizeKind, prizePictures, type PrizeKind } from '~/utils/prizeIcons';
+import type { Translate } from '~/utils/ascendancyEffects';
 
 // The Perandus Gambler's machine: a Sun Stone carved like the Altar. Each prize has a sunk
 // cartouche as wide as its true chance, its name inlaid in bronze; fire serpents run round the
@@ -13,32 +14,34 @@ import { paintPrizeIcon, prizeKind, prizePictures, type PrizeKind } from '~/util
 
 export type Prize = { id: string, label: string, short: string, chance: number, kind: PrizeKind }
 
-/** The machine's prizes from the server's table (GET /api/sets/gambler), as the stone shows them. */
-export function prizesFromOdds(odds: { id: string, label: string, effect: string, amount: number, chance: number }[]): Prize[] {
+/** The machine's prizes from the server's table (GET /api/sets/gambler), as the stone shows them. `t` comes from the page. */
+export function prizesFromOdds(odds: { id: string, label: string, effect: string, amount: number, chance: number }[], t: Translate): Prize[] {
   const top = Math.max(0, ...odds.filter(entry => entry.effect === 'orbs').map(entry => entry.amount))
   return odds.map(entry => {
     const kind = prizeKind(entry.effect, entry.amount, top)
-    const short = kind === 'nothing' ? 'Rien' : kind === 'jackpot' ? `${entry.amount} orbes` : kind === 'orbs' ? `${entry.amount} orbes`
-      : kind === 'loss' ? `−${entry.amount} orbes` : kind === 'booster' ? 'Booster' : kind === 'foil' ? 'Foil'
-      : entry.effect === 'destroy_duplicate' ? 'Doublon perdu' : entry.effect === 'destroy_card' ? 'Carte perdue'
-      : kind === 'dull' ? 'Foil ternie' : kind === 'card' ? (entry.amount > 1 ? `${entry.amount} cartes` : 'Carte')
+    const count = { count: entry.amount }
+    const short = kind === 'nothing' ? t('ascendancy.wheel.nothing') : kind === 'jackpot' ? t('ascendancy.wheel.orbs', count) : kind === 'orbs' ? t('ascendancy.wheel.orbs', count)
+      : kind === 'loss' ? t('ascendancy.wheel.loss', count) : kind === 'booster' ? t('ascendancy.wheel.booster') : kind === 'foil' ? t('ascendancy.wheel.foil')
+      : entry.effect === 'destroy_duplicate' ? t('ascendancy.wheel.duplicateLost') : entry.effect === 'destroy_card' ? t('ascendancy.wheel.cardLost')
+      : kind === 'dull' ? t('ascendancy.wheel.dulled') : kind === 'card' ? t('ascendancy.wheel.card', count, entry.amount)
       : entry.label.split(/[\s:·,]/)[0]!.slice(0, 10)
     return { id: entry.id, label: entry.label, short, chance: entry.chance, kind }
   }).filter(prize => prize.chance > 0)
 }
 
-// The starting table of db/neon/015_gambler_explorer.sql.
+// The starting table of db/neon/015_gambler_explorer.sql, for the workshops (no table given). Its
+// labels are a copy of the database's rows, never drawn (the stone shows icons): wording-ignore.
 export const prizes: Prize[] = [
-  { id: 'nothing', label: 'Rien', short: 'Rien', chance: 20, kind: 'nothing' },
-  { id: 'orbs_2', label: '2 orbes', short: '2 orbes', chance: 15, kind: 'orbs' },
-  { id: 'orbs_5', label: '5 orbes', short: '5 orbes', chance: 25, kind: 'orbs' },
-  { id: 'orbs_10', label: '10 orbes', short: '10 orbes', chance: 10, kind: 'orbs' },
-  { id: 'jackpot', label: 'Gros lot · 25 orbes', short: 'Gros lot', chance: 2, kind: 'jackpot' },
-  { id: 'booster', label: 'Un booster', short: 'Booster', chance: 8, kind: 'booster' },
-  { id: 'card', label: 'Une carte', short: 'Carte', chance: 8, kind: 'card' },
-  { id: 'foil', label: 'Une carte foil', short: 'Foil', chance: 5, kind: 'foil' },
-  { id: 'lose_orbs', label: '−3 orbes', short: '−3', chance: 4, kind: 'loss' },
-  { id: 'burn', label: 'Doublon détruit', short: 'Doublon', chance: 3, kind: 'burn_duplicate' },
+  { id: 'nothing', label: 'Rien', short: 'Rien', chance: 20, kind: 'nothing' }, // wording-ignore
+  { id: 'orbs_2', label: '2 orbes', short: '2 orbes', chance: 15, kind: 'orbs' }, // wording-ignore
+  { id: 'orbs_5', label: '5 orbes', short: '5 orbes', chance: 25, kind: 'orbs' }, // wording-ignore
+  { id: 'orbs_10', label: '10 orbes', short: '10 orbes', chance: 10, kind: 'orbs' }, // wording-ignore
+  { id: 'jackpot', label: 'Gros lot · 25 orbes', short: 'Gros lot', chance: 2, kind: 'jackpot' }, // wording-ignore
+  { id: 'booster', label: 'Un booster', short: 'Booster', chance: 8, kind: 'booster' }, // wording-ignore
+  { id: 'card', label: 'Une carte', short: 'Carte', chance: 8, kind: 'card' }, // wording-ignore
+  { id: 'foil', label: 'Une carte foil', short: 'Foil', chance: 5, kind: 'foil' }, // wording-ignore
+  { id: 'lose_orbs', label: '−3 orbes', short: '−3', chance: 4, kind: 'loss' }, // wording-ignore
+  { id: 'burn', label: 'Doublon détruit', short: 'Doublon', chance: 3, kind: 'burn_duplicate' }, // wording-ignore
 ];
 const draw = () => {
   let roll = Math.random() * prizes.reduce((sum, prize) => sum + prize.chance, 0);

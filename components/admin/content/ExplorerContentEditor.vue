@@ -8,6 +8,7 @@ import EffectFields from '~/components/admin/content/EffectFields.vue'
 const props = defineProps<{ runes: ExplorerRune[], recipes: ExplorerRecipe[], pools: EffectPool[], endpoint: string }>()
 const emit = defineEmits<{ saved: [] }>()
 
+const { t } = useI18n()
 type RuneRow = ExplorerRune & { key: number }
 type RecipeRow = Omit<ExplorerRecipe, 'runes'> & { key: number, costs: Record<number, number> }
 let next = 0
@@ -68,13 +69,13 @@ const original = computed(() => JSON.stringify({
 const pending = computed(() => JSON.stringify(payload()) !== original.value)
 const problems = computed(() => {
   const list: string[] = []
-  runeRows.value.forEach((rune, index) => { if (!rune.name.trim()) list.push(`Rune ${index + 1} : il faut un nom.`) })
-  if (!activeRunes.value.length) list.push('Il faut au moins une rune active.')
+  runeRows.value.forEach((rune, index) => { if (!rune.name.trim()) list.push(t('ascendancy.editor.explorer.problems.runeName', { rune: index + 1 })) })
+  if (!activeRunes.value.length) list.push(t('ascendancy.editor.explorer.problems.noRune'))
   const { recipes } = payload()
   recipes.forEach((recipe, index) => {
-    if (!recipe.name) list.push(`Recette ${index + 1} : il faut un nom.`)
-    if (!Object.keys(recipe.runes).length) list.push(`Recette ${index + 1} : il faut au moins une rune active dans son coût.`)
-    if (!(Number.isInteger(recipe.amount) && recipe.amount >= 1)) list.push(`Recette ${index + 1} : quantité entière, 1 au moins.`)
+    if (!recipe.name) list.push(t('ascendancy.editor.explorer.problems.recipeName', { recipe: index + 1 }))
+    if (!Object.keys(recipe.runes).length) list.push(t('ascendancy.editor.explorer.problems.recipeCost', { recipe: index + 1 }))
+    if (!(Number.isInteger(recipe.amount) && recipe.amount >= 1)) list.push(t('ascendancy.editor.explorer.problems.recipeAmount', { recipe: index + 1 }))
   })
   return list
 })
@@ -105,13 +106,13 @@ async function save() {
   try {
     await $fetch(props.endpoint, { method: 'POST', body: { action: 'explorer_content', requestId, data } })
     retry.value = undefined
-    feedback.value = 'Runes et recettes enregistrées.'
+    feedback.value = t('ascendancy.editor.explorer.saved')
     emit('saved')
   } catch (cause) {
     const status = (cause as { statusCode?: number }).statusCode
     if (status && status < 500) retry.value = undefined
     failure.value = (cause as { data?: { statusMessage?: string } }).data?.statusMessage
-      ?? 'L’enregistrement a échoué. Réessaie : il ne sera appliqué qu’une fois.'
+      ?? t('ascendancy.editor.saveFailed')
   } finally {
     saving.value = false
   }
@@ -119,52 +120,53 @@ async function save() {
 </script>
 
 <template>
-  <RunicBox padding="sm" :wear="false" class="admin-panel explorer-editor" role="region" aria-label="Runes et recettes">
+  <RunicBox padding="sm" :wear="false" class="admin-panel explorer-editor" role="region" :aria-label="t('ascendancy.editor.explorer.title')">
     <header>
-      <h2>Runes et recettes</h2>
-      <p class="admin-muted">Une rune décochée est retirée : les joueurs gardent celles qu’ils ont, mais elle ne sort plus et ne sert plus. Les runes des paquets se règlent dans la table « Paquet de runes ».</p>
+      <h2>{{ t('ascendancy.editor.explorer.title') }}</h2>
+      <p class="admin-muted">{{ t('ascendancy.editor.explorer.help') }}</p>
     </header>
 
-    <h3 class="explorer-editor__title">Runes</h3>
+    <h3 class="explorer-editor__title">{{ t('ascendancy.editor.explorer.runes') }}</h3>
     <div class="rune-list">
       <div v-for="(rune, index) in runeRows" :key="rune.key" class="rune-row" :class="{ 'rune-row--retired': !rune.enabled }">
-        <label class="rune-row__check" :title="rune.enabled ? 'Active' : 'Retirée'">
-          <input v-model="rune.enabled" type="checkbox" :disabled="saving" :aria-label="`Rune ${index + 1} active`">
+        <label class="rune-row__check" :title="rune.enabled ? t('ascendancy.editor.explorer.active') : t('ascendancy.editor.explorer.retired')">
+          <input v-model="rune.enabled" type="checkbox" :disabled="saving" :aria-label="t('ascendancy.editor.explorer.runeActive', { rune: index + 1 })">
         </label>
-        <input v-model="rune.name" class="admin-groove" maxlength="60" placeholder="Nom de la rune" :disabled="saving" :aria-label="`Nom · rune ${index + 1}`">
-        <input v-model="rune.help" class="admin-groove" maxlength="240" placeholder="Description (facultative)" :disabled="saving" :aria-label="`Description · rune ${index + 1}`">
-        <code class="admin-muted">{{ rune.id || 'nouvelle' }}</code>
+        <input v-model="rune.name" class="admin-groove" maxlength="60" :placeholder="t('ascendancy.editor.explorer.runeName')" :disabled="saving" :aria-label="t('ascendancy.editor.explorer.runeNameAria', { rune: index + 1 })">
+        <input v-model="rune.help" class="admin-groove" maxlength="240" :placeholder="t('ascendancy.editor.explorer.runeHelp')" :disabled="saving" :aria-label="t('ascendancy.editor.explorer.runeHelpAria', { rune: index + 1 })">
+        <code class="admin-muted">{{ rune.id || t('ascendancy.editor.explorer.newId') }}</code>
       </div>
     </div>
-    <div><RunicButton size="sm" variant="secondary" rune-left="" rune-right="" :disabled="saving || runeRows.length >= 40" @click="addRune">Ajouter une rune</RunicButton></div>
+    <div><RunicButton size="sm" variant="secondary" rune-left="" rune-right="" :disabled="saving || runeRows.length >= 40" @click="addRune">{{ t('ascendancy.editor.explorer.addRune') }}</RunicButton></div>
 
-    <h3 class="explorer-editor__title">Recettes</h3>
+    <h3 class="explorer-editor__title">{{ t('ascendancy.editor.explorer.recipes') }}</h3>
     <div class="recipe-list">
       <article v-for="(recipe, index) in recipeRows" :key="recipe.key" class="recipe" :class="{ 'recipe--off': !recipe.enabled }">
         <div class="recipe__text">
-          <input v-model="recipe.name" class="admin-groove" maxlength="60" placeholder="Nom de la recette" :disabled="saving" :aria-label="`Nom · recette ${index + 1}`">
-          <input v-model="recipe.help" class="admin-groove" maxlength="240" placeholder="Ce qu’elle fait, pour le joueur" :disabled="saving" :aria-label="`Description · recette ${index + 1}`">
-          <input v-model="recipe.line" class="admin-groove" maxlength="260" placeholder="Réplique (facultative)" :disabled="saving" :aria-label="`Réplique · recette ${index + 1}`">
+          <input v-model="recipe.name" class="admin-groove" maxlength="60" :placeholder="t('ascendancy.editor.explorer.recipeName')" :disabled="saving" :aria-label="t('ascendancy.editor.explorer.recipeNameAria', { recipe: index + 1 })">
+          <input v-model="recipe.help" class="admin-groove" maxlength="240" :placeholder="t('ascendancy.editor.explorer.recipeHelp')" :disabled="saving" :aria-label="t('ascendancy.editor.explorer.recipeHelpAria', { recipe: index + 1 })">
+          <input v-model="recipe.line" class="admin-groove" maxlength="260" :placeholder="t('ascendancy.editor.linePlaceholder')" :disabled="saving" :aria-label="t('ascendancy.editor.explorer.recipeLineAria', { recipe: index + 1 })">
         </div>
         <div class="recipe__effect">
-          <EffectFields v-model="recipeRows[index]!" :runes="fieldRunes" :pools="poolOptions" :disabled="saving" :label="`recette ${index + 1}`" />
-          <p class="admin-muted">{{ describeEffect(recipe.effect, recipe.amount, recipe.params, names) }}
-            <template v-if="['foil_card', 'duplicate', 'ward'].includes(recipe.effect)"> · sur la carte choisie</template></p>
+          <EffectFields v-model="recipeRows[index]!" :runes="fieldRunes" :pools="poolOptions" :disabled="saving" :label="t('ascendancy.editor.explorer.recipeRow', { recipe: index + 1 })" />
+          <p class="admin-muted">{{ ['foil_card', 'duplicate', 'ward'].includes(recipe.effect)
+            ? t('ascendancy.editor.explorer.onCard', { effect: describeEffect(t, recipe.effect, recipe.amount, recipe.params, names) })
+            : describeEffect(t, recipe.effect, recipe.amount, recipe.params, names) }}</p>
         </div>
-        <div class="recipe__costs" role="group" :aria-label="`Coût · recette ${index + 1}`">
+        <div class="recipe__costs" role="group" :aria-label="t('ascendancy.editor.explorer.costAria', { recipe: index + 1 })">
           <label v-for="rune in activeRunes" :key="rune.key">
-            <span>{{ rune.name || 'Nouvelle rune' }}</span>
+            <span>{{ rune.name || t('ascendancy.editor.explorer.newRune') }}</span>
             <input class="admin-groove" type="number" min="0" max="99" step="1" :value="recipe.costs[rune.key] ?? 0"
               :disabled="saving" @input="setCost(recipe, rune, $event)">
           </label>
         </div>
         <div class="recipe__actions">
-          <label><input v-model="recipe.enabled" type="checkbox" :disabled="saving"> active</label>
-          <button type="button" :disabled="saving" aria-label="Retirer la recette" @click="recipeRows.splice(index, 1)">✕</button>
+          <label><input v-model="recipe.enabled" type="checkbox" :disabled="saving"> {{ t('ascendancy.editor.explorer.enabled') }}</label>
+          <button type="button" :disabled="saving" :aria-label="t('ascendancy.editor.explorer.removeRecipe')" @click="recipeRows.splice(index, 1)">✕</button>
         </div>
       </article>
     </div>
-    <div><RunicButton size="sm" variant="secondary" rune-left="" rune-right="" :disabled="saving || recipeRows.length >= 40" @click="addRecipe">Ajouter une recette</RunicButton></div>
+    <div><RunicButton size="sm" variant="secondary" rune-left="" rune-right="" :disabled="saving || recipeRows.length >= 40" @click="addRecipe">{{ t('ascendancy.editor.explorer.addRecipe') }}</RunicButton></div>
 
     <div class="explorer-editor__foot">
       <div>
@@ -172,9 +174,9 @@ async function save() {
         <p v-if="failure" class="explorer-editor__error" role="alert">{{ failure }}</p>
         <p v-else-if="feedback && !pending" role="status">{{ feedback }}</p>
       </div>
-      <RunicButton size="sm" variant="secondary" rune-left="" rune-right="" :disabled="saving || !pending" @click="reset">Annuler</RunicButton>
+      <RunicButton size="sm" variant="secondary" rune-left="" rune-right="" :disabled="saving || !pending" @click="reset">{{ t('ascendancy.editor.cancel') }}</RunicButton>
       <RunicButton size="sm" rune-left="" rune-right="" :disabled="saving || !pending || problems.length > 0" @click="save">
-        {{ saving ? 'Enregistrement…' : 'Enregistrer runes et recettes' }}
+        {{ saving ? t('ascendancy.editor.saving') : t('ascendancy.editor.explorer.save') }}
       </RunicButton>
     </div>
   </RunicBox>

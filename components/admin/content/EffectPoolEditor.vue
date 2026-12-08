@@ -8,6 +8,7 @@ import EffectFields from '~/components/admin/content/EffectFields.vue'
 const props = defineProps<{ pool: EffectPool, pools: EffectPool[], runes: ExplorerRune[], endpoint: string }>()
 const emit = defineEmits<{ saved: [] }>()
 
+const { t } = useI18n()
 type Row = EffectPoolEntry & { key: number }
 let next = 0
 const rows = ref<Row[]>([])
@@ -45,14 +46,14 @@ const pending = computed(() => JSON.stringify(payload()) !== JSON.stringify(prop
 const problems = computed(() => {
   const list: string[] = []
   rows.value.forEach((row, index) => {
-    if (!row.label.trim()) list.push(`Ligne ${index + 1} : il faut un libellé.`)
-    if (!(row.weight >= 0)) list.push(`Ligne ${index + 1} : le poids doit être positif ou nul.`)
-    if (!(Number.isInteger(row.amount) && row.amount >= 1)) list.push(`Ligne ${index + 1} : quantité entière, 1 au moins.`)
+    if (!row.label.trim()) list.push(t('ascendancy.editor.pool.problems.label', { line: index + 1 }))
+    if (!(row.weight >= 0)) list.push(t('ascendancy.editor.pool.problems.weight', { line: index + 1 }))
+    if (!(Number.isInteger(row.amount) && row.amount >= 1)) list.push(t('ascendancy.editor.pool.problems.amount', { line: index + 1 }))
   })
-  if (!rows.value.length) list.push('Il faut au moins une ligne.')
-  else if (total.value <= 0) list.push('Il faut au moins une ligne avec un poids supérieur à zéro.')
+  if (!rows.value.length) list.push(t('ascendancy.editor.pool.problems.empty'))
+  else if (total.value <= 0) list.push(t('ascendancy.editor.pool.problems.noWeight'))
   if (staked.value && expectation.value >= props.pool.stake!) {
-    list.push(`Le gain moyen (${format(expectation.value)} orbes) doit rester sous la mise (${format(props.pool.stake!)} orbes).`)
+    list.push(t('ascendancy.editor.pool.problems.stake', { gain: format(expectation.value), stake: format(props.pool.stake!) }))
   }
   return list
 })
@@ -83,13 +84,13 @@ async function save() {
   try {
     await $fetch(props.endpoint, { method: 'POST', body: { action: 'effect_pool', requestId, data: { pool: props.pool.id, entries } } })
     retry.value = undefined
-    feedback.value = 'Table enregistrée.'
+    feedback.value = t('ascendancy.editor.pool.saved')
     emit('saved')
   } catch (cause) {
     const status = (cause as { statusCode?: number }).statusCode
     if (status && status < 500) retry.value = undefined
     failure.value = (cause as { data?: { statusMessage?: string } }).data?.statusMessage
-      ?? 'L’enregistrement a échoué. Réessaie : il ne sera appliqué qu’une fois.'
+      ?? t('ascendancy.editor.saveFailed')
   } finally {
     saving.value = false
   }
@@ -104,31 +105,34 @@ async function save() {
         <p v-if="pool.help" class="admin-muted">{{ pool.help }}</p>
       </div>
       <p v-if="staked" class="pool-editor__expectation" :class="{ 'pool-editor__expectation--error': expectation >= pool.stake! }">
-        Gain moyen <strong>{{ format(expectation) }}</strong> / mise {{ format(pool.stake!) }} orbes
-        <small>· le joueur récupère {{ format(expectation / pool.stake! * 100, 0) }} % de sa mise en moyenne</small>
+        <i18n-t scope="global" keypath="ascendancy.editor.pool.expectation">
+          <template #gain><strong>{{ format(expectation) }}</strong></template>
+          <template #stake>{{ format(pool.stake!) }}</template>
+        </i18n-t>
+        <small>{{ t('ascendancy.editor.pool.recovered', { percent: format(expectation / pool.stake! * 100, 0) }) }}</small>
       </p>
     </header>
 
     <div class="pool-table" role="table" :aria-label="pool.label">
       <div class="pool-row pool-row--head" role="row">
-        <span role="columnheader">Libellé et réplique</span><span role="columnheader">Effet</span>
-        <span role="columnheader">Poids</span><span role="columnheader">Chance</span>
-        <span role="columnheader">{{ staked ? 'Valeur' : '' }}</span><span role="columnheader" />
+        <span role="columnheader">{{ t('ascendancy.editor.pool.columns.text') }}</span><span role="columnheader">{{ t('ascendancy.editor.pool.columns.effect') }}</span>
+        <span role="columnheader">{{ t('ascendancy.editor.pool.columns.weight') }}</span><span role="columnheader">{{ t('ascendancy.editor.pool.columns.chance') }}</span>
+        <span role="columnheader">{{ staked ? t('ascendancy.editor.pool.columns.value') : '' }}</span><span role="columnheader" />
       </div>
       <div v-for="(row, index) in rows" :key="row.key" class="pool-row" role="row">
         <div role="cell" class="pool-row__text">
-          <input v-model="row.label" class="admin-groove" maxlength="80" placeholder="Libellé vu par le joueur"
-            :disabled="saving" :aria-label="`Libellé · ligne ${index + 1}`">
-          <input v-model="row.line" class="admin-groove pool-row__line" maxlength="260" placeholder="Réplique (facultative)"
-            :disabled="saving" :aria-label="`Réplique · ligne ${index + 1}`">
+          <input v-model="row.label" class="admin-groove" maxlength="80" :placeholder="t('ascendancy.editor.pool.labelPlaceholder')"
+            :disabled="saving" :aria-label="t('ascendancy.editor.pool.labelAria', { line: index + 1 })">
+          <input v-model="row.line" class="admin-groove pool-row__line" maxlength="260" :placeholder="t('ascendancy.editor.linePlaceholder')"
+            :disabled="saving" :aria-label="t('ascendancy.editor.pool.lineAria', { line: index + 1 })">
         </div>
         <div role="cell">
-          <EffectFields v-model="rows[index]!" :runes="runes" :pools="otherPools" :disabled="saving" :label="`ligne ${index + 1}`" />
-          <p class="admin-muted pool-row__summary">{{ describeEffect(row.effect, row.amount, row.params, names) }}</p>
+          <EffectFields v-model="rows[index]!" :runes="runes" :pools="otherPools" :disabled="saving" :label="t('ascendancy.editor.pool.row', { line: index + 1 })" />
+          <p class="admin-muted pool-row__summary">{{ describeEffect(t, row.effect, row.amount, row.params, names) }}</p>
         </div>
         <label role="cell" class="pool-row__number">
           <input v-model.number="row.weight" class="admin-groove" type="number" min="0" step="any" :disabled="saving"
-            :aria-label="`Poids · ligne ${index + 1}`">
+            :aria-label="t('ascendancy.editor.pool.weightAria', { line: index + 1 })">
         </label>
         <div role="cell" class="pool-row__chance">
           <span class="pool-row__bar"><span :style="{ width: Math.min(100, chance(row)) + '%' }" /></span>
@@ -137,29 +141,29 @@ async function save() {
         <div role="cell" class="pool-row__number">
           <template v-if="staked">
             <span v-if="row.effect === 'nothing' || row.effect === 'orbs' || row.effect === 'lose_orbs'" class="admin-muted"
-              title="Compté tout seul">{{ format(effectValue(row.effect, row.amount, 0)) }}</span>
+              :title="t('ascendancy.editor.pool.counted')">{{ format(effectValue(row.effect, row.amount, 0)) }}</span>
             <input v-else v-model.number="row.valueOrbs" class="admin-groove" type="number" step="0.5" min="-1000" max="1000"
-              :disabled="saving" :aria-label="`Valeur estimée en orbes · ligne ${index + 1}`" title="Valeur estimée en orbes, pour le gain moyen">
+              :disabled="saving" :aria-label="t('ascendancy.editor.pool.valueAria', { line: index + 1 })" :title="t('ascendancy.editor.pool.valueTitle')">
           </template>
         </div>
         <div role="cell" class="pool-row__actions">
-          <button type="button" :disabled="saving || index === 0" aria-label="Monter" @click="move(index, -1)">↑</button>
-          <button type="button" :disabled="saving || index === rows.length - 1" aria-label="Descendre" @click="move(index, 1)">↓</button>
-          <button type="button" :disabled="saving" aria-label="Retirer la ligne" @click="rows.splice(index, 1)">✕</button>
+          <button type="button" :disabled="saving || index === 0" :aria-label="t('ascendancy.editor.pool.up')" @click="move(index, -1)">↑</button>
+          <button type="button" :disabled="saving || index === rows.length - 1" :aria-label="t('ascendancy.editor.pool.down')" @click="move(index, 1)">↓</button>
+          <button type="button" :disabled="saving" :aria-label="t('ascendancy.editor.pool.remove')" @click="rows.splice(index, 1)">✕</button>
         </div>
       </div>
     </div>
 
     <div class="pool-editor__foot">
-      <RunicButton size="sm" variant="secondary" rune-left="" rune-right="" :disabled="saving || rows.length >= 60" @click="add">Ajouter une ligne</RunicButton>
+      <RunicButton size="sm" variant="secondary" rune-left="" rune-right="" :disabled="saving || rows.length >= 60" @click="add">{{ t('ascendancy.editor.pool.add') }}</RunicButton>
       <div class="pool-editor__status">
         <p v-for="problem in problems" :key="problem" class="pool-editor__error" role="alert">{{ problem }}</p>
         <p v-if="failure" class="pool-editor__error" role="alert">{{ failure }}</p>
         <p v-else-if="feedback && !pending" role="status">{{ feedback }}</p>
       </div>
-      <RunicButton size="sm" variant="secondary" rune-left="" rune-right="" :disabled="saving || !pending" @click="reset">Annuler</RunicButton>
+      <RunicButton size="sm" variant="secondary" rune-left="" rune-right="" :disabled="saving || !pending" @click="reset">{{ t('ascendancy.editor.cancel') }}</RunicButton>
       <RunicButton size="sm" rune-left="" rune-right="" :disabled="saving || !pending || problems.length > 0" @click="save">
-        {{ saving ? 'Enregistrement…' : 'Enregistrer la table' }}
+        {{ saving ? t('ascendancy.editor.saving') : t('ascendancy.editor.pool.save') }}
       </RunicButton>
     </div>
   </RunicBox>

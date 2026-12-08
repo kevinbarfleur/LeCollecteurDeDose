@@ -14,7 +14,7 @@ export default defineEventHandler(async event => {
   const query = getQuery(event)
   if (typeof query.player === 'string') {
     const login = query.player.trim().replace(/^@/, '').toLowerCase()
-    if (!/^[a-z0-9_]{1,25}$/.test(login)) throw createError({ statusCode: 400, statusMessage: 'Pseudo ou identifiant Twitch invalide' })
+    if (!/^[a-z0-9_]{1,25}$/.test(login)) throw createError({ statusCode: 400, statusMessage: wording('seasonAdmin.errors.invalidPlayerQuery') })
     const { rows } = await db.query('SELECT collector.admin_player($1) AS players', [login])
     const players: { twitch_id: string }[] = rows[0]?.players ?? []
     // The ascendancy worn this season, so the admin can switch it while testing.

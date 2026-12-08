@@ -8,7 +8,7 @@ import GameCard from '~/components/card/GameCard.vue'
 import type { Card, CardTier } from '~/types/card'
 import type { AnyVaalOutcome, VaalOutcomeNewCard } from '~/types/vaalOutcome'
 import { resolveSeasonCard, seasonCards } from '~/utils/staticCardCatalog'
-import { templeMovements, templeOutcomeLabels, templeStatusLabels, templeTime } from '~/utils/templeOutcomes'
+import { templeMovement, templeOutcomeName, templeStatusName, templeTime } from '~/utils/templeOutcomes'
 
 type Entry = { playerId: string, login: string, uid: number, foil: boolean, status: string, outcome: string | null, resultUid: number | null, placedAt: string }
 type Temple = {
@@ -27,12 +27,13 @@ type CatalogRow = { uid: number, tier: CardTier, normal: number, foil: number, r
 const props = defineProps<{ id: string }>()
 const emit = defineEmits<{ state: [state: { status: Temple['status'], signedIn: boolean, canHost: boolean, ready: boolean }] }>()
 const route = useRoute()
+const { t } = useI18n()
 const id = props.id
 const dev = import.meta.dev
 // The 3D Altar where it is enabled (always in development); the 2D seal otherwise.
 const altar3d = import.meta.dev || Boolean(useRuntimeConfig().public.altar3d)
 const { data, error } = await useFetch<Room>(`/api/sets/temple/${id}`, { deep: false })
-if (error.value?.statusCode === 404) throw createError({ statusCode: 404, statusMessage: 'Cette session du Temple n’existe pas.' })
+if (error.value?.statusCode === 404) throw createError({ statusCode: 404, statusMessage: t('temple.errors.unknownSession') })
 
 const room = shallowRef<Room | undefined>(data.value ?? undefined)
 const temple = computed(() => room.value?.temple)
@@ -41,7 +42,7 @@ const live = computed(() => temple.value?.status === 'open' || temple.value?.sta
 const host = computed(() => Boolean(room.value?.canHost))
 const mine = computed(() => temple.value?.entries.find(entry => entry.playerId === room.value?.viewer))
 const placed = computed(() => temple.value?.entries.filter(entry => entry.status !== 'returned') ?? [])
-const movement = computed(() => temple.value?.host ? templeMovements[temple.value.host.outcome] : undefined)
+const movement = computed(() => temple.value?.host ? templeMovement(t, temple.value.host.outcome) : undefined)
 const tally = computed(() => {
   const counts = new Map<string, number>()
   for (const entry of placed.value) if (entry.outcome) counts.set(entry.outcome, (counts.get(entry.outcome) ?? 0) + 1)
@@ -105,7 +106,7 @@ async function act(body: Record<string, unknown>, success = '') {
     await reload()
     return true
   } catch (cause) {
-    failure.value = (cause as { data?: { statusMessage?: string } }).data?.statusMessage ?? 'L’action n’a pas abouti. Réessaie.'
+    failure.value = (cause as { data?: { statusMessage?: string } }).data?.statusMessage ?? t('temple.session.failed')
     void refresh()
     return false
   } finally {
@@ -122,13 +123,13 @@ function offer(card: Card | null) {
     const current = mine.value?.status === 'placed' ? { uid: mine.value.uid, foil: mine.value.foil } : null
     if (JSON.stringify(current) === JSON.stringify(target)) return
     await act(target ? { action: 'place', ...target } : { action: 'withdraw' },
-      target ? 'Ta carte est dans le Temple. Tu peux encore en changer tant que les portes sont ouvertes.' : 'Ta carte est revenue dans ton coffre.')
+      target ? t('temple.session.placed') : t('temple.session.withdrawn'))
   })
 }
-const closeDoors = () => act({ action: 'close' }, 'Les portes sont fermées. Glisse une orbe de Vaal sur ta carte pour le sacrifice.')
+const closeDoors = () => act({ action: 'close' }, t('temple.session.doorsClosed'))
 async function cancel() {
-  if (!confirm('Annuler la session ? Toutes les cartes posées reviennent à leurs propriétaires.')) return
-  await act({ action: 'cancel' }, 'La session est annulée.')
+  if (!confirm(t('temple.session.confirmCancel'))) return
+  await act({ action: 'cancel' }, t('temple.session.cancelled'))
 }
 
 function newCardOf(uid: number | null | undefined): VaalOutcomeNewCard | undefined {
@@ -158,7 +159,7 @@ async function sacrifice(card: Card, forced?: AnyVaalOutcome) {
     orbs.value = Math.max(0, orbs.value - 1)
     return { outcome: result.outcome, vaalOrbs: orbs.value, newCard: newCardOf(result.resultUid) }
   } catch (cause) {
-    failure.value = (cause as { data?: { statusMessage?: string } }).data?.statusMessage ?? 'Le sacrifice n’a pas abouti. Réessaie : il ne sera appliqué qu’une fois.'
+    failure.value = (cause as { data?: { statusMessage?: string } }).data?.statusMessage ?? t('temple.session.sacrificeFailed')
     throw cause
   }
 }
@@ -191,32 +192,32 @@ async function copyLink() {
 const statusLine = computed(() => {
   const view = temple.value
   if (!view) return ''
-  const count = `${placed.value.length} carte${placed.value.length > 1 ? 's' : ''}`
-  if (view.status === 'open') return `Session ${view.id} · ouverte à ${templeTime(view.openedAt)} · ${count} posée${placed.value.length > 1 ? 's' : ''} · le streamer ferme quand il veut`
-  if (view.status === 'closed') return `Session ${view.id} · fermée à ${templeTime(view.closedAt)} · ${count} sur l’Autel · plus personne ne peut entrer`
-  if (view.status === 'resolved') return `Session ${view.id} · ${templeTime(view.resolvedAt, true)} · ${placed.value.length} participant${placed.value.length > 1 ? 's' : ''} · archive permanente`
-  return `Session ${view.id} · annulée · toutes les cartes sont revenues à leurs propriétaires`
+  const count = placed.value.length
+  if (view.status === 'open') return t('temple.session.statusLine.open', { id: view.id, time: templeTime(view.openedAt), count }, count)
+  if (view.status === 'closed') return t('temple.session.statusLine.closed', { id: view.id, time: templeTime(view.closedAt), count }, count)
+  if (view.status === 'resolved') return t('temple.session.statusLine.resolved', { id: view.id, date: templeTime(view.resolvedAt, true), count }, count)
+  return t('temple.session.statusLine.cancelled', { id: view.id })
 })
 const hint = computed(() => {
-  if (host.value) return 'Choisis ta carte. Quand tu as assez attendu, ferme les portes, puis glisse une orbe de Vaal dessus : toutes les cartes posées subiront le même sort.'
-  if (temple.value?.status === 'closed') return 'Les portes sont fermées : ta carte est scellée sur l’Autel. Elle attend la Vaal du streamer.'
-  if (temple.value?.status === 'resolved') return 'Le verdict est rendu : ta carte a subi le sort de celle du streamer.'
-  return 'Pose une carte sur l’Autel : elle rejoint le Temple. La pose est gratuite, ta carte est mise de côté jusqu’au verdict, et aucune protection ne joue ici : ni bouclier, ni sursis, ni Atlas.'
+  if (host.value) return t('temple.session.hint.host')
+  if (temple.value?.status === 'closed') return t('temple.session.hint.closed')
+  if (temple.value?.status === 'resolved') return t('temple.session.hint.resolved')
+  return t('temple.session.hint.open')
 })
 // The live room: one line for the state of the session, the participants around the Altar.
 const roomLine = computed(() => {
   const view = temple.value
   if (!view) return ''
-  const count = `${placed.value.length} participant${placed.value.length > 1 ? 's' : ''}`
-  if (view.status === 'open') return host.value ? `Ouverte à ${templeTime(view.openedAt)} · ${count}` : `Ouverte à ${templeTime(view.openedAt)} · ${count} · le streamer ferme quand il veut`
-  if (view.status === 'closed') return host.value ? `Fermée à ${templeTime(view.closedAt)} · tes orbes s’éveillent : glisse-en une sur ta carte` : `Fermée à ${templeTime(view.closedAt)} · ${count} · plus personne ne peut entrer`
+  const count = placed.value.length
+  if (view.status === 'open') return host.value ? t('temple.session.roomLine.openHost', { time: templeTime(view.openedAt), count }, count) : t('temple.session.roomLine.open', { time: templeTime(view.openedAt), count }, count)
+  if (view.status === 'closed') return host.value ? t('temple.session.roomLine.closedHost', { time: templeTime(view.closedAt) }) : t('temple.session.roomLine.closed', { time: templeTime(view.closedAt), count }, count)
   if (view.status === 'resolved' && view.host && rehearsal.value) {
-    return `Répétition, rien n’est enregistré · ${templeOutcomeLabels[view.host.outcome]}`
+    return t('temple.session.roomLine.rehearsal', { outcome: templeOutcomeName(t, view.host.outcome) ?? '' })
   }
   if (view.status === 'resolved' && view.host) {
     // The verdict lives in this line: under the Altar it would cover the satellites.
     const before = cards.value.get(view.host.uid)?.name, after = view.host.resultUid ? cards.value.get(view.host.resultUid)?.name : undefined
-    return [templeOutcomeLabels[view.host.outcome], after ? `${before} → ${after}` : before, placed.value.length > 1 ? `${placed.value.length} cartes ont subi le même sort` : placed.value.length ? 'une carte a subi le même sort' : ''].filter(Boolean).join(' · ')
+    return [templeOutcomeName(t, view.host.outcome), after ? `${before} → ${after}` : before, count ? t('temple.session.roomLine.sameFate', { count }, count) : ''].filter(Boolean).join(' · ')
   }
   return statusLine.value
 })
@@ -262,8 +263,8 @@ watchEffect(() => {
     <!-- Live session: the real Altar, with the same selection, the same flight and the same verdicts. -->
     <div v-if="onAltar && temple && collection" class="temple-room" :class="host ? 'temple-room--host' : 'temple-room--guest'">
       <!-- In development, the 3D Altar and its ritual (as in /atelier-autel-3d); the 2D seal elsewhere. -->
-      <LegacyAltar ref="altar" season-practice carved-socket :seal3d="altar3d" header-title="Le Temple"
-        header-subtitle="Pose ta carte sur l’Autel du streamer. Ce que subit la sienne, la tienne le subira."
+      <LegacyAltar ref="altar" season-practice carved-socket :seal3d="altar3d" :header-title="t('temple.title')"
+        :header-subtitle="t('temple.roomSubtitle')"
         :offering-hint="hint" :season-cards="collection" :season-catalogue="seasonCards"
         :season-live="host" :season-balance="orbs" :season-hide-orbs="!host"
         :season-orbs-locked="temple.status !== 'closed'" :season-locked="!host && temple.status !== 'open'"
@@ -272,18 +273,18 @@ watchEffect(() => {
         @offering="offer">
         <template #banner>
           <div class="temple-room__bar">
-            <h1 class="temple-room__title">Le Temple</h1>
-            <span class="temple-room__chip" :class="`temple-room__chip--${temple.status}`">{{ templeStatusLabels[temple.status] }}</span>
+            <h1 class="temple-room__title">{{ t('temple.title') }}</h1>
+            <span class="temple-room__chip" :class="`temple-room__chip--${temple.status}`">{{ templeStatusName(t, temple.status) }}</span>
             <p>{{ roomLine }}</p>
             <button v-if="dev && host && temple.status === 'open'" type="button" class="temple-dev" :disabled="busy"
-              title="Développement : dix joueurs de test rejoignent, un toutes les quelques secondes"
-              @click="act({ action: 'crowd' }, 'Des joueurs de test arrivent, un toutes les quelques secondes.')">dev · +10 joueurs</button>
+              :title="t('temple.session.crowdTitle')"
+              @click="act({ action: 'crowd' }, t('temple.session.crowdNotice'))">{{ t('temple.session.crowd') }}</button>
             <span class="temple-room__spacer" />
-            <RunicButton size="sm" variant="secondary" @click="copyLink">{{ copied ? 'Lien copié' : 'Copier le lien' }}</RunicButton>
-            <RunicButton v-if="rehearsal" size="sm" @click="reloadPage">Rejouer</RunicButton>
+            <RunicButton size="sm" variant="secondary" @click="copyLink">{{ copied ? t('temple.linkCopied') : t('temple.copyLink') }}</RunicButton>
+            <RunicButton v-if="rehearsal" size="sm" @click="reloadPage">{{ t('temple.session.replay') }}</RunicButton>
             <template v-if="host && live">
-              <RunicButton v-if="temple.status === 'open'" size="sm" :disabled="busy" @click="closeDoors">Fermer les portes</RunicButton>
-              <RunicButton variant="secondary" size="sm" :disabled="busy" title="Annuler la session : chaque carte revient à son propriétaire" @click="cancel">Annuler</RunicButton>
+              <RunicButton v-if="temple.status === 'open'" size="sm" :disabled="busy" @click="closeDoors">{{ t('temple.session.closeDoors') }}</RunicButton>
+              <RunicButton variant="secondary" size="sm" :disabled="busy" :title="t('temple.session.cancelTitle')" @click="cancel">{{ t('temple.session.cancel') }}</RunicButton>
             </template>
           </div>
           <div v-if="failure || notice" class="temple-feedback temple-feedback--float" :class="{ 'temple-feedback--error': failure }" :role="failure ? 'alert' : 'status'">
@@ -297,9 +298,9 @@ watchEffect(() => {
         </template>
 
         <template #after>
-          <section class="temple-room__narrow temple-gallery" aria-label="Cartes posées dans le Temple">
+          <section class="temple-room__narrow temple-gallery" :aria-label="t('temple.session.gallery')">
             <TempleAssembly :entries="assembly" :status="temple.status" />
-            <NuxtLink to="/temple" class="temple-back">← Toutes les sessions du Temple</NuxtLink>
+            <NuxtLink to="/temple" class="temple-back">{{ t('temple.backToSessions') }}</NuxtLink>
           </section>
         </template>
       </LegacyAltar>
@@ -307,54 +308,54 @@ watchEffect(() => {
 
     <!-- The room is opening (the player's cards are loading): not the archive in the meantime. -->
     <NuxtLayout v-else-if="onAltar && temple">
-      <div class="temple-opening" role="status">Le Temple s’ouvre…</div>
+      <div class="temple-opening" role="status">{{ t('temple.opening') }}</div>
     </NuxtLayout>
 
     <!-- A judged session: the room frozen on its verdict. -->
     <div v-else-if="temple && temple.status === 'resolved' && temple.host" class="temple-room temple-room--guest temple-room--archive">
-      <LegacyAltar season-practice carved-socket :seal3d="altar3d" header-title="Le Temple" header-subtitle=""
+      <LegacyAltar season-practice carved-socket :seal3d="altar3d" :header-title="t('temple.title')" header-subtitle=""
         :season-cards="hostFinal ? [hostFinal] : []" :season-catalogue="seasonCards" season-hide-orbs season-locked
         :season-initial="archiveInitial">
         <template #banner>
           <div class="temple-room__bar">
-            <h1 class="temple-room__title">Le Temple</h1>
-            <span class="temple-room__chip temple-room__chip--resolved">{{ templeStatusLabels.resolved }}</span>
+            <h1 class="temple-room__title">{{ t('temple.title') }}</h1>
+            <span class="temple-room__chip temple-room__chip--resolved">{{ templeStatusName(t, 'resolved') }}</span>
             <p>{{ templeTime(temple.resolvedAt, true) }} · {{ roomLine }}</p>
             <span class="temple-room__spacer" />
-            <RunicButton size="sm" variant="secondary" @click="copyLink">{{ copied ? 'Lien copié' : 'Copier le lien' }}</RunicButton>
-            <RunicButton size="sm" variant="secondary" to="/temple?archives" :external="false">Toutes les sessions</RunicButton>
+            <RunicButton size="sm" variant="secondary" @click="copyLink">{{ copied ? t('temple.linkCopied') : t('temple.copyLink') }}</RunicButton>
+            <RunicButton size="sm" variant="secondary" to="/temple?archives" :external="false">{{ t('temple.session.allSessions') }}</RunicButton>
           </div>
         </template>
         <template #side>
           <RunicBox padding="md" class="temple-panel temple-archive__panel">
-            <p class="temple-kicker">Le sacrifice</p>
+            <p class="temple-kicker">{{ t('temple.session.sacrifice') }}</p>
             <div class="temple-offering">
               <div class="temple-offering__card">
                 <GameCard v-if="cards.get(temple.host.uid)" :card="{ ...cards.get(temple.host.uid)!, foil: temple.host.foil }" owned />
               </div>
               <div>
                 <strong>@{{ temple.host.login }}</strong>
-                <p class="temple-muted">{{ cards.get(temple.host.uid)?.name }} · {{ temple.host.foil ? 'Foil' : 'Standard' }}</p>
-                <p class="temple-verdict" :class="`temple-verdict--${temple.host.outcome}`">{{ templeOutcomeLabels[temple.host.outcome] }}</p>
+                <p class="temple-muted">{{ cards.get(temple.host.uid)?.name }} · {{ temple.host.foil ? t('temple.finish.foil') : t('temple.finish.standard') }}</p>
+                <p class="temple-verdict" :class="`temple-verdict--${temple.host.outcome}`">{{ templeOutcomeName(t, temple.host.outcome) }}</p>
                 <p class="temple-muted">{{ movement?.label }}</p>
               </div>
             </div>
             <p>{{ movement?.effect }}</p>
             <ul v-if="tally.length" class="temple-tally">
-              <li v-for="[outcome, count] in tally" :key="outcome">{{ count }} × {{ templeOutcomeLabels[outcome] }}</li>
+              <li v-for="[outcome, count] in tally" :key="outcome">{{ count }} × {{ templeOutcomeName(t, outcome) }}</li>
             </ul>
-            <p v-if="mine && myCard" class="temple-muted">Ta carte : {{ myCard.name }} · {{ templeOutcomeLabels[mine.outcome ?? ''] ?? '' }}</p>
-            <p class="temple-muted">Aucune orbe dépensée par les participants.</p>
+            <p v-if="mine && myCard" class="temple-muted">{{ t('temple.session.yourCardOutcome', { name: myCard.name, outcome: templeOutcomeName(t, mine.outcome) ?? '' }) }}</p>
+            <p class="temple-muted">{{ t('temple.session.noOrbSpent') }}</p>
           </RunicBox>
         </template>
         <template #altar-note>
-          <p v-if="!hostFinal" class="temple-archive__ashes">La carte du streamer est partie en cendres.</p>
+          <p v-if="!hostFinal" class="temple-archive__ashes">{{ t('temple.session.ashes') }}</p>
           <TempleSatellites :entries="assembly" status="resolved" />
         </template>
         <template #after>
-          <section class="temple-room__narrow temple-gallery" aria-label="Cartes posées dans le Temple">
+          <section class="temple-room__narrow temple-gallery" :aria-label="t('temple.session.gallery')">
             <TempleAssembly :entries="assembly" status="resolved" />
-            <NuxtLink to="/temple?archives" class="temple-back">← Toutes les sessions du Temple</NuxtLink>
+            <NuxtLink to="/temple?archives" class="temple-back">{{ t('temple.backToSessions') }}</NuxtLink>
           </section>
         </template>
       </LegacyAltar>
@@ -363,62 +364,62 @@ watchEffect(() => {
     <!-- A cancelled session, or a visitor who is not signed in. -->
     <NuxtLayout v-else>
     <div class="temple-page">
-      <RunicHeader title="Le Temple" subtitle="Pose ta carte sur l’Autel du streamer. Ce que subit la sienne, la tienne le subira." />
-      <p v-if="error && !temple" class="temple-muted" role="alert">Le Temple est inaccessible pour le moment. Recharge la page.</p>
+      <RunicHeader :title="t('temple.title')" :subtitle="t('temple.roomSubtitle')" />
+      <p v-if="error && !temple" class="temple-muted" role="alert">{{ t('temple.unreachable') }}</p>
       <template v-else-if="temple">
         <div class="temple-status">
-          <span class="temple-chip" :class="`temple-chip--${temple.status}`">{{ templeStatusLabels[temple.status] }}</span>
+          <span class="temple-chip" :class="`temple-chip--${temple.status}`">{{ templeStatusName(t, temple.status) }}</span>
           <p>{{ statusLine }}</p>
-          <RunicButton size="sm" variant="secondary" @click="copyLink">{{ copied ? 'Lien copié' : 'Copier le lien' }}</RunicButton>
+          <RunicButton size="sm" variant="secondary" @click="copyLink">{{ copied ? t('temple.linkCopied') : t('temple.copyLink') }}</RunicButton>
         </div>
         <div class="temple-layout">
           <aside class="temple-side">
             <RunicBox v-if="temple.status === 'resolved' && temple.host" padding="md" class="temple-panel">
-              <p class="temple-kicker">Le sacrifice</p>
+              <p class="temple-kicker">{{ t('temple.session.sacrifice') }}</p>
               <div class="temple-offering">
                 <div class="temple-offering__card">
                   <GameCard v-if="cards.get(temple.host.uid)" :card="{ ...cards.get(temple.host.uid)!, foil: temple.host.foil }" owned />
                 </div>
                 <div>
                   <strong>@{{ temple.host.login }}</strong>
-                  <p class="temple-muted">{{ cards.get(temple.host.uid)?.name }} · {{ temple.host.foil ? 'Foil' : 'Standard' }}</p>
-                  <p class="temple-verdict" :class="`temple-verdict--${temple.host.outcome}`">{{ templeOutcomeLabels[temple.host.outcome] }}</p>
+                  <p class="temple-muted">{{ cards.get(temple.host.uid)?.name }} · {{ temple.host.foil ? t('temple.finish.foil') : t('temple.finish.standard') }}</p>
+                  <p class="temple-verdict" :class="`temple-verdict--${temple.host.outcome}`">{{ templeOutcomeName(t, temple.host.outcome) }}</p>
                   <p class="temple-muted">{{ movement?.label }}</p>
                 </div>
               </div>
               <p>{{ movement?.effect }}</p>
               <ul v-if="tally.length" class="temple-tally">
-                <li v-for="[outcome, count] in tally" :key="outcome">{{ count }} × {{ templeOutcomeLabels[outcome] }}</li>
+                <li v-for="[outcome, count] in tally" :key="outcome">{{ count }} × {{ templeOutcomeName(t, outcome) }}</li>
               </ul>
-              <p class="temple-muted">Aucune orbe dépensée par les participants.</p>
+              <p class="temple-muted">{{ t('temple.session.noOrbSpent') }}</p>
             </RunicBox>
             <RunicBox v-if="!room?.viewer && live" padding="md" class="temple-panel">
-              <p class="temple-kicker">Rejoindre le Temple</p>
-              <p class="temple-muted">Connecte-toi avec Twitch pour poser une carte sur l’Autel.</p>
-              <RunicButton href="/auth/twitch/start" :external="false" variant="twitch" icon="twitch" size="sm">Se connecter avec Twitch</RunicButton>
-              <RunicButton v-if="dev" :to="`/auth/dev?to=${encodeURIComponent(route.path)}`" :external="false" variant="secondary" size="sm">Connexion de développement</RunicButton>
+              <p class="temple-kicker">{{ t('temple.session.join') }}</p>
+              <p class="temple-muted">{{ t('temple.session.joinHint') }}</p>
+              <RunicButton href="/auth/twitch/start" :external="false" variant="twitch" icon="twitch" size="sm">{{ t('temple.signInTwitch') }}</RunicButton>
+              <RunicButton v-if="dev" :to="`/auth/dev?to=${encodeURIComponent(route.path)}`" :external="false" variant="secondary" size="sm">{{ t('temple.devSignIn') }}</RunicButton>
             </RunicBox>
             <RunicBox v-if="mine && myCard && !live" padding="md" class="temple-panel">
-              <p class="temple-kicker">Ta carte</p>
+              <p class="temple-kicker">{{ t('temple.session.yourCard') }}</p>
               <div class="temple-offering">
                 <div class="temple-offering__card"><GameCard :card="{ ...myCard, foil: mine.foil }" owned /></div>
                 <div>
                   <strong>{{ myCard.name }}</strong>
-                  <p class="temple-muted">{{ mine.foil ? 'Foil' : 'Standard' }} · {{ myCard.tier }}</p>
-                  <p v-if="mine.outcome" class="temple-verdict" :class="`temple-verdict--${mine.outcome}`">{{ templeOutcomeLabels[mine.outcome] }}</p>
+                  <p class="temple-muted">{{ mine.foil ? t('temple.finish.foil') : t('temple.finish.standard') }} · {{ myCard.tier }}</p>
+                  <p v-if="mine.outcome" class="temple-verdict" :class="`temple-verdict--${mine.outcome}`">{{ templeOutcomeName(t, mine.outcome) }}</p>
                 </div>
               </div>
             </RunicBox>
           </aside>
-          <section class="temple-gallery" aria-label="Cartes posées dans le Temple">
-            <h2>{{ temple.status === 'resolved' ? 'Le sort de chaque carte' : 'Cartes posées' }} · {{ placed.length }}</h2>
+          <section class="temple-gallery" :aria-label="t('temple.session.gallery')">
+            <h2>{{ temple.status === 'resolved' ? t('temple.session.fates', { count: placed.length }) : t('temple.session.placedCards', { count: placed.length }) }}</h2>
             <div v-if="placed.length" class="temple-grid">
               <TempleCardTile v-for="entry in placed" :key="entry.playerId" :card="cards.get(entry.uid)" :login="entry.login"
                 :foil="entry.foil" :outcome="entry.outcome" :result="entry.resultUid ? cards.get(entry.resultUid) : undefined"
                 :mine="entry.playerId === room?.viewer" />
             </div>
-            <p v-else class="temple-muted">{{ temple.status === 'open' ? 'Personne n’a encore posé de carte.' : 'Aucune carte n’a été posée.' }}</p>
-            <NuxtLink to="/temple" class="temple-back">← Toutes les sessions du Temple</NuxtLink>
+            <p v-else class="temple-muted">{{ temple.status === 'open' ? t('temple.session.emptyOpen') : t('temple.session.empty') }}</p>
+            <NuxtLink to="/temple" class="temple-back">{{ t('temple.backToSessions') }}</NuxtLink>
           </section>
         </div>
       </template>

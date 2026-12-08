@@ -5,6 +5,7 @@ const props = defineProps<{
   orbs?: number, busy?: boolean, error?: string, result?: string
 }>()
 const emit = defineEmits<{ redeem: [] }>()
+const { t } = useI18n()
 const now = ref(Date.now())
 onMounted(() => { const timer = setInterval(() => (now.value = Date.now()), 1000); onBeforeUnmount(() => clearInterval(timer)) })
 const left = computed(() => {
@@ -17,20 +18,23 @@ const left = computed(() => {
 <template>
   <div class="priest">
     <div class="priest__fact">
-      <strong>+{{ bonus }} orbes</strong>
-      <p>chaque jour, ajoutées à ta première réclamation (<code>!vaals</code>).</p>
+      <strong>{{ t('ascendancy.priest.bonus', { bonus }) }}</strong>
+      <i18n-t scope="global" keypath="ascendancy.priest.bonusText" tag="p"><template #command><code>{{ t('ascendancy.common.claimCommand') }}</code></template></i18n-t>
     </div>
     <div class="priest__fact">
-      <strong>{{ minutes }} min de sursis</strong>
-      <p>Quand l’Autel détruit une de tes cartes, elle n’est pas perdue tout de suite. Rachète-la : elle retourne aussitôt sous la Vaal, avec ses vraies chances.</p>
+      <strong>{{ t('ascendancy.priest.minutes', { minutes }) }}</strong>
+      <p>{{ t('ascendancy.priest.reprieveText') }}</p>
     </div>
     <div v-if="reprieve" class="priest__reprieve" role="status">
-      <p><b>{{ cardName ?? 'Une carte' }}{{ reprieve.foil ? ' (foil)' : '' }}</b> attend ton jugement · <span class="priest__clock">{{ left }}</span></p>
+      <i18n-t scope="global" keypath="ascendancy.priest.waiting" tag="p">
+        <template #card><b>{{ reprieve.foil ? t('ascendancy.common.foilParen', { name: cardName ?? t('ascendancy.common.aCard') }) : cardName ?? t('ascendancy.common.aCard') }}</b></template>
+        <template #clock><span class="priest__clock">{{ left }}</span></template>
+      </i18n-t>
       <button type="button" class="priest__redeem" :disabled="busy || (orbs ?? 0) < reprieve.cost || left === '0:00'" @click="emit('redeem')">
-        Racheter et revaaler <small>{{ reprieve.cost }} orbes · il t’en reste {{ orbs ?? 0 }}</small>
+        {{ t('ascendancy.priest.redeem') }} <small>{{ t('ascendancy.common.costLeft', { cost: reprieve.cost, left: orbs ?? 0 }) }}</small>
       </button>
     </div>
-    <p v-else-if="!result" class="priest__calm">Aucune carte n’attend : l’Autel n’a rien pris récemment.</p>
+    <p v-else-if="!result" class="priest__calm">{{ t('ascendancy.priest.calm') }}</p>
     <p v-if="result" class="priest__result" role="status">{{ result }}</p>
     <p v-if="error" class="priest__error" role="alert">{{ error }}</p>
   </div>

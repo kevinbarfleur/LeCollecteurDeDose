@@ -13,6 +13,7 @@ export interface ConfirmOptions {
   variant?: 'default' | 'danger' | 'warning'
 }
 
+// An empty button text shows the default one of the dictionary (common.confirm, common.cancel).
 interface ConfirmState {
   isOpen: boolean
   title: string
@@ -27,8 +28,8 @@ const confirmState = ref<ConfirmState>({
   isOpen: false,
   title: '',
   message: '',
-  confirmText: 'Confirmer',
-  cancelText: 'Annuler',
+  confirmText: '',
+  cancelText: '',
   variant: 'default',
   resolve: null,
 })
@@ -54,8 +55,8 @@ export function confirm(options: ConfirmOptions): Promise<boolean> {
       isOpen: true,
       title: options.title,
       message: options.message,
-      confirmText: options.confirmText || 'Confirmer',
-      cancelText: options.cancelText || 'Annuler',
+      confirmText: options.confirmText || '',
+      cancelText: options.cancelText || '',
       variant: options.variant || 'default',
       resolve,
     }

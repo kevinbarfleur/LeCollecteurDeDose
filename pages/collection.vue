@@ -60,7 +60,7 @@ watch(
 );
 
 const user = computed(() => ({
-  name: authUser.value?.displayName || "Test User",
+  name: authUser.value?.displayName || t("collection.profile.fallbackName"),
   avatar:
     authUser.value?.avatar ||
     "https://static-cdn.jtvnw.net/jtv_user_pictures/default-profile_image-300x300.png",
@@ -481,7 +481,7 @@ function openMissing() {
           <div class="w-40 h-40 mx-auto mb-6">
             <img
               src="/images/logo.png"
-              alt="Logo"
+              :alt="t('collection.auth.logoAlt')"
               class="w-full h-full object-contain"
             />
           </div>

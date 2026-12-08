@@ -1,44 +1,44 @@
 // The four ascendancies as the Labyrinth presents them. Numbers come from the server (settings).
 import type { AscendancyId } from '~/types/ascendancy'
 
+// The texts are keys of the dictionary (i18n/locales/fr/ascendancy.json), read by the components
+// with t(): `t(info.nameKey)`, `t(info.featKey, { target })`, `t(info.unitKey, { count }, count)`.
 export type AscendancyInfo = {
   id: AscendancyId
-  name: string
-  epithet: string
-  /** One sentence on the power; {n} placeholders are filled by the page with live settings. */
-  power: string
-  /** The feat, with its target. */
-  feat: (target: number) => string
-  /** The unit of the feat counter. */
-  unit: (value: number) => string
+  nameKey: string
+  epithetKey: string
+  /** One sentence on the power. */
+  powerKey: string
+  /** The feat, with its target: `{ target }`. */
+  featKey: string
+  /** The unit of the feat counter, plural by its count. */
+  unitKey: string
   /** Colour of the door's light. */
   hue: string
   /** What the Labyrinth whispers about its feat before it is known (docs/ASCENDANCES_ET_ECHANGES.md). */
-  hint: string
+  hintKey: string
 }
-
-const plural = (value: number, word: string) => `${word}${value > 1 ? 's' : ''}`
 
 export const ascendancies: AscendancyInfo[] = [
   {
-    id: 'vaal_priest', name: 'Vaal Priest', epithet: 'La spirale',
-    power: 'Des orbes en plus chaque jour. Une carte détruite à l’Autel passe en sursis : rachète-la, et elle retourne aussitôt sous la Vaal.',
-    feat: target => `Corrompre ${target} cartes à l’Autel`, unit: value => plural(value, 'corruption'), hue: '#c4473a', hint: 'Le sang de Vaal ne répond qu’à ceux qui le versent sans compter.',
+    id: 'vaal_priest', nameKey: 'ascendancy.list.vaalPriest.name', epithetKey: 'ascendancy.list.vaalPriest.epithet',
+    powerKey: 'ascendancy.list.vaalPriest.power', featKey: 'ascendancy.list.vaalPriest.feat', unitKey: 'ascendancy.list.vaalPriest.unit',
+    hue: '#c4473a', hintKey: 'ascendancy.list.vaalPriest.hint',
   },
   {
-    id: 'perandus_gambler', name: 'Perandus Gambler', epithet: 'La machine',
-    power: 'Une machine qui avale des orbes et recrache le reste : orbes, boosters, cartes, foils… ou rien. Le gros lot existe.',
-    feat: target => `Poser ${target} foils à l’Autel, quel que soit le verdict`, unit: value => plural(value, 'foil'), hue: '#d6a548', hint: 'Les coffres de Perandus s’ouvrent à ceux qui misent leur plus bel éclat.',
+    id: 'perandus_gambler', nameKey: 'ascendancy.list.perandusGambler.name', epithetKey: 'ascendancy.list.perandusGambler.epithet',
+    powerKey: 'ascendancy.list.perandusGambler.power', featKey: 'ascendancy.list.perandusGambler.feat', unitKey: 'ascendancy.list.perandusGambler.unit',
+    hue: '#d6a548', hintKey: 'ascendancy.list.perandusGambler.hint',
   },
   {
-    id: 'karui_guardian', name: 'Karui Guardian', epithet: 'Le bouclier',
-    power: 'Un bouclier des ancêtres : la prochaine destruction, ou la prochaine perte de brillance, devient « rien ». À l’Autel comme dans le chat.',
-    feat: target => `Laisser la jauge No Balls atteindre ${target} points`, unit: () => 'points', hue: '#3fa38c', hint: 'Les ancêtres veillent sur ceux qui n’ont jamais osé.',
+    id: 'karui_guardian', nameKey: 'ascendancy.list.karuiGuardian.name', epithetKey: 'ascendancy.list.karuiGuardian.epithet',
+    powerKey: 'ascendancy.list.karuiGuardian.power', featKey: 'ascendancy.list.karuiGuardian.feat', unitKey: 'ascendancy.list.karuiGuardian.unit',
+    hue: '#3fa38c', hintKey: 'ascendancy.list.karuiGuardian.hint',
   },
   {
-    id: 'kalguuran_explorer', name: 'Kalguuran Explorer', epithet: 'Les runes',
-    power: 'Des paquets de runes et un livre de recettes : garder une carte, la dupliquer, ou provoquer le destin.',
-    feat: target => `Échanger avec ${target} joueurs différents`, unit: value => plural(value, 'partenaire'), hue: '#5b8fd0', hint: 'Les routes de Kalguur ne s’ouvrent qu’à ceux qui ont commercé avec d’autres exilés.',
+    id: 'kalguuran_explorer', nameKey: 'ascendancy.list.kalguuranExplorer.name', epithetKey: 'ascendancy.list.kalguuranExplorer.epithet',
+    powerKey: 'ascendancy.list.kalguuranExplorer.power', featKey: 'ascendancy.list.kalguuranExplorer.feat', unitKey: 'ascendancy.list.kalguuranExplorer.unit',
+    hue: '#5b8fd0', hintKey: 'ascendancy.list.kalguuranExplorer.hint',
   },
 ]
 

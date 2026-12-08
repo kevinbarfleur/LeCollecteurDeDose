@@ -15,6 +15,7 @@ import SeasonDesktopBot from './SeasonDesktopBot.vue'
 import AscendancyEmblem from '~/components/ascendancy/AscendancyEmblem.vue'
 import type { AscendancyId } from '~/types/ascendancy'
 
+const { t } = useI18n()
 const SeasonAltarTest = defineAsyncComponent(() => import('~/components/admin/SeasonAltarTest.vue'))
 const SeasonBalance = defineAsyncComponent(() => import('~/components/admin/SeasonBalance.vue'))
 const SeasonLines = defineAsyncComponent(() => import('~/components/admin/SeasonLines.vue'))
@@ -35,6 +36,10 @@ const { user } = useUserSession()
 const { prelaunch } = useRuntimeConfig().public
 const reads = { lazy: true, server: false, deep: false, dedupe: 'defer' as const }
 const sections = { ...reads, immediate: false }
+// Loaded in the browser only: the page drawn by the server knows no load in progress, so the
+// buttons only show it once mounted (else the hydration of the page would not match).
+const mounted = ref(false)
+onMounted(() => { mounted.value = true })
 const { data, status, error, refresh } = useFetch<Dashboard>('/api/sets/admin', {
   ...reads, query: { view: 'overview' },
 })
@@ -79,7 +84,7 @@ watch(tab, selected => { void loadSection(selected) })
 const now = useState('season-admin-clock', () => Date.now())
 const calendar = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'long' })
 const today = computed(() => calendar.format(now.value))
-const setName = computed(() => state.value?.setId === 'poe2' ? 'Path of Exile 2' : state.value?.setId === 'poe1' ? 'Path of Exile' : state.value?.setId ?? 'Saison')
+const setName = computed(() => state.value?.setId === 'poe2' ? t('seasonAdmin.setName.poe2') : state.value?.setId === 'poe1' ? t('seasonAdmin.setName.poe1') : state.value?.setId ?? t('seasonAdmin.setName.fallback'))
 function requestStatus(entry: SeasonAdminRequest) {
   return entry.status === 'queued' && now.value - Date.parse(entry.created_at) >= 120_000 ? 'expired' : entry.status
 }
@@ -103,14 +108,14 @@ const tiers: CardTier[] = ['T0', 'T1', 'T2', 'T3']
 const tierFilter = ref('all')
 const drawFilter = ref('all')
 const tierOptions = tiers.map(value => ({ value, label: value }))
-const rankOptions = [{ value: 'all', label: 'Toutes' }, ...tierOptions]
+const rankOptions = [{ value: 'all', label: t('seasonAdmin.registry.filters.all') }, ...tierOptions]
 const originOptions = computed(() => [
-  { value: 'all', label: 'Toutes' }, { value: state.value?.setId ?? '', label: 'Set actif' },
-  { value: 'community', label: 'Easter eggs' },
+  { value: 'all', label: t('seasonAdmin.registry.filters.all') }, { value: state.value?.setId ?? '', label: t('seasonAdmin.registry.activeSet') },
+  { value: 'community', label: t('seasonAdmin.registry.filters.community') },
 ])
-const drawOptions = [{ value: 'all', label: 'Toutes' }, { value: 'active', label: 'En tirage' }, { value: 'inactive', label: 'Hors tirage' }]
-const switchOptions = [{ value: 'on', label: 'Activé' }, { value: 'off', label: 'Désactivé' }]
-const commandOptions = [...switchOptions, { value: 'inherit', label: 'Suivre la configuration locale' }]
+const drawOptions = [{ value: 'all', label: t('seasonAdmin.registry.filters.all') }, { value: 'active', label: t('seasonAdmin.registry.drawActive') }, { value: 'inactive', label: t('seasonAdmin.registry.drawInactive') }]
+const switchOptions = [{ value: 'on', label: t('seasonAdmin.settings.on') }, { value: 'off', label: t('seasonAdmin.settings.off') }]
+const commandOptions = [...switchOptions, { value: 'inherit', label: t('seasonAdmin.settings.inherit') }]
 const inWindowsApp = ref(false)
 const refreshInTitlebar = ref(false)
 const pageSize = 12
@@ -145,23 +150,16 @@ const launchFeedback = computed(() => {
   const request = launchedRequest.value
   if (!request) return ''
   const status = requestStatus(request)
-  return `${scenarioNames.value.get(request.scenario) ?? request.scenario} · ${statusLabels[status] ?? status}`
+  return t('seasonAdmin.events.launchFeedback', { scenario: scenarioNames.value.get(request.scenario) ?? request.scenario, status: statusLabels[status] ?? status })
 })
 const failure = ref('')
 const retry = shallowRef<{ id: string; fingerprint: string }>()
-const actionLabels: Record<string, string> = {
-  card: 'Carte enregistrée', settings: 'Réglages mis à jour', give_boosters: 'Boosters ouverts',
-  give_vaals: 'Vaal Orbs créditées', reset_limits: 'Quota du joueur renouvelé', backup: 'Sauvegarde créée',
-  restore_inventory: 'Collection restaurée', event: 'Déclenchement manuel', event_messages: 'Annonce Twitch modifiée', admin_role: 'Accès admin modifié',
-  game_settings: 'Équilibrage modifié', ascendancy: 'Ascendance attribuée',
-}
-const statusLabels: Record<string, string> = {
-  queued: 'En attente du résultat du bot', applied: 'Appliqué', skipped: 'Aucune cible éligible, aucun effet appliqué', failed: 'Échec du déclenchement', expired: 'Le bot n’a pas confirmé le déclenchement',
-}
-const settingLabels: Record<string, string> = {
-  chat_boosters: 'Commande !boosters', chat_vaals: 'Commande !vaals', chat_events: 'Événements automatiques',
-  altar_open: 'Autel réel', activity_visible: 'Chronique de la saison', maintenance: 'Mode maintenance',
-}
+const labelsOf = (group: string, ids: string[]): Record<string, string> =>
+  Object.fromEntries(ids.map(id => [id, t(`seasonAdmin.${group}.${id}`)]))
+const actionLabels = labelsOf('actions', ['card', 'settings', 'give_boosters', 'give_vaals', 'reset_limits', 'backup',
+  'restore_inventory', 'event', 'event_messages', 'admin_role', 'game_settings', 'ascendancy'])
+const statusLabels = labelsOf('requestStatus', ['queued', 'applied', 'skipped', 'failed', 'expired'])
+const settingLabels = labelsOf('settings.labels', ['chat_boosters', 'chat_vaals', 'chat_events', 'altar_open', 'activity_visible', 'maintenance'])
 const dateLabel = (value: string) => new Date(value).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'short', timeStyle: 'short' })
 const botOnline = computed(() => {
   const signal = bot.value
@@ -180,22 +178,16 @@ function commandValue(key: typeof botSettingKeys[number]) {
   return value == null ? '' : value ? 'on' : 'off'
 }
 const gameSettingKeys = ['altar_open', 'activity_visible'] as const
-const settingDescriptions: Record<string, string> = {
-  chat_boosters: 'Récupération du quota de boosters depuis le chat.',
-  chat_vaals: 'Récupération des demandes d’orbes depuis le chat.',
-  chat_events: 'Sélection et déclenchement de scénarios pendant les lives.',
-  altar_open: 'Autorise les corruptions qui modifient de vraies cartes.',
-  activity_visible: 'Affiche les événements et les rituels sur le site.',
-}
+const settingDescriptions = labelsOf('settings.descriptions', ['chat_boosters', 'chat_vaals', 'chat_events', 'altar_open', 'activity_visible'])
 const numberLabel = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 4 })
-const botTitle = computed(() => botCheckFailed.value ? 'État du bot indisponible' : botOnline.value ? 'Bot en ligne' : 'Bot hors ligne')
+const botTitle = computed(() => botCheckFailed.value ? t('seasonAdmin.bot.title.unavailable') : botOnline.value ? t('seasonAdmin.bot.title.online') : t('seasonAdmin.bot.title.offline'))
 const eventsReady = computed(() => Boolean(botOnline.value && bot.value?.events_available && !bot.value.rehearsal))
 const eventAvailability = computed(() => {
-  if (botCheckFailed.value) return 'La prochaine lecture du signal se fera automatiquement.'
-  if (!botOnline.value) return bot.value?.connected ? 'Le dernier signal du bot a expiré.' : 'Le bot est déconnecté du chat Twitch.'
-  if (bot.value?.rehearsal) return 'Les événements réels sont suspendus pendant la répétition privée.'
-  if (!eventsReady.value) return 'Le moteur d’événements est indisponible sur le bot local.'
-  return 'Le bot peut traiter les demandes envoyées depuis le panneau.'
+  if (botCheckFailed.value) return t('seasonAdmin.bot.availability.checkFailed')
+  if (!botOnline.value) return bot.value?.connected ? t('seasonAdmin.bot.availability.expired') : t('seasonAdmin.bot.availability.disconnected')
+  if (bot.value?.rehearsal) return t('seasonAdmin.bot.availability.rehearsal')
+  if (!eventsReady.value) return t('seasonAdmin.bot.availability.engineMissing')
+  return t('seasonAdmin.bot.availability.ready')
 })
 const scenarioNames = computed(() => new Map(Object.entries(data.value?.scenarioTitles ?? {})))
 
@@ -235,7 +227,7 @@ function onDesktopChange(event: MediaQueryListEvent) { if (event.matches) closeM
 
 function refreshFromTitlebar() {
   if (!saving.value && status.value !== 'pending') {
-    void refreshDashboard().catch(() => { failure.value = 'L’actualisation a échoué.' })
+    void refreshDashboard().catch(() => { failure.value = t('seasonAdmin.feedback.refreshFailed') })
   }
 }
 
@@ -282,7 +274,7 @@ function chooseArt(event: Event) {
   const chosen = input.files?.[0]
   if (!chosen) return
   if (chosen.size > 2 * 1024 * 1024) {
-    failure.value = 'Choisis une image de 2 Mo maximum.'
+    failure.value = t('seasonAdmin.registry.editor.imageTooLarge')
     input.value = ''
     return
   }
@@ -314,15 +306,15 @@ async function submit(action: string, values: Record<string, unknown> = {}) {
       method: 'POST', body: { action, requestId, data: values },
     })
     retry.value = undefined
-    message.value = action === 'give_boosters' ? String(result.boosters) + ' booster(s) ouvert(s)' : actionLabels[action] ?? 'Action enregistrée'
+    message.value = action === 'give_boosters' ? t('seasonAdmin.feedback.boostersOpened', { amount: String(result.boosters) }) : actionLabels[action] ?? t('seasonAdmin.feedback.actionSaved')
     if (action === 'event') {
       launchedId.value = requestId
-      message.value = 'Signal envoyé au bot. Résultat non confirmé.'
+      message.value = t('seasonAdmin.feedback.eventSent')
     }
     await refreshDashboard()
     return result
   } catch (error) {
-    failure.value = (error as { data?: { statusMessage?: string } }).data?.statusMessage ?? 'Action indisponible. Tu peux réessayer.'
+    failure.value = (error as { data?: { statusMessage?: string } }).data?.statusMessage ?? t('seasonAdmin.feedback.actionFailed')
   } finally {
     saving.value = false
   }
@@ -334,7 +326,7 @@ async function saveCard() {
   const fallbackSlug = normalize(card.name).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
   let image: string | undefined
   try { image = file.value ? await encodeFile(file.value) : undefined }
-  catch { failure.value = 'Impossible de lire l’illustration.'; return }
+  catch { failure.value = t('seasonAdmin.registry.editor.readImageFailed'); return }
   const result = await submit('card', {
     uid: card.uid || null, name: card.name, slug: slug.value || fallbackSlug, itemClass: card.itemClass,
     flavourText: card.flavourText, tier: card.tier, weight: card.weight, enabled: card.enabled, image,
@@ -402,7 +394,7 @@ async function searchPlayer(value = playerQuery.value) {
     players.value = []
     player.value = undefined
     playerSearched.value = false
-    failure.value = 'Recherche du joueur indisponible.'
+    failure.value = t('seasonAdmin.players.search.failed')
   } finally { searching.value = false }
 }
 
@@ -411,8 +403,8 @@ async function playerAction(action: string) {
   if (!id) return
   const value = { playerId: id, amount: action === 'give_boosters' ? boosterAmount.value : orbAmount.value, backupId: backupId.value }
   if (action === 'reset_limits' && !await confirm({
-    title: 'Renouveler les quotas', message: 'Redonner les quotas du jour à ' + player.value?.login + ' ?',
-    confirmText: 'Renouveler', cancelText: 'Annuler',
+    title: t('seasonAdmin.players.reset.title'), message: t('seasonAdmin.players.reset.confirmMessage', { login: String(player.value?.login) }),
+    confirmText: t('seasonAdmin.players.reset.action'), cancelText: t('common.cancel'),
   })) return
   if (action === 'restore_inventory' && !backupId.value) return
   if (await submit(action, value)) {
@@ -422,8 +414,8 @@ async function playerAction(action: string) {
 }
 
 const ascendancyOptions = [
-  { value: 'none', label: 'Aucune' },
-  ...ascendancies.map(entry => ({ value: entry.id, label: entry.name + ' · ' + entry.epithet.toLowerCase() })),
+  { value: 'none', label: t('seasonAdmin.players.ascendancy.none') },
+  ...ascendancies.map(entry => ({ value: entry.id, label: t(entry.nameKey) + ' · ' + t(entry.epithetKey).toLowerCase() })),
 ]
 async function assignAscendancy(value: string | string[]) {
   const id = player.value?.twitch_id
@@ -457,10 +449,10 @@ async function updateSetting(value: string | string[], key: typeof botSettingKey
 async function toggleMaintenance() {
   const maintenance = !state.value?.settings.maintenance
   if (!await confirm({
-    title: maintenance ? 'Mettre le jeu en maintenance' : 'Rouvrir le jeu',
-    message: maintenance ? 'Les joueurs verront la page de maintenance à la place du jeu.' : 'Les joueurs pourront accéder au jeu.',
-    confirmText: maintenance ? 'Mettre en maintenance' : 'Rouvrir',
-    cancelText: 'Annuler',
+    title: maintenance ? t('seasonAdmin.system.maintenance.enableTitle') : t('seasonAdmin.system.maintenance.reopenGame'),
+    message: maintenance ? t('seasonAdmin.system.maintenance.enableMessage') : t('seasonAdmin.system.maintenance.reopenMessage'),
+    confirmText: maintenance ? t('seasonAdmin.system.maintenance.enable') : t('seasonAdmin.system.maintenance.reopen'),
+    cancelText: t('common.cancel'),
   })) return
   await submit('settings', { maintenance })
 }
@@ -472,18 +464,18 @@ async function toggleMaintenance() {
       <div class="app-atmosphere" aria-hidden="true"><span class="app-atmosphere__walls"></span></div>
 
       <header v-if="!refreshInTitlebar" class="admin-shell__bar">
-        <NuxtLink v-if="!inWindowsApp" class="admin-brand" to="/catalogue" aria-label="Retour au catalogue du Collecteur de Dose">
+        <NuxtLink v-if="!inWindowsApp" class="admin-brand" to="/catalogue" :aria-label="t('seasonAdmin.shell.brandLabel')">
           <img src="/images/logo.png" width="38" height="38" alt="">
-          <span>Le Collecteur <small>de Dose</small></span>
+          <i18n-t scope="global" keypath="seasonAdmin.shell.brand" tag="span"><template #suffix><small>{{ t('seasonAdmin.shell.brandSuffix') }}</small></template></i18n-t>
         </NuxtLink>
-        <p class="admin-shell__label">Administration</p>
+        <p class="admin-shell__label">{{ t('seasonAdmin.shell.title') }}</p>
         <div class="admin-shell__actions">
           <RunicButton class="admin-shell__refresh" size="xs" variant="secondary" rune-left="" rune-right=""
-            :disabled="saving || status === 'pending'" @click="refreshDashboard">
-            <RunicIcon name="refresh" size="xs" /> Actualiser
+            :disabled="saving || (mounted && status === 'pending')" @click="refreshDashboard">
+            <RunicIcon name="refresh" size="xs" /> {{ t('seasonAdmin.shell.refresh') }}
           </RunicButton>
           <RunicButton class="admin-shell__menu" size="sm" variant="secondary" rune-left="" rune-right=""
-            aria-label="Menu de l’administration" aria-haspopup="dialog" aria-controls="admin-mobile-navigation" @click="showMenu">
+            :aria-label="t('seasonAdmin.shell.menu')" aria-haspopup="dialog" aria-controls="admin-mobile-navigation" @click="showMenu">
             <RunicIcon name="menu" size="sm" />
           </RunicButton>
         </div>
@@ -496,7 +488,7 @@ async function toggleMaintenance() {
           <div class="admin-account">
             <RunicOrnament variant="fleuron" class="admin-account__fleuron" />
             <span class="admin-emblem"><RunicIcon name="shield" size="sm" /></span>
-            <div><strong>{{ user?.displayName || user?.login || 'Administrateur' }}</strong><small>Compte Twitch</small></div>
+            <div><strong>{{ user?.displayName || user?.login || t('seasonAdmin.shell.accountFallback') }}</strong><small>{{ t('seasonAdmin.shell.accountKind') }}</small></div>
           </div>
         </div>
       </aside>
@@ -505,24 +497,24 @@ async function toggleMaintenance() {
         @click.self="closeMenu">
         <RunicBox padding="sm" :wear="false" class="admin-panel">
           <div class="admin-panel__heading">
-            <h2 id="admin-mobile-title">Administration</h2>
-            <RunicButton size="xs" variant="secondary" icon="close" icon-only aria-label="Fermer le menu" @click="closeMenu" />
+            <h2 id="admin-mobile-title">{{ t('seasonAdmin.shell.title') }}</h2>
+            <RunicButton size="xs" variant="secondary" icon="close" icon-only :aria-label="t('seasonAdmin.shell.closeMenu')" @click="closeMenu" />
           </div>
           <SeasonAdminNavigation :active="tab" :pending="pendingRequests.length" @select="closeMenu" />
-          <RunicButton v-if="!refreshInTitlebar" size="xs" variant="secondary" rune-left="" rune-right="" :disabled="saving || status === 'pending'"
-            @click="refreshDashboard"><RunicIcon name="refresh" size="xs" /> Actualiser</RunicButton>
+          <RunicButton v-if="!refreshInTitlebar" size="xs" variant="secondary" rune-left="" rune-right="" :disabled="saving || (mounted && status === 'pending')"
+            @click="refreshDashboard"><RunicIcon name="refresh" size="xs" /> {{ t('seasonAdmin.shell.refresh') }}</RunicButton>
         </RunicBox>
       </dialog>
 
       <main ref="workspace" class="admin-workspace">
         <RunicButton v-if="refreshInTitlebar" class="admin-workspace__menu" size="sm" variant="secondary" rune-left="" rune-right=""
-          aria-label="Menu de l’administration" aria-haspopup="dialog" aria-controls="admin-mobile-navigation" @click="showMenu">
+          :aria-label="t('seasonAdmin.shell.menu')" aria-haspopup="dialog" aria-controls="admin-mobile-navigation" @click="showMenu">
           <RunicIcon name="menu" size="sm" />
         </RunicButton>
         <header v-if="tab !== 'events' || !state || !events" class="admin-view-heading">
           <div>
-            <h1 tabindex="-1">{{ currentView.label }}</h1>
-            <p v-if="currentView.description">{{ currentView.description }}</p>
+            <h1 tabindex="-1">{{ t(currentView.labelKey) }}</h1>
+            <p v-if="currentView.descriptionKey">{{ t(currentView.descriptionKey) }}</p>
           </div>
           <span v-if="tab === 'overview'" class="admin-view-date">{{ today }}</span>
         </header>
@@ -530,14 +522,14 @@ async function toggleMaintenance() {
         <SeasonDesktopBot v-if="tab === 'bot' && !error" />
 
         <RunicBox v-if="error && !state" padding="sm" :wear="false" class="admin-panel" role="alert">
-          <p>Les données d’administration sont indisponibles.</p>
-          <RunicButton size="sm" rune-left="" rune-right="" @click="refreshDashboard">Réessayer</RunicButton>
+          <p>{{ t('seasonAdmin.feedback.unavailable') }}</p>
+          <RunicButton size="sm" rune-left="" rune-right="" @click="refreshDashboard">{{ t('seasonAdmin.feedback.retry') }}</RunicButton>
         </RunicBox>
-        <p v-else-if="!state" role="status">Chargement de l’administration…</p>
+        <p v-else-if="!state" role="status">{{ t('seasonAdmin.feedback.loading') }}</p>
         <template v-else>
           <div v-if="saving || message || failure" class="admin-feedback" :class="{ 'admin-feedback--error': failure }">
             <p v-if="failure" role="alert">{{ failure }}</p>
-            <p v-else role="status">{{ saving ? 'Enregistrement en cours…' : launchFeedback || message }}</p>
+            <p v-else role="status">{{ saving ? t('seasonAdmin.feedback.saving') : launchFeedback || message }}</p>
           </div>
 
           <SeasonAdminOverview v-if="tab === 'overview'" :summary="state" :metrics="metrics" :metrics-unavailable="Boolean(metricsError)"
@@ -549,34 +541,34 @@ async function toggleMaintenance() {
           <template v-else-if="tab === 'registry'">
             <RunicBox padding="sm" :wear="false" class="admin-panel admin-registry" role="region" aria-labelledby="admin-registry-title">
               <div class="admin-panel__heading">
-                <h2 id="admin-registry-title">Cartes <span class="admin-desktop-copy">du Registre</span></h2>
-                <RunicButton size="sm" rune-left="" rune-right="" aria-label="Ajouter une carte" @click="editCard()">
-                  Ajouter<span class="admin-desktop-copy"> une carte</span>
+                <h2 id="admin-registry-title"><i18n-t scope="global" keypath="seasonAdmin.registry.title"><template #desktop><span class="admin-desktop-copy">{{ t('seasonAdmin.registry.titleDesktop') }}</span></template></i18n-t></h2>
+                <RunicButton size="sm" rune-left="" rune-right="" :aria-label="t('seasonAdmin.registry.addLabel')" @click="editCard()">
+                  <i18n-t scope="global" keypath="seasonAdmin.registry.add"><template #desktop><span class="admin-desktop-copy">{{ t('seasonAdmin.registry.addDesktop') }}</span></template></i18n-t>
                 </RunicButton>
               </div>
               <div class="admin-filters">
                 <div class="admin-field admin-filters__search">
-                  <label for="admin-registry-q">Rechercher une carte</label>
-                  <RunicInput v-model="query" icon="search" size="sm" placeholder="Nom, type ou identifiant"
+                  <label for="admin-registry-q">{{ t('seasonAdmin.registry.filters.searchLabel') }}</label>
+                  <RunicInput v-model="query" icon="search" size="sm" :placeholder="t('seasonAdmin.registry.filters.searchPlaceholder')"
                     :input-attrs="{ id: 'admin-registry-q', type: 'search' }" />
                 </div>
-                <RunicSelect :model-value="setFilter" :options="originOptions" label="Origine" size="sm"
+                <RunicSelect :model-value="setFilter" :options="originOptions" :label="t('seasonAdmin.registry.filters.origin')" size="sm"
                   @update:model-value="value => setFilter = String(value)" />
-                <RunicSelect :model-value="tierFilter" :options="rankOptions" label="Rareté" size="sm"
+                <RunicSelect :model-value="tierFilter" :options="rankOptions" :label="t('seasonAdmin.registry.tier')" size="sm"
                   @update:model-value="value => tierFilter = String(value)" />
-                <RunicSelect :model-value="drawFilter" :options="drawOptions" label="Disponibilité" size="sm"
+                <RunicSelect :model-value="drawFilter" :options="drawOptions" :label="t('seasonAdmin.registry.filters.draw')" size="sm"
                   @update:model-value="value => drawFilter = String(value)" />
               </div>
             </RunicBox>
             <RunicBox padding="sm" :wear="false" class="admin-panel admin-registry">
               <template v-if="registryError && !registry">
-                <p role="alert">Impossible de charger le Registre.</p>
-                <RunicButton size="sm" rune-left="" rune-right="" @click="fetchRegistry()">Réessayer</RunicButton>
+                <p role="alert">{{ t('seasonAdmin.registry.loadFailed') }}</p>
+                <RunicButton size="sm" rune-left="" rune-right="" @click="fetchRegistry()">{{ t('seasonAdmin.feedback.retry') }}</RunicButton>
               </template>
-              <p v-else-if="!registry" role="status">Chargement des cartes…</p>
+              <p v-else-if="!registry" role="status">{{ t('seasonAdmin.registry.loading') }}</p>
               <template v-else-if="visibleCards.length">
-                <table class="admin-table" aria-label="Cartes du Registre">
-                  <thead><tr><th scope="col">Carte</th><th scope="col" class="admin-table__tier">Rang</th><th scope="col" class="admin-table__weight">Poids</th><th scope="col" class="admin-table__draw">Tirage</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead>
+                <table class="admin-table" :aria-label="t('seasonAdmin.registry.tableLabel')">
+                  <thead><tr><th scope="col">{{ t('seasonAdmin.registry.columns.card') }}</th><th scope="col" class="admin-table__tier">{{ t('seasonAdmin.registry.columns.rank') }}</th><th scope="col" class="admin-table__weight">{{ t('seasonAdmin.registry.columns.weight') }}</th><th scope="col" class="admin-table__draw">{{ t('seasonAdmin.registry.columns.draw') }}</th><th scope="col"><span class="sr-only">{{ t('seasonAdmin.registry.columns.action') }}</span></th></tr></thead>
                   <tbody>
                     <tr v-for="card in visibleCards" :key="card.uid">
                       <td>
@@ -584,30 +576,30 @@ async function toggleMaintenance() {
                           <span class="admin-card-name__art"><img :src="card.gameData.img" alt="" width="44" height="44" loading="lazy"></span>
                           <div>
                             <strong>{{ card.name }}</strong>
-                            <small><span class="admin-card-name__mobile">{{ card.tier }} · </span>{{ card.setId === 'community' ? 'Easter egg' : card.itemClass }}<span v-if="!card.enabled" class="admin-card-name__mobile"> · Hors tirage</span></small>
+                            <small><span class="admin-card-name__mobile">{{ card.tier }} · </span>{{ card.setId === 'community' ? t('seasonAdmin.registry.easterEgg') : card.itemClass }}<span v-if="!card.enabled" class="admin-card-name__mobile"> · {{ t('seasonAdmin.registry.drawInactive') }}</span></small>
                           </div>
                         </div>
                       </td>
                       <td class="admin-table__tier"><span class="admin-rank" :data-tier="card.tier">{{ card.tier }}</span></td>
                       <td class="admin-table__weight">{{ numberLabel.format(card.weight) }}</td>
-                      <td class="admin-table__draw"><span class="admin-state" :class="{ 'is-positive': card.enabled }">{{ card.enabled ? 'En tirage' : 'Hors tirage' }}</span></td>
+                      <td class="admin-table__draw"><span class="admin-state" :class="{ 'is-positive': card.enabled }">{{ card.enabled ? t('seasonAdmin.registry.drawActive') : t('seasonAdmin.registry.drawInactive') }}</span></td>
                       <td><RunicButton size="xs" variant="secondary" rune-left="" rune-right=""
-                        :aria-label="'Modifier ' + card.name" @click="editCard(card)">Modifier</RunicButton></td>
+                        :aria-label="t('seasonAdmin.registry.editLabel', { name: card.name })" @click="editCard(card)">{{ t('seasonAdmin.registry.edit') }}</RunicButton></td>
                     </tr>
                   </tbody>
                 </table>
                 <div class="admin-pagination">
-                  <span aria-live="polite">{{ page * pageSize + 1 }}–{{ Math.min((page + 1) * pageSize, cards.length) }} sur {{ cards.length }} cartes</span>
+                  <span aria-live="polite">{{ t('seasonAdmin.registry.pagination', { from: page * pageSize + 1, to: Math.min((page + 1) * pageSize, cards.length), total: cards.length }) }}</span>
                   <div>
-                    <RunicButton size="xs" variant="secondary" rune-left="" rune-right="" :disabled="page === 0" @click="page--">Précédent</RunicButton>
-                    <RunicButton size="xs" variant="secondary" rune-left="" rune-right="" :disabled="(page + 1) * pageSize >= cards.length" @click="page++">Suivant</RunicButton>
+                    <RunicButton size="xs" variant="secondary" rune-left="" rune-right="" :disabled="page === 0" @click="page--">{{ t('seasonAdmin.registry.previous') }}</RunicButton>
+                    <RunicButton size="xs" variant="secondary" rune-left="" rune-right="" :disabled="(page + 1) * pageSize >= cards.length" @click="page++">{{ t('seasonAdmin.registry.next') }}</RunicButton>
                   </div>
                 </div>
               </template>
               <div v-else class="admin-empty">
-                <strong>Aucune carte trouvée</strong>
-                <p>Essaie un autre nom ou enlève les filtres.</p>
-                <RunicButton size="sm" variant="secondary" rune-left="" rune-right="" @click="clearFilters">Effacer les filtres</RunicButton>
+                <strong>{{ t('seasonAdmin.registry.empty.title') }}</strong>
+                <p>{{ t('seasonAdmin.registry.empty.text') }}</p>
+                <RunicButton size="sm" variant="secondary" rune-left="" rune-right="" @click="clearFilters">{{ t('seasonAdmin.registry.empty.clear') }}</RunicButton>
               </div>
             </RunicBox>
           </template>
@@ -616,104 +608,104 @@ async function toggleMaintenance() {
 
           <template v-else-if="tab === 'players'">
             <RunicBox padding="sm" :wear="false" class="admin-panel" role="region" aria-labelledby="admin-player-search-title">
-              <h2 id="admin-player-search-title">Rechercher un joueur</h2>
+              <h2 id="admin-player-search-title">{{ t('seasonAdmin.players.search.title') }}</h2>
               <form class="admin-inline" @submit.prevent="searchPlayer()">
                 <div class="admin-field admin-grow">
-                  <label for="admin-player-query">Compte Twitch</label>
-                  <RunicInput v-model="playerQuery" size="sm" placeholder="Pseudo ou identifiant Twitch" icon="search"
+                  <label for="admin-player-query">{{ t('seasonAdmin.players.search.label') }}</label>
+                  <RunicInput v-model="playerQuery" size="sm" :placeholder="t('seasonAdmin.players.search.placeholder')" icon="search"
                     :input-attrs="{ id: 'admin-player-query', type: 'search', required: true, maxlength: 26 }" />
                 </div>
-                <RunicButton size="sm" type="submit" rune-left="" rune-right="" :disabled="searching">{{ searching ? 'Recherche…' : 'Rechercher' }}</RunicButton>
+                <RunicButton size="sm" type="submit" rune-left="" rune-right="" :disabled="searching">{{ searching ? t('seasonAdmin.players.search.searching') : t('seasonAdmin.players.search.submit') }}</RunicButton>
               </form>
               <div v-if="playerSearched && !players.length" class="admin-empty">
-                <strong>Aucun joueur trouvé</strong><p>Vérifie le pseudo ou essaie l’identifiant Twitch.</p>
+                <strong>{{ t('seasonAdmin.players.search.emptyTitle') }}</strong><p>{{ t('seasonAdmin.players.search.emptyText') }}</p>
               </div>
               <RunicSelect v-else-if="players.length > 1" :model-value="player?.twitch_id ?? ''" :options="playerOptions"
-                label="Plusieurs comptes correspondent" placeholder="Choisir le joueur" size="sm" @update:model-value="choosePlayer" />
+                :label="t('seasonAdmin.players.search.several')" :placeholder="t('seasonAdmin.players.search.choose')" size="sm" @update:model-value="choosePlayer" />
             </RunicBox>
 
             <template v-if="player">
               <RunicBox padding="sm" :wear="false" class="admin-panel">
-                <div class="admin-panel__heading"><h2>{{ player.login }}</h2><small>Identifiant Twitch {{ player.twitch_id }}</small></div>
+                <div class="admin-panel__heading"><h2>{{ player.login }}</h2><small>{{ t('seasonAdmin.players.twitchId', { id: player.twitch_id }) }}</small></div>
                 <dl class="admin-metrics">
-                  <div><dt>Cartes dans le Coffre</dt><dd>{{ player.cards }}</dd></div>
-                  <div><dt>Boosters restants aujourd’hui</dt><dd>{{ player.remaining }}</dd></div>
-                  <div><dt>Vaal Orbs</dt><dd>{{ player.vaal_orbs }}</dd></div>
+                  <div><dt>{{ t('seasonAdmin.players.metrics.cards') }}</dt><dd>{{ player.cards }}</dd></div>
+                  <div><dt>{{ t('seasonAdmin.players.metrics.remaining') }}</dt><dd>{{ player.remaining }}</dd></div>
+                  <div><dt>{{ t('seasonAdmin.players.metrics.vaalOrbs') }}</dt><dd>{{ player.vaal_orbs }}</dd></div>
                 </dl>
               </RunicBox>
               <div class="admin-panels">
                 <RunicBox padding="sm" :wear="false" class="admin-panel">
-                  <h2>Ouvrir des boosters</h2>
-                  <p class="admin-muted">Les boosters ouverts sont déduits du quota de ce joueur.</p>
+                  <h2>{{ t('seasonAdmin.players.boosters.title') }}</h2>
+                  <p class="admin-muted">{{ t('seasonAdmin.players.boosters.help') }}</p>
                   <div class="admin-inline">
-                    <label class="admin-field admin-quantity">Nombre de boosters <input v-model.number="boosterAmount" class="admin-groove" type="number" min="1" :max="Math.max(1, player.remaining)" :disabled="!player.remaining"></label>
-                    <RunicButton size="sm" rune-left="" rune-right="" :disabled="saving || !validBoosterAmount" @click="playerAction('give_boosters')">Ouvrir</RunicButton>
+                    <label class="admin-field admin-quantity">{{ t('seasonAdmin.players.boosters.amount') }} <input v-model.number="boosterAmount" class="admin-groove" type="number" min="1" :max="Math.max(1, player.remaining)" :disabled="!player.remaining"></label>
+                    <RunicButton size="sm" rune-left="" rune-right="" :disabled="saving || !validBoosterAmount" @click="playerAction('give_boosters')">{{ t('seasonAdmin.players.boosters.submit') }}</RunicButton>
                   </div>
-                  <p v-if="!player.remaining" class="admin-muted">Le quota du jour est épuisé.</p>
+                  <p v-if="!player.remaining" class="admin-muted">{{ t('seasonAdmin.players.boosters.exhausted') }}</p>
                 </RunicBox>
                 <RunicBox padding="sm" :wear="false" class="admin-panel">
-                  <h2>Créditer des Vaal Orbs</h2>
-                  <p class="admin-muted">Les orbes sont ajoutées directement au solde du joueur.</p>
+                  <h2>{{ t('seasonAdmin.players.orbs.title') }}</h2>
+                  <p class="admin-muted">{{ t('seasonAdmin.players.orbs.help') }}</p>
                   <div class="admin-inline">
-                    <label class="admin-field admin-quantity">Nombre d’orbes <input v-model.number="orbAmount" class="admin-groove" type="number" min="1" max="100"></label>
-                    <RunicButton size="sm" rune-left="" rune-right="" :disabled="saving || !validOrbAmount" @click="playerAction('give_vaals')">Créditer</RunicButton>
+                    <label class="admin-field admin-quantity">{{ t('seasonAdmin.players.orbs.amount') }} <input v-model.number="orbAmount" class="admin-groove" type="number" min="1" max="100"></label>
+                    <RunicButton size="sm" rune-left="" rune-right="" :disabled="saving || !validOrbAmount" @click="playerAction('give_vaals')">{{ t('seasonAdmin.players.orbs.submit') }}</RunicButton>
                   </div>
                 </RunicBox>
               </div>
               <RunicBox padding="sm" :wear="false" class="admin-panel">
-                <h2>Quota, ascendance et restauration</h2>
+                <h2>{{ t('seasonAdmin.players.account.title') }}</h2>
                 <div class="admin-settings-row">
-                  <div><h3>Renouveler les quotas</h3><p>Rend les quotas du jour à ce joueur en conservant ses cartes et orbes.</p></div>
-                  <RunicButton size="sm" variant="secondary" rune-left="" rune-right="" :disabled="saving" @click="playerAction('reset_limits')">Renouveler</RunicButton>
+                  <div><h3>{{ t('seasonAdmin.players.reset.title') }}</h3><p>{{ t('seasonAdmin.players.reset.help') }}</p></div>
+                  <RunicButton size="sm" variant="secondary" rune-left="" rune-right="" :disabled="saving" @click="playerAction('reset_limits')">{{ t('seasonAdmin.players.reset.action') }}</RunicButton>
                 </div>
                 <div class="admin-settings-row">
-                  <div><h3>Ascendance</h3><p>Débloque et porte aussitôt l’ascendance choisie, sans exploit ni coût. Utile pour tester chaque pouvoir.</p></div>
+                  <div><h3>{{ t('seasonAdmin.players.ascendancy.title') }}</h3><p>{{ t('seasonAdmin.players.ascendancy.help') }}</p></div>
                   <div style="display: flex; align-items: center; gap: 10px">
                     <AscendancyEmblem v-if="player.ascendancy" :id="player.ascendancy as AscendancyId" :size="30" />
-                    <RunicSelect aria-label="Ascendance du joueur" :options="ascendancyOptions" size="sm" :disabled="saving"
+                    <RunicSelect :aria-label="t('seasonAdmin.players.ascendancy.label')" :options="ascendancyOptions" size="sm" :disabled="saving"
                       :model-value="player.ascendancy ?? 'none'" @update:model-value="assignAscendancy" />
                   </div>
                 </div>
                 <div class="admin-settings-row">
-                  <div><h3>Restaurer la collection</h3><p>Réintègre les cartes de la sauvegarde et conserve les acquis récents.</p></div>
+                  <div><h3>{{ t('seasonAdmin.players.restore.title') }}</h3><p>{{ t('seasonAdmin.players.restore.help') }}</p></div>
                   <RunicButton v-if="state.backups.length" size="sm" variant="secondary" rune-left="" rune-right="" :disabled="saving"
-                    @click="openRestore">Restaurer</RunicButton>
-                  <RunicButton v-else :to="adminLink('backups')" size="sm" variant="secondary" rune-left="" rune-right="">Voir les sauvegardes</RunicButton>
+                    @click="openRestore">{{ t('seasonAdmin.players.restore.open') }}</RunicButton>
+                  <RunicButton v-else :to="adminLink('backups')" size="sm" variant="secondary" rune-left="" rune-right="">{{ t('seasonAdmin.players.restore.seeBackups') }}</RunicButton>
                 </div>
               </RunicBox>
             </template>
           </template>
 
           <RunicBox v-else-if="tab === 'events' && eventsError && !events" padding="sm" :wear="false" class="admin-panel">
-            <p role="alert">Impossible de charger les scénarios Twitch.</p>
-            <RunicButton size="sm" rune-left="" rune-right="" @click="fetchEvents()">Réessayer</RunicButton>
+            <p role="alert">{{ t('seasonAdmin.events.loadFailed') }}</p>
+            <RunicButton size="sm" rune-left="" rune-right="" @click="fetchEvents()">{{ t('seasonAdmin.feedback.retry') }}</RunicButton>
           </RunicBox>
-          <p v-else-if="tab === 'events' && !events" role="status">Chargement des scénarios Twitch…</p>
+          <p v-else-if="tab === 'events' && !events" role="status">{{ t('seasonAdmin.events.loading') }}</p>
           <SeasonEvents v-else-if="tab === 'events'" :scenarios="events?.scenarios ?? []"
             :ready="eventsReady" :bot-title="botTitle" :availability="eventAvailability" :busy="saving"
             :save="saveEventMessages" :launch="launchEvent" :launch-error="failure">
             <template #queue>
-              <SeasonEventQueue title="Déclenchements en cours" :requests="pendingRequests" :titles="scenarioNames" :now="now"
+              <SeasonEventQueue :title="t('seasonAdmin.events.queueTitle')" :requests="pendingRequests" :titles="scenarioNames" :now="now"
                 :available="eventsReady" :availability="eventAvailability" />
             </template>
             <template #history>
               <div class="admin-panels">
                 <RunicBox padding="sm" :wear="false" class="admin-panel">
-                  <h2>Suivi des demandes</h2>
+                  <h2>{{ t('seasonAdmin.events.requests.title') }}</h2>
                   <ul v-if="state.requests.length" class="admin-log">
                     <li v-for="entry in state.requests" :key="entry.id">
-                      <div><strong>{{ scenarioNames.get(entry.scenario) ?? entry.scenario }}</strong><small>{{ entry.target_login ? '@' + entry.target_login : 'Cible automatique' }} · {{ dateLabel(entry.created_at) }}</small></div>
+                      <div><strong>{{ scenarioNames.get(entry.scenario) ?? entry.scenario }}</strong><small>{{ entry.target_login ? '@' + entry.target_login : t('seasonAdmin.events.requests.automaticTarget') }} · {{ dateLabel(entry.created_at) }}</small></div>
                       <span class="admin-state" :class="{ 'is-positive': entry.status === 'applied', 'is-pending': requestStatus(entry) === 'queued' }">{{ statusLabels[requestStatus(entry)] ?? entry.status }}</span>
                     </li>
                   </ul>
-                  <p v-else class="admin-muted">Aucune demande envoyée depuis le panneau.</p>
+                  <p v-else class="admin-muted">{{ t('seasonAdmin.events.requests.empty') }}</p>
                 </RunicBox>
                 <RunicBox padding="sm" :wear="false" class="admin-panel">
-                  <h2>Événements appliqués</h2>
+                  <h2>{{ t('seasonAdmin.events.applied.title') }}</h2>
                   <ul v-if="state.events.length" class="admin-log">
                     <li v-for="entry in state.events" :key="entry.id"><div><strong>{{ scenarioNames.get(entry.scenario) ?? entry.scenario }}</strong><p>{{ entry.summary }}</p><small>{{ dateLabel(entry.applied_at) }}</small></div></li>
                   </ul>
-                  <p v-else class="admin-muted">Aucun événement enregistré pour l’instant.</p>
+                  <p v-else class="admin-muted">{{ t('seasonAdmin.events.applied.empty') }}</p>
                 </RunicBox>
               </div>
             </template>
@@ -721,19 +713,19 @@ async function toggleMaintenance() {
 
           <template v-else-if="tab === 'bot'">
             <RunicBox padding="sm" :wear="false" class="admin-panel">
-              <h2>Connexion Twitch</h2>
+              <h2>{{ t('seasonAdmin.bot.connection') }}</h2>
               <SeasonBotConnection :signal="bot" :online="botOnline" :check-failed="botCheckFailed" :now="now" />
               <p class="admin-muted">{{ eventAvailability }}</p>
             </RunicBox>
             <RunicBox padding="sm" :wear="false" class="admin-panel">
-              <h2>Commandes et automatisation</h2>
+              <h2>{{ t('seasonAdmin.bot.commands') }}</h2>
               <div v-for="key in botSettingKeys" :key="key" class="admin-settings-row">
                 <div>
                   <h3>{{ settingLabels[key] }}</h3>
                   <p>{{ settingDescriptions[key] }}</p>
-                  <small v-if="state.settings[key] === null && commandValue(key)">{{ botOnline ? 'Détecté dans le bot' : 'Dernier état signalé par le bot' }}</small>
+                  <small v-if="state.settings[key] === null && commandValue(key)">{{ botOnline ? t('seasonAdmin.bot.detected') : t('seasonAdmin.bot.lastReported') }}</small>
                 </div>
-                <RunicSelect :aria-label="settingLabels[key]" :options="commandOptions" size="sm" placeholder="En attente du bot"
+                <RunicSelect :aria-label="settingLabels[key]" :options="commandOptions" size="sm" :placeholder="t('seasonAdmin.bot.waiting')"
                   :model-value="commandValue(key)"
                   :disabled="saving" @update:model-value="value => updateSetting(value, key)" />
               </div>
@@ -742,15 +734,15 @@ async function toggleMaintenance() {
 
           <template v-else-if="tab === 'system'">
             <RunicBox padding="sm" :wear="false" class="admin-panel">
-              <h2>Disponibilité du jeu</h2>
+              <h2>{{ t('seasonAdmin.system.title') }}</h2>
               <div v-for="key in gameSettingKeys" :key="key" class="admin-settings-row">
                 <div><h3>{{ settingLabels[key] }}</h3><p>{{ settingDescriptions[key] }}</p></div>
                 <RunicSelect :aria-label="settingLabels[key]" :options="switchOptions" :model-value="state.settings[key] ? 'on' : 'off'"
                   size="sm" :disabled="saving" @update:model-value="value => updateSetting(value, key)" />
               </div>
               <div class="admin-settings-row">
-                <div><h3>Maintenance</h3><p>{{ state.settings.maintenance ? 'Les joueurs voient la page de maintenance.' : 'Ferme le jeu aux joueurs pendant une intervention.' }}</p></div>
-                <RunicButton size="sm" variant="secondary" rune-left="" rune-right="" :disabled="saving" @click="toggleMaintenance()">{{ state.settings.maintenance ? 'Rouvrir le jeu' : 'Mettre en maintenance' }}</RunicButton>
+                <div><h3>{{ t('seasonAdmin.system.maintenance.title') }}</h3><p>{{ state.settings.maintenance ? t('seasonAdmin.system.maintenance.active') : t('seasonAdmin.system.maintenance.help') }}</p></div>
+                <RunicButton size="sm" variant="secondary" rune-left="" rune-right="" :disabled="saving" @click="toggleMaintenance()">{{ state.settings.maintenance ? t('seasonAdmin.system.maintenance.reopenGame') : t('seasonAdmin.system.maintenance.enable') }}</RunicButton>
               </div>
             </RunicBox>
           </template>
@@ -763,32 +755,32 @@ async function toggleMaintenance() {
 
           <RunicBox v-else-if="tab === 'backups'" padding="sm" :wear="false" class="admin-panel">
             <div class="admin-panel__heading">
-              <h2>Sauvegardes des collections</h2>
-              <RunicButton size="sm" rune-left="" rune-right="" :disabled="saving" @click="submit('backup')">Créer une sauvegarde</RunicButton>
+              <h2>{{ t('seasonAdmin.backups.title') }}</h2>
+              <RunicButton size="sm" rune-left="" rune-right="" :disabled="saving" @click="submit('backup')">{{ t('seasonAdmin.backups.create') }}</RunicButton>
             </div>
             <ul v-if="state.backups.length" class="admin-log">
               <li v-for="entry in state.backups" :key="entry.id">
                 <strong><time :datetime="entry.created_at">{{ dateLabel(entry.created_at) }}</time></strong>
                 <RunicButton size="xs" variant="secondary" rune-left="" rune-right="" :href="'/api/sets/admin?backup=' + entry.id"
-                  :external="false" :download="'collection-' + entry.id + '.json'">Télécharger le JSON</RunicButton>
+                  :external="false" :download="'collection-' + entry.id + '.json'">{{ t('seasonAdmin.backups.download') }}</RunicButton>
               </li>
             </ul>
-            <p v-else class="admin-muted">Aucune sauvegarde disponible.</p>
+            <p v-else class="admin-muted">{{ t('seasonAdmin.backups.empty') }}</p>
             <div class="admin-inline">
-              <RunicButton size="sm" variant="secondary" rune-left="" rune-right="" :to="adminLink('players')">Restaurer chez un joueur</RunicButton>
+              <RunicButton size="sm" variant="secondary" rune-left="" rune-right="" :to="adminLink('players')">{{ t('seasonAdmin.backups.restore') }}</RunicButton>
             </div>
           </RunicBox>
 
           <RunicBox v-else padding="sm" :wear="false" class="admin-panel">
-            <h2>Dernières actions enregistrées</h2>
+            <h2>{{ t('seasonAdmin.audit.title') }}</h2>
             <ul v-if="state.audit.length" class="admin-log admin-log--recent">
               <li v-for="entry in state.audit" :key="entry.request_id">
                 <span class="admin-emblem"><RunicIcon :name="entry.action === 'backup' ? 'archive' : 'journal'" size="sm" /></span>
-                <div><strong>{{ actionLabels[entry.action] ?? entry.action }}</strong><small>{{ entry.actor === user?.id ? 'Ton compte' : 'Compte Twitch ' + entry.actor }}</small></div>
+                <div><strong>{{ actionLabels[entry.action] ?? entry.action }}</strong><small>{{ entry.actor === user?.id ? t('seasonAdmin.audit.self') : t('seasonAdmin.audit.account', { id: entry.actor }) }}</small></div>
                 <time :datetime="entry.created_at">{{ dateLabel(entry.created_at) }}</time>
               </li>
             </ul>
-            <p v-else class="admin-muted">Aucune action enregistrée pour l’instant.</p>
+            <p v-else class="admin-muted">{{ t('seasonAdmin.audit.empty') }}</p>
           </RunicBox>
         </template>
       </main>
@@ -796,62 +788,62 @@ async function toggleMaintenance() {
       <dialog ref="editor" class="admin-dialog admin-dialog--card" aria-labelledby="admin-editor-title" @cancel.prevent="closeEditor()">
         <template v-if="draft">
           <header class="admin-dialog__heading">
-            <div><p class="admin-eyebrow">Registre · {{ draft.setId === 'community' ? 'Easter egg' : 'Set actif' }}</p><h2 id="admin-editor-title">{{ draft.uid ? 'Modifier la carte' : 'Ajouter un easter egg' }}</h2></div>
+            <div><p class="admin-eyebrow">{{ t('seasonAdmin.registry.editor.eyebrow', { origin: draft.setId === 'community' ? t('seasonAdmin.registry.easterEgg') : t('seasonAdmin.registry.activeSet') }) }}</p><h2 id="admin-editor-title">{{ draft.uid ? t('seasonAdmin.registry.editor.editTitle') : t('seasonAdmin.registry.editor.createTitle') }}</h2></div>
             <div class="admin-dialog__controls">
-              <RunicButton size="xs" variant="secondary" rune-left="" rune-right="" class="admin-dialog__jump" @click="jumpToCardEditor(cardPreviews)">Aperçus</RunicButton>
-              <RunicButton size="xs" variant="secondary" icon="close" icon-only aria-label="Fermer l’éditeur" :disabled="saving" @click="closeEditor()" />
+              <RunicButton size="xs" variant="secondary" rune-left="" rune-right="" class="admin-dialog__jump" @click="jumpToCardEditor(cardPreviews)">{{ t('seasonAdmin.registry.editor.jumpToPreviews') }}</RunicButton>
+              <RunicButton size="xs" variant="secondary" icon="close" icon-only :aria-label="t('seasonAdmin.registry.editor.close')" :disabled="saving" @click="closeEditor()" />
             </div>
           </header>
           <div class="admin-dialog__body admin-dialog__body--card">
-            <form id="admin-card-form" ref="cardForm" :key="draft.uid" class="admin-dialog__form" tabindex="-1" aria-label="Fiche de la carte" @submit.prevent="saveCard">
+            <form id="admin-card-form" ref="cardForm" :key="draft.uid" class="admin-dialog__form" tabindex="-1" :aria-label="t('seasonAdmin.registry.editor.sheet')" @submit.prevent="saveCard">
               <div v-if="failure" class="admin-feedback admin-feedback--error" role="alert">{{ failure }}</div>
               <fieldset>
-                <legend>Fiche de la carte</legend>
+                <legend>{{ t('seasonAdmin.registry.editor.sheet') }}</legend>
                 <div class="admin-form-grid">
                   <div class="admin-field">
-                    <label for="admin-card-name">Nom</label>
-                    <RunicInput v-model="draft.name" size="sm" :clearable="false" placeholder="Nom de la carte"
+                    <label for="admin-card-name">{{ t('seasonAdmin.registry.editor.name') }}</label>
+                    <RunicInput v-model="draft.name" size="sm" :clearable="false" :placeholder="t('seasonAdmin.registry.editor.namePlaceholder')"
                       :input-attrs="{ id: 'admin-card-name', required: true, autofocus: true, maxlength: 140 }" />
                   </div>
                   <div class="admin-field">
-                    <label for="admin-card-type">Type</label>
-                    <RunicInput v-model="draft.itemClass" size="sm" :clearable="false" placeholder="Classe de l’objet"
+                    <label for="admin-card-type">{{ t('seasonAdmin.registry.editor.type') }}</label>
+                    <RunicInput v-model="draft.itemClass" size="sm" :clearable="false" :placeholder="t('seasonAdmin.registry.editor.typePlaceholder')"
                       :input-attrs="{ id: 'admin-card-type', required: true, maxlength: 80 }" />
                   </div>
-                  <label class="admin-field admin-span">Description <textarea v-model="draft.flavourText" class="admin-groove" rows="2" maxlength="1500" placeholder="Texte de la carte" /></label>
+                  <label class="admin-field admin-span">{{ t('seasonAdmin.registry.editor.description') }} <textarea v-model="draft.flavourText" class="admin-groove" rows="2" maxlength="1500" :placeholder="t('seasonAdmin.registry.editor.descriptionPlaceholder')" /></label>
                   <div v-if="!draft.uid" class="admin-field admin-span">
-                    <label for="admin-card-slug">Identifiant personnalisé</label>
-                    <RunicInput v-model="slug" size="sm" :clearable="false" placeholder="Facultatif, généré à partir du nom"
+                    <label for="admin-card-slug">{{ t('seasonAdmin.registry.editor.slug') }}</label>
+                    <RunicInput v-model="slug" size="sm" :clearable="false" :placeholder="t('seasonAdmin.registry.editor.slugPlaceholder')"
                       :input-attrs="{ id: 'admin-card-slug', maxlength: 70 }" />
                   </div>
                 </div>
               </fieldset>
               <fieldset>
-                <legend>Illustration</legend>
+                <legend>{{ t('seasonAdmin.registry.editor.image') }}</legend>
                 <input ref="fileInput" type="file" hidden accept="image/png,image/jpeg,image/webp,image/gif" @change="chooseArt">
                 <div class="admin-inline admin-upload">
-                  <RunicButton variant="secondary" size="sm" rune-left="" rune-right="" :disabled="saving" @click="fileInput?.click()">Choisir un fichier</RunicButton>
-                  <small class="admin-muted">{{ file?.name ?? 'PNG, JPEG, WebP ou GIF · 2 Mo maximum' }}</small>
+                  <RunicButton variant="secondary" size="sm" rune-left="" rune-right="" :disabled="saving" @click="fileInput?.click()">{{ t('seasonAdmin.registry.editor.chooseFile') }}</RunicButton>
+                  <small class="admin-muted">{{ file?.name ?? t('seasonAdmin.registry.editor.fileHint') }}</small>
                 </div>
               </fieldset>
               <fieldset>
-                <legend>Règles de tirage</legend>
+                <legend>{{ t('seasonAdmin.registry.editor.drawRules') }}</legend>
                 <div class="admin-form-grid">
-                  <RunicSelect :model-value="draft.tier" label="Rareté" :options="tierOptions" size="sm"
+                  <RunicSelect :model-value="draft.tier" :label="t('seasonAdmin.registry.tier')" :options="tierOptions" size="sm"
                     @update:model-value="value => { if (draft) draft.tier = value as CardTier }" />
-                  <label class="admin-field">Poids de tirage <input v-model.number="draft.weight" class="admin-groove" type="number" step="0.0001" min="0.0001" max="100" required></label>
-                  <label class="admin-check admin-span"><input v-model="draft.enabled" type="checkbox"> Inclure dans les prochains tirages</label>
+                  <label class="admin-field">{{ t('seasonAdmin.registry.editor.weight') }} <input v-model.number="draft.weight" class="admin-groove" type="number" step="0.0001" min="0.0001" max="100" required></label>
+                  <label class="admin-check admin-span"><input v-model="draft.enabled" type="checkbox"> {{ t('seasonAdmin.registry.editor.enabled') }}</label>
                 </div>
               </fieldset>
             </form>
-            <section ref="cardPreviews" class="admin-dialog__previews" tabindex="-1" aria-label="Prévisualisations de la carte">
-              <RunicButton size="xs" variant="secondary" rune-left="" rune-right="" class="admin-dialog__jump" @click="jumpToCardEditor(cardForm)">Retour à la fiche</RunicButton>
+            <section ref="cardPreviews" class="admin-dialog__previews" tabindex="-1" :aria-label="t('seasonAdmin.registry.editor.previews')">
+              <RunicButton size="xs" variant="secondary" rune-left="" rune-right="" class="admin-dialog__jump" @click="jumpToCardEditor(cardForm)">{{ t('seasonAdmin.registry.editor.jumpToSheet') }}</RunicButton>
               <SeasonCardPreviews :key="draft.uid" :card="draft" :illustration="localArt" />
             </section>
           </div>
           <footer class="admin-dialog__footer">
-            <RunicButton size="sm" variant="secondary" rune-left="" rune-right="" :disabled="saving" @click="closeEditor()">Annuler</RunicButton>
-            <RunicButton size="sm" type="submit" form="admin-card-form" rune-left="" rune-right="" :disabled="saving || (!draft.uid && !file)">{{ saving ? 'Enregistrement…' : 'Enregistrer la carte' }}</RunicButton>
+            <RunicButton size="sm" variant="secondary" rune-left="" rune-right="" :disabled="saving" @click="closeEditor()">{{ t('common.cancel') }}</RunicButton>
+            <RunicButton size="sm" type="submit" form="admin-card-form" rune-left="" rune-right="" :disabled="saving || (!draft.uid && !file)">{{ saving ? t('seasonAdmin.registry.editor.saving') : t('seasonAdmin.registry.editor.save') }}</RunicButton>
           </footer>
         </template>
       </dialog>
@@ -859,18 +851,18 @@ async function toggleMaintenance() {
       <dialog ref="restoreDialog" class="admin-dialog" aria-labelledby="admin-restore-title" @cancel.prevent="closeRestore()">
         <template v-if="player">
           <header class="admin-dialog__heading">
-            <div><p class="admin-eyebrow">Joueurs</p><h2 id="admin-restore-title">Restaurer la collection</h2></div>
-            <RunicButton size="xs" icon="close" icon-only variant="secondary" aria-label="Fermer" :disabled="saving" @click="closeRestore()" />
+            <div><p class="admin-eyebrow">{{ t('seasonAdmin.nav.views.players.label') }}</p><h2 id="admin-restore-title">{{ t('seasonAdmin.players.restore.title') }}</h2></div>
+            <RunicButton size="xs" icon="close" icon-only variant="secondary" :aria-label="t('common.close')" :disabled="saving" @click="closeRestore()" />
           </header>
           <div class="admin-dialog__body">
-            <p>Les cartes de la sauvegarde seront réintégrées au Coffre de <strong>{{ player.login }}</strong>. Les cartes récentes seront conservées.</p>
-            <RunicSelect :model-value="backupId" label="Sauvegarde" :options="backupOptions" size="sm" placeholder="Choisir une sauvegarde"
+            <i18n-t scope="global" keypath="seasonAdmin.players.restore.text" tag="p"><template #login><strong>{{ player.login }}</strong></template></i18n-t>
+            <RunicSelect :model-value="backupId" :label="t('seasonAdmin.players.restore.backup')" :options="backupOptions" size="sm" :placeholder="t('seasonAdmin.players.restore.choose')"
               :disabled="saving" @update:model-value="value => backupId = String(value)" />
             <p v-if="failure" class="admin-feedback admin-feedback--error" role="alert">{{ failure }}</p>
           </div>
           <footer class="admin-dialog__footer">
-            <RunicButton size="sm" variant="secondary" rune-left="" rune-right="" :disabled="saving" @click="closeRestore()">Annuler</RunicButton>
-            <RunicButton size="sm" rune-left="" rune-right="" :disabled="saving || !backupId" @click="playerAction('restore_inventory')">Restaurer la collection</RunicButton>
+            <RunicButton size="sm" variant="secondary" rune-left="" rune-right="" :disabled="saving" @click="closeRestore()">{{ t('common.cancel') }}</RunicButton>
+            <RunicButton size="sm" rune-left="" rune-right="" :disabled="saving || !backupId" @click="playerAction('restore_inventory')">{{ t('seasonAdmin.players.restore.title') }}</RunicButton>
           </footer>
         </template>
       </dialog>

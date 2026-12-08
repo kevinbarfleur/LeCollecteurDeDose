@@ -17,6 +17,6 @@ export default defineEventHandler(async event => {
   const { user } = await getUserSession(event)
   if (await isSeasonAdmin(event, user?.id)) return
   setResponseHeader(event, 'Cache-Control', 'private, no-store')
-  if (gameplay) throw createError({ statusCode: 503, statusMessage: 'Maintenance de la saison' })
+  if (gameplay) throw createError({ statusCode: 503, statusMessage: wording('maintenance.errors.gameplay') })
   return sendRedirect(event, '/maintenance', 302)
 })

@@ -13,11 +13,11 @@ import { ascendancyById } from '~/utils/ascendancies'
 import { describeEffect } from '~/utils/ascendancyEffects'
 import { prizeIconUrl, prizeKind, type PrizeKind } from '~/utils/prizeIcons'
 import { cardByUid, resolveSeasonCard } from '~/utils/staticCardCatalog'
-import { templeOutcomeLabels } from '~/utils/templeOutcomes'
 
 const props = defineProps<{ current: AscendancyId, state: AscendancyState, /** The words over the scene, once the camera has arrived. */ hud?: boolean }>()
 const emit = defineEmits<{ changed: [] }>()
 
+const { t } = useI18n()
 const info = computed(() => ascendancyById[props.current])
 const stage = ref<InstanceType<typeof LabStage>>()
 const busy = ref(false)
@@ -31,7 +31,7 @@ async function post<T>(intent: string, url: string, body: Record<string, unknown
   pending.delete(intent)
   return result
 }
-const plural = (value: number, word: string) => `${value} ${word}${Math.abs(value) > 1 ? 's' : ''}`
+const runeCount = (count: number) => t('ascendancy.power.runeCount', { count }, count)
 
 // ---- The cards of the player, by name (for the Explorer's recipes) ----
 type CatalogRow = { uid: number, tier: CardTier, normal: number, foil: number, reservedNormal?: number, reservedFoil?: number, descriptor: Card | null }
@@ -44,12 +44,12 @@ async function loadCards() {
       if (!card) return []
       return [
         ...(row.normal - (row.reservedNormal ?? 0) > 0 ? [{ uid: row.uid, foil: false, name: card.name }] : []),
-        ...(row.foil - (row.reservedFoil ?? 0) > 0 ? [{ uid: row.uid, foil: true, name: `${card.name} · foil` }] : []),
+        ...(row.foil - (row.reservedFoil ?? 0) > 0 ? [{ uid: row.uid, foil: true, name: t('ascendancy.common.foilName', { name: card.name }) }] : []),
       ]
     }).sort((a, b) => a.name.localeCompare(b.name, 'fr'))
   } catch { owned.value = [] }
 }
-const cardName = (uid: number) => cardByUid.get(uid)?.name ?? 'Une carte'
+const cardName = (uid: number) => cardByUid.get(uid)?.name ?? t('ascendancy.common.aCard')
 
 // ---- Perandus Gambler ----
 const gambler = shallowRef<GamblerState>()
@@ -69,15 +69,18 @@ watch(gambler, state => {
 }, { immediate: true })
 const tone = (prize: { effect: string }) => ['lose_orbs', 'destroy_duplicate', 'destroy_card', 'dull_card'].includes(prize.effect) ? 'loss' : prize.effect === 'nothing' ? 'nothing' : 'win'
 const gain = (prize: EffectResult) => {
-  if (prize.missed) return 'Rien à prendre, pour cette fois.'
-  if (prize.warded && prize.uid) return `${cardName(prize.uid)} était gardée : le sceau s’est brisé à sa place.`
-  if (prize.effect === 'destroy_card' && prize.uid) return `${cardName(prize.uid)}${prize.foil ? ' foil' : ''} part en fumée`
-  if (prize.effect === 'dull_card' && prize.uid) return `${cardName(prize.uid)} perd son éclat`
-  if (prize.cards?.length) return `${plural(prize.cards.length, 'carte')} dans ton Coffre`
-  if (prize.orbs) return `${prize.orbs > 0 ? '+' : '−'}${plural(Math.abs(prize.orbs), 'orbe')}`
-  if (prize.outcome === 'foil') return 'Une carte devient foil'
-  if (prize.outcome === 'destroyed') return prize.uid ? `Un doublon de ${cardName(prize.uid)} part en fumée` : 'Un doublon part en fumée'
-  return describeEffect(prize.effect, prize.amount)
+  if (prize.missed) return t('ascendancy.gambler.gain.missed')
+  if (prize.warded && prize.uid) return t('ascendancy.power.gain.warded', { name: cardName(prize.uid) })
+  if (prize.effect === 'destroy_card' && prize.uid) return t(prize.foil ? 'ascendancy.power.gain.destroyedFoil' : 'ascendancy.power.gain.destroyed', { name: cardName(prize.uid) })
+  if (prize.effect === 'dull_card' && prize.uid) return t('ascendancy.power.gain.dulled', { name: cardName(prize.uid) })
+  if (prize.cards?.length) return t('ascendancy.gambler.gain.cards', { count: prize.cards.length }, prize.cards.length)
+  if (prize.orbs) {
+    const count = Math.abs(prize.orbs)
+    return t(prize.orbs > 0 ? 'ascendancy.effects.describe.orbs' : 'ascendancy.effects.describe.loseOrbs', { count }, count)
+  }
+  if (prize.outcome === 'foil') return t('ascendancy.gambler.gain.foil')
+  if (prize.outcome === 'destroyed') return prize.uid ? t('ascendancy.power.gain.duplicateOf', { name: cardName(prize.uid) }) : t('ascendancy.gambler.gain.destroyed')
+  return describeEffect(t, prize.effect, prize.amount)
 }
 async function spin() {
   if (!canSpin.value) return
@@ -92,7 +95,7 @@ async function spin() {
     await loadGambler()
     emit('changed')
   } catch (cause) {
-    failure.value = reason(cause, 'La machine s’est grippée. Réessaie : la mise ne sera prise qu’une fois.')
+    failure.value = reason(cause, t('ascendancy.power.failed.spin'))
   } finally { busy.value = false }
 }
 
@@ -117,12 +120,12 @@ const gainedGlyphs = (items: EffectResult[]) => items.flatMap(function runes(ite
 watch(() => explorer.value?.runes, () => { if (props.current === 'kalguuran_explorer') void stage.value?.act('runes', heldRunes()) })
 const cardOptions = computed(() => owned.value.map(card => ({ value: `${card.uid}:${card.foil}`, label: card.name })))
 const said = (item: EffectResult): string => item.then ? said(item.then)
-  : item.effect === 'rune' ? (runeName.value[item.rune ?? ''] ?? 'Une rune')
-  : item.ward ? `${cardName(item.uid!)} est gardée`
-  : item.outcome === 'duplicate' ? `${cardName(item.uid!)} est dupliquée`
-  : item.outcome === 'foil' ? `${cardName(item.uid!)} devient foil`
-  : item.missed ? 'Le destin n’a rien trouvé à prendre'
-  : describeEffect(item.effect, item.amount, item.params)
+  : item.effect === 'rune' ? (runeName.value[item.rune ?? ''] ?? t('ascendancy.power.said.aRune'))
+  : item.ward ? t('ascendancy.power.said.warded', { name: cardName(item.uid!) })
+  : item.outcome === 'duplicate' ? t('ascendancy.power.said.duplicated', { name: cardName(item.uid!) })
+  : item.outcome === 'foil' ? t('ascendancy.power.said.foil', { name: cardName(item.uid!) })
+  : item.missed ? t('ascendancy.book.said.missed')
+  : describeEffect(t, item.effect, item.amount, item.params)
 /** Where the book stands on screen: a Vaal Orb let go over it opens a pack. */
 function bookTarget() {
   const canvas = stage.value?.canvas
@@ -142,13 +145,13 @@ async function pack() {
     const result = await post<{ items: EffectResult[] }>('pack', '/api/sets/explorer', { action: 'pack' })
     await stage.value?.act('pack', gainedGlyphs(result.items))
     explorerResult.value = result.items
-    explorerReveal.value = { eyebrow: 'Les runes ont parlé', title: result.items.map(said).join(' · ') }
+    explorerReveal.value = { eyebrow: t('ascendancy.book.result'), title: result.items.map(said).join(' · ') }
     spins.value++
     await loadExplorer()
     emit('changed')
   } catch (cause) {
     void stage.value?.act('calm')
-    failure.value = reason(cause, 'Le paquet n’a pas pu s’ouvrir. Réessaie : il ne sera payé qu’une fois.')
+    failure.value = reason(cause, t('ascendancy.power.failed.pack'))
   } finally { busy.value = false }
 }
 async function craft(recipe: ExplorerState['recipes'][number]) {
@@ -175,7 +178,7 @@ async function craft(recipe: ExplorerState['recipes'][number]) {
     await new Promise(resolve => setTimeout(resolve, Math.max(0, 1700 - (Date.now() - (roused || Date.now())))))
     await stage.value?.act('engraved')
     explorerResult.value = [result.effect]
-    explorerReveal.value = { eyebrow: 'Gravé dans le livre', title: recipe.name, gain: said(result.effect) }
+    explorerReveal.value = { eyebrow: t('ascendancy.power.engraved'), title: recipe.name, gain: said(result.effect) }
     spins.value++
     delete chosen[recipe.id]
     await Promise.all([loadExplorer(), loadCards()])
@@ -183,7 +186,7 @@ async function craft(recipe: ExplorerState['recipes'][number]) {
   } catch (cause) {
     await drawn
     void stage.value?.act('calm')
-    failure.value = reason(cause, 'La recette n’a pas pris. Réessaie : les runes ne seront dépensées qu’une fois.')
+    failure.value = reason(cause, t('ascendancy.power.failed.craft'))
   } finally { busy.value = false; engraving.value = false }
 }
 
@@ -200,7 +203,7 @@ async function raise() {
     await stage.value?.act('raise')
     emit('changed')
   } catch (cause) {
-    failure.value = reason(cause, 'Les ancêtres n’ont pas répondu. Réessaie : le bouclier ne sera payé qu’une fois.')
+    failure.value = reason(cause, t('ascendancy.power.failed.shield'))
   } finally { busy.value = false }
 }
 
@@ -214,7 +217,7 @@ const scene = computed<null | ((canvas: HTMLCanvasElement) => Promise<LabScene>)
     const odds = gambler.value.prizes
     return async canvas => {
       const module = await import('~/utils/labyrinth3d/gambler')
-      return module.createGambler(canvas, { prizes: module.prizesFromOdds(odds) }) as unknown as LabScene
+      return module.createGambler(canvas, { prizes: module.prizesFromOdds(odds, t) }) as unknown as LabScene
     }
   }
   // The orbit shows the runes held: the scene waits for them.
@@ -237,8 +240,14 @@ const actions: Record<string, () => void> = {
   spin: () => void spin(), raise: () => void raise(),
 }
 function hintFor(action: string | null) {
-  if (action === 'spin' && gambler.value) return { text: canSpin.value ? `Lancer la roue · ${gambler.value.stake} orbes` : busy.value ? 'La roue tourne…' : `Il te faut ${gambler.value.stake} orbes`, ready: canSpin.value }
-  if (action === 'raise') return { text: props.state.shield ? 'Le bouclier est levé' : canRaise.value ? `Lever le bouclier · ${props.state.shieldCost} orbes` : `Il te faut ${props.state.shieldCost} orbes`, ready: canRaise.value }
+  if (action === 'spin' && gambler.value) {
+    const cost = gambler.value.stake
+    return { text: canSpin.value ? t('ascendancy.power.hint.spin', { cost }) : busy.value ? t('ascendancy.power.spinning') : t('ascendancy.power.hint.need', { cost }), ready: canSpin.value }
+  }
+  if (action === 'raise') {
+    const cost = props.state.shieldCost
+    return { text: props.state.shield ? t('ascendancy.karui.raised') : canRaise.value ? t('ascendancy.power.hint.raise', { cost }) : t('ascendancy.power.hint.need', { cost }), ready: canRaise.value }
+  }
   return null
 }
 // The Gambler's prize pointed at, on the wheel or in the table: both light it up.
@@ -282,7 +291,7 @@ async function load() {
     if (props.current === 'perandus_gambler') await loadGambler()
     if (props.current === 'kalguuran_explorer') await Promise.all([loadExplorer(), loadCards()])
   } catch (cause) {
-    failure.value = reason(cause, 'Le pouvoir de ton ascendance est indisponible pour le moment. Recharge la page.')
+    failure.value = reason(cause, t('ascendancy.power.failed.load'))
   }
 }
 watch(() => props.current, load, { immediate: true })
@@ -309,14 +318,14 @@ defineExpose({
     <template v-if="current === 'perandus_gambler' && gambler">
       <aside class="power__side power__side--right" @click.stop>
           <RunicBox padding="sm">
-            <h2 class="power__heading">La table de la maison</h2>
+            <h2 class="power__heading">{{ t('ascendancy.power.table') }}</h2>
             <ul class="power__table power__table--odds">
               <li v-for="prize in gambler.prizes" :key="prize.id" :data-prize="prize.id" :class="[`is-${tone(prize)}`, { 'is-pointed': pointedPrize === prize.id }]"
                 @mouseenter="pointPrize(prize.id)" @mouseleave="pointPrize(null)"><span class="power__entry"><img v-if="prizeIcons[kindOf(prize)]" :src="prizeIcons[kindOf(prize)]" alt="" width="24" height="24"><span>{{ prize.label }}</span></span><b>{{ prize.chance.toLocaleString('fr-FR', { maximumFractionDigits: 1 }) }} %</b></li>
             </ul>
-            <p class="power__fine">Les chances du moment. La maison peut changer sa table, jamais pour rendre plus que la mise en moyenne.</p>
+            <p class="power__fine">{{ t('ascendancy.power.tableFine') }}</p>
             <template v-if="gambler.history.length">
-              <h2 class="power__heading">Tes dernières parties</h2>
+              <h2 class="power__heading">{{ t('ascendancy.gambler.history') }}</h2>
               <ul class="power__table power__table--odds">
                 <li v-for="entry in gambler.history.slice(0, 5)" :key="entry.requestId" :class="`is-${tone(entry.result.prize)}`">
                   <span class="power__entry"><img v-if="prizeIcons[kindOf(entry.result.prize)]" :src="prizeIcons[kindOf(entry.result.prize)]" alt="" width="24" height="24"><span>{{ entry.result.prize.label }}</span></span><small>{{ gain(entry.result.prize) }}</small>
@@ -327,20 +336,23 @@ defineExpose({
         </aside>
       <div class="power__dock" @click.stop>
         <div class="power__verdict" role="status" aria-live="polite">
-          <template v-if="busy"><p class="power__caption">La roue tourne…</p></template>
+          <template v-if="busy"><p class="power__caption">{{ t('ascendancy.power.spinning') }}</p></template>
           <div v-else-if="gamblerResult" :key="spins" class="power__reveal" :class="`is-${tone(gamblerResult)}`">
-            <p class="power__reveal-eyebrow">La roue a parlé</p>
+            <p class="power__reveal-eyebrow">{{ t('ascendancy.power.spoken') }}</p>
             <strong class="power__reveal-title">{{ gamblerResult.label }}</strong>
             <p class="power__reveal-gain">{{ gain(gamblerResult) }}</p>
-            <p v-if="gamblerResult.line" class="power__reveal-line">« {{ gamblerResult.line }} »</p>
+            <p v-if="gamblerResult.line" class="power__reveal-line">{{ t('ascendancy.common.quote', { text: gamblerResult.line }) }}</p>
           </div>
-          <p v-else class="power__caption">Approche, exilé. Une partie coûte {{ gambler.stake }} orbes : clique le cœur de la roue ou tire le levier. Survole une case pour lire son gain dans la table.</p>
+          <p v-else class="power__caption">{{ t('ascendancy.power.gamblerIdle', { cost: gambler.stake }) }}</p>
         </div>
         <div class="power__actions">
-          <RunicButton :disabled="!canSpin" @click="spin">Tirer le levier · {{ gambler.stake }} orbes</RunicButton>
+          <RunicButton :disabled="!canSpin" @click="spin">{{ t('ascendancy.power.lever', { cost: gambler.stake }) }}</RunicButton>
         </div>
         <p v-if="failure" class="power__failure" role="alert">{{ failure }}</p>
-        <p v-else-if="gambler.orbs < gambler.stake" class="power__fine">Il te faut {{ gambler.stake }} orbes : tape <code>!vaals</code> dans le chat.</p>
+        <i18n-t scope="global" v-else-if="gambler.orbs < gambler.stake" keypath="ascendancy.common.needOrbs" tag="p" class="power__fine">
+          <template #cost>{{ gambler.stake }}</template>
+          <template #command><code>{{ t('ascendancy.common.claimCommand') }}</code></template>
+        </i18n-t>
       </div>
     </template>
 
@@ -348,7 +360,7 @@ defineExpose({
     <template v-else-if="current === 'kalguuran_explorer' && explorer">
       <aside class="power__side power__side--left" @click.stop>
         <RunicBox padding="sm">
-          <h2 class="power__heading">Tes runes</h2>
+          <h2 class="power__heading">{{ t('ascendancy.book.runes') }}</h2>
           <ul class="power__runes">
             <li v-for="rune in explorer.runes" :key="rune.id" :class="{ 'is-empty': !rune.quantity }" :title="rune.help">
               <RuneGlyph :index="runeIndex(rune.id)" :size="30" :dim="!rune.quantity" />
@@ -356,17 +368,17 @@ defineExpose({
             </li>
           </ul>
           <template v-if="explorer.wards.length">
-            <h2 class="power__heading">Cartes gardées</h2>
-            <p class="power__fine">{{ explorer.wards.map(ward => cardName(ward.uid) + (ward.foil ? ' · foil' : '')).join(' · ') }}</p>
+            <h2 class="power__heading">{{ t('ascendancy.book.wards') }}</h2>
+            <p class="power__fine">{{ explorer.wards.map(ward => ward.foil ? t('ascendancy.common.foilName', { name: cardName(ward.uid) }) : cardName(ward.uid)).join(' · ') }}</p>
           </template>
         </RunicBox>
         <VaalOrbReservoir :count="explorer.orbs" :target="bookTarget" :disabled="busy || explorer.orbs < explorer.packCost"
-          :subtitle="`Une orbe sur le livre : ${plural(explorer.packSize, 'rune')} · ${explorer.packCost} orbes`" @approach="approach" @use="pack" />
+          :subtitle="t('ascendancy.power.reservoir', { runes: runeCount(explorer.packSize), cost: explorer.packCost })" @approach="approach" @use="pack" />
       </aside>
       <Transition name="power-side">
         <aside class="power__side power__side--right" @click.stop>
           <RunicBox padding="sm">
-            <h2 class="power__heading">Livre de recettes</h2>
+            <h2 class="power__heading">{{ t('ascendancy.book.recipes') }}</h2>
             <article v-for="recipe in explorer.recipes" :key="recipe.id" class="power__recipe" :class="{ 'is-ready': recipe.craftable }">
               <h3>{{ recipe.name }}</h3>
               <p>{{ recipe.help }}</p>
@@ -376,22 +388,25 @@ defineExpose({
                 </li>
               </ul>
               <RunicSelect v-if="recipe.needsCard && recipe.craftable" :model-value="chosen[recipe.id] ?? ''" :options="cardOptions" size="sm" searchable
-                placeholder="Choisir la carte…" :aria-label="`Carte pour ${recipe.name}`" @update:model-value="value => chosen[recipe.id] = String(value)" />
-              <RunicButton size="sm" variant="secondary" :disabled="busy || !recipe.craftable || (recipe.needsCard && !chosen[recipe.id])" @click="craft(recipe)">Graver</RunicButton>
+                :placeholder="t('ascendancy.book.chooseCard')" :aria-label="t('ascendancy.book.cardFor', { name: recipe.name })" @update:model-value="value => chosen[recipe.id] = String(value)" />
+              <RunicButton size="sm" variant="secondary" :disabled="busy || !recipe.craftable || (recipe.needsCard && !chosen[recipe.id])" @click="craft(recipe)">{{ t('ascendancy.book.engrave') }}</RunicButton>
             </article>
           </RunicBox>
         </aside>
       </Transition>
       <div class="power__dock" @click.stop>
         <div class="power__verdict" role="status" aria-live="polite">
-          <template v-if="busy"><p class="power__caption">{{ engraving ? 'Le livre grave la recette…' : 'Les runes s’éveillent…' }}</p></template>
+          <template v-if="busy"><p class="power__caption">{{ engraving ? t('ascendancy.power.engraving') : t('ascendancy.power.waking') }}</p></template>
           <div v-else-if="explorerReveal" :key="spins" class="power__reveal power__reveal--list is-win">
             <p class="power__reveal-eyebrow">{{ explorerReveal.eyebrow }}</p>
             <strong class="power__reveal-title">{{ explorerReveal.title }}</strong>
             <p v-if="explorerReveal.gain" class="power__reveal-gain">{{ explorerReveal.gain }}</p>
           </div>
-          <p v-else-if="explorer.orbs < explorer.packCost" class="power__caption">Il te faut {{ explorer.packCost }} orbes pour un paquet de runes : tape <code>!vaals</code> dans le chat.</p>
-          <p v-else class="power__caption">Glisse une Vaal Orb sur le livre : il s’ouvre sur {{ plural(explorer.packSize, 'rune') }}. Grave-les ensuite pour garder une carte, la dupliquer, ou provoquer le destin.</p>
+          <i18n-t scope="global" v-else-if="explorer.orbs < explorer.packCost" keypath="ascendancy.power.needPack" tag="p" class="power__caption">
+            <template #cost>{{ explorer.packCost }}</template>
+            <template #command><code>{{ t('ascendancy.common.claimCommand') }}</code></template>
+          </i18n-t>
+          <p v-else class="power__caption">{{ t('ascendancy.power.explorerIdle', { runes: runeCount(explorer.packSize) }) }}</p>
         </div>
         <p v-if="failure" class="power__failure" role="alert">{{ failure }}</p>
       </div>
@@ -400,12 +415,12 @@ defineExpose({
     <!-- ===== Karui Guardian: the guardians stand or sleep ===== -->
     <div v-else-if="current === 'karui_guardian'" class="power__dock" @click.stop>
       <div class="power__verdict" role="status" aria-live="polite">
-        <strong class="power__prize" :class="state.shield ? 'is-win' : 'is-nothing'">{{ state.shield ? 'Le bouclier est levé' : 'Les ancêtres dorment' }}</strong>
-        <p v-if="state.shield" class="power__caption">Depuis le {{ since }}. La prochaine destruction, ou la prochaine perte de brillance, deviendra « rien », à l’Autel comme dans le chat.</p>
-        <p v-else class="power__caption">Pour {{ state.shieldCost }} orbes, les gardiens se lèvent devant tes cartes jusqu’à la première menace, sans limite de temps.</p>
+        <strong class="power__prize" :class="state.shield ? 'is-win' : 'is-nothing'">{{ state.shield ? t('ascendancy.karui.raised') : t('ascendancy.power.karuiAsleep') }}</strong>
+        <p v-if="state.shield" class="power__caption">{{ t('ascendancy.power.karuiRaised', { since }) }}</p>
+        <p v-else class="power__caption">{{ t('ascendancy.power.karuiOffer', { cost: state.shieldCost }) }}</p>
       </div>
       <div v-if="!state.shield" class="power__actions">
-        <RunicButton :disabled="!canRaise" @click="raise">Lever le bouclier · {{ state.shieldCost }} orbes</RunicButton>
+        <RunicButton :disabled="!canRaise" @click="raise">{{ t('ascendancy.power.hint.raise', { cost: state.shieldCost }) }}</RunicButton>
       </div>
       <p v-if="failure" class="power__failure" role="alert">{{ failure }}</p>
     </div>
@@ -413,13 +428,16 @@ defineExpose({
     <!-- ===== Vaal Priest: the altar, and what the spiral does at the Altar ===== -->
     <div v-else-if="current === 'vaal_priest'" class="power__dock" @click.stop>
       <div class="power__verdict">
-        <strong class="power__prize is-loss">La spirale</strong>
-        <p class="power__caption">À l’Autel, quand la Vaal détruit une de tes cartes, la spirale la retient {{ state.reprieveMinutes ?? 10 }} minutes : sauve-la pour {{ state.saveCost ?? 5 }} orbes, et elle retourne sous la Vaal. Tant qu’elle n’y est pas repassée, c’est la seule carte que tu peux vaaler.</p>
-        <p class="power__fine">Et chaque jour, +{{ state.priestBonus ?? 5 }} orbes à ta première réclamation (<code>!vaals</code>).</p>
+        <strong class="power__prize is-loss">{{ t('ascendancy.power.spiral') }}</strong>
+        <p class="power__caption">{{ t('ascendancy.power.spiralText', { minutes: state.reprieveMinutes ?? 10, cost: state.saveCost ?? 5 }) }}</p>
+        <i18n-t scope="global" keypath="ascendancy.power.priestBonus" tag="p" class="power__fine">
+          <template #bonus>{{ state.priestBonus ?? 5 }}</template>
+          <template #command><code>{{ t('ascendancy.common.claimCommand') }}</code></template>
+        </i18n-t>
       </div>
       <div v-if="state.reprieve || state.held" class="power__actions">
-        <p class="power__fine">{{ state.held ? `${cardName(state.held.uid)} attend la Vaal sur l’Autel.` : `${cardName(state.reprieve!.uid)} est dans la spirale : la sauver se décide à l’Autel.` }}</p>
-        <RunicButton to="/altar" :external="false" size="sm">Aller à l’Autel</RunicButton>
+        <p class="power__fine">{{ state.held ? t('ascendancy.power.held', { name: cardName(state.held.uid) }) : t('ascendancy.power.inSpiral', { name: cardName(state.reprieve!.uid) }) }}</p>
+        <RunicButton to="/altar" :external="false" size="sm">{{ t('ascendancy.power.toAltar') }}</RunicButton>
       </div>
     </div>
 

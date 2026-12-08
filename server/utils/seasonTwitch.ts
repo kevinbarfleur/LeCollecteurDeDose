@@ -9,7 +9,7 @@ export function seasonTwitch(event: H3Event) {
   const { clientId, redirectURL } = config.oauth.twitch
   if (!config.public.cardSets || !config.public.setsTwitchLogin || !clientId || !redirectURL ||
     !process.env.DATABASE_URL || (process.env.NUXT_SESSION_PASSWORD?.length ?? 0) < 32) {
-    throw createError({ statusCode: 503, statusMessage: 'Twitch login is not configured' })
+    throw createError({ statusCode: 503, statusMessage: wording('auth.errors.twitchNotConfigured') })
   }
   return { clientId, callback: new URL(redirectURL) }
 }

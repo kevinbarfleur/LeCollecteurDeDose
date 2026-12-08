@@ -1,0 +1,54 @@
+{
+  "vaalOutcomes": {
+    "random": "Aléatoire",
+    "nothing": {
+      "label": "Rien",
+      "emoji": "😐",
+      "shareTitle": "Rituel inutile",
+      "shareText": "La corruption a haussé les épaules. Skill issue.",
+      "shareLinkText": "Voir le néant"
+    },
+    "foil": {
+      "label": "Foil",
+      "emoji": "✨",
+      "shareTitle": "Éclat improbable !",
+      "shareText": "Ta carte rayonne d'un éclat anormal. Sans doute un bug de la RNG.",
+      "shareLinkText": "Contempler le miracle"
+    },
+    "destroyed": {
+      "label": "Détruite",
+      "emoji": "💀",
+      "shareTitle": "Offrande consumée",
+      "shareText": "Les ténèbres ont dévoré ta carte. Classique Wraeclast.",
+      "shareLinkText": "Voir la tragédie"
+    },
+    "transform": {
+      "label": "Transformée",
+      "emoji": "🔄",
+      "shareTitle": "Mutation capturée",
+      "shareText": "La carte a muté en quelque chose d'inattendu. Cope.",
+      "shareLinkText": "Observer la mutation"
+    },
+    "duplicate": {
+      "label": "Dupliquée",
+      "emoji": "👯",
+      "shareTitle": "Duplication impossible !",
+      "shareText": "RNGesus a décidé de t'offrir une copie. Ne t'habitue pas.",
+      "shareLinkText": "Revivre le miracle"
+    },
+    "synthesised": {
+      "label": "Synthétisée",
+      "emoji": "⚡",
+      "shareTitle": "SYNTHESISED !",
+      "shareText": "Ta carte foil a été corrompue en quelque chose... d'autre.",
+      "shareLinkText": "Admirer la synthèse"
+    },
+    "lose_foil": {
+      "label": "Perte du Foil",
+      "emoji": "💫",
+      "shareTitle": "Foil perdu...",
+      "shareText": "La corruption a aspiré l'éclat de ta carte. Elle redevient banale. La RNG reprend ce qu'elle donne.",
+      "shareLinkText": "Pleurer la perte"
+    }
+  }
+}

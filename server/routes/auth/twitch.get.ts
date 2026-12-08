@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { createClient } from '@supabase/supabase-js'
-import { desktopAuthPage } from '~/server/utils/desktopAuthPage'
+import { desktopAuthPage, scriptTexts } from '~/server/utils/desktopAuthPage'
 import { seasonTwitch, twitchCookie } from '~/server/utils/seasonTwitch'
 
 const twitchLogin = defineOAuthTwitchEventHandler({
@@ -52,23 +52,31 @@ export default defineEventHandler((event) => {
   if (!useRuntimeConfig(event).public.cardSets) return twitchLogin(event)
   const { callback } = seasonTwitch(event)
   if (getCookie(event, twitchCookie(callback))?.split('.')[2]) {
-    return desktopAuthPage(event, 'Connexion à l’application', `
-      <p id="status" role="status">Vérification de ta connexion Twitch…</p>
+    const texts = scriptTexts({
+      interrupted: wording('auth.page.interrupted'),
+      retry: wording('auth.appReturn.retry'),
+      forbidden: wording('auth.appReturn.forbidden'),
+      success: wording('auth.appReturn.success'),
+      successText: wording('auth.appReturn.successText'),
+    })
+    return desktopAuthPage(event, wording('auth.appReturn.heading'), `
+      <p id="status" role="status">${wording('auth.page.checking')}</p>
       <div class="actions">
-        <a class="primary" id="application" hidden>Revenir à l’application</a>
+        <a class="primary" id="application" hidden>${wording('auth.appReturn.back')}</a>
       </div>
-      <noscript>Active JavaScript pour terminer la connexion.</noscript>
+      <noscript>${wording('auth.page.noscript')}</noscript>
     `, `
+      const texts = ${texts};
       const result = new URLSearchParams(location.hash.slice(1));
       const token = result.get('id_token');
       const state = result.get('state');
       history.replaceState(null, '', location.pathname);
       function showFailure(message) {
-        document.querySelector('#heading').textContent = 'Connexion interrompue';
+        document.querySelector('#heading').textContent = texts.interrupted;
         document.querySelector('#status').textContent = message;
       }
       if (!token || !state) {
-        showFailure('Relance la connexion depuis l’application pour réessayer.');
+        showFailure(texts.retry);
       } else {
         fetch('/auth/twitch', {
           method: 'POST',
@@ -76,7 +84,7 @@ export default defineEventHandler((event) => {
           body: JSON.stringify({ token, state })
         }).then(async response => {
           if (response.status === 403) {
-            showFailure('Vérifie que ton compte Twitch a accès à l’administration, puis réessaie depuis l’application.');
+            showFailure(texts.forbidden);
             return;
           }
           if (!response.ok) throw new Error();
@@ -85,9 +93,9 @@ export default defineEventHandler((event) => {
           const link = document.querySelector('#application');
           link.href = application;
           link.hidden = false;
-          document.querySelector('#heading').textContent = 'Connexion Twitch réussie';
-          document.querySelector('#status').textContent = 'Tu peux maintenant revenir dans Admin Collecteur de Dose.';
-        }).catch(() => showFailure('Relance la connexion depuis l’application pour réessayer.'));
+          document.querySelector('#heading').textContent = texts.success;
+          document.querySelector('#status').textContent = texts.successText;
+        }).catch(() => showFailure(texts.retry));
       }
     `)
   }
@@ -98,9 +106,9 @@ export default defineEventHandler((event) => {
   setResponseHeader(event, 'Referrer-Policy', 'no-referrer')
   setResponseHeader(event, 'Content-Security-Policy',
     `default-src 'none'; script-src 'nonce-${nonce}'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'`)
-  return `<!doctype html><html lang="fr"><meta charset="utf-8"><title>Connexion Twitch</title>
-<p>Connexion au Registre…</p>
-<noscript>Active JavaScript pour terminer la connexion. <a href="/catalogue">Retour au Registre</a></noscript>
+  return `<!doctype html><html lang="fr"><meta charset="utf-8"><title>${wording('auth.twitchReturn.title')}</title>
+<p>${wording('auth.twitchReturn.text')}</p>
+<noscript>${wording('auth.page.noscript')} <a href="/catalogue">${wording('auth.twitchReturn.back')}</a></noscript>
 <script nonce="${nonce}">
   const result = new URLSearchParams(location.hash.slice(1));
   const cancelled = result.has('error') || new URLSearchParams(location.search).has('error');

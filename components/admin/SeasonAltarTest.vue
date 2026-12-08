@@ -2,6 +2,7 @@
 import LegacyAltar from '~/components/altar/LegacyAltar.vue'
 import type { AltarTestCard } from '~/types/altarTest'
 
+const { t } = useI18n()
 if (import.meta.server) useResponseHeader('Cache-Control').value = 'private, no-store'
 const { data, status, error, refresh } = useFetch<{ cards: AltarTestCard[] }>('/api/sets/admin/altar', {
   lazy: true, server: false, deep: false,
@@ -20,8 +21,8 @@ const failed = computed(() => Boolean(error.value) || (status.value === 'success
     @restart="revision++"
   />
   <RunicBox v-else-if="failed" padding="md" variant="error">
-    <p role="alert">Impossible de charger le catalogue de test.</p>
-    <RunicButton size="sm" @click="refresh()">Réessayer</RunicButton>
+    <p role="alert">{{ t('adminBalance.altarTest.loadFailed') }}</p>
+    <RunicButton size="sm" @click="refresh()">{{ t('adminBalance.altarTest.retry') }}</RunicButton>
   </RunicBox>
-  <p v-else role="status">Chargement des cartes de test…</p>
+  <p v-else role="status">{{ t('adminBalance.altarTest.loading') }}</p>
 </template>

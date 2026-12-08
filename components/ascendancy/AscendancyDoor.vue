@@ -18,15 +18,18 @@ const props = defineProps<{
   called?: boolean
 }>()
 
+const { t } = useI18n()
 const info = computed(() => ascendancyById[props.id])
 const progress = computed(() => Math.min(1, props.feat.target ? props.feat.value / props.feat.target : 0))
 const trials = computed(() => Math.min(3, Math.floor(progress.value * 3 + 1e-9)))
-const trialNames = ['Aucune épreuve franchie', 'Première épreuve franchie', 'Deuxième épreuve franchie', 'Épreuves franchies']
+const trialKeys = ['none', 'first', 'second', 'all']
+const trialName = (count: number) => t(`ascendancy.trials.${trialKeys[count]}`)
+const unit = (count: number) => t(info.value.unitKey, { count }, count)
 </script>
 
 <template>
   <article class="door" :class="[`door--${state}`, { 'door--dormant': dormant, 'door--bare': bare, 'door--called': called }]" :style="{ '--hue': info.hue }"
-    :aria-label="state === 'sealed' ? 'Porte scellée' : info.name">
+    :aria-label="state === 'sealed' ? t('ascendancy.door.sealed') : t(info.nameKey)">
     <div v-if="!bare" class="door__arch">
       <div class="door__light" aria-hidden="true" />
       <div class="door__sigil">
@@ -35,24 +38,28 @@ const trialNames = ['Aucune épreuve franchie', 'Première épreuve franchie', '
       <div class="door__leaf door__leaf--left" aria-hidden="true" />
       <div class="door__leaf door__leaf--right" aria-hidden="true" />
       <LabyrinthKeystone class="door__keystone" />
-      <span v-if="state === 'active'" class="door__crown">Ton ascendance</span>
+      <span v-if="state === 'active'" class="door__crown">{{ t('ascendancy.door.worn') }}</span>
     </div>
 
     <div class="door__plaque">
-      <p class="door__eyebrow">{{ state === 'sealed' ? 'Épreuve scellée' : info.epithet }}</p>
-      <h3 class="door__name">{{ state === 'sealed' ? 'Porte sans nom' : info.name }}</h3>
+      <p class="door__eyebrow">{{ state === 'sealed' ? t('ascendancy.door.sealedTrial') : t(info.epithetKey) }}</p>
+      <h3 class="door__name">{{ state === 'sealed' ? t('ascendancy.door.nameless') : t(info.nameKey) }}</h3>
       <template v-if="state === 'sealed'">
         <!-- Before its feat is done, the door only whispers it. -->
-        <p class="door__hint">« {{ info.hint }} »</p>
+        <p class="door__hint">{{ t('ascendancy.common.quote', { text: t(info.hintKey) }) }}</p>
         <div class="door__trials" role="img"
-          :aria-label="`${feat.value} sur ${feat.target} ${info.unit(feat.target)} · ${trialNames[trials]}`">
+          :aria-label="t('ascendancy.door.trialsLabel', { value: feat.value, target: feat.target, unit: unit(feat.target), trials: trialName(trials) })">
           <span class="door__bar"><span :style="{ width: progress * 100 + '%' }" /></span>
           <span v-for="mark in [1, 2]" :key="mark" class="door__notch" :style="{ left: mark * 100 / 3 + '%' }" />
         </div>
-        <p class="door__count"><b>{{ Math.min(feat.value, feat.target) }}</b> / {{ feat.target }} {{ info.unit(feat.target) }}
-          <span>· {{ trialNames[trials] }}</span></p>
+        <i18n-t scope="global" keypath="ascendancy.door.count" tag="p" class="door__count">
+          <template #value><b>{{ Math.min(feat.value, feat.target) }}</b></template>
+          <template #target>{{ feat.target }}</template>
+          <template #unit>{{ unit(feat.target) }}</template>
+          <template #trials><span>{{ t('ascendancy.door.countTrials', { trials: trialName(trials) }) }}</span></template>
+        </i18n-t>
       </template>
-      <p v-else class="door__text">{{ info.power }}</p>
+      <p v-else class="door__text">{{ t(info.powerKey) }}</p>
       <div class="door__actions"><slot /></div>
     </div>
   </article>

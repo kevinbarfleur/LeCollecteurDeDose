@@ -19,53 +19,54 @@ const props = defineProps<{
   cardName: (uid: number) => string
 }>()
 
+const { t } = useI18n()
 const current = computed(() => props.state?.current ?? null)
 const info = computed(() => current.value ? ascendancyById[current.value] : undefined)
 const warded = computed(() => Boolean(props.card && props.wards?.some(ward => ward.uid === props.card!.uid && ward.foil === props.card!.foil)))
 
 // The saved card, held for the Vaal.
-const held = computed(() => props.state?.held ? { ...props.state.held, name: props.cardName(props.state.held.uid) + (props.state.held.foil ? ' · foil' : '') } : null)
+const held = computed(() => props.state?.held ? { ...props.state.held, name: props.state.held.foil ? t('ascendancy.common.foilName', { name: props.cardName(props.state.held.uid) }) : props.cardName(props.state.held.uid) } : null)
 
-const blockedLabel = (outcome?: string | null) => outcome === 'lose_foil' ? 'La perte de brillance' : 'La destruction'
+const blockedKey = (outcome?: string | null) => outcome === 'lose_foil' ? 'loseFoil' : 'destroyed'
 </script>
 
 <template>
   <div v-if="state && current" class="power-note" :style="{ '--hue': info?.hue }" role="status" aria-live="polite">
     <!-- The Priest's saved card: it alone may go under the Vaal, until it has. -->
     <section v-if="current === 'vaal_priest' && held && !echo?.shielded" class="power-note__reprieve">
-      <p class="power-note__title"><AscendancyEmblem :id="current" :size="22" class="power-note__emblem" /> Sauvée de la spirale</p>
-      <p class="power-note__line"><strong>{{ held.name }}</strong> attend la Vaal.</p>
-      <p class="power-note__help">C’est la seule carte que tu peux vaaler tant qu’elle n’est pas repassée sous la Vaal : glisse une orbe sur elle.</p>
+      <p class="power-note__title"><AscendancyEmblem :id="current" :size="22" class="power-note__emblem" /> {{ t('ascendancy.altarNote.savedTitle') }}</p>
+      <i18n-t scope="global" keypath="ascendancy.altarNote.savedLine" tag="p" class="power-note__line"><template #name><strong>{{ held.name }}</strong></template></i18n-t>
+      <p class="power-note__help">{{ t('ascendancy.altarNote.savedHelp') }}</p>
     </section>
 
     <!-- After a verdict: what the power did. -->
     <p v-else-if="echo?.shielded && !echo.warded" class="power-note__echo">
       <AscendancyEmblem :id="current" :size="22" class="power-note__emblem" />
-      <strong>Le bouclier des ancêtres a tenu.</strong> {{ blockedLabel(echo.shielded) }} devient « rien », et le bouclier tombe.
-      <NuxtLink to="/ascendances">En lever un autre</NuxtLink>
+      <strong>{{ t('ascendancy.altarNote.shieldHeld') }}</strong> {{ t(`ascendancy.altarNote.shieldBlocked.${blockedKey(echo.shielded)}`) }}
+      <NuxtLink to="/ascendances">{{ t('ascendancy.altarNote.raiseAnother') }}</NuxtLink>
     </p>
     <p v-else-if="echo?.warded" class="power-note__echo">
       <AscendancyEmblem :id="current" :size="22" class="power-note__emblem" />
-      <strong>Le sceau de garde a tenu.</strong> {{ blockedLabel(echo.shielded) }} devient « rien » ; le sceau s’est brisé.
+      <strong>{{ t('ascendancy.altarNote.wardHeld') }}</strong> {{ t(`ascendancy.altarNote.wardBlocked.${blockedKey(echo.shielded)}`) }}
     </p>
     <p v-else-if="echo?.outcome === 'released'" class="power-note__echo">
       <AscendancyEmblem :id="current" :size="22" class="power-note__emblem" />
-      Tu l’as laissée partir : la destruction est définitive.
+      {{ t('ascendancy.altarNote.released') }}
     </p>
     <p v-else-if="echo && echo.outcome === 'destroyed' && current === 'vaal_priest' && !echo.reprieveId" class="power-note__echo">
       <AscendancyEmblem :id="current" :size="22" class="power-note__emblem" />
-      La spirale n’a rien retenu cette fois : la destruction est définitive.
+      {{ t('ascendancy.altarNote.notHeld') }}
     </p>
 
     <!-- Before the orb: the protection that stands. -->
     <p v-else-if="!echo && card && current === 'karui_guardian' && state.shield" class="power-note__guard">
-      <AscendancyEmblem :id="current" :size="22" class="power-note__emblem" /> Bouclier levé : une destruction ou une perte de brillance deviendra « rien ».
+      <AscendancyEmblem :id="current" :size="22" class="power-note__emblem" /> {{ t('ascendancy.altarNote.shieldUp') }}
     </p>
     <p v-else-if="!echo && card && current === 'kalguuran_explorer' && warded" class="power-note__guard">
-      <AscendancyEmblem :id="current" :size="22" class="power-note__emblem" /> Sceau de garde : cette carte survivra à sa prochaine destruction.
+      <AscendancyEmblem :id="current" :size="22" class="power-note__emblem" /> {{ t('ascendancy.altarNote.warded') }}
     </p>
     <p v-else-if="!echo && card && current === 'vaal_priest'" class="power-note__guard">
-      <AscendancyEmblem :id="current" :size="22" class="power-note__emblem" /> Si la Vaal la détruit, elle passe en sursis : tu pourras la racheter.
+      <AscendancyEmblem :id="current" :size="22" class="power-note__emblem" /> {{ t('ascendancy.altarNote.reprieve') }}
     </p>
   </div>
 </template>

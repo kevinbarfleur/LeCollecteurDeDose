@@ -9,30 +9,31 @@ type OwnedCard = { uid: number, foil: boolean, name: string }
 const props = defineProps<{ state: ExplorerState, cards: OwnedCard[], result?: EffectResult[] | null, busy?: boolean, error?: string }>()
 const emit = defineEmits<{ pack: [], craft: [recipe: string, card?: { uid: number, foil: boolean }] }>()
 
+const { t } = useI18n()
 const chosen = reactive<Record<string, string>>({})
 const held = computed(() => Object.fromEntries(props.state.runes.map(rune => [rune.id, rune.quantity])))
 const runeName = computed(() => Object.fromEntries(props.state.runes.map(rune => [rune.id, rune.name])))
 const glyph = (name: string) => name.replace(/^Rune (de |d’|du )?/i, '').charAt(0).toUpperCase()
 const key = (card: OwnedCard) => `${card.uid}:${card.foil}`
-const cardName = (uid: number) => props.cards.find(card => card.uid === uid)?.name ?? `Carte ${uid}`
+const cardName = (uid: number) => props.cards.find(card => card.uid === uid)?.name ?? t('ascendancy.common.unknownCard', { uid })
 function craft(recipe: ExplorerState['recipes'][number]) {
   if (!recipe.needsCard) return emit('craft', recipe.id)
   const [uid, foil] = (chosen[recipe.id] ?? '').split(':')
   if (uid) emit('craft', recipe.id, { uid: Number(uid), foil: foil === 'true' })
 }
 const said = (item: EffectResult): string => item.then ? said(item.then)
-  : item.effect === 'rune' ? (runeName.value[item.rune ?? ''] ?? 'Rune')
-  : item.ward ? `${cardName(item.uid!)} est gardée`
-  : item.outcome === 'duplicate' ? `${cardName(item.uid!)} dupliquée`
-  : item.outcome === 'foil' ? `${cardName(item.uid!)} devient foil`
-  : item.missed ? 'Le destin n’a rien trouvé à prendre'
-  : describeEffect(item.effect, item.amount, item.params)
+  : item.effect === 'rune' ? (runeName.value[item.rune ?? ''] ?? t('ascendancy.book.someRune'))
+  : item.ward ? t('ascendancy.book.said.warded', { name: cardName(item.uid!) })
+  : item.outcome === 'duplicate' ? t('ascendancy.book.said.duplicated', { name: cardName(item.uid!) })
+  : item.outcome === 'foil' ? t('ascendancy.book.said.foil', { name: cardName(item.uid!) })
+  : item.missed ? t('ascendancy.book.said.missed')
+  : describeEffect(t, item.effect, item.amount, item.params)
 </script>
 
 <template>
   <div class="book">
-    <section class="book__page book__page--left" aria-label="Tes runes">
-      <h3 class="book__title">Tes runes</h3>
+    <section class="book__page book__page--left" :aria-label="t('ascendancy.book.runes')">
+      <h3 class="book__title">{{ t('ascendancy.book.runes') }}</h3>
       <ul class="book__runes">
         <li v-for="rune in state.runes" :key="rune.id" :class="{ 'book__rune--empty': !rune.quantity }" :title="rune.help">
           <span class="book__glyph" aria-hidden="true">{{ glyph(rune.name) }}</span>
@@ -41,21 +42,21 @@ const said = (item: EffectResult): string => item.then ? said(item.then)
         </li>
       </ul>
       <button type="button" class="book__button" :disabled="busy || !state.current || state.orbs < state.packCost" @click="emit('pack')">
-        Acheter un paquet <small>{{ state.packCost }} orbes · {{ state.packSize }} runes</small>
+        {{ t('ascendancy.book.buyPack') }} <small>{{ t('ascendancy.book.packPrice', { cost: state.packCost, size: state.packSize }) }}</small>
       </button>
       <details class="book__odds">
-        <summary>Ce que contient un paquet</summary>
+        <summary>{{ t('ascendancy.book.packOdds') }}</summary>
         <ul><li v-for="odd in state.packOdds" :key="odd.id"><span>{{ odd.label }}</span><b>{{ odd.chance.toLocaleString('fr-FR') }} %</b></li></ul>
       </details>
       <div v-if="result?.length" class="book__result" role="status">
-        <p class="book__title">Les runes ont parlé</p>
-        <p v-for="(item, index) in result" :key="index">{{ said(item) }}<em v-if="item.line"> · « {{ item.line }} »</em></p>
+        <p class="book__title">{{ t('ascendancy.book.result') }}</p>
+        <p v-for="(item, index) in result" :key="index">{{ said(item) }}<em v-if="item.line">{{ t('ascendancy.common.line', { line: item.line }) }}</em></p>
       </div>
       <p v-if="error" class="book__error" role="alert">{{ error }}</p>
     </section>
 
-    <section class="book__page book__page--right" aria-label="Livre de recettes">
-      <h3 class="book__title">Livre de recettes</h3>
+    <section class="book__page book__page--right" :aria-label="t('ascendancy.book.recipes')">
+      <h3 class="book__title">{{ t('ascendancy.book.recipes') }}</h3>
       <article v-for="recipe in state.recipes" :key="recipe.id" class="book__recipe" :class="{ 'book__recipe--ready': recipe.craftable }">
         <header>
           <h4>{{ recipe.name }}</h4>
@@ -69,19 +70,19 @@ const said = (item: EffectResult): string => item.then ? said(item.then)
         </ul>
         <div class="book__craft">
           <select v-if="recipe.needsCard" v-model="chosen[recipe.id]" class="book__select" :disabled="busy || !recipe.craftable"
-            :aria-label="`Carte pour ${recipe.name}`">
-            <option :value="undefined" disabled>Choisir la carte…</option>
-            <option v-for="card in cards" :key="key(card)" :value="key(card)">{{ card.name }}{{ card.foil ? ' · foil' : '' }}</option>
+            :aria-label="t('ascendancy.book.cardFor', { name: recipe.name })">
+            <option :value="undefined" disabled>{{ t('ascendancy.book.chooseCard') }}</option>
+            <option v-for="card in cards" :key="key(card)" :value="key(card)">{{ card.foil ? t('ascendancy.common.foilName', { name: card.name }) : card.name }}</option>
           </select>
           <button type="button" class="book__button book__button--small"
             :disabled="busy || !state.current || !recipe.craftable || (recipe.needsCard && !chosen[recipe.id])" @click="craft(recipe)">
-            Graver
+            {{ t('ascendancy.book.engrave') }}
           </button>
         </div>
       </article>
       <div v-if="state.wards.length" class="book__wards">
-        <p class="book__title">Cartes gardées</p>
-        <p>{{ state.wards.map(ward => cardName(ward.uid) + (ward.foil ? ' (foil)' : '')).join(' · ') }}</p>
+        <p class="book__title">{{ t('ascendancy.book.wards') }}</p>
+        <p>{{ state.wards.map(ward => ward.foil ? t('ascendancy.common.foilParen', { name: cardName(ward.uid) }) : cardName(ward.uid)).join(' · ') }}</p>
       </div>
     </section>
   </div>

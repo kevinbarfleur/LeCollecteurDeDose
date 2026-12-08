@@ -56,18 +56,18 @@ const steps = computed(() => [
     <div class="page-container page-container--wide threshold comptoir">
       <section class="threshold-hero" aria-labelledby="titre-comptoir">
         <div class="threshold-hero__text is-visible">
-          <p class="threshold-kicker">{{ cardSets ? "Collection Path of Exile 2" : t("home.kicker") }}</p>
+          <p class="threshold-kicker">{{ cardSets ? t("home.season.kicker") : t("home.kicker") }}</p>
           <h1 id="titre-comptoir" class="hero-title">
-            <span class="hero-title__main">{{ cardSets ? "Les reliques" : t("home.hero.title") }}</span>
-            <span class="hero-title__accent">{{ cardSets ? "des Doseurs." : t("home.hero.accent") }}</span>
+            <span class="hero-title__main">{{ cardSets ? t("home.season.title") : t("home.hero.title") }}</span>
+            <span class="hero-title__accent">{{ cardSets ? t("home.season.accent") : t("home.hero.accent") }}</span>
           </h1>
           <RunicOrnament variant="fleuron" seed="comptoir-hero" class="comptoir-hero__fleuron" />
-          <p class="hero-description">{{ cardSets ? "Ouvre tes boosters sur Twitch, complète ton coffre et tente la corruption à l’Autel." : t("home.hero.description") }}</p>
+          <p class="hero-description">{{ cardSets ? t("home.season.description") : t("home.hero.description") }}</p>
           <div class="threshold-hero__cta">
-            <RunicButton to="/collection" variant="primary">Ouvrir mon Coffre</RunicButton>
-            <RunicButton to="/catalogue" variant="secondary" rune-left="✧" rune-right="✧">Voir le Registre</RunicButton>
+            <RunicButton to="/collection" variant="primary">{{ t("home.season.cta.collection") }}</RunicButton>
+            <RunicButton to="/catalogue" variant="secondary" rune-left="✧" rune-right="✧">{{ t("home.season.cta.catalogue") }}</RunicButton>
           </div>
-          <a class="path-step__link comptoir-hero__down" href="#comment-jouer">Comment jouer <span aria-hidden="true">↓</span></a>
+          <a class="path-step__link comptoir-hero__down" href="#comment-jouer">{{ t("home.howToPlay.link") }} <span aria-hidden="true">↓</span></a>
         </div>
 
         <HomeComptoirShowcase v-if="cardSets" />
@@ -80,34 +80,39 @@ const steps = computed(() => [
       <section id="comment-jouer" class="comptoir-section" aria-labelledby="titre-parcours">
         <RunicBox padding="lg" seed="comptoir-parcours">
           <div class="comptoir-section__head">
-            <h2 id="titre-parcours">Comment jouer</h2>
+            <h2 id="titre-parcours">{{ t("home.howToPlay.title") }}</h2>
             <span class="comptoir-section__rule" aria-hidden="true">
               <RunicOrnament variant="fleuron" seed="comptoir-parcours-titre" />
             </span>
           </div>
           <ol v-if="cardSets" class="path-steps comptoir-route">
             <li class="path-step">
+              <!-- wording-ignore: a Roman numeral, the step's number -->
               <span class="path-step__numeral" aria-hidden="true">I</span>
               <div class="path-step__body">
-                <h3 class="path-step__title">Rejoins le live</h3>
-                <p class="path-step__text">Tape <code>!boosters</code> dans le chat des Doseurs pour ouvrir tous tes boosters disponibles.</p>
-                <RunicButton size="sm" variant="ghost" href="https://www.twitch.tv/les_doseurs" external icon="twitch">Voir les Doseurs</RunicButton>
+                <h3 class="path-step__title">{{ t("home.season.steps.join.title") }}</h3>
+                <i18n-t scope="global" keypath="home.season.steps.join.text" tag="p" class="path-step__text">
+                  <template #command><code>{{ t("home.season.steps.join.command") }}</code></template>
+                </i18n-t>
+                <RunicButton size="sm" variant="ghost" href="https://www.twitch.tv/les_doseurs" external icon="twitch">{{ t("home.season.steps.join.link") }}</RunicButton>
               </div>
             </li>
             <li class="path-step">
+              <!-- wording-ignore: a Roman numeral, the step's number -->
               <span class="path-step__numeral" aria-hidden="true">II</span>
               <div class="path-step__body">
-                <h3 class="path-step__title">Retrouve tes reliques</h3>
-                <p class="path-step__text">Tes cartes et leurs variantes t’attendent dans ton Coffre.</p>
-                <RunicButton size="sm" variant="ghost" to="/collection">Ouvrir mon Coffre</RunicButton>
+                <h3 class="path-step__title">{{ t("home.season.steps.vault.title") }}</h3>
+                <p class="path-step__text">{{ t("home.season.steps.vault.text") }}</p>
+                <RunicButton size="sm" variant="ghost" to="/collection">{{ t("home.season.steps.vault.link") }}</RunicButton>
               </div>
             </li>
             <li class="path-step">
+              <!-- wording-ignore: a Roman numeral, the step's number -->
               <span class="path-step__numeral" aria-hidden="true">III</span>
               <div class="path-step__body">
-                <h3 class="path-step__title">Tente la corruption</h3>
-                <p class="path-step__text">Pose une Vaal Orb sur une carte. Elle peut en ressortir transformée ou partir en cendres.</p>
-                <RunicButton size="sm" variant="ghost" to="/altar">Approcher l’Autel</RunicButton>
+                <h3 class="path-step__title">{{ t("home.season.steps.corrupt.title") }}</h3>
+                <p class="path-step__text">{{ t("home.season.steps.corrupt.text") }}</p>
+                <RunicButton size="sm" variant="ghost" to="/altar">{{ t("home.season.steps.corrupt.link") }}</RunicButton>
               </div>
             </li>
           </ol>
@@ -129,7 +134,7 @@ const steps = computed(() => [
       <section v-if="showChronicle" id="activite" class="comptoir-section" aria-labelledby="titre-activite">
         <RunicBox padding="lg" seed="comptoir-activite">
           <div class="comptoir-section__head">
-            <h2 id="titre-activite">Activité</h2>
+            <h2 id="titre-activite">{{ t("home.activity.title") }}</h2>
             <span class="comptoir-section__rule" aria-hidden="true">
               <RunicOrnament variant="fleuron" seed="comptoir-activite-titre" />
             </span>

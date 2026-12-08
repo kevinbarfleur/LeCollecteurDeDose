@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import GameCard from '~/components/card/GameCard.vue'
 import { TIER_CONFIG, type Card } from '~/types/card'
-import { templeOutcomeLabels } from '~/utils/templeOutcomes'
+import { templeOutcomeName } from '~/utils/templeOutcomes'
 
 // The assembly of the Temple: every participant and the card they placed, small enough for all of
 // them to stay in sight beside the Altar. One's own card is marked; a new one arrives glowing;
@@ -15,21 +15,22 @@ const props = defineProps<{
   inspect?: number
 }>()
 
+const { t } = useI18n()
 const hovered = ref<number | null>(null)
 const shown = computed(() => hovered.value ?? props.inspect ?? null)
 const lead = computed(() => {
-  if (props.status === 'open') return 'Ce que subira la carte du streamer, chacune de ces cartes le subira.'
-  if (props.status === 'closed') return 'Les portes sont fermées : chaque carte est scellée sur l’Autel.'
-  if (props.status === 'resolved') return 'Le sort de chaque carte.'
-  return 'Session annulée : chaque carte est revenue à son propriétaire.'
+  if (props.status === 'open') return t('temple.assembly.lead.open')
+  if (props.status === 'closed') return t('temple.assembly.lead.closed')
+  if (props.status === 'resolved') return t('temple.assembly.lead.resolved')
+  return t('temple.assembly.lead.cancelled')
 })
 </script>
 
 <template>
   <RunicBox padding="md" class="assembly" :class="`assembly--${status}`">
     <header class="assembly__head">
-      <p class="assembly__kicker">L’Assemblée</p>
-      <span class="assembly__count">{{ entries.length }} carte{{ entries.length > 1 ? 's' : '' }}</span>
+      <p class="assembly__kicker">{{ t('temple.assembly.title') }}</p>
+      <span class="assembly__count">{{ t('temple.assembly.count', { count: entries.length }, entries.length) }}</span>
     </header>
     <p class="assembly__lead">{{ lead }}</p>
     <ul v-if="entries.length" class="assembly__grid">
@@ -42,18 +43,18 @@ const lead = computed(() => {
           <img v-if="entry.card?.gameData?.img" :src="(entry.foil && entry.card.gameData.foilImg) || entry.card.gameData.img" :alt="entry.card.name" loading="lazy">
           <span v-if="status === 'closed'" class="assembly__seal" aria-hidden="true">◆</span>
         </div>
-        <span class="assembly__login">{{ entry.mine ? 'toi' : `@${entry.login}` }}</span>
-        <span v-if="entry.outcome" class="assembly__outcome">{{ templeOutcomeLabels[entry.outcome] ?? entry.outcome }}</span>
+        <span class="assembly__login">{{ entry.mine ? t('temple.assembly.you') : `@${entry.login}` }}</span>
+        <span v-if="entry.outcome" class="assembly__outcome">{{ templeOutcomeName(t, entry.outcome) ?? entry.outcome }}</span>
         <!-- Inspection: the card large, its owner, its finish. -->
         <div v-if="shown === index && entry.card" class="assembly__inspect" role="tooltip">
           <div class="assembly__inspect-card"><GameCard :card="{ ...entry.card, foil: entry.foil }" owned /></div>
-          <strong>{{ entry.mine ? 'Ta carte' : `@${entry.login}` }}</strong>
-          <span>{{ entry.card.name }} · {{ entry.foil ? 'Foil' : 'Standard' }}</span>
+          <strong>{{ entry.mine ? t('temple.assembly.yourCard') : `@${entry.login}` }}</strong>
+          <span>{{ entry.card.name }} · {{ entry.foil ? t('temple.finish.foil') : t('temple.finish.standard') }}</span>
         </div>
       </li>
     </ul>
-    <p v-else class="assembly__empty">Personne n’a encore posé de carte. Le lien est dans le chat.</p>
-    <p class="assembly__foot">Survole une carte pour l’inspecter. Les nouvelles poses apparaissent d’elles-mêmes.</p>
+    <p v-else class="assembly__empty">{{ t('temple.assembly.empty') }}</p>
+    <p class="assembly__foot">{{ t('temple.assembly.foot') }}</p>
   </RunicBox>
 </template>
 

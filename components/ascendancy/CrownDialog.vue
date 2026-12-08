@@ -17,6 +17,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ confirm: [], cancel: [] }>()
 
+const { t } = useI18n()
 const info = computed(() => ascendancyById[props.id])
 const previous = computed(() => props.worn ? ascendancyById[props.worn] : null)
 const accept = ref<HTMLElement>()
@@ -35,32 +36,32 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
       <RunicBox padding="lg" class="crown__card">
         <header class="crown__head">
           <AscendancyEmblem :id="id" :size="92" class="crown__emblem" />
-          <p class="crown__eyebrow">{{ previous ? 'Changer d’ascendance' : 'Prendre une couronne' }}</p>
-          <h2 id="crown-title" class="crown__name">{{ info.name }}</h2>
-          <p class="crown__epithet">{{ info.epithet }}</p>
+          <p class="crown__eyebrow">{{ previous ? t('ascendancy.crown.change') : t('ascendancy.crown.take') }}</p>
+          <h2 id="crown-title" class="crown__name">{{ t(info.nameKey) }}</h2>
+          <p class="crown__epithet">{{ t(info.epithetKey) }}</p>
         </header>
         <RunicDivider variant="accent" />
-        <p class="crown__power">{{ info.power }}</p>
+        <p class="crown__power">{{ t(info.powerKey) }}</p>
 
         <dl class="crown__ledger">
           <div class="crown__entry">
-            <dt>Prix</dt>
-            <dd v-if="previous"><i class="crown__gem" aria-hidden="true" /><b>{{ cost }} orbes</b><small>il t’en restera {{ orbs - cost }}</small></dd>
-            <dd v-else><b>Gratuit</b><small>ton premier choix ; changer ensuite coûtera {{ cost }} orbes</small></dd>
+            <dt>{{ t('ascendancy.crown.price') }}</dt>
+            <dd v-if="previous"><i class="crown__gem" aria-hidden="true" /><b>{{ t('ascendancy.crown.cost', { cost }) }}</b><small>{{ t('ascendancy.crown.left', { left: orbs - cost }) }}</small></dd>
+            <dd v-else><b>{{ t('ascendancy.crown.free') }}</b><small>{{ t('ascendancy.crown.freeNote', { cost }) }}</small></dd>
           </div>
           <div v-if="previous" class="crown__entry">
-            <dt>Tu laisses</dt>
-            <dd><b class="crown__worn"><AscendancyEmblem :id="previous.id" :size="22" />{{ previous.name }}</b><small>et son pouvoir{{ shieldLost ? ', avec ton bouclier levé, sans remboursement' : '' }}</small></dd>
+            <dt>{{ t('ascendancy.crown.leaving') }}</dt>
+            <dd><b class="crown__worn"><AscendancyEmblem :id="previous.id" :size="22" />{{ t(previous.nameKey) }}</b><small>{{ shieldLost ? t('ascendancy.crown.leavingPowerAndShield') : t('ascendancy.crown.leavingPower') }}</small></dd>
           </div>
           <div v-if="previous" class="crown__entry">
-            <dt>Retour</dt>
-            <dd><small>Possible à tout moment, au même prix.</small></dd>
+            <dt>{{ t('ascendancy.crown.comeBack') }}</dt>
+            <dd><small>{{ t('ascendancy.crown.comeBackNote') }}</small></dd>
           </div>
         </dl>
 
         <div ref="accept" class="crown__actions">
-          <RunicButton variant="secondary" @click="emit('cancel')">Pas encore</RunicButton>
-          <RunicButton @click="emit('confirm')">{{ previous ? `Changer · ${cost} orbes` : 'Prendre la couronne' }}</RunicButton>
+          <RunicButton variant="secondary" @click="emit('cancel')">{{ t('ascendancy.crown.notYet') }}</RunicButton>
+          <RunicButton @click="emit('confirm')">{{ previous ? t('ascendancy.crown.confirmChange', { cost }) : t('ascendancy.crown.confirmTake') }}</RunicButton>
         </div>
       </RunicBox>
     </div>

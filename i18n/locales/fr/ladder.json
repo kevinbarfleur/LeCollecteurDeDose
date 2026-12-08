@@ -1,0 +1,70 @@
+{
+  "ladder": {
+    "title": "Classement des Exilés",
+    "subtitle": "Les noms gravés dans la pierre : les collectionneurs les plus acharnés de Wraeclast.",
+    "loading": "Invocation des âmes errantes...",
+    "retry": "Réessayer",
+    "empty": "Aucun exilé n'a encore foulé ces terres.",
+    "emptyFiltered": "Aucun exilé ne correspond à tes critères. Assouplis ta recherche.",
+    "search": {
+      "placeholder": "Traquer un exilé..."
+    },
+    "sort": {
+      "label": "Trier le classement",
+      "completion": "Complétion",
+      "unique": "Cartes uniques",
+      "total": "Total cartes",
+      "foils": "Foils",
+      "t0": "Mythiques"
+    },
+    "filters": {
+      "label": "Filtres",
+      "clear": "Effacer filtres",
+      "hasFoils": "A des Foils",
+      "hasFoilsDesc": "Exilés possédant au moins une foil",
+      "hasT0": "A des T0",
+      "hasT0Desc": "Exilés possédant des cartes légendaires",
+      "min25": "25%+",
+      "min25Desc": "Complétion minimum 25%",
+      "min50": "50%+",
+      "min50Desc": "Complétion minimum 50%",
+      "min75": "75%+",
+      "min75Desc": "Complétion minimum 75%"
+    },
+    "stats": {
+      "players": "Exilés",
+      "distributed": "Cartes distribuées",
+      "held": "Exemplaires dans les coffres",
+      "catalogue": "Cartes au catalogue"
+    },
+    "columns": {
+      "player": "Exilé",
+      "completion": "Complétion",
+      "unique": "Uniques",
+      "total": "Total",
+      "foils": "Foils",
+      "rank": "Rang",
+      "relics": "Reliques par rang"
+    },
+    "you": "Toi",
+    "myPlace": "Ta place au Panthéon",
+    "outOf": "sur {count} exilés",
+    "podium": "Les trois premiers",
+    "roll": "Registre des noms",
+    "errorTitle": "Les noms se sont effacés",
+    "errorText": "Le Panthéon n'a pas répondu. La pierre est capricieuse ; réessaie dans un instant.",
+    "waitingTitle": "Le Panthéon attend ses premiers noms",
+    "waitingText": "Aucun exilé n'a encore gravé son nom ici. Les boosters tombent pendant les lives : ta première relique fera de toi une légende… ou une statistique.",
+    "waitingCta": "Rejoindre le stream",
+    "seasonTitle": "Le classement de saison est en préparation",
+    "seasonText": "Retrouve les reliques de Path of Exile 2 dans le Registre et suis ta progression dans ton coffre.",
+    "row": {
+      "tierCounts": "T0 {t0} · T1 {t1} · T2 {t2} · T3 {t3}"
+    },
+    "unknownPlayer": "Unknown",
+    "ordinal": {
+      "first": "er",
+      "other": "e"
+    }
+  }
+}

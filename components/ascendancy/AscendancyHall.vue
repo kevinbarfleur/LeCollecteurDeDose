@@ -9,6 +9,7 @@ import { ascendancies, ascendancyById } from '~/utils/ascendancies'
 const props = defineProps<{ state: AscendancyState, busy?: boolean, error?: string, cardName?: (uid: number) => string, relief?: boolean }>()
 const emit = defineEmits<{ choose: [id: AscendancyId] }>()
 
+const { t } = useI18n()
 const asking = ref<AscendancyId | null>(null)
 const doors = computed(() => ascendancies.map(info => {
   const entry = props.state.ascendancies.find(item => item.id === info.id)
@@ -35,7 +36,7 @@ function selectDoor(index: number) {
   else document.querySelector(`[data-door="${door.info.id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
 }
 const blocked = computed(() => props.state.current && props.state.reprieve
-  ? 'Une carte est en sursis : rachète-la ou laisse passer le sursis avant de changer.' : '')
+  ? t('ascendancy.hall.blocked') : '')
 const percent = (value: number) => `${value.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} %`
 function confirm() {
   if (asking.value) emit('choose', asking.value)
@@ -45,26 +46,33 @@ function confirm() {
 
 <template>
   <div class="hall">
-    <RunicHeader title="Le Labyrinthe" subtitle="Quatre portes attendent les aspirants. Une seule couronne t’est permise." />
+    <RunicHeader :title="t('ascendancy.hall.title')" :subtitle="t('ascendancy.hall.subtitle')" />
 
-    <section v-if="!state.visible" class="hall__gate" aria-label="Le Labyrinthe est scellé">
+    <section v-if="!state.visible" class="hall__gate" :aria-label="t('ascendancy.gate.label')">
       <LabyrinthKeystone class="hall__gate-emblem" />
-      <h2>Les portes sont scellées</h2>
-      <p>Izaro ne reçoit que les aspirants qui ont arraché <b>{{ percent(state.registryNeeded) }}</b> du registre de la saison.
-        Reviens avec des reliques : les portes te reconnaîtront.</p>
-      <div class="hall__registry" role="img" :aria-label="`Registre : ${percent(state.registry)} sur ${percent(state.registryNeeded)}`">
+      <h2>{{ t('ascendancy.gate.title') }}</h2>
+      <i18n-t scope="global" keypath="ascendancy.gate.text" tag="p">
+        <template #percent><b>{{ percent(state.registryNeeded) }}</b></template>
+      </i18n-t>
+      <div class="hall__registry" role="img" :aria-label="t('ascendancy.gate.registryLabel', { registry: percent(state.registry), needed: percent(state.registryNeeded) })">
         <span class="hall__registry-bar"><span :style="{ width: Math.min(100, state.registry / state.registryNeeded * 100) + '%' }" /></span>
-        <span class="hall__registry-label"><b>{{ percent(state.registry) }}</b> / {{ percent(state.registryNeeded) }} du registre</span>
+        <i18n-t scope="global" keypath="ascendancy.gate.registry" tag="span" class="hall__registry-label">
+          <template #registry><b>{{ percent(state.registry) }}</b></template>
+          <template #needed>{{ percent(state.registryNeeded) }}</template>
+        </i18n-t>
       </div>
-      <NuxtLink to="/collection" class="hall__link">Voir mon Coffre ⟶</NuxtLink>
+      <NuxtLink to="/collection" class="hall__link">{{ t('ascendancy.hall.toCollection') }}</NuxtLink>
     </section>
 
     <template v-else>
       <p class="hall__status">
-        <span>Registre <b>{{ percent(state.registry) }}</b></span>
-        <span>Orbes <b>{{ state.orbs }}</b></span>
-        <span v-if="state.current">Tu portes <b>{{ ascendancyById[state.current].name }}</b> · changer coûte {{ state.changeCost }} orbes</span>
-        <span v-else>Aucune ascendance · <b>le premier choix est gratuit</b></span>
+        <i18n-t scope="global" keypath="ascendancy.status.registry" tag="span"><template #value><b>{{ percent(state.registry) }}</b></template></i18n-t>
+        <i18n-t scope="global" keypath="ascendancy.status.orbs" tag="span"><template #value><b>{{ state.orbs }}</b></template></i18n-t>
+        <i18n-t scope="global" v-if="state.current" keypath="ascendancy.status.wearing" tag="span">
+          <template #name><b>{{ t(ascendancyById[state.current].nameKey) }}</b></template>
+          <template #cost>{{ state.changeCost }}</template>
+        </i18n-t>
+        <i18n-t scope="global" v-else keypath="ascendancy.status.none" tag="span"><template #free><b>{{ t('ascendancy.status.free') }}</b></template></i18n-t>
       </p>
       <p v-if="error" class="hall__error" role="alert">{{ error }}</p>
     </template>
@@ -77,19 +85,19 @@ function confirm() {
         @mouseenter="relief && (focus = doors.indexOf(door))">
         <template v-if="state.visible && door.state === 'open'">
           <button type="button" class="hall__choose" :disabled="busy || Boolean(blocked) || state.orbs < price" @click="asking = door.info.id">
-            {{ state.current ? `Changer · ${state.changeCost} orbes` : 'Choisir · gratuit' }}
+            {{ state.current ? t('ascendancy.hall.change', { cost: state.changeCost }) : t('ascendancy.hall.chooseFree') }}
           </button>
           <small v-if="blocked" class="hall__note">{{ blocked }}</small>
-          <small v-else-if="state.orbs < price" class="hall__note">Il te manque {{ price - state.orbs }} orbes.</small>
+          <small v-else-if="state.orbs < price" class="hall__note">{{ t('ascendancy.hall.missing', { missing: price - state.orbs }) }}</small>
         </template>
-        <small v-else-if="state.visible && door.state === 'active'" class="hall__note hall__note--active">Son pouvoir est ci-dessous.</small>
+        <small v-else-if="state.visible && door.state === 'active'" class="hall__note hall__note--active">{{ t('ascendancy.hall.powerBelow') }}</small>
       </AscendancyDoor>
     </div>
 
     <RunicBox v-if="state.visible && state.current" padding="lg" class="hall__power" role="region"
-      :aria-label="`Pouvoir · ${ascendancyById[state.current].name}`">
-      <p class="hall__power-eyebrow">Pouvoir de ton ascendance</p>
-      <h2 class="hall__power-title">{{ ascendancyById[state.current].name }} · {{ ascendancyById[state.current].epithet }}</h2>
+      :aria-label="t('ascendancy.hall.powerLabel', { name: t(ascendancyById[state.current].nameKey) })">
+      <p class="hall__power-eyebrow">{{ t('ascendancy.hall.powerEyebrow') }}</p>
+      <h2 class="hall__power-title">{{ t('ascendancy.hall.powerTitle', { name: t(ascendancyById[state.current].nameKey), epithet: t(ascendancyById[state.current].epithetKey) }) }}</h2>
       <slot name="power" />
     </RunicBox>
 
@@ -97,18 +105,23 @@ function confirm() {
       <div v-if="asking" class="hall__modal" role="dialog" aria-modal="true" aria-labelledby="hall-modal-title" @keydown.esc="asking = null">
         <div class="hall__veil" @click="asking = null" />
         <div class="hall__dialog">
-          <p class="hall__power-eyebrow">L’Autel de l’Ascendance</p>
-          <h2 id="hall-modal-title">{{ ascendancyById[asking].name }}</h2>
-          <p>{{ ascendancyById[asking].power }}</p>
+          <p class="hall__power-eyebrow">{{ t('ascendancy.hall.altar') }}</p>
+          <h2 id="hall-modal-title">{{ t(ascendancyById[asking].nameKey) }}</h2>
+          <p>{{ t(ascendancyById[asking].powerKey) }}</p>
           <ul v-if="state.current" class="hall__terms">
-            <li>Ce changement coûte <b>{{ state.changeCost }} orbes</b> : il t’en restera {{ state.orbs - state.changeCost }}.</li>
-            <li>Tu perds le pouvoir de {{ ascendancyById[state.current].name }}<template v-if="state.current === 'karui_guardian' && state.shield">, et ton bouclier levé, sans remboursement</template>.</li>
-            <li>Tu pourras revenir plus tard, au même prix.</li>
+            <i18n-t scope="global" keypath="ascendancy.hall.termsCost" tag="li">
+              <template #cost><b>{{ t('ascendancy.common.orbs', { count: state.changeCost }) }}</b></template>
+              <template #left>{{ state.orbs - state.changeCost }}</template>
+            </i18n-t>
+            <li>{{ state.current === 'karui_guardian' && state.shield
+              ? t('ascendancy.hall.termsLossShield', { name: t(ascendancyById[state.current].nameKey) })
+              : t('ascendancy.hall.termsLoss', { name: t(ascendancyById[state.current].nameKey) }) }}</li>
+            <li>{{ t('ascendancy.hall.termsReturn') }}</li>
           </ul>
-          <p v-else class="hall__terms">Ton premier choix est gratuit. Changer ensuite coûtera {{ state.changeCost }} orbes.</p>
+          <p v-else class="hall__terms">{{ t('ascendancy.hall.termsFirst', { cost: state.changeCost }) }}</p>
           <div class="hall__dialog-actions">
-            <button type="button" class="hall__secondary" @click="asking = null">Pas encore</button>
-            <button type="button" class="hall__choose" @click="confirm">{{ state.current ? `Changer · ${state.changeCost} orbes` : 'Prendre cette couronne' }}</button>
+            <button type="button" class="hall__secondary" @click="asking = null">{{ t('ascendancy.hall.notYet') }}</button>
+            <button type="button" class="hall__choose" @click="confirm">{{ state.current ? t('ascendancy.hall.change', { cost: state.changeCost }) : t('ascendancy.hall.take') }}</button>
           </div>
         </div>
       </div>

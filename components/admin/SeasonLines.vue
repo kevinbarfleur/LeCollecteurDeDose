@@ -9,13 +9,19 @@ type Lines = { temple: TempleSlot[], ascendancy: { kind: string, lines: string[]
 const props = withDefaults(defineProps<{ endpoint?: string }>(), { endpoint: '/api/sets/admin' })
 const { data, error, refresh } = useFetch<Lines>(() => props.endpoint, { query: { view: 'lines' }, lazy: true, server: false, deep: false })
 
-const tokenLabels: Record<string, string> = {
-  host: 'le pseudo du streamer', count: 'le nombre de cartes posées', url: 'le lien de la session (ajouté à la fin s’il n’est pas placé)',
-  username: 'le pseudo du joueur protégé',
+const { t, te } = useI18n()
+const tokenLabel = (token: string) => te(`adminEvents.lines.tokens.${token}`) ? t(`adminEvents.lines.tokens.${token}`) : ''
+const kindLabels: Record<string, { titleKey: string, textKey: string }> = {
+  karui_shield: { titleKey: 'adminEvents.lines.kinds.karuiShield.title', textKey: 'adminEvents.lines.kinds.karuiShield.text' },
+  explorer_ward: { titleKey: 'adminEvents.lines.kinds.explorerWard.title', textKey: 'adminEvents.lines.kinds.explorerWard.text' },
 }
-const kindLabels: Record<string, { title: string, text: string }> = {
-  karui_shield: { title: 'Karui Guardian · les ancêtres', text: 'Dites quand le bouclier d’un Karui sauve une carte.' },
-  explorer_ward: { title: 'Kalguuran Explorer · les runes de garde', text: 'Dites quand une rune de garde sauve une carte.' },
+const kindTitle = (kind: string) => {
+  const entry = kindLabels[kind]
+  return entry ? t(entry.titleKey) : undefined
+}
+const kindText = (kind: string) => {
+  const entry = kindLabels[kind]
+  return entry ? t(entry.textKey) : ''
 }
 const examples: Record<string, string> = { host: 'LeStreamer', count: '12', url: 'https://le-collecteur-de-dose.vercel.app/temple/k3f9x2m1qa', username: 'Exile' }
 const preview = (template: string) => template.replace(/\{([A-Za-z]+)\}/g, (match, key) => examples[key] ?? match)
@@ -43,10 +49,10 @@ async function save(key: string, action: 'temple_lines' | 'ascendancy_lines', da
   try {
     await $fetch(props.endpoint, { method: 'POST', body: { action, requestId: retry.get(key)!.id, data } })
     retry.delete(key)
-    feedback.value = 'Répliques enregistrées. Le bot les utilise dès sa prochaine annonce.'
+    feedback.value = t('adminEvents.lines.saved')
     await refresh()
   } catch (cause) {
-    failure.value = (cause as { data?: { statusMessage?: string } }).data?.statusMessage ?? 'L’enregistrement n’a pas abouti. Réessaie.'
+    failure.value = (cause as { data?: { statusMessage?: string } }).data?.statusMessage ?? t('adminEvents.lines.saveFailed')
   } finally {
     busy.value = ''
   }
@@ -58,38 +64,38 @@ function changed(key: string, saved: string[]) { return JSON.stringify(variantsO
   <div class="season-lines">
     <p v-if="failure" class="admin-feedback admin-feedback--error" role="alert">{{ failure }}</p>
     <p v-if="feedback" class="admin-feedback" role="status">{{ feedback }}</p>
-    <p v-if="error && !data" class="admin-feedback admin-feedback--error" role="alert">Les répliques sont indisponibles. Recharge la page.</p>
-    <p v-else-if="!data" role="status">Chargement des répliques…</p>
+    <p v-if="error && !data" class="admin-feedback admin-feedback--error" role="alert">{{ t('adminEvents.lines.unavailable') }}</p>
+    <p v-else-if="!data" role="status">{{ t('adminEvents.lines.loading') }}</p>
     <template v-else>
       <RunicBox padding="sm" :wear="false" class="admin-panel">
         <div class="admin-panel__heading">
           <div>
-            <h2>Le Temple</h2>
-            <p class="admin-muted">Une variante par ligne ; le bot en choisit une au hasard. Sans variante, il reprend les répliques par défaut.</p>
+            <h2>{{ t('adminEvents.lines.temple.title') }}</h2>
+            <p class="admin-muted">{{ t('adminEvents.lines.temple.help') }}</p>
           </div>
         </div>
         <ul class="season-lines__list">
           <li v-for="slot in data.temple" :key="slot.slot" class="season-lines__item">
             <h3>{{ slot.label }}</h3>
             <p class="admin-muted">
-              Variables : <span v-for="token in slot.tokens" :key="token"><code>{{ '{' + token + '}' }}</code> {{ tokenLabels[token] }} · </span>
+              {{ t('adminEvents.lines.temple.variables') }} <span v-for="token in slot.tokens" :key="token"><code>{{ '{' + token + '}' }}</code> {{ tokenLabel(token) }} · </span>
             </p>
             <textarea v-model="drafts[`temple:${slot.slot}`]" class="admin-groove" rows="3" :disabled="Boolean(busy)"
               :placeholder="slot.defaults.join('\n')" :aria-label="slot.label" />
             <p v-if="variantsOf(`temple:${slot.slot}`).some(line => !validTemplate(line, slot.tokens))" class="admin-feedback admin-feedback--error">
-              Une variante dépasse 260 caractères ou utilise une variable inconnue.
+              {{ t('adminEvents.lines.temple.invalid') }}
             </p>
-            <p class="season-lines__preview">« {{ preview(variantsOf(`temple:${slot.slot}`)[0] ?? slot.defaults[0] ?? '') }} »</p>
+            <p class="season-lines__preview">{{ t('adminEvents.lines.preview', { line: preview(variantsOf(`temple:${slot.slot}`)[0] ?? slot.defaults[0] ?? '') }) }}</p>
             <div class="admin-inline">
               <RunicButton size="xs" rune-left="" rune-right=""
                 :disabled="Boolean(busy) || !changed(`temple:${slot.slot}`, slot.variants) || variantsOf(`temple:${slot.slot}`).length > 8
                   || variantsOf(`temple:${slot.slot}`).some(line => !validTemplate(line, slot.tokens))"
                 @click="save(`temple:${slot.slot}`, 'temple_lines', { slot: slot.slot, variants: variantsOf(`temple:${slot.slot}`) })">
-                {{ busy === `temple:${slot.slot}` ? 'Enregistrement…' : 'Enregistrer' }}
+                {{ t(busy === `temple:${slot.slot}` ? 'adminEvents.lines.saving' : 'adminEvents.lines.save') }}
               </RunicButton>
               <RunicButton v-if="slot.variants.length" size="xs" variant="secondary" rune-left="" rune-right="" :disabled="Boolean(busy)"
-                @click="save(`temple:${slot.slot}`, 'temple_lines', { slot: slot.slot, variants: [] })">Revenir au défaut</RunicButton>
-              <span v-if="slot.variants.length" class="admin-state">Personnalisé</span>
+                @click="save(`temple:${slot.slot}`, 'temple_lines', { slot: slot.slot, variants: [] })">{{ t('adminEvents.lines.resetDefault') }}</RunicButton>
+              <span v-if="slot.variants.length" class="admin-state">{{ t('adminEvents.lines.custom') }}</span>
             </div>
           </li>
         </ul>
@@ -98,18 +104,22 @@ function changed(key: string, saved: string[]) { return JSON.stringify(variantsO
       <RunicBox v-for="item in data.ascendancy" :key="item.kind" padding="sm" :wear="false" class="admin-panel">
         <div class="admin-panel__heading">
           <div>
-            <h2>{{ kindLabels[item.kind]?.title ?? item.kind }}</h2>
-            <p class="admin-muted">{{ kindLabels[item.kind]?.text }} Une réplique par ligne (12 au plus) ; variable : <code>{username}</code> {{ tokenLabels.username }}.</p>
+            <h2>{{ kindTitle(item.kind) ?? item.kind }}</h2>
+            <i18n-t keypath="adminEvents.lines.ascendancyHelp" scope="global" tag="p" class="admin-muted">
+              <template #intro>{{ kindText(item.kind) }}</template>
+              <template #token><code>{{ '{' + 'username' + '}' }}</code></template>
+              <template #meaning>{{ tokenLabel('username') }}</template>
+            </i18n-t>
           </div>
         </div>
-        <textarea v-model="drafts[`ascendancy:${item.kind}`]" class="admin-groove" rows="7" :disabled="Boolean(busy)" :aria-label="kindLabels[item.kind]?.title" />
-        <p class="season-lines__preview">« {{ preview(variantsOf(`ascendancy:${item.kind}`)[0] ?? '') }} »</p>
+        <textarea v-model="drafts[`ascendancy:${item.kind}`]" class="admin-groove" rows="7" :disabled="Boolean(busy)" :aria-label="kindTitle(item.kind)" />
+        <p class="season-lines__preview">{{ t('adminEvents.lines.preview', { line: preview(variantsOf(`ascendancy:${item.kind}`)[0] ?? '') }) }}</p>
         <div class="admin-inline">
           <RunicButton size="xs" rune-left="" rune-right=""
             :disabled="Boolean(busy) || !changed(`ascendancy:${item.kind}`, item.lines) || !variantsOf(`ascendancy:${item.kind}`).length
               || variantsOf(`ascendancy:${item.kind}`).length > 12 || variantsOf(`ascendancy:${item.kind}`).some(line => !validTemplate(line, ['username']))"
             @click="save(`ascendancy:${item.kind}`, 'ascendancy_lines', { kind: item.kind, lines: variantsOf(`ascendancy:${item.kind}`) })">
-            {{ busy === `ascendancy:${item.kind}` ? 'Enregistrement…' : 'Enregistrer' }}
+            {{ t(busy === `ascendancy:${item.kind}` ? 'adminEvents.lines.saving' : 'adminEvents.lines.save') }}
           </RunicButton>
         </div>
       </RunicBox>

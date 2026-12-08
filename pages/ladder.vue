@@ -104,7 +104,7 @@ const failedAvatars = ref(new Set<string>());
 
         <div v-if="me" class="ladder-me">
           <span class="ladder-me__label">{{ t("ladder.myPlace") }}</span>
-          <span class="ladder-me__rank">{{ me.rank }}<sup>{{ me.rank === 1 ? "er" : "e" }}</sup></span>
+          <span class="ladder-me__rank">{{ me.rank }}<sup>{{ t(me.rank === 1 ? "ladder.ordinal.first" : "ladder.ordinal.other") }}</sup></span>
           <span class="ladder-me__detail">
             {{ t("ladder.outOf", { count: formatNumber(globalStats?.totalPlayers ?? players.length) }) }}
             · {{ me.completionPercent }} %
@@ -196,7 +196,7 @@ const failedAvatars = ref(new Set<string>());
                   <span v-if="isCurrentUser(player)" class="ladder-row__you">{{ t("ladder.you") }}</span>
                 </span>
                 <span class="ladder-row__relics">
-                  <span class="ladder-row__bar" :title="`T0 ${player.t0Count} · T1 ${player.t1Count} · T2 ${player.t2Count} · T3 ${player.t3Count}`">
+                  <span class="ladder-row__bar" :title="t('ladder.row.tierCounts', { t0: player.t0Count, t1: player.t1Count, t2: player.t2Count, t3: player.t3Count })">
                     <span
                       v-for="share in tierShares(player)"
                       :key="share.key"

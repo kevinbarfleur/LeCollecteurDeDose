@@ -114,10 +114,10 @@ const testEditions = new Map((props.adminTestCards ?? []).map(card => [
   card.setId, card.setId === "poe1" ? "Path of Exile 1" : card.setId === "poe2" ? "Path of Exile 2" : card.setLabel,
 ]));
 const testEdition = ref("");
-const testEditionOptions = [{ value: "all", label: "Toutes les éditions" },
+const { t } = useI18n();
+const testEditionOptions = [{ value: "all", label: t("altar.test.allEditions") },
   ...Array.from(testEditions, ([value, label]) => ({ value, label })),
 ];
-const { t } = useI18n();
 const { setsTwitchLogin } = useRuntimeConfig().public;
 
 // ==========================================
@@ -127,7 +127,7 @@ const { altarOpen, isLoading: isLoadingSettings, activityLogsEnabled } = practic
   ? { altarOpen: ref(true), isLoading: ref(false), activityLogsEnabled: ref(false) }
   : useAppSettings();
 
-if (!showcaseDemo) useHead({ title: adminTest ? "Autel de test · Le Collecteur de Dose" : t("meta.altar.title") });
+if (!showcaseDemo) useHead({ title: adminTest ? t("altar.test.pageTitle") : t("meta.altar.title") });
 
 const { loggedIn: sessionLoggedIn, user: sessionUser } = useUserSession();
 const loggedIn = computed(() => practice || sessionLoggedIn.value);
@@ -424,7 +424,7 @@ const tierTabOptions = computed(() => {
       color: tier.toLowerCase(), // t0, t1, t2, t3 for RunicRadio styling
     };
   });
-  return adminTest ? [{ value: "all", label: "Tous" }, ...options] : options;
+  return adminTest ? [{ value: "all", label: t("altar.test.allTiers") }, ...options] : options;
 });
 
 // Card options for the currently selected tier
@@ -1293,9 +1293,9 @@ const handleSyncRequired = async (
         if (isCriticalError) {
           console.error('[Altar] handleSyncRequired: Critical error detected, showing reload modal');
           showReloadModal({
-            title: 'Oups, quelque chose a mal tourné',
-            message: 'Une erreur critique s\'est produite lors de la synchronisation. Pour éviter toute corruption de données, veuillez recharger la page.',
-            reloadText: 'Rafraîchir',
+            title: t('altar.reload.title'),
+            message: t('altar.reload.message'),
+            reloadText: t('altar.reload.action'),
           })
         }
       },
@@ -1313,9 +1313,9 @@ const handleSyncRequired = async (
     
     if (isCriticalError) {
       showReloadModal({
-        title: 'Oups, quelque chose a mal tourné',
-        message: 'Une erreur critique s\'est produite lors de la synchronisation. Pour éviter toute corruption de données, veuillez recharger la page.',
-        reloadText: 'Rafraîchir',
+        title: t('altar.reload.title'),
+        message: t('altar.reload.message'),
+        reloadText: t('altar.reload.action'),
       })
     }
   }
@@ -1548,9 +1548,9 @@ const cleanupAfterDestruction = async (destroyedCardUid: number, skipSync: boole
             
             if (isCriticalError) {
               showReloadModal({
-                title: 'Oups, quelque chose a mal tourné',
-                message: 'Une erreur critique s\'est produite lors de la synchronisation. Pour éviter toute corruption de données, veuillez recharger la page.',
-                reloadText: 'Rafraîchir',
+                title: t('altar.reload.title'),
+                message: t('altar.reload.message'),
+                reloadText: t('altar.reload.action'),
               })
             }
           },
@@ -2603,7 +2603,7 @@ defineExpose({ showcaseState, showcaseSelect, showcasePick, showcaseMove, showca
           <div class="w-40 h-40 mx-auto mb-6">
             <img
               src="/images/logo.png"
-              alt="Logo"
+              :alt="t('altar.images.logo')"
               class="w-full h-full object-contain"
             />
           </div>
@@ -2651,11 +2651,11 @@ defineExpose({ showcaseState, showcaseSelect, showcasePick, showcaseMove, showca
 
         <!-- Offrande | Autel | Orbes et chronique : tout à portée, sans défiler -->
         <p v-if="reference" class="altar-reference">
-          Référence du revamp · cartes et orbes de démonstration
+          {{ t("altar.test.reference") }}
         </p>
         <template v-else-if="adminTest">
           <p v-if="!showcaseDemo" class="altar-test__banner">
-            Cartes et orbes fictifs · Session privée
+            {{ t("altar.test.banner") }}
           </p>
         </template>
         <slot v-else-if="$slots.banner" name="banner" />
@@ -2690,14 +2690,14 @@ defineExpose({ showcaseState, showcaseSelect, showcasePick, showcaseMove, showca
             <p v-else-if="season && seasonDemo" class="altar-reference">{{ t("altar.practice.demo") }}</p>
             <div v-if="!seasonLoading && !seasonFailed" class="selector-container" :class="{ 'selector-container--test': adminTest }">
               <RunicSelect v-if="adminTest" class="altar-test__editions" :model-value="testEdition || 'all'"
-                :options="testEditionOptions" label="Édition" placeholder="Toutes les éditions" size="sm"
+                :options="testEditionOptions" :label="t('altar.test.edition')" :placeholder="t('altar.test.allEditions')" size="sm"
                 :disabled="isBlockingInteractions" @update:model-value="value => testEdition = value === 'all' ? '' : String(value)" />
               <!-- Tier Tabs using RunicRadio -->
               <div class="tier-selector">
                 <RunicRadio
                   v-model="selectedTier"
                   :options="tierTabOptions"
-                  aria-label="Rareté des cartes"
+                  :aria-label="t('altar.selector.tiers')"
                   size="sm"
                   :disabled="isBlockingInteractions || seasonLocked"
                 />
@@ -2709,8 +2709,9 @@ defineExpose({ showcaseState, showcaseSelect, showcasePick, showcaseMove, showca
                 <div class="selector-field selector-field--card">
                   <RunicSelect
                     v-model="selectedCardInTier"
+                    :aria-label="t('altar.selector.chooseCard')"
                     :options="currentTierCardOptions"
-                    :label="adminTest ? 'Carte de test' : undefined"
+                    :label="adminTest ? t('altar.test.card') : undefined"
                     :placeholder="t('altar.selector.selectCard')"
                     size="sm"
                     :searchable="true"
@@ -2722,8 +2723,9 @@ defineExpose({ showcaseState, showcaseSelect, showcasePick, showcaseMove, showca
                 <div class="selector-field selector-field--variant">
                   <RunicSelect
                     v-model="selectedVariation"
+                    :aria-label="t('altar.selector.variant')"
                     :options="variationOptions"
-                    :label="adminTest ? 'Finition' : undefined"
+                    :label="adminTest ? t('altar.test.variant') : undefined"
                     :placeholder="t('altar.variations.standard')"
                     size="sm"
                     :disabled="!isVariantSelectEnabled || seasonLocked"
@@ -2830,7 +2832,7 @@ defineExpose({ showcaseState, showcaseSelect, showcasePick, showcaseMove, showca
                     <div class="card-back__logo-wrapper">
                       <img
                         :src="cardBackLogoUrl"
-                        alt="Le Collecteur de Dose"
+                        :alt="t('app.name')"
                         class="card-back__logo"
                       />
                     </div>
@@ -2872,12 +2874,12 @@ defineExpose({ showcaseState, showcaseSelect, showcasePick, showcaseMove, showca
           :style="earthquakeVaalStyles"
         >
           <RunicBox v-if="adminTest" padding="md" class="altar-test__controls">
-            <RunicSelect :model-value="requestedOutcome" :options="forcedOutcomeOptions" label="Issue à tester" size="sm"
+            <RunicSelect :model-value="requestedOutcome" :options="forcedOutcomeOptions" :label="t('altar.test.outcome')" size="sm"
               :disabled="!canUseOrb" @update:model-value="chooseTestOutcome" />
             <div class="altar-test__actions">
-              <RunicButton size="sm" :disabled="!canUseOrb" @click="applyAdminTestOrb">Appliquer un orbe</RunicButton>
+              <RunicButton size="sm" :disabled="!canUseOrb" @click="applyAdminTestOrb">{{ t("altar.test.applyOrb") }}</RunicButton>
               <RunicButton size="sm" variant="secondary" :disabled="isBlockingInteractions" @click="emit('restart')">
-                Réinitialiser l’essai
+                {{ t("altar.test.reset") }}
               </RunicButton>
             </div>
           </RunicBox>
@@ -2998,7 +3000,7 @@ defineExpose({ showcaseState, showcaseSelect, showcasePick, showcaseMove, showca
                 >
                   <img
                     :src="cardBackLogoUrl"
-                    alt="Vaal Orb"
+                    :alt="t('altar.images.vaalOrb')"
                     class="vaal-orb__image"
                   />
                 </div>
@@ -3020,7 +3022,7 @@ defineExpose({ showcaseState, showcaseSelect, showcasePick, showcaseMove, showca
                   >
                     <img
                       :src="cardBackLogoUrl"
-                      alt="Vaal Orb"
+                      :alt="t('altar.images.vaalOrb')"
                       class="vaal-orb__image"
                     />
                   </div>
@@ -3071,7 +3073,7 @@ defineExpose({ showcaseState, showcaseSelect, showcasePick, showcaseMove, showca
           >
             <img
               :src="cardBackLogoUrl"
-              alt="Vaal Orb"
+              :alt="t('altar.images.vaalOrb')"
               class="vaal-orb__image"
             />
           </div>
@@ -3366,7 +3368,7 @@ defineExpose({ showcaseState, showcaseSelect, showcasePick, showcaseMove, showca
         <div class="vaal-info-modal__icon">
           <img
             src="/images/vaal-risitas.png"
-            alt="Risitas"
+            :alt="t('altar.images.risitas')"
             class="vaal-info-modal__risitas"
           />
         </div>

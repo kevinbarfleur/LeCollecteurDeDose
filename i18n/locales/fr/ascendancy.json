@@ -1,0 +1,515 @@
+{
+  "ascendancy": {
+    "page": {
+      "title": "Le Labyrinthe · ascendances",
+      "loadFailed": "Le Labyrinthe est inaccessible pour le moment. Recharge la page.",
+      "chooseFailed": "Le Labyrinthe n’a pas répondu. Réessaie.",
+      "login": "Le Labyrinthe ne reçoit que les exilés qu’il connaît. Connecte-toi avec Twitch pour voir tes portes.",
+      "signIn": "Se connecter avec Twitch",
+      "devSignIn": "Connexion de développement",
+      "loading": "Le Labyrinthe s’éveille…"
+    },
+    "hall": {
+      "title": "Le Labyrinthe",
+      "subtitle": "Quatre portes attendent les aspirants. Une seule couronne t’est permise.",
+      "blocked": "Une carte est en sursis : rachète-la ou laisse passer le sursis avant de changer.",
+      "toCollection": "Voir mon Coffre ⟶",
+      "change": "Changer · {cost} orbes",
+      "chooseFree": "Choisir · gratuit",
+      "missing": "Il te manque {missing} orbes.",
+      "powerBelow": "Son pouvoir est ci-dessous.",
+      "powerLabel": "Pouvoir · {name}",
+      "powerEyebrow": "Pouvoir de ton ascendance",
+      "powerTitle": "{name} · {epithet}",
+      "altar": "L’Autel de l’Ascendance",
+      "termsCost": "Ce changement coûte {cost} : il t’en restera {left}.",
+      "termsLoss": "Tu perds le pouvoir de {name}.",
+      "termsLossShield": "Tu perds le pouvoir de {name}, et ton bouclier levé, sans remboursement.",
+      "termsReturn": "Tu pourras revenir plus tard, au même prix.",
+      "termsFirst": "Ton premier choix est gratuit. Changer ensuite coûtera {cost} orbes.",
+      "notYet": "Pas encore",
+      "take": "Prendre cette couronne"
+    },
+    "list": {
+      "vaalPriest": {
+        "name": "Vaal Priest",
+        "epithet": "La spirale",
+        "power": "Des orbes en plus chaque jour. Une carte détruite à l’Autel passe en sursis : rachète-la, et elle retourne aussitôt sous la Vaal.",
+        "feat": "Corrompre {target} cartes à l’Autel",
+        "unit": "corruption | corruptions",
+        "hint": "Le sang de Vaal ne répond qu’à ceux qui le versent sans compter."
+      },
+      "perandusGambler": {
+        "name": "Perandus Gambler",
+        "epithet": "La machine",
+        "power": "Une machine qui avale des orbes et recrache le reste : orbes, boosters, cartes, foils… ou rien. Le gros lot existe.",
+        "feat": "Poser {target} foils à l’Autel, quel que soit le verdict",
+        "unit": "foil | foils",
+        "hint": "Les coffres de Perandus s’ouvrent à ceux qui misent leur plus bel éclat."
+      },
+      "karuiGuardian": {
+        "name": "Karui Guardian",
+        "epithet": "Le bouclier",
+        "power": "Un bouclier des ancêtres : la prochaine destruction, ou la prochaine perte de brillance, devient « rien ». À l’Autel comme dans le chat.",
+        "feat": "Laisser la jauge No Balls atteindre {target} points",
+        "unit": "points",
+        "hint": "Les ancêtres veillent sur ceux qui n’ont jamais osé."
+      },
+      "kalguuranExplorer": {
+        "name": "Kalguuran Explorer",
+        "epithet": "Les runes",
+        "power": "Des paquets de runes et un livre de recettes : garder une carte, la dupliquer, ou provoquer le destin.",
+        "feat": "Échanger avec {target} joueurs différents",
+        "unit": "partenaire | partenaires",
+        "hint": "Les routes de Kalguur ne s’ouvrent qu’à ceux qui ont commercé avec d’autres exilés."
+      }
+    },
+    "effects": {
+      "nothing": {
+        "label": "Rien",
+        "help": "Il ne se passe rien."
+      },
+      "orbs": {
+        "label": "Gagner des orbes",
+        "help": "Ajoute la quantité d’orbes de Vaal."
+      },
+      "loseOrbs": {
+        "label": "Perdre des orbes",
+        "help": "Retire la quantité d’orbes, sans descendre sous zéro."
+      },
+      "booster": {
+        "label": "Ouvrir des boosters",
+        "help": "Ouvre aussitôt des boosters en plus du quota du jour (10 au plus)."
+      },
+      "card": {
+        "label": "Recevoir des cartes",
+        "help": "Tire des cartes comme dans un booster, d’un tier donné si besoin (10 au plus)."
+      },
+      "foilCard": {
+        "label": "Une carte devient foil",
+        "help": "Une carte normale du joueur devient foil."
+      },
+      "duplicate": {
+        "label": "Dupliquer une carte",
+        "help": "Une carte du joueur est dupliquée, avec sa finition."
+      },
+      "destroyDuplicate": {
+        "label": "Détruire un doublon",
+        "help": "Un doublon normal est détruit. Jamais le dernier exemplaire."
+      },
+      "destroyCard": {
+        "label": "Détruire une carte",
+        "help": "Une carte du joueur, quelle qu’elle soit, perd un exemplaire, même le dernier. Un sceau de garde la protège."
+      },
+      "dullCard": {
+        "label": "Ternir une foil",
+        "help": "Une carte foil du joueur perd son éclat et redevient normale. Un sceau de garde la protège."
+      },
+      "ward": {
+        "label": "Garder une carte",
+        "help": "La prochaine destruction de la carte, à l’Autel ou par le chat, devient « rien »."
+      },
+      "rune": {
+        "label": "Recevoir des runes",
+        "help": "Donne des runes de l’Explorer."
+      },
+      "pool": {
+        "label": "Tirer dans une autre table",
+        "help": "Tire une ligne d’une autre table : un « événement »."
+      },
+      "describe": {
+        "nothing": "rien",
+        "orbs": "+{count} orbe | +{count} orbes",
+        "loseOrbs": "−{count} orbe | −{count} orbes",
+        "booster": "un booster | {count} boosters",
+        "card": "une carte | {count} cartes",
+        "cardTier": "une carte {tier} | {count} cartes {tier}",
+        "cardFoil": "une carte foil | {count} cartes foil",
+        "cardTierFoil": "une carte {tier} foil | {count} cartes {tier} foil",
+        "foilCard": "une carte devient foil",
+        "duplicate": "une carte dupliquée",
+        "destroyDuplicate": "un doublon détruit",
+        "destroyCard": "une carte détruite",
+        "dullCard": "une foil ternie",
+        "ward": "une carte gardée",
+        "rune": "{name} | {count} × {name}",
+        "someRune": "rune",
+        "pool": "un tirage : {name}",
+        "somePool": "table"
+      }
+    },
+    "emblemNotes": {
+      "vaalPriest": "Le masque du grand prêtre Vaal, couronné de la pyramide à degrés, une larme de sang sous l’œil : le sang de Vaal et la spirale qui sauve une carte.",
+      "perandusGambler": "La roue de fortune frappée comme une pièce de Perandus, et son pointeur doré qui mord le bord : exactement la machine de la page.",
+      "karuiGuardian": "Le bouclier de guerre des ancêtres karuis, deux korus face à face et des plumes : il se lève devant le joueur.",
+      "kalguuranExplorer": "Le livre de l’expédition, ouvert, d’où monte une rune de lumière : la même rune hexagonale que dans le sac de runes."
+    },
+    "trials": {
+      "none": "Aucune épreuve franchie",
+      "first": "Première épreuve franchie",
+      "second": "Deuxième épreuve franchie",
+      "all": "Épreuves franchies"
+    },
+    "door": {
+      "sealed": "Porte scellée",
+      "worn": "Ton ascendance",
+      "sealedTrial": "Épreuve scellée",
+      "nameless": "Porte sans nom",
+      "trialsLabel": "{value} sur {target} {unit} · {trials}",
+      "count": "{value} / {target} {unit} {trials}",
+      "countTrials": "· {trials}"
+    },
+    "crown": {
+      "change": "Changer d’ascendance",
+      "take": "Prendre une couronne",
+      "price": "Prix",
+      "cost": "{cost} orbes",
+      "left": "il t’en restera {left}",
+      "free": "Gratuit",
+      "freeNote": "ton premier choix ; changer ensuite coûtera {cost} orbes",
+      "leaving": "Tu laisses",
+      "leavingPower": "et son pouvoir",
+      "leavingPowerAndShield": "et son pouvoir, avec ton bouclier levé, sans remboursement",
+      "comeBack": "Retour",
+      "comeBackNote": "Possible à tout moment, au même prix.",
+      "notYet": "Pas encore",
+      "confirmChange": "Changer · {cost} orbes",
+      "confirmTake": "Prendre la couronne"
+    },
+    "common": {
+      "orbs": "{count} orbes",
+      "foilName": "{name} · foil",
+      "unknownCard": "Carte {uid}",
+      "line": " · « {line} »",
+      "quote": "« {text} »",
+      "foilParen": "{name} (foil)",
+      "costLeft": "{cost} orbes · il t’en reste {left}",
+      "needOrbs": "Il te faut {cost} orbes : tape {command} dans le chat.",
+      "claimCommand": "!vaals",
+      "aCard": "Une carte"
+    },
+    "gate": {
+      "label": "Le Labyrinthe est scellé",
+      "title": "Les portes sont scellées",
+      "text": "Izaro ne reçoit que les aspirants qui ont arraché {percent} du registre de la saison. Reviens avec des reliques : les portes te reconnaîtront.",
+      "registryLabel": "Registre : {registry} sur {needed}",
+      "registry": "{registry} / {needed} du registre"
+    },
+    "status": {
+      "registry": "Registre {value}",
+      "orbs": "Orbes {value}",
+      "wearing": "Tu portes {name} · changer coûte {cost} orbes",
+      "none": "Aucune ascendance · {free}",
+      "free": "le premier choix est gratuit"
+    },
+    "altarNote": {
+      "savedTitle": "Sauvée de la spirale",
+      "savedLine": "{name} attend la Vaal.",
+      "savedHelp": "C’est la seule carte que tu peux vaaler tant qu’elle n’est pas repassée sous la Vaal : glisse une orbe sur elle.",
+      "shieldHeld": "Le bouclier des ancêtres a tenu.",
+      "shieldBlocked": {
+        "loseFoil": "La perte de brillance devient « rien », et le bouclier tombe.",
+        "destroyed": "La destruction devient « rien », et le bouclier tombe."
+      },
+      "raiseAnother": "En lever un autre",
+      "wardHeld": "Le sceau de garde a tenu.",
+      "wardBlocked": {
+        "loseFoil": "La perte de brillance devient « rien » ; le sceau s’est brisé.",
+        "destroyed": "La destruction devient « rien » ; le sceau s’est brisé."
+      },
+      "released": "Tu l’as laissée partir : la destruction est définitive.",
+      "notHeld": "La spirale n’a rien retenu cette fois : la destruction est définitive.",
+      "shieldUp": "Bouclier levé : une destruction ou une perte de brillance deviendra « rien ».",
+      "warded": "Sceau de garde : cette carte survivra à sa prochaine destruction.",
+      "reprieve": "Si la Vaal la détruit, elle passe en sursis : tu pourras la racheter."
+    },
+    "book": {
+      "someRune": "Rune",
+      "said": {
+        "warded": "{name} est gardée",
+        "duplicated": "{name} dupliquée",
+        "foil": "{name} devient foil",
+        "missed": "Le destin n’a rien trouvé à prendre"
+      },
+      "runes": "Tes runes",
+      "buyPack": "Acheter un paquet",
+      "packPrice": "{cost} orbes · {size} runes",
+      "packOdds": "Ce que contient un paquet",
+      "result": "Les runes ont parlé",
+      "recipes": "Livre de recettes",
+      "cardFor": "Carte pour {name}",
+      "chooseCard": "Choisir la carte…",
+      "engrave": "Graver",
+      "wards": "Cartes gardées"
+    },
+    "gambler": {
+      "gain": {
+        "missed": "Rien à prendre, pour cette fois.",
+        "cards": "{count} carte dans ton Coffre | {count} cartes dans ton Coffre",
+        "foil": "Une carte devient foil",
+        "destroyed": "Un doublon part en fumée"
+      },
+      "brand": "Maison Perandus · fondée sur la confiance",
+      "rolling": "Les rouages tournent…",
+      "welcome": "Approche, exilé",
+      "stake": "Une partie coûte {cost} orbes.",
+      "lever": "Tirer le levier",
+      "odds": "Ce que la machine peut cracher",
+      "fine": "Les chances sont celles du moment : la maison peut changer sa table, jamais pour payer plus que la mise en moyenne.",
+      "history": "Tes dernières parties"
+    },
+    "karui": {
+      "raised": "Le bouclier est levé",
+      "none": "Aucun bouclier",
+      "raisedText": "Depuis le {since}. La prochaine destruction, ou la prochaine perte de brillance, deviendra « rien » : à l’Autel comme dans le chat. Il ne s’use qu’en servant.",
+      "offer": "Pour {cost} orbes, les ancêtres se lèvent devant tes cartes. Le bouclier tient jusqu’à la première menace, sans limite de temps. Il ne rend pas les bonnes issues plus probables.",
+      "raise": "Lever le bouclier"
+    },
+    "priest": {
+      "bonus": "+{bonus} orbes",
+      "bonusText": "chaque jour, ajoutées à ta première réclamation ({command}).",
+      "minutes": "{minutes} min de sursis",
+      "reprieveText": "Quand l’Autel détruit une de tes cartes, elle n’est pas perdue tout de suite. Rachète-la : elle retourne aussitôt sous la Vaal, avec ses vraies chances.",
+      "waiting": "{card} attend ton jugement · {clock}",
+      "redeem": "Racheter et revaaler",
+      "calm": "Aucune carte n’attend : l’Autel n’a rien pris récemment."
+    },
+    "spiral": {
+      "eyebrow": "La spirale du Vaal Priest",
+      "foil": " · foil",
+      "destroyed": "vient d’être détruite… mais la spirale la retient encore.",
+      "text": "Sauve-la : elle revient sur l’Autel et retourne sous la Vaal. D’ici là, elle sera la seule carte que tu pourras vaaler, même si tu quittes la page. Si la Vaal la détruit encore, la spirale te la proposera de nouveau.",
+      "price": "Prix",
+      "priceNote": "et une orbe pour la nouvelle Vaal · il t’en reste {left}",
+      "reprieve": "Sursis",
+      "reprieveNote": "ensuite, la destruction est définitive",
+      "missing": "Il te faut {cost} orbes pour la sauver.",
+      "release": "La laisser partir",
+      "saving": "La spirale tourne…",
+      "save": "La sauver · {cost} orbes"
+    },
+    "stage": {
+      "building": "Construction de la scène…",
+      "failed": "La scène n’a pas pu se construire : {error}"
+    },
+    "maze": {
+      "invite": {
+        "return": "Clique ta porte pour retourner derrière elle.",
+        "missing": "Changer coûte {cost} orbes : il t’en manque {missing}.",
+        "change": "Clique la porte pour changer d’ascendance · {cost} orbes.",
+        "take": "Clique la porte pour prendre sa couronne · ton premier choix est gratuit."
+      },
+      "eyebrow": "Les épreuves d’Izaro",
+      "toCollection": "Voir mon Coffre",
+      "featLabel": "{value} sur {target} {unit}",
+      "featCount": "{value} / {target} {unit} · {trials}",
+      "idle": "Quatre portes attendent les aspirants : chacune s’ouvre à qui a accompli son exploit. Approche une porte pour lire son inscription.",
+      "failed": "Le Labyrinthe n’a pas pu se dresser sur cet appareil."
+    },
+    "power": {
+      "runeCount": "{count} rune | {count} runes",
+      "gain": {
+        "warded": "{name} était gardée : le sceau s’est brisé à sa place.",
+        "destroyed": "{name} part en fumée",
+        "destroyedFoil": "{name} foil part en fumée",
+        "dulled": "{name} perd son éclat",
+        "duplicateOf": "Un doublon de {name} part en fumée"
+      },
+      "said": {
+        "aRune": "Une rune",
+        "warded": "{name} est gardée",
+        "duplicated": "{name} est dupliquée",
+        "foil": "{name} devient foil"
+      },
+      "failed": {
+        "spin": "La machine s’est grippée. Réessaie : la mise ne sera prise qu’une fois.",
+        "pack": "Le paquet n’a pas pu s’ouvrir. Réessaie : il ne sera payé qu’une fois.",
+        "craft": "La recette n’a pas pris. Réessaie : les runes ne seront dépensées qu’une fois.",
+        "shield": "Les ancêtres n’ont pas répondu. Réessaie : le bouclier ne sera payé qu’une fois.",
+        "load": "Le pouvoir de ton ascendance est indisponible pour le moment. Recharge la page."
+      },
+      "engraved": "Gravé dans le livre",
+      "hint": {
+        "spin": "Lancer la roue · {cost} orbes",
+        "raise": "Lever le bouclier · {cost} orbes",
+        "need": "Il te faut {cost} orbes"
+      },
+      "spinning": "La roue tourne…",
+      "table": "La table de la maison",
+      "tableFine": "Les chances du moment. La maison peut changer sa table, jamais pour rendre plus que la mise en moyenne.",
+      "spoken": "La roue a parlé",
+      "gamblerIdle": "Approche, exilé. Une partie coûte {cost} orbes : clique le cœur de la roue ou tire le levier. Survole une case pour lire son gain dans la table.",
+      "lever": "Tirer le levier · {cost} orbes",
+      "reservoir": "Une orbe sur le livre : {runes} · {cost} orbes",
+      "engraving": "Le livre grave la recette…",
+      "waking": "Les runes s’éveillent…",
+      "needPack": "Il te faut {cost} orbes pour un paquet de runes : tape {command} dans le chat.",
+      "explorerIdle": "Glisse une Vaal Orb sur le livre : il s’ouvre sur {runes}. Grave-les ensuite pour garder une carte, la dupliquer, ou provoquer le destin.",
+      "karuiAsleep": "Les ancêtres dorment",
+      "karuiRaised": "Depuis le {since}. La prochaine destruction, ou la prochaine perte de brillance, deviendra « rien », à l’Autel comme dans le chat.",
+      "karuiOffer": "Pour {cost} orbes, les gardiens se lèvent devant tes cartes jusqu’à la première menace, sans limite de temps.",
+      "spiral": "La spirale",
+      "spiralText": "À l’Autel, quand la Vaal détruit une de tes cartes, la spirale la retient {minutes} minutes : sauve-la pour {cost} orbes, et elle retourne sous la Vaal. Tant qu’elle n’y est pas repassée, c’est la seule carte que tu peux vaaler.",
+      "priestBonus": "Et chaque jour, +{bonus} orbes à ta première réclamation ({command}).",
+      "held": "{name} attend la Vaal sur l’Autel.",
+      "inSpiral": "{name} est dans la spirale : la sauver se décide à l’Autel.",
+      "toAltar": "Aller à l’Autel"
+    },
+    "wheel": {
+      "nothing": "Rien",
+      "orbs": "{count} orbes",
+      "loss": "−{count} orbes",
+      "booster": "Booster",
+      "foil": "Foil",
+      "duplicateLost": "Doublon perdu",
+      "cardLost": "Carte perdue",
+      "dulled": "Foil ternie",
+      "card": "Carte | {count} cartes"
+    },
+    "errors": {
+      "refused": "Action refusée.",
+      "ascendancies": {
+        "locked": "Cette ascendance n’est pas encore débloquée.",
+        "orbs": "Il te manque des orbes de Vaal.",
+        "reprieve": "Une de tes cartes est en sursis : rachète-la ou attends la fin du sursis avant de changer.",
+        "notKarui": "Seul un Karui Guardian peut lever un bouclier.",
+        "shieldActive": "Ton bouclier est déjà levé.",
+        "unknownReprieve": "Cette carte n’est pas en sursis.",
+        "boughtBack": "Cette carte a déjà été rachetée.",
+        "reprieveOver": "Le sursis est terminé : la destruction est définitive.",
+        "notPriest": "Seul un Vaal Priest peut racheter une carte.",
+        "held": "Une carte sauvée attend la Vaal : vaale-la d’abord."
+      },
+      "explorer": {
+        "wrongAscendancy": "Seul un Kalguuran Explorer peut utiliser les runes.",
+        "orbs": "Il te manque des orbes de Vaal pour ce paquet.",
+        "emptyPack": "Aucun paquet de runes n’est disponible pour le moment.",
+        "unknownRecipe": "Cette recette n’existe plus.",
+        "needsCard": "Choisis la carte sur laquelle graver la recette.",
+        "runes": "Il te manque des runes pour cette recette.",
+        "cardUnavailable": "Cette carte n’est plus dans ton Coffre.",
+        "alreadyFoil": "Cette carte est déjà foil.",
+        "alreadyWarded": "Cette carte est déjà gardée."
+      },
+      "gambler": {
+        "wrongAscendancy": "Seul un Perandus Gambler peut jouer à la machine.",
+        "orbs": "Il te manque des orbes de Vaal pour la mise.",
+        "empty": "La machine est vide pour le moment.",
+        "refused": "Partie refusée."
+      },
+      "content": {
+        "detail": {
+          "unknownEffect": "effet inconnu",
+          "amountBounds": "quantité hors bornes (1 à 1000)",
+          "params": "paramètres invalides",
+          "boosters": "10 boosters au plus",
+          "cards": "10 cartes au plus",
+          "tier": "le tier doit être T0, T1, T2 ou T3",
+          "foil": "la finition doit être oui ou non",
+          "single": "cet effet porte sur une seule carte (quantité 1)",
+          "unknownRune": "rune inconnue ou retirée",
+          "unknownPool": "table inconnue",
+          "runes": "de 1 à 99 runes par ingrédient"
+        },
+        "line": "Ligne {line} : {detail}.",
+        "invalidLine": "Ligne {line} invalide : identifiant en double ou mal formé, libellé vide, ou poids négatif.",
+        "recipeRune": "Recette {recipe} : la rune « {rune} » n’existe pas ou est retirée.",
+        "recipe": "Recette {recipe} : {detail}.",
+        "invalidRecipe": "Recette {recipe} invalide : identifiant en double ou mal formé, nom vide, ou aucune rune.",
+        "invalidRune": "Rune {rune} invalide : identifiant mal formé ou nom vide.",
+        "stake": "Le gain moyen de la table doit rester sous la mise.",
+        "weight": "Il faut au moins une ligne avec un poids supérieur à zéro.",
+        "lines": "Une table compte de 1 à 60 lignes.",
+        "nesting": "Une table ne peut pas se tirer elle-même, ni s’imbriquer sur plus de 3 niveaux.",
+        "retiredRune": "Une table donne encore une rune que tu retires : modifie d’abord la table.",
+        "unknownPool": "Table inconnue.",
+        "conflict": "Cette requête a déjà été utilisée pour d’autres valeurs.",
+        "refused": "Contenu refusé."
+      }
+    },
+    "editor": {
+      "effect": {
+        "effect": "Effet · {label}",
+        "amount": "Quantité · {label}",
+        "tier": "Tier · {label}",
+        "anyTier": "Tout tier",
+        "foil": "foil",
+        "rune": "Rune · {label}",
+        "pool": "Table · {label}"
+      },
+      "saveFailed": "L’enregistrement a échoué. Réessaie : il ne sera appliqué qu’une fois.",
+      "linePlaceholder": "Réplique (facultative)",
+      "cancel": "Annuler",
+      "saving": "Enregistrement…",
+      "pool": {
+        "problems": {
+          "label": "Ligne {line} : il faut un libellé.",
+          "weight": "Ligne {line} : le poids doit être positif ou nul.",
+          "amount": "Ligne {line} : quantité entière, 1 au moins.",
+          "empty": "Il faut au moins une ligne.",
+          "noWeight": "Il faut au moins une ligne avec un poids supérieur à zéro.",
+          "stake": "Le gain moyen ({gain} orbes) doit rester sous la mise ({stake} orbes)."
+        },
+        "saved": "Table enregistrée.",
+        "expectation": "Gain moyen {gain} / mise {stake} orbes",
+        "recovered": "· le joueur récupère {percent} % de sa mise en moyenne",
+        "columns": {
+          "text": "Libellé et réplique",
+          "effect": "Effet",
+          "weight": "Poids",
+          "chance": "Chance",
+          "value": "Valeur"
+        },
+        "labelPlaceholder": "Libellé vu par le joueur",
+        "labelAria": "Libellé · ligne {line}",
+        "lineAria": "Réplique · ligne {line}",
+        "row": "ligne {line}",
+        "weightAria": "Poids · ligne {line}",
+        "counted": "Compté tout seul",
+        "valueAria": "Valeur estimée en orbes · ligne {line}",
+        "valueTitle": "Valeur estimée en orbes, pour le gain moyen",
+        "up": "Monter",
+        "down": "Descendre",
+        "remove": "Retirer la ligne",
+        "add": "Ajouter une ligne",
+        "save": "Enregistrer la table"
+      },
+      "explorer": {
+        "problems": {
+          "runeName": "Rune {rune} : il faut un nom.",
+          "noRune": "Il faut au moins une rune active.",
+          "recipeName": "Recette {recipe} : il faut un nom.",
+          "recipeCost": "Recette {recipe} : il faut au moins une rune active dans son coût.",
+          "recipeAmount": "Recette {recipe} : quantité entière, 1 au moins."
+        },
+        "saved": "Runes et recettes enregistrées.",
+        "title": "Runes et recettes",
+        "help": "Une rune décochée est retirée : les joueurs gardent celles qu’ils ont, mais elle ne sort plus et ne sert plus. Les runes des paquets se règlent dans la table « Paquet de runes ».",
+        "runes": "Runes",
+        "active": "Active",
+        "retired": "Retirée",
+        "runeActive": "Rune {rune} active",
+        "runeName": "Nom de la rune",
+        "runeNameAria": "Nom · rune {rune}",
+        "runeHelp": "Description (facultative)",
+        "runeHelpAria": "Description · rune {rune}",
+        "newId": "nouvelle",
+        "addRune": "Ajouter une rune",
+        "recipes": "Recettes",
+        "recipeName": "Nom de la recette",
+        "recipeNameAria": "Nom · recette {recipe}",
+        "recipeHelp": "Ce qu’elle fait, pour le joueur",
+        "recipeHelpAria": "Description · recette {recipe}",
+        "recipeLineAria": "Réplique · recette {recipe}",
+        "recipeRow": "recette {recipe}",
+        "onCard": "{effect} · sur la carte choisie",
+        "costAria": "Coût · recette {recipe}",
+        "newRune": "Nouvelle rune",
+        "enabled": "active",
+        "removeRecipe": "Retirer la recette",
+        "addRecipe": "Ajouter une recette",
+        "save": "Enregistrer runes et recettes"
+      }
+    }
+  }
+}

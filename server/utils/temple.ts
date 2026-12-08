@@ -15,26 +15,28 @@ export function requireSameOrigin(event: H3Event) {
   if (getHeader(event, 'origin') !== getRequestURL(event).origin) throw createError({ statusCode: 403 })
 }
 
-const messages: Record<string, string> = {
-  'The Altar is closed': 'L’Autel est fermé : impossible d’ouvrir le Temple.',
-  'A Temple session is already live': 'Une session du Temple est déjà en cours.',
-  'Unknown Temple session': 'Cette session du Temple n’existe pas.',
-  'The doors of the Temple are closed': 'Les portes du Temple sont fermées.',
-  'Card unavailable for the Temple': 'Cette carte n’est plus disponible dans ton coffre.',
-  'Card unavailable for escrow': 'Cette carte n’est plus disponible dans ton coffre.',
-  'Card unavailable for corruption': 'Cette carte n’est plus disponible dans ton coffre.',
-  'The Temple cannot be closed': 'Les portes ne peuvent plus être fermées.',
-  'The Temple cannot be cancelled': 'Le sacrifice a déjà eu lieu : la session ne peut plus être annulée.',
-  'Close the doors before the sacrifice': 'Ferme les portes avant le sacrifice.',
-  'No Vaal Orb available': 'Il te faut une orbe de Vaal pour le sacrifice.',
-  'The Temple is already resolved': 'Le verdict a déjà été rendu.',
+// The refusals of the database (their English messages) and the key of the text shown for each.
+const refusals: Record<string, string> = {
+  'The Altar is closed': 'altarClosed',
+  'A Temple session is already live': 'alreadyLive',
+  'Unknown Temple session': 'unknownSession',
+  'The doors of the Temple are closed': 'doorsClosed',
+  'Card unavailable for the Temple': 'cardUnavailable',
+  'Card unavailable for escrow': 'cardUnavailable',
+  'Card unavailable for corruption': 'cardUnavailable',
+  'The Temple cannot be closed': 'cannotClose',
+  'The Temple cannot be cancelled': 'cannotCancel',
+  'Close the doors before the sacrifice': 'closeFirst',
+  'No Vaal Orb available': 'noVaalOrb',
+  'The Temple is already resolved': 'alreadyResolved',
 }
 
 /** Turns a refusal of the database into a readable message; anything else is rethrown. */
 export function templeError(error: unknown): never {
   const { code, message = '' } = error as { code?: string, message?: string }
   if (code && ['P0001', 'P0002', 'P0003', '22023'].includes(code)) {
-    throw createError({ statusCode: 409, statusMessage: messages[message] ?? 'Action refusée par le Temple.' })
+    const refusal = refusals[message]
+    throw createError({ statusCode: 409, statusMessage: wording(`temple.errors.${refusal ?? 'refused'}`) })
   }
   throw error
 }

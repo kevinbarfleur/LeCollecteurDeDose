@@ -62,6 +62,7 @@ export const useCatalogueStore = defineStore('catalogue', () => {
       logError('Failed to load catalogue', error, { store: 'Catalogue', action: 'fetchCatalogue' })
       apiStore.setError({
         status: 500,
+        // wording-ignore: a message for developers, logged by the API store and never shown
         message: 'Failed to load catalogue',
       })
     } finally {

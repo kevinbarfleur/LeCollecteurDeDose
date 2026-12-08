@@ -8,10 +8,17 @@ const accounts = [
   { id: '900000001', login: 'joueur_test_1', host: 'joueur1', label: 'Joueur de test 1' },
   { id: '900000002', login: 'joueur_test_2', host: 'joueur2', label: 'Joueur de test 2' },
   { id: '900000003', login: 'joueur_test_3', host: 'joueur3', label: 'Joueur de test 3' },
+  // The accounts of the end-to-end tests (tests/e2e): reset before each scenario, never listed.
+  ...Array.from({ length: 8 }, (_, index) => ({
+    id: `90000010${index + 1}`, login: `e2e_${index + 1}`, host: `e2e${index + 1}`, label: '', hidden: true,
+  })),
 ]
 
 export default defineEventHandler(async event => {
-  if (!import.meta.dev) throw createError({ statusCode: 404 })
+  // Development; and the build of the end-to-end tests, for their own accounts only (never deployed:
+  // `import.meta.e2e` is false in any other build, and this code is removed from it).
+  if (!import.meta.dev && !import.meta.e2e) throw createError({ statusCode: 404 })
+  if (!import.meta.dev && !accounts.some(account => account.id === getQuery(event).as && 'hidden' in account)) throw createError({ statusCode: 404 })
   setResponseHeader(event, 'Cache-Control', 'no-store')
   const url = getRequestURL(event)
   const query = getQuery(event)
@@ -27,7 +34,7 @@ export default defineEventHandler(async event => {
       <h1 style="font-weight:600">Connexion de développement</h1>
       <p style="color:#b7ad9e">Local uniquement. Chaque compte a sa propre adresse, donc ses propres cookies :
       ouvre-les dans des onglets différents, côte à côte, sans fenêtre privée.</p>
-      ${accounts.map(account => `<p><a style="color:#e8a764" target="_blank"
+      ${accounts.filter(account => !('hidden' in account)).map(account => `<p><a style="color:#e8a764" target="_blank"
         href="${address(account)}/auth/dev?as=${account.id}&to=${encodeURIComponent(to)}">${account.label}</a>
         <small style="color:#8f8576"> · ${account.host}.localhost</small></p>`).join('')}
       </body></html>`

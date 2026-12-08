@@ -5,7 +5,8 @@
 import type { AscendancyId, AscendancyState } from '~/types/ascendancy'
 import LabyrinthView from '~/components/ascendancy/LabyrinthView.vue'
 
-useHead({ title: 'Le Labyrinthe · ascendances' })
+const { t } = useI18n()
+useHead({ title: t('ascendancy.page.title') })
 const { cardSets, setsTwitchLogin } = useRuntimeConfig().public
 if (!cardSets || !setsTwitchLogin) throw createError({ statusCode: 404 })
 const { loggedIn } = useUserSession()
@@ -21,7 +22,7 @@ async function load(refill = false) {
     state.value = await $fetch<AscendancyState>('/api/sets/ascendancies', { query: dev && refill ? { refill: 1 } : undefined })
     failure.value = ''
   } catch (cause) {
-    failure.value = (cause as { data?: { statusMessage?: string } }).data?.statusMessage ?? 'Le Labyrinthe est inaccessible pour le moment. Recharge la page.'
+    failure.value = (cause as { data?: { statusMessage?: string } }).data?.statusMessage ?? t('ascendancy.page.loadFailed')
   }
 }
 onMounted(() => load(true))
@@ -40,7 +41,7 @@ async function choose(id: AscendancyId) {
     await load()
     return true
   } catch (cause) {
-    failure.value = (cause as { data?: { statusMessage?: string } }).data?.statusMessage ?? 'Le Labyrinthe n’a pas répondu. Réessaie.'
+    failure.value = (cause as { data?: { statusMessage?: string } }).data?.statusMessage ?? t('ascendancy.page.chooseFailed')
     return false
   } finally {
     busy.value = false
@@ -52,15 +53,15 @@ async function choose(id: AscendancyId) {
   <NuxtLayout>
     <div class="labyrinth-page">
       <template v-if="!loggedIn">
-        <RunicHeader title="Le Labyrinthe" subtitle="Quatre portes attendent les aspirants. Une seule couronne t’est permise." />
+        <RunicHeader :title="t('ascendancy.hall.title')" :subtitle="t('ascendancy.hall.subtitle')" />
         <RunicBox padding="lg" class="labyrinth-page__login">
-          <p>Le Labyrinthe ne reçoit que les exilés qu’il connaît. Connecte-toi avec Twitch pour voir tes portes.</p>
-          <RunicButton href="/auth/twitch/start" :external="false" variant="twitch" icon="twitch">Se connecter avec Twitch</RunicButton>
-          <RunicButton v-if="dev" href="/auth/dev?to=/ascendances" :external="false" variant="secondary" size="sm">Connexion de développement</RunicButton>
+          <p>{{ t('ascendancy.page.login') }}</p>
+          <RunicButton href="/auth/twitch/start" :external="false" variant="twitch" icon="twitch">{{ t('ascendancy.page.signIn') }}</RunicButton>
+          <RunicButton v-if="dev" href="/auth/dev?to=/ascendances" :external="false" variant="secondary" size="sm">{{ t('ascendancy.page.devSignIn') }}</RunicButton>
         </RunicBox>
       </template>
       <p v-else-if="!state && failure" class="labyrinth-page__error" role="alert">{{ failure }}</p>
-      <p v-else-if="!state" class="labyrinth-page__loading" role="status">Le Labyrinthe s’éveille…</p>
+      <p v-else-if="!state" class="labyrinth-page__loading" role="status">{{ t('ascendancy.page.loading') }}</p>
       <ClientOnly v-else>
         <LabyrinthView :state="state" :choose="choose" :busy="busy" :error="failure" @changed="load" />
       </ClientOnly>

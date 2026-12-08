@@ -7,16 +7,20 @@ import { describeEffect } from '~/utils/ascendancyEffects'
 const props = defineProps<{ state: GamblerState, result?: EffectResult | null, busy?: boolean, error?: string }>()
 const emit = defineEmits<{ spin: [] }>()
 
+const { t } = useI18n()
 const format = (value: number) => value.toLocaleString('fr-FR', { maximumFractionDigits: 1 })
 const tone = (prize: EffectResult | { effect: string }) =>
   ['lose_orbs', 'destroy_duplicate'].includes(prize.effect) ? 'loss' : prize.effect === 'nothing' ? 'nothing' : 'win'
 const gain = (prize: EffectResult) => {
-  if (prize.missed) return 'Rien à prendre, pour cette fois.'
-  if (prize.cards?.length) return `${prize.cards.length} carte${prize.cards.length > 1 ? 's' : ''} dans ton Coffre`
-  if (prize.orbs) return `${prize.orbs > 0 ? '+' : '−'}${Math.abs(prize.orbs)} orbe${Math.abs(prize.orbs) > 1 ? 's' : ''}`
-  if (prize.outcome === 'foil') return 'Une carte devient foil'
-  if (prize.outcome === 'destroyed') return 'Un doublon part en fumée'
-  return describeEffect(prize.effect, prize.amount)
+  if (prize.missed) return t('ascendancy.gambler.gain.missed')
+  if (prize.cards?.length) return t('ascendancy.gambler.gain.cards', { count: prize.cards.length }, prize.cards.length)
+  if (prize.orbs) {
+    const count = Math.abs(prize.orbs)
+    return t(prize.orbs > 0 ? 'ascendancy.effects.describe.orbs' : 'ascendancy.effects.describe.loseOrbs', { count }, count)
+  }
+  if (prize.outcome === 'foil') return t('ascendancy.gambler.gain.foil')
+  if (prize.outcome === 'destroyed') return t('ascendancy.gambler.gain.destroyed')
+  return describeEffect(t, prize.effect, prize.amount)
 }
 const canSpin = computed(() => props.state.current && props.state.orbs >= props.state.stake && !props.busy)
 </script>
@@ -24,38 +28,41 @@ const canSpin = computed(() => props.state.current && props.state.orbs >= props.
 <template>
   <div class="machine">
     <div class="machine__cabinet" :class="result ? `machine__cabinet--${tone(result)}` : ''">
-      <p class="machine__brand">Maison Perandus · fondée sur la confiance</p>
+      <p class="machine__brand">{{ t('ascendancy.gambler.brand') }}</p>
       <div class="machine__window" role="status" aria-live="polite">
-        <template v-if="busy"><span class="machine__rolling">Les rouages tournent…</span></template>
+        <template v-if="busy"><span class="machine__rolling">{{ t('ascendancy.gambler.rolling') }}</span></template>
         <template v-else-if="result">
           <strong>{{ result.label }}</strong>
           <span>{{ gain(result) }}</span>
-          <em v-if="result.line">« {{ result.line }} »</em>
+          <em v-if="result.line">{{ t('ascendancy.common.quote', { text: result.line }) }}</em>
         </template>
         <template v-else>
-          <strong>Approche, exilé</strong>
-          <span>Une partie coûte {{ state.stake }} orbes.</span>
+          <strong>{{ t('ascendancy.gambler.welcome') }}</strong>
+          <span>{{ t('ascendancy.gambler.stake', { cost: state.stake }) }}</span>
         </template>
       </div>
       <button type="button" class="machine__lever" :disabled="!canSpin" @click="emit('spin')">
-        <span>Tirer le levier</span><small>{{ state.stake }} orbes · il t’en reste {{ state.orbs }}</small>
+        <span>{{ t('ascendancy.gambler.lever') }}</span><small>{{ t('ascendancy.common.costLeft', { cost: state.stake, left: state.orbs }) }}</small>
       </button>
       <p v-if="error" class="machine__error" role="alert">{{ error }}</p>
-      <p v-else-if="state.orbs < state.stake" class="machine__hint">Il te faut {{ state.stake }} orbes : tape <code>!vaals</code> dans le chat.</p>
+      <i18n-t scope="global" v-else-if="state.orbs < state.stake" keypath="ascendancy.common.needOrbs" tag="p" class="machine__hint">
+        <template #cost>{{ state.stake }}</template>
+        <template #command><code>{{ t('ascendancy.common.claimCommand') }}</code></template>
+      </i18n-t>
     </div>
 
     <div class="machine__side">
       <section>
-        <h3 class="machine__title">Ce que la machine peut cracher</h3>
+        <h3 class="machine__title">{{ t('ascendancy.gambler.odds') }}</h3>
         <ul class="machine__odds">
           <li v-for="prize in state.prizes" :key="prize.id" :class="`machine__odd--${tone(prize)}`">
             <span>{{ prize.label }}</span><b>{{ format(prize.chance) }} %</b>
           </li>
         </ul>
-        <p class="machine__fine">Les chances sont celles du moment : la maison peut changer sa table, jamais pour payer plus que la mise en moyenne.</p>
+        <p class="machine__fine">{{ t('ascendancy.gambler.fine') }}</p>
       </section>
       <section v-if="state.history.length">
-        <h3 class="machine__title">Tes dernières parties</h3>
+        <h3 class="machine__title">{{ t('ascendancy.gambler.history') }}</h3>
         <ul class="machine__history">
           <li v-for="spin in state.history.slice(0, 5)" :key="spin.requestId" :class="`machine__odd--${tone(spin.result.prize)}`">
             <span>{{ spin.result.prize.label }}</span><small>{{ gain(spin.result.prize) }}</small>

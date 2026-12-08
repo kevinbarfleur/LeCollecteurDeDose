@@ -6,21 +6,23 @@ import { boosterFoil, fullGaugeLines, levelName, nextStep, percent, shownPoints 
 
 const props = defineProps<{ status: NoBallsStatus, ritual?: { before: number, after: number } | null, onAltar?: boolean }>()
 const emit = defineEmits<{ close: [] }>()
+const { t } = useI18n()
 
 const foil = computed(() => boosterFoil(props.status))
 const full = computed(() => props.status.started && props.status.open && props.status.nextThreshold === null)
-const troll = fullGaugeLines[Math.floor(Math.random() * fullGaugeLines.length)]
-const rate = computed(() => props.status.pointsPerHour === 1 ? 'd’un point par heure' : `de ${props.status.pointsPerHour} points par heure`)
+const troll = t(fullGaugeLines[Math.floor(Math.random() * fullGaugeLines.length)]!.textKey)
 const text = computed(() => {
-  if (!props.status.started) return `La jauge démarre à ton premier booster. Ensuite, elle monte ${rate.value}, et chaque Vaal posée à l’Autel en retire ${props.status.vaalDebit}. Plus elle monte, moins tes boosters donnent de foils.`
-  if (!props.status.open) return 'L’Autel est fermé : la jauge est en pause, et aucun malus ne touche tes boosters. Elle reprend à la réouverture, là où elle s’était arrêtée.'
+  // The rate reads « d’un point par heure » or « de 2 points par heure » (three forms: zero, one, several).
+  const rate = props.status.pointsPerHour, debit = props.status.vaalDebit
+  if (!props.status.started) return t('noBalls.detail.text.notStarted', { count: rate, debit }, rate)
+  if (!props.status.open) return t('noBalls.detail.text.paused')
   if (props.ritual) {
     const drop = shownPoints(props.ritual.before) - shownPoints(props.ritual.after)
-    return drop > 0 ? `Le rituel a retiré ${drop} point${drop > 1 ? 's' : ''}. Même détruite, ton offrande compte.`
-      : 'Ta jauge était déjà à zéro : le rituel n’avait rien à retirer.'
+    return drop > 0 ? t('noBalls.detail.text.ritual', { count: drop }, drop)
+      : t('noBalls.detail.text.ritualNothing')
   }
-  if (full.value) return `${troll} Une Vaal à l’Autel en retire ${props.status.vaalDebit}, même si la carte est détruite.`
-  return `La jauge monte ${rate.value}. Risque une carte à l’Autel pour en retirer ${props.status.vaalDebit}, même si elle est détruite.`
+  if (full.value) return t('noBalls.detail.text.full', { line: troll, debit })
+  return t('noBalls.detail.text.running', { count: rate, debit }, rate)
 })
 </script>
 
@@ -31,37 +33,37 @@ const text = computed(() => {
         <svg viewBox="0 0 24 24"><path d="M12 2 19 10 12 22 5 10Z" /><path d="M12 2v20M5 10h14" /></svg>
       </span>
       <div>
-        <p class="nb-detail__eyebrow">Effet de saison</p>
-        <h2 id="nb-detail-title" class="nb-detail__title">Vaal or No Balls</h2>
+        <p class="nb-detail__eyebrow">{{ t('noBalls.detail.eyebrow') }}</p>
+        <h2 id="nb-detail-title" class="nb-detail__title">{{ t('noBalls.name') }}</h2>
       </div>
-      <button type="button" class="nb-detail__close" aria-label="Fermer le détail" @click="emit('close')">×</button>
+      <button type="button" class="nb-detail__close" :aria-label="t('noBalls.detail.close')" @click="emit('close')">×</button>
     </header>
 
     <div class="nb-detail__level">
-      <strong>{{ status.started ? levelName(status.level) : 'En attente' }}</strong>
+      <strong>{{ status.started ? levelName(t, status.level) : t('noBalls.detail.waiting') }}</strong>
       <span><b>{{ shownPoints(status.points) }}</b> / 100</span>
     </div>
     <NoBallsGauge :points="status.points" :thresholds="status.thresholds" scale :paused="!status.open || !status.started" />
 
     <dl class="nb-detail__facts">
       <div>
-        <dt>Foil d’un booster T2</dt>
+        <dt>{{ t('noBalls.detail.boosterFoil') }}</dt>
         <dd v-if="!status.started || !status.open || !foil.reduced">{{ percent(foil.base) }}</dd>
         <dd v-else>{{ percent(foil.base) }} → {{ percent(foil.now) }}</dd>
       </div>
       <div>
-        <dt>Prochain palier</dt>
-        <dd>{{ status.started ? nextStep(status) : 'Au premier booster' }}</dd>
+        <dt>{{ t('noBalls.detail.nextLevel') }}</dt>
+        <dd>{{ status.started ? nextStep(t, status) : t('noBalls.detail.firstBooster') }}</dd>
       </div>
     </dl>
 
     <p class="nb-detail__text">{{ text }}</p>
 
     <button v-if="ritual || onAltar" type="button" class="nb-detail__cta" @click="emit('close')">
-      {{ onAltar ? 'Revenir à l’Autel' : 'Revenir au Coffre' }} <span aria-hidden="true">⟶</span>
+      {{ onAltar ? t('noBalls.detail.backToAltar') : t('noBalls.detail.backToVault') }} <span aria-hidden="true">⟶</span>
     </button>
     <NuxtLink v-else-if="status.open" to="/altar" class="nb-detail__cta">
-      Choisir une offrande <span aria-hidden="true">⟶</span>
+      {{ t('noBalls.detail.chooseOffering') }} <span aria-hidden="true">⟶</span>
     </NuxtLink>
   </div>
 </template>

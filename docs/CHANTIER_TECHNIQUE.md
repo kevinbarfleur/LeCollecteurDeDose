@@ -113,3 +113,6 @@ Aucune scène ne doit bloquer la page : ni à l'arrivée, ni pendant une travers
 - **Cartes et orbes de test :** `COLLECTEUR_ALLOW_TEST_PLAYERS=1 npm run db:test-players`.
 - **Atelier d'Équilibrage sans base :** `/atelier-equilibrage`, sur PGlite.
 - **Accès Neon :** `npx -y neonctl@latest --org-id org-broad-glade-66648416 --project-id fragrant-leaf-39434163`, avec les identifiants déjà stockés sur la machine. Branche `main` = production.
+- **Tests :** `npm test` (textes, SQL, formatage) et `npm run e2e` (le site dans Chrome, sur un build de production servi sur le port 3100). Voir `docs/TESTS.md`.
+- **Textes :** tous dans `i18n/locales/fr/`. `npm run wording` les contrôle, et `?textes=cles` les repère à l'écran. Voir `docs/TEXTES.md`.
+- **Attention :** modifier `nuxt.config.ts` pendant que le serveur de dev tourne relance Nuxt dans le même processus, ce qui casse @nuxtjs/i18n : les clés s'affichent brutes, ou le serveur se fige. Il faut alors arrêter le serveur et relancer `npm run dev:sets`. Même chose après l'ajout d'un fichier de dictionnaire.

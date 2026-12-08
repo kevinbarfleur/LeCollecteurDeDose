@@ -2,10 +2,11 @@
 // Under the Altar: before the orb, what the Vaal will take from the gauge; after it, what it took.
 // Lisible without colour or motion; nothing at all while the gauge is off or not started.
 import type { NoBallsDrop } from '~/types/noBalls'
-import { levelName, levelOf, projectedDrop, shownPoints } from '~/utils/noBalls'
+import { levelName, levelOf, levelShort, projectedDrop, shownPoints } from '~/utils/noBalls'
 
 const props = defineProps<{ selected: boolean, demo?: boolean, verdict: boolean, drop?: NoBallsDrop | null, orbs: number }>()
 const { status, visible } = useNoBalls()
+const { t } = useI18n()
 
 const projection = computed(() => status.value ? projectedDrop(status.value) : undefined)
 const result = computed(() => {
@@ -13,24 +14,29 @@ const result = computed(() => {
   const before = shownPoints(props.drop.before), after = shownPoints(props.drop.after)
   return { after, drop: before - after, level: levelOf(after, status.value.thresholds) }
 })
-const transition = (from: number, to: number) => from === to ? levelName(from) : `${levelName(from)} → ${levelName(to).replace('No Balls ', '')}`
+const transition = (from: number, to: number) => from === to ? levelName(t, from) : t('noBalls.note.transition', { from: levelName(t, from), to: levelShort(t, to) })
 </script>
 
 <template>
   <div v-if="visible && status" class="nb-note" role="status" aria-live="polite">
-    <p v-if="demo" v-show="selected" class="nb-note__hint">Essai · ta jauge No Balls ne change pas.</p>
+    <p v-if="demo" v-show="selected" class="nb-note__hint">{{ t('noBalls.note.demo') }}</p>
     <p v-else-if="verdict && result" class="nb-note__verdict">
-      {{ levelName(result.level) }} · {{ result.after }} / 100 ·
-      <template v-if="result.drop > 0">−{{ result.drop }} point{{ result.drop > 1 ? 's' : '' }}</template>
-      <template v-else>la jauge était déjà à zéro</template>
+      <template v-if="result.drop > 0">{{ t('noBalls.note.verdict', { level: levelName(t, result.level), points: result.after, count: result.drop }, result.drop) }}</template>
+      <template v-else>{{ t('noBalls.note.verdictEmpty', { level: levelName(t, result.level), points: result.after }) }}</template>
     </p>
     <template v-else-if="selected && !verdict && status.started && status.open">
-      <p v-if="orbs < 1" class="nb-note__hint">Il te faut une orbe : tape <code>!vaals</code> dans le chat.</p>
+      <i18n-t scope="global" v-if="orbs < 1" keypath="noBalls.note.needOrb" tag="p" class="nb-note__hint">
+        <template #command><code>{{ t('altar.season.vaalsCommand') }}</code></template>
+      </i18n-t>
       <div v-else-if="projection" class="nb-note__projection">
         <p class="nb-note__levels">{{ transition(projection.levelBefore, projection.levelAfter) }}</p>
-        <p class="nb-note__points"><span>{{ projection.before }}</span> → <strong>{{ projection.after }}</strong> <em>points</em></p>
-        <p v-if="projection.drop > 0" class="nb-note__debit">−{{ projection.drop }} point{{ projection.drop > 1 ? 's' : '' }}, même en cas de destruction.</p>
-        <p v-else class="nb-note__debit">Ta jauge est déjà à zéro : la Vaal ne retire rien.</p>
+        <i18n-t scope="global" keypath="noBalls.note.points" tag="p" class="nb-note__points">
+          <template #before><span>{{ projection.before }}</span></template>
+          <template #after><strong>{{ projection.after }}</strong></template>
+          <template #unit><em>{{ t('noBalls.note.unit') }}</em></template>
+        </i18n-t>
+        <p v-if="projection.drop > 0" class="nb-note__debit">{{ t('noBalls.note.debit', { count: projection.drop }, projection.drop) }}</p>
+        <p v-else class="nb-note__debit">{{ t('noBalls.note.debitNone') }}</p>
       </div>
     </template>
   </div>

@@ -1,3 +1,5 @@
+import { wording } from './wording.mjs'
+
 export async function claimChatVaals(db, tags, message) {
   if (message.trim().toLowerCase() !== '!vaals' || !tags.id || !tags['user-id'] || !tags.username) return
   const { rows: [claim] } = await db.query(
@@ -5,6 +7,6 @@ export async function claimChatVaals(db, tags, message) {
     ['chat:' + tags.id, tags['user-id'], tags.username],
   )
   return claim.batches
-    ? `@${tags.username} reçoit ${claim.batches * 5} orbes de Vaal. Réserve : ${claim.balance}.`
-    : `@${tags.username} Ton quota d’orbes est épuisé. Prochain lot à minuit (heure de Paris).`
+    ? `@${tags.username} ` + wording('bot.vaals.claimed', { count: claim.batches * 5, balance: claim.balance })
+    : `@${tags.username} ` + wording('bot.vaals.quotaUsed')
 }

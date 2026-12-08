@@ -2,6 +2,7 @@
 import type { SeasonAdminAccount } from '~/types/seasonAdmin'
 
 const emit = defineEmits<{ change: [] }>()
+const { t } = useI18n()
 const { data, status, error, refresh } = useFetch<{ actor: string; accounts: SeasonAdminAccount[] }>('/api/sets/admin/roles', {
   lazy: true, server: false, deep: false,
 })
@@ -16,7 +17,7 @@ const feedback = ref('')
 const failure = ref('')
 const retry = shallowRef<{ id: string; fingerprint: string }>()
 const idValid = computed(() => /^[0-9]{1,25}$/.test(twitchId.value.trim()))
-const roleLabel = { owner: 'Propriétaire', configured: 'Admin configuré', admin: 'Admin', player: 'Joueur' }
+const roleLabel = (role: SeasonAdminAccount['role']) => t(`seasonAdmin.roles.role.${role}`)
 
 function canEdit(account: SeasonAdminAccount) {
   return account.role !== 'owner' && account.role !== 'configured' && account.twitchId !== data.value?.actor
@@ -52,9 +53,9 @@ async function lookup() {
   try {
     const { accounts } = await $fetch<{ accounts: SeasonAdminAccount[] }>('/api/sets/admin/roles', { query: { twitchId: twitchId.value.trim() } })
     if (accounts[0]) select(accounts[0])
-    else failure.value = 'Compte introuvable. Demande à cette personne de se connecter avec Twitch sur le site.'
+    else failure.value = t('seasonAdmin.roles.lookup.notFound')
   } catch {
-    failure.value = 'Impossible de vérifier le compte Twitch pour le moment.'
+    failure.value = t('seasonAdmin.roles.lookup.failed')
   } finally {
     searching.value = false
   }
@@ -76,11 +77,11 @@ async function changeRole(active: boolean) {
     confirmation.value = null
     draft.value = undefined
     twitchId.value = ''
-    feedback.value = !active ? 'Droits admin retirés.' : account.role === 'player' ? 'Droits admin accordés.' : 'Note enregistrée.'
+    feedback.value = !active ? t('seasonAdmin.roles.feedback.revoked') : account.role === 'player' ? t('seasonAdmin.roles.feedback.granted') : t('seasonAdmin.roles.feedback.noteSaved')
     await refresh()
     emit('change')
   } catch (error) {
-    failure.value = (error as { data?: { statusMessage?: string } }).data?.statusMessage ?? 'Modification indisponible. Tu peux réessayer.'
+    failure.value = (error as { data?: { statusMessage?: string } }).data?.statusMessage ?? t('seasonAdmin.roles.feedback.failed')
   } finally {
     saving.value = false
   }
@@ -90,34 +91,34 @@ async function changeRole(active: boolean) {
 <template>
   <div class="season-roles">
     <RunicBox padding="sm" :wear="false" class="admin-panel">
-      <h2>Accorder un accès</h2>
-      <p class="admin-muted">La personne se connecte avec Twitch, puis te transmet l’identifiant affiché sur la page d’attente.</p>
+      <h2>{{ t('seasonAdmin.roles.grant.title') }}</h2>
+      <p class="admin-muted">{{ t('seasonAdmin.roles.grant.help') }}</p>
       <form class="admin-inline" @submit.prevent="lookup">
         <div class="admin-field admin-grow">
-          <label for="admin-twitch-id">Identifiant Twitch</label>
-          <RunicInput v-model="twitchId" size="sm" :clearable="false" placeholder="Identifiant numérique"
+          <label for="admin-twitch-id">{{ t('seasonAdmin.roles.grant.idLabel') }}</label>
+          <RunicInput v-model="twitchId" size="sm" :clearable="false" :placeholder="t('seasonAdmin.roles.grant.idPlaceholder')"
             :input-attrs="{ id: 'admin-twitch-id', inputmode: 'numeric', pattern: '[0-9]{1,25}', maxlength: 25, required: true, disabled: saving || searching }" />
         </div>
-        <RunicButton size="sm" type="submit" rune-left="" rune-right="" :disabled="!idValid || saving || searching">{{ searching ? 'Recherche…' : 'Vérifier le compte' }}</RunicButton>
+        <RunicButton size="sm" type="submit" rune-left="" rune-right="" :disabled="!idValid || saving || searching">{{ searching ? t('seasonAdmin.roles.grant.searching') : t('seasonAdmin.roles.grant.check') }}</RunicButton>
       </form>
       <p v-if="failure && !draft" class="admin-feedback admin-feedback--error" role="alert">{{ failure }}</p>
       <p v-if="feedback" class="admin-feedback" role="status">{{ feedback }}</p>
     </RunicBox>
 
     <RunicBox padding="sm" :wear="false" class="admin-panel">
-      <h2>Comptes administrateurs</h2>
-      <div v-if="error" class="admin-inline"><p>La liste est indisponible.</p><RunicButton size="xs" variant="secondary" rune-left="" rune-right="" @click="refresh()">Réessayer</RunicButton></div>
-      <p v-else-if="status === 'pending' && !data" role="status">Chargement des comptes…</p>
+      <h2>{{ t('seasonAdmin.roles.list.title') }}</h2>
+      <div v-if="error" class="admin-inline"><p>{{ t('seasonAdmin.roles.list.unavailable') }}</p><RunicButton size="xs" variant="secondary" rune-left="" rune-right="" @click="refresh()">{{ t('seasonAdmin.roles.list.retry') }}</RunicButton></div>
+      <p v-else-if="status === 'pending' && !data" role="status">{{ t('seasonAdmin.roles.list.loading') }}</p>
       <ul v-else class="admin-log admin-log--accounts">
         <li v-for="account in data?.accounts" :key="account.twitchId">
           <span class="admin-emblem"><RunicIcon name="shield" size="sm" /></span>
           <div class="admin-account-detail">
-            <strong>{{ account.login ? '@' + account.login : 'Compte Twitch' }}</strong>
+            <strong>{{ account.login ? '@' + account.login : t('seasonAdmin.roles.twitchAccount') }}</strong>
             <small>{{ account.twitchId }}<span v-if="account.note"> · {{ account.note }}</span></small>
           </div>
-          <span class="admin-state">{{ roleLabel[account.role] }}{{ account.twitchId === data?.actor ? ' · toi' : '' }}</span>
+          <span class="admin-state">{{ account.twitchId === data?.actor ? t('seasonAdmin.roles.list.self', { role: roleLabel(account.role) }) : roleLabel(account.role) }}</span>
           <RunicButton v-if="canEdit(account)" size="xs" variant="secondary" rune-left="" rune-right="" :disabled="saving || searching"
-            :aria-label="'Modifier le rôle de ' + (account.login ?? account.twitchId)" @click="select(account)">Modifier</RunicButton>
+            :aria-label="t('seasonAdmin.roles.list.editLabel', { account: account.login ?? account.twitchId })" @click="select(account)">{{ t('seasonAdmin.roles.list.edit') }}</RunicButton>
         </li>
       </ul>
     </RunicBox>
@@ -126,41 +127,41 @@ async function changeRole(active: boolean) {
       <template v-if="draft">
         <header class="admin-dialog__heading">
           <div>
-            <p class="admin-eyebrow">Accès administrateur</p>
-            <h2 id="admin-role-title">{{ draft.login ? '@' + draft.login : 'Compte Twitch' }}</h2>
+            <p class="admin-eyebrow">{{ t('seasonAdmin.roles.dialog.eyebrow') }}</p>
+            <h2 id="admin-role-title">{{ draft.login ? '@' + draft.login : t('seasonAdmin.roles.twitchAccount') }}</h2>
           </div>
-          <RunicButton size="xs" variant="secondary" icon="close" icon-only aria-label="Fermer" :disabled="saving" @click="close" />
+          <RunicButton size="xs" variant="secondary" icon="close" icon-only :aria-label="t('common.close')" :disabled="saving" @click="close" />
         </header>
         <div class="admin-dialog__body">
-          <p>{{ roleLabel[draft.role] }} · <code>{{ draft.twitchId }}</code></p>
+          <p>{{ roleLabel(draft.role) }} · <code>{{ draft.twitchId }}</code></p>
           <p v-if="failure" class="admin-feedback admin-feedback--error" role="alert">{{ failure }}</p>
           <template v-if="confirmation">
-            <h3>{{ confirmation === 'grant' ? 'Donner les droits admin' : 'Retirer les droits admin' }}</h3>
+            <h3>{{ confirmation === 'grant' ? t('seasonAdmin.roles.dialog.grantAdmin') : t('seasonAdmin.roles.dialog.revokeAdmin') }}</h3>
             <p>{{ confirmation === 'grant'
-              ? 'Ce compte pourra gérer le jeu, les joueurs et les autres admins.'
-              : 'Ce compte perdra l’accès à l’administration dès la prochaine requête.' }}</p>
+              ? t('seasonAdmin.roles.dialog.grantWarning')
+              : t('seasonAdmin.roles.dialog.revokeWarning') }}</p>
           </template>
           <form v-else-if="canEdit(draft)" id="admin-role-form" class="admin-field" @submit.prevent="prepareRole(true)">
-            <label for="admin-role-note">Note interne facultative</label>
-            <RunicInput v-model="note" size="sm" :clearable="false" placeholder="Par exemple, modération du live"
+            <label for="admin-role-note">{{ t('seasonAdmin.roles.dialog.noteLabel') }}</label>
+            <RunicInput v-model="note" size="sm" :clearable="false" :placeholder="t('seasonAdmin.roles.dialog.notePlaceholder')"
               :input-attrs="{ id: 'admin-role-note', maxlength: 120, disabled: saving }" />
           </form>
-          <p v-else class="admin-muted">Ce rôle est protégé depuis ton compte.</p>
+          <p v-else class="admin-muted">{{ t('seasonAdmin.roles.dialog.protected') }}</p>
         </div>
         <footer class="admin-dialog__footer">
           <template v-if="confirmation">
-            <RunicButton size="sm" variant="secondary" rune-left="" rune-right="" :disabled="saving" @click="confirmation = null">Annuler</RunicButton>
+            <RunicButton size="sm" variant="secondary" rune-left="" rune-right="" :disabled="saving" @click="confirmation = null">{{ t('common.cancel') }}</RunicButton>
             <RunicButton size="sm" :variant="confirmation === 'revoke' ? 'danger' : 'primary'" rune-left="" rune-right="" :disabled="saving"
-              @click="changeRole(confirmation === 'grant')">{{ confirmation === 'grant' ? 'Donner les droits' : 'Retirer les droits' }}</RunicButton>
+              @click="changeRole(confirmation === 'grant')">{{ confirmation === 'grant' ? t('seasonAdmin.roles.dialog.grantConfirm') : t('seasonAdmin.roles.dialog.revoke') }}</RunicButton>
           </template>
           <template v-else-if="canEdit(draft)">
-            <RunicButton size="sm" variant="secondary" rune-left="" rune-right="" :disabled="saving" @click="close">Annuler</RunicButton>
+            <RunicButton size="sm" variant="secondary" rune-left="" rune-right="" :disabled="saving" @click="close">{{ t('common.cancel') }}</RunicButton>
             <RunicButton v-if="draft.role === 'admin'" size="sm" variant="danger" rune-left="" rune-right="" :disabled="saving"
-              @click="prepareRole(false)">Retirer les droits</RunicButton>
+              @click="prepareRole(false)">{{ t('seasonAdmin.roles.dialog.revoke') }}</RunicButton>
             <RunicButton size="sm" type="submit" form="admin-role-form" rune-left="" rune-right=""
-              :disabled="saving || (draft.role === 'admin' && note.trim() === draft.note)">{{ draft.role === 'player' ? 'Donner les droits admin' : 'Enregistrer la note' }}</RunicButton>
+              :disabled="saving || (draft.role === 'admin' && note.trim() === draft.note)">{{ draft.role === 'player' ? t('seasonAdmin.roles.dialog.grantAdmin') : t('seasonAdmin.roles.dialog.saveNote') }}</RunicButton>
           </template>
-          <RunicButton v-else size="sm" variant="secondary" rune-left="" rune-right="" @click="close">Fermer</RunicButton>
+          <RunicButton v-else size="sm" variant="secondary" rune-left="" rune-right="" @click="close">{{ t('common.close') }}</RunicButton>
         </footer>
       </template>
     </dialog>

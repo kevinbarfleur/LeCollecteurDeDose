@@ -2,6 +2,7 @@
 // Karui Guardian: one shield of the ancestors at a time, raised with orbs, broken by the first threat.
 const props = defineProps<{ shield: { boughtAt: string } | null, cost: number, orbs: number, busy?: boolean, error?: string }>()
 const emit = defineEmits<{ raise: [] }>()
+const { t } = useI18n()
 const since = computed(() => props.shield ? new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', timeZone: 'Europe/Paris' }).format(new Date(props.shield.boughtAt)) : '')
 </script>
 
@@ -12,11 +13,11 @@ const since = computed(() => props.shield ? new Intl.DateTimeFormat('fr-FR', { d
         <path d="M50 50m0-4a4 4 0 1 1-4 4 8 8 0 0 1 8-8 12 12 0 0 1 12 12 16 16 0 0 1-16 16 20 20 0 0 1-20-20 24 24 0 0 1 24-24" /></svg>
     </div>
     <div class="karui__text">
-      <h3>{{ shield ? 'Le bouclier est levé' : 'Aucun bouclier' }}</h3>
-      <p v-if="shield">Depuis le {{ since }}. La prochaine destruction, ou la prochaine perte de brillance, deviendra « rien » : à l’Autel comme dans le chat. Il ne s’use qu’en servant.</p>
-      <p v-else>Pour {{ cost }} orbes, les ancêtres se lèvent devant tes cartes. Le bouclier tient jusqu’à la première menace, sans limite de temps. Il ne rend pas les bonnes issues plus probables.</p>
+      <h3>{{ shield ? t('ascendancy.karui.raised') : t('ascendancy.karui.none') }}</h3>
+      <p v-if="shield">{{ t('ascendancy.karui.raisedText', { since }) }}</p>
+      <p v-else>{{ t('ascendancy.karui.offer', { cost }) }}</p>
       <button v-if="!shield" type="button" class="karui__button" :disabled="busy || orbs < cost" @click="emit('raise')">
-        Lever le bouclier <small>{{ cost }} orbes · il t’en reste {{ orbs }}</small>
+        {{ t('ascendancy.karui.raise') }} <small>{{ t('ascendancy.common.costLeft', { cost, left: orbs }) }}</small>
       </button>
       <p v-if="error" class="karui__error" role="alert">{{ error }}</p>
     </div>

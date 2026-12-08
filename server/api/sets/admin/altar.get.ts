@@ -21,7 +21,7 @@ export default defineEventHandler(async event => {
   const cards: AltarTestCard[] = []
   for (const row of rows) {
     const card = resolveSeasonCard(row)
-    if (!card) throw createError({ statusCode: 503, statusMessage: 'Catalogue de test incomplet' })
+    if (!card) throw createError({ statusCode: 503, statusMessage: wording('seasonAdmin.errors.altarCatalogIncomplete') })
     cards.push({
       ...card,
       uid: row.uid,

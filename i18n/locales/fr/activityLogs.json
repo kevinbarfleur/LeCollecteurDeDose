@@ -1,0 +1,43 @@
+{
+  "activityLogs": {
+    "title": "Activité des Exilés",
+    "toggleLabel": "Voir l'activité",
+    "tabActivity": "Activité",
+    "tabHistory": "Twitch",
+    "empty": "Aucune activité. Les exilés farmment leur dépression.",
+    "noResults": "Aucune trace de l'exile recherché.",
+    "searchPlaceholder": "Joueur ou carte…",
+    "allOutcomes": "Tous les résultats",
+    "connected": "Connecté en temps réel",
+    "disconnected": "Déconnecté",
+    "justNow": "À l'instant",
+    "minutesAgo": "Il y a {n} min",
+    "hoursAgo": "Il y a {n}h",
+    "replay": "Voir",
+    "watchReplay": "Regarder le sacrifice",
+    "loadingHistory": "Chargement de ton historique…",
+    "noTriggerHistory": "Tu n'as pas encore été touché par le destin des Vaal.",
+    "cardsChange": "Cartes : {before} → {after}",
+    "vaalsChange": "Vaal Orbs : {before} → {after}",
+    "offline": "Hors ligne",
+    "season": "Saison Path of Exile 2",
+    "seasonTriggerEmpty": "Aucun événement Twitch enregistré pour cette saison.",
+    "errors": {
+      "loadFailed": "Échec du chargement des logs",
+      "realtimeLost": "Connexion temps réel perdue",
+      "connection": "Erreur de connexion"
+    },
+    "triggers": {
+      "blessingRNGesus": "Blessing of RNGesus",
+      "cartographersGift": "Cartographer's Gift",
+      "mirrorTier": "Mirror Tier",
+      "einharApproved": "Einhar Approved",
+      "heistTax": "Heist Tax",
+      "sirusVoice": "Sirus Voice Line",
+      "alchMisclick": "Alch Misclick",
+      "tradeScam": "Trade Scam",
+      "chrisVision": "Chris Wilson's Vision",
+      "atlasInfluence": "Atlas Influence"
+    }
+  }
+}

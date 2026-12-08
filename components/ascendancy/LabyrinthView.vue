@@ -28,6 +28,7 @@ const props = defineProps<{
   error?: string
 }>()
 const emit = defineEmits<{ changed: [] }>()
+const { t } = useI18n()
 
 // ---- The doors and what is known of them ----
 const doors = computed(() => ascendancies.map(info => {
@@ -40,9 +41,11 @@ const doors = computed(() => ascendancies.map(info => {
 const labyrinthDoors = computed(() => doors.value.map(door => ({ id: door.info.id, hue: door.info.hue, state: door.state, trials: door.trials })))
 const price = computed(() => props.state.current ? props.state.changeCost : 0)
 const blocked = computed(() => props.state.current && props.state.reprieve
-  ? 'Une carte est en sursis : rachète-la ou laisse passer le sursis avant de changer.' : '')
+  ? t('ascendancy.hall.blocked') : '')
 const percent = (value: number) => `${value.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} %`
-const trialNames = ['Aucune épreuve franchie', 'Première épreuve franchie', 'Deuxième épreuve franchie', 'Épreuves franchies']
+const trialKeys = ['none', 'first', 'second', 'all']
+const trialName = (count: number) => t(`ascendancy.trials.${trialKeys[count]}`)
+const unit = (info: { unitKey: string }, count: number) => t(info.unitKey, { count }, count)
 const current = computed(() => props.state.current ? ascendancyById[props.state.current] : null)
 
 // ---- The two places, layered: the one on top fades to show the other ----
@@ -197,11 +200,11 @@ const reading = computed(() => {
 })
 /** What a click on this door would do, said in the dock. */
 const invitation = (door: { state: string }) => {
-  if (door.state === 'active') return 'Clique ta porte pour retourner derrière elle.'
+  if (door.state === 'active') return t('ascendancy.maze.invite.return')
   if (door.state !== 'open') return ''
   if (blocked.value) return blocked.value
-  if (props.state.orbs < price.value) return `Changer coûte ${price.value} orbes : il t’en manque ${price.value - props.state.orbs}.`
-  return props.state.current ? `Clique la porte pour changer d’ascendance · ${props.state.changeCost} orbes.` : 'Clique la porte pour prendre sa couronne · ton premier choix est gratuit.'
+  if (props.state.orbs < price.value) return t('ascendancy.maze.invite.missing', { cost: price.value, missing: price.value - props.state.orbs })
+  return props.state.current ? t('ascendancy.maze.invite.change', { cost: props.state.changeCost }) : t('ascendancy.maze.invite.take')
 }
 
 // The inscriptions under the doors follow the doors on screen (the camera leans with the hand).
@@ -249,14 +252,14 @@ async function open(index: number) {
           <div class="maze__crest-id">
             <AscendancyEmblem :id="state.current" :size="76" />
             <div>
-              <p class="maze__eyebrow">Ton ascendance</p>
-              <h1>{{ current?.name }}</h1>
-              <p class="maze__epithet">{{ current?.epithet }}</p>
+              <p class="maze__eyebrow">{{ t('ascendancy.door.worn') }}</p>
+              <h1>{{ current ? t(current.nameKey) : '' }}</h1>
+              <p class="maze__epithet">{{ current ? t(current.epithetKey) : '' }}</p>
             </div>
           </div>
           <div class="maze__crest-actions">
-            <span class="maze__orbs" :aria-label="`${state.orbs} orbes`"><i class="maze__gem" aria-hidden="true" />{{ state.orbs }} orbes</span>
-            <RunicButton variant="secondary" size="sm" :disabled="travelling" @click="leave">Changer d’ascendance</RunicButton>
+            <span class="maze__orbs" :aria-label="t('ascendancy.common.orbs', { count: state.orbs })"><i class="maze__gem" aria-hidden="true" />{{ t('ascendancy.common.orbs', { count: state.orbs }) }}</span>
+            <RunicButton variant="secondary" size="sm" :disabled="travelling" @click="leave">{{ t('ascendancy.crown.change') }}</RunicButton>
           </div>
         </div>
       </div>
@@ -268,12 +271,15 @@ async function open(index: number) {
         </ClientOnly>
         <div class="maze__hud" :class="{ 'maze__hud--hidden': travelling }">
           <header class="maze__title">
-            <p class="maze__eyebrow">Les épreuves d’Izaro</p>
-            <h1>Le Labyrinthe</h1>
+            <p class="maze__eyebrow">{{ t('ascendancy.maze.eyebrow') }}</p>
+            <h1>{{ t('ascendancy.hall.title') }}</h1>
             <p v-if="state.visible" class="maze__status">
-              <span>Orbes <b>{{ state.orbs }}</b></span>
-              <span v-if="current" class="maze__worn">Tu portes <AscendancyEmblem :id="current.id" :size="22" /><b>{{ current.name }}</b> · changer coûte {{ state.changeCost }} orbes</span>
-              <span v-else>Aucune ascendance · <b>le premier choix est gratuit</b></span>
+              <i18n-t scope="global" keypath="ascendancy.status.orbs" tag="span"><template #value><b>{{ state.orbs }}</b></template></i18n-t>
+              <i18n-t scope="global" v-if="current" keypath="ascendancy.status.wearing" tag="span" class="maze__worn">
+                <template #name><AscendancyEmblem :id="current.id" :size="22" /><b>{{ t(current.nameKey) }}</b></template>
+                <template #cost>{{ state.changeCost }}</template>
+              </i18n-t>
+              <i18n-t scope="global" v-else keypath="ascendancy.status.none" tag="span"><template #free><b>{{ t('ascendancy.status.free') }}</b></template></i18n-t>
             </p>
           </header>
 
@@ -283,45 +289,55 @@ async function open(index: number) {
               :class="[`maze__plaque--${door.state}`, { 'maze__plaque--read': reading?.index === index }]"
               :style="{ left: `${plaques[index]?.left}px`, top: `${plaques[index]?.top}px`, width: `${plaques[index]?.width}px`, '--hue': door.info.hue }"
               @mouseenter="hovered = index" @mouseleave="hovered = -1" @click="open(index)">
-              <span class="maze__plaque-name">{{ door.state === 'sealed' ? 'Porte scellée' : door.info.name }}</span>
-              <span class="maze__pips" :aria-label="trialNames[door.trials]">
+              <span class="maze__plaque-name">{{ door.state === 'sealed' ? t('ascendancy.door.sealed') : t(door.info.nameKey) }}</span>
+              <span class="maze__pips" :aria-label="trialName(door.trials)">
                 <i v-for="pip in 3" :key="pip" :class="{ 'is-lit': pip <= door.trials }" />
               </span>
-              <span v-if="door.state === 'active'" class="maze__plaque-worn">Ton ascendance</span>
+              <span v-if="door.state === 'active'" class="maze__plaque-worn">{{ t('ascendancy.door.worn') }}</span>
             </button>
           </template>
 
           <!-- The dock: what the door being read says, and what a click on it does. -->
           <div class="maze__dock">
             <template v-if="!state.visible">
-              <p class="maze__dock-eyebrow">Les portes sont scellées</p>
-              <p class="maze__caption">Izaro ne reçoit que les aspirants qui ont arraché <b>{{ percent(state.registryNeeded) }}</b> du registre de la saison. Reviens avec des reliques : les portes te reconnaîtront.</p>
-              <div class="maze__registry" role="img" :aria-label="`Registre : ${percent(state.registry)} sur ${percent(state.registryNeeded)}`">
+              <p class="maze__dock-eyebrow">{{ t('ascendancy.gate.title') }}</p>
+              <i18n-t scope="global" keypath="ascendancy.gate.text" tag="p" class="maze__caption">
+                <template #percent><b>{{ percent(state.registryNeeded) }}</b></template>
+              </i18n-t>
+              <div class="maze__registry" role="img" :aria-label="t('ascendancy.gate.registryLabel', { registry: percent(state.registry), needed: percent(state.registryNeeded) })">
                 <span class="maze__bar"><span :style="{ width: Math.min(100, state.registry / state.registryNeeded * 100) + '%' }" /></span>
-                <span class="maze__fine"><b>{{ percent(state.registry) }}</b> / {{ percent(state.registryNeeded) }} du registre</span>
+                <i18n-t scope="global" keypath="ascendancy.gate.registry" tag="span" class="maze__fine">
+                  <template #registry><b>{{ percent(state.registry) }}</b></template>
+                  <template #needed>{{ percent(state.registryNeeded) }}</template>
+                </i18n-t>
               </div>
-              <RunicButton to="/collection" :external="false" variant="secondary" size="sm">Voir mon Coffre</RunicButton>
+              <RunicButton to="/collection" :external="false" variant="secondary" size="sm">{{ t('ascendancy.maze.toCollection') }}</RunicButton>
             </template>
             <template v-else-if="reading">
-              <p class="maze__dock-eyebrow" :style="{ '--hue': reading.info.hue }">{{ reading.state === 'sealed' ? 'Épreuve scellée' : reading.info.epithet }}</p>
-              <h2 class="maze__dock-name"><AscendancyEmblem :id="reading.info.id" :hidden="reading.state === 'sealed'" :size="36" />{{ reading.state === 'sealed' ? 'Porte sans nom' : reading.info.name }}</h2>
+              <p class="maze__dock-eyebrow" :style="{ '--hue': reading.info.hue }">{{ reading.state === 'sealed' ? t('ascendancy.door.sealedTrial') : t(reading.info.epithetKey) }}</p>
+              <h2 class="maze__dock-name"><AscendancyEmblem :id="reading.info.id" :hidden="reading.state === 'sealed'" :size="36" />{{ reading.state === 'sealed' ? t('ascendancy.door.nameless') : t(reading.info.nameKey) }}</h2>
               <template v-if="reading.state === 'sealed'">
-                <p class="maze__caption">« {{ reading.info.hint }} »</p>
-                <div class="maze__registry" role="img" :aria-label="`${reading.feat.value} sur ${reading.feat.target} ${reading.info.unit(reading.feat.target)}`">
+                <p class="maze__caption">{{ t('ascendancy.common.quote', { text: t(reading.info.hintKey) }) }}</p>
+                <div class="maze__registry" role="img" :aria-label="t('ascendancy.maze.featLabel', { value: reading.feat.value, target: reading.feat.target, unit: unit(reading.info, reading.feat.target) })">
                   <span class="maze__bar maze__bar--trials" :style="{ '--hue': reading.info.hue }"><span :style="{ width: reading.progress * 100 + '%' }" /></span>
-                  <span class="maze__fine"><b>{{ Math.min(reading.feat.value, reading.feat.target) }}</b> / {{ reading.feat.target }} {{ reading.info.unit(reading.feat.target) }} · {{ trialNames[reading.trials] }}</span>
+                  <i18n-t scope="global" keypath="ascendancy.maze.featCount" tag="span" class="maze__fine">
+                    <template #value><b>{{ Math.min(reading.feat.value, reading.feat.target) }}</b></template>
+                    <template #target>{{ reading.feat.target }}</template>
+                    <template #unit>{{ unit(reading.info, reading.feat.target) }}</template>
+                    <template #trials>{{ trialName(reading.trials) }}</template>
+                  </i18n-t>
                 </div>
               </template>
               <template v-else>
-                <p class="maze__caption">{{ reading.info.power }}</p>
+                <p class="maze__caption">{{ t(reading.info.powerKey) }}</p>
                 <p class="maze__invite" :class="{ 'maze__invite--off': reading.state === 'open' && (blocked || state.orbs < price) }" :style="{ '--hue': reading.info.hue }">{{ invitation(reading) }}</p>
               </template>
             </template>
-            <p v-else class="maze__caption">Quatre portes attendent les aspirants : chacune s’ouvre à qui a accompli son exploit. Approche une porte pour lire son inscription.</p>
+            <p v-else class="maze__caption">{{ t('ascendancy.maze.idle') }}</p>
             <p v-if="error" class="maze__failure" role="alert">{{ error }}</p>
           </div>
         </div>
-        <p v-if="hallFailed" class="maze__failure maze__failure--center">Le Labyrinthe n’a pas pu se dresser sur cet appareil.</p>
+        <p v-if="hallFailed" class="maze__failure maze__failure--center">{{ t('ascendancy.maze.failed') }}</p>
       </div>
     </div>
   </Teleport>

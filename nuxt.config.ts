@@ -1,3 +1,16 @@
+import { readdirSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+
+// The dictionary of every text of the site: one file per namespace, i18n/locales/fr/<namespace>.json
+// holds the keys `<namespace>.*` (docs/TEXTES.md). The list is read when the server starts: a new
+// file needs a fresh start of the development server (an in-process restart of Nuxt breaks
+// @nuxtjs/i18n, which then loses every message).
+const wordingDir = fileURLToPath(new URL('./i18n/locales/fr/', import.meta.url))
+const wordingFiles = () => readdirSync(wordingDir).filter(name => name.endsWith('.json')).sort().map(name => `fr/${name}`)
+
+// The production build of the end-to-end tests (tools/e2e/serve.mjs, docs/TESTS.md). Never deployed.
+const e2eBuild = process.env.COLLECTEUR_E2E_BUILD === '1'
+
 const refontePreview = process.env.VERCEL_ENV === 'preview' &&
   process.env.VERCEL_GIT_COMMIT_REF === 'codex/reprise-refonte'
 const cardSets = refontePreview || process.env.NUXT_PUBLIC_CARD_SETS === 'true'
@@ -18,7 +31,21 @@ export default defineNuxtConfig({
     '/rituel/**': { redirect: { to: '/altar/**', statusCode: 301 } },
   },
   compatibilityDate: '2025-05-15',
+  // The build of the end-to-end tests (tools/e2e/serve.mjs): a production build in folders of its
+  // own, so that it never touches the development server's.
+  ...(e2eBuild ? { buildDir: '.nuxt-e2e' } : {}),
+  // i18n/format.js is plain JavaScript shared with the Twitch bot: the server bundles it like its
+  // own code instead of leaving it outside (where its path would not resolve).
+  nitro: {
+    externals: { inline: [fileURLToPath(new URL('./i18n/', import.meta.url))] },
+    // `import.meta.e2e` is true only in the build of the tests: the sign-in of the test accounts
+    // exists there (server/routes/auth/dev.get.ts); in any other build, the code is removed.
+    replace: { 'import.meta.e2e': JSON.stringify(e2eBuild) },
+    ...(e2eBuild ? { output: { dir: '.output-e2e' } } : {}),
+  },
   vite: {
+    ...(e2eBuild ? { cacheDir: 'node_modules/.cache/vite-e2e' } : {}),
+    define: { 'import.meta.e2e': JSON.stringify(e2eBuild) },
     server: { hmr: { host: '127.0.0.1' } },
     // Nuxt disables HMR for SSR; Vite 7 otherwise still opens its own WebSocket listener.
     $server: { server: { ws: false } },
@@ -48,7 +75,7 @@ export default defineNuxtConfig({
   },
 
   i18n: {
-    locales: [{ code: 'fr', name: 'Français', file: 'fr.json' }],
+    locales: [{ code: 'fr', name: 'Français', files: wordingFiles() }],
     defaultLocale: 'fr',
     langDir: 'locales',
     strategy: 'no_prefix',

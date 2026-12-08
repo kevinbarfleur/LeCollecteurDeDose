@@ -8,8 +8,8 @@ export default defineEventHandler(async (event) => {
   setResponseHeaders(event, { 'Cache-Control': 'private, no-store', 'Referrer-Policy': 'no-referrer' })
   if (!await acceptDesktopBrowser(event, callback, getQuery(event).flow)) {
     setResponseStatus(event, 400)
-    return desktopAuthPage(event, 'Connexion expirée',
-      '<p>Relance la connexion depuis l’application pour ouvrir une nouvelle session.</p>')
+    return desktopAuthPage(event, wording('auth.expired.heading'),
+      `<p>${wording('auth.expired.text')}</p>`)
   }
   return sendRedirect(event, '/auth/twitch/start?desktop=1', 302)
 })

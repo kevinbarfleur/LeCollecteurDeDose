@@ -29,6 +29,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ 'open-temple': [], entered: [], archives: [] }>()
 const dev = import.meta.dev
+const { t } = useI18n()
 
 const stage = ref<InstanceType<typeof LabStage>>()
 const top = ref(0)
@@ -54,11 +55,11 @@ const load = async (canvas: HTMLCanvasElement) => {
 }
 
 const caption = computed(() => {
-  if (phase.value === 'waiting') return 'Le Temple s’ouvre…'
-  if (props.mode === 'sealed') return props.canOpen ? 'Le Temple est scellé. Pousse la porte pour l’ouvrir.' : 'Le Temple est scellé. Le streamer l’ouvrira en live, le lien arrivera dans le chat.'
-  if (!props.signedIn) return 'Le Temple est ouvert. Connecte-toi avec Twitch pour entrer.'
-  if (props.mode === 'closed') return 'Les portes sont fermées : plus personne ne peut poser. Pousse la porte pour assister au verdict.'
-  return 'Le Temple est ouvert. Pousse la porte pour entrer.'
+  if (phase.value === 'waiting') return t('temple.opening')
+  if (props.mode === 'sealed') return props.canOpen ? t('temple.door.sealedHost') : t('temple.door.sealed')
+  if (!props.signedIn) return t('temple.door.signIn')
+  if (props.mode === 'closed') return t('temple.door.closed')
+  return t('temple.door.open')
 })
 const canPush = computed(() => (ready.value || degraded.value) && phase.value === 'idle' && (props.mode === 'sealed' ? Boolean(props.canOpen) : props.signedIn))
 
@@ -196,12 +197,12 @@ onBeforeUnmount(() => {
         <p class="temple-door__caption" role="status">{{ caption }}</p>
         <p v-if="failure" class="temple-door__failure" role="alert">{{ failure }}</p>
         <div class="temple-door__actions">
-          <RunicButton v-if="canPush" size="sm" @click="push">{{ degraded ? (mode === 'sealed' ? 'Ouvrir le Temple' : 'Entrer dans le Temple') : 'Pousser la porte' }}</RunicButton>
+          <RunicButton v-if="canPush" size="sm" @click="push">{{ degraded ? (mode === 'sealed' ? t('temple.door.openTemple') : t('temple.door.enter')) : t('temple.door.push') }}</RunicButton>
           <template v-if="mode !== 'sealed' && !signedIn">
-            <RunicButton href="/auth/twitch/start" :external="false" variant="twitch" icon="twitch" size="sm">Se connecter avec Twitch</RunicButton>
-            <RunicButton v-if="dev" href="/auth/dev" :external="false" variant="secondary" size="sm">Connexion de développement</RunicButton>
+            <RunicButton href="/auth/twitch/start" :external="false" variant="twitch" icon="twitch" size="sm">{{ t('temple.signInTwitch') }}</RunicButton>
+            <RunicButton v-if="dev" href="/auth/dev" :external="false" variant="secondary" size="sm">{{ t('temple.devSignIn') }}</RunicButton>
           </template>
-          <RunicButton variant="secondary" size="sm" @click="emit('archives')">Les sessions passées</RunicButton>
+          <RunicButton variant="secondary" size="sm" @click="emit('archives')">{{ t('temple.door.pastSessions') }}</RunicButton>
         </div>
       </div>
     </div>

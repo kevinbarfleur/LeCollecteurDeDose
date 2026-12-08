@@ -101,7 +101,7 @@ const RULES_PDF = "/documents/TCG Collector Rules.pdf";
             <!-- un booster : cinq reliques, dont une des rangs supérieurs garantie -->
             <div v-if="article.key === 'boosters'" class="codex-booster" aria-hidden="true">
               <span v-for="n in 5" :key="n" class="codex-booster__card" :class="{ 'codex-booster__card--guaranteed': n === 3 }">
-                <span>{{ n === 3 ? "T2+" : "?" }}</span>
+                <span>{{ n === 3 ? "T2+" : "?" }}</span><!-- wording-ignore: tier code -->
               </span>
             </div>
           </RunicBox>
@@ -112,7 +112,7 @@ const RULES_PDF = "/documents/TCG Collector Rules.pdf";
       <figure class="codex-quote">
         <LabyrinthKeystone class="codex-quote__emblem" />
         <blockquote class="codex-quote__text">« {{ t("about.codex.quote") }} »</blockquote>
-        <figcaption class="codex-quote__author">— Izaro</figcaption>
+        <figcaption class="codex-quote__author">{{ t("about.codex.quoteAuthor") }}</figcaption>
         <p class="codex-quote__farewell">{{ t("about.codex.farewell") }}</p>
       </figure>
 

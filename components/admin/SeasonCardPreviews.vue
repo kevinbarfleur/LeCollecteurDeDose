@@ -3,17 +3,18 @@ import GameCard from '~/components/card/GameCard.vue'
 import type { Card } from '~/types/card'
 
 const props = defineProps<{ card: Card; illustration?: string }>()
+const { t } = useI18n()
 const variation = ref<string | boolean>('standard')
-const variations = [
-  { value: 'standard', label: 'Classique' },
-  { value: 'foil', label: 'Foil', color: 't0' },
-  { value: 'synthesised', label: 'Synthétisée', color: 'vaal' },
-]
+const variations = computed(() => [
+  { value: 'standard', label: t('adminBalance.cardPreviews.finishes.standard') },
+  { value: 'foil', label: t('adminBalance.cardPreviews.finishes.foil'), color: 't0' },
+  { value: 'synthesised', label: t('adminBalance.cardPreviews.finishes.synthesised'), color: 'vaal' },
+])
 
 const preview = computed<Card>(() => ({
   ...props.card,
   id: props.card.id || 'community-draft',
-  name: props.card.name.trim() || 'Nouvelle carte',
+  name: props.card.name.trim() || t('adminBalance.cardPreviews.newCard'),
   itemClass: props.card.itemClass.trim(),
   variation: undefined,
   foil: variation.value === 'foil',
@@ -31,20 +32,20 @@ const preview = computed<Card>(() => ({
 <template>
   <RunicBox class="card-previews" padding="sm" :wear="false">
     <div class="card-previews__heading">
-      <h3>Aperçus de la carte</h3>
-      <RunicRadio v-model="variation" :options="variations" size="sm" aria-label="Finition de l’aperçu" />
+      <h3>{{ t('adminBalance.cardPreviews.title') }}</h3>
+      <RunicRadio v-model="variation" :options="variations" size="sm" :aria-label="t('adminBalance.cardPreviews.finishLabel')" />
     </div>
 
     <div class="card-previews__grid">
       <figure class="card-previews__slot card-previews__slot--preview">
-        <figcaption>Aperçu de la carte</figcaption>
+        <figcaption>{{ t('adminBalance.cardPreviews.preview') }}</figcaption>
         <div class="card-previews__card">
           <GameCard :card="preview" :owned="true" view-only />
         </div>
       </figure>
 
       <figure class="card-previews__slot card-previews__slot--detail">
-        <figcaption>Vue détaillée</figcaption>
+        <figcaption>{{ t('adminBalance.cardPreviews.detail') }}</figcaption>
         <div class="card-previews__card">
           <GameCard :card="preview" :owned="true" embedded-detail />
         </div>

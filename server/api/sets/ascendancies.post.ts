@@ -3,17 +3,18 @@ import type { Card, CardTier } from '~/types/card'
 
 // Choose or change an ascendancy, raise a Karui shield, buy back a card in Priest reprieve.
 const ascendancies = ['vaal_priest', 'perandus_gambler', 'kalguuran_explorer', 'karui_guardian']
+// The refusals of the database, by message, to their text (ascendancy.errors.ascendancies.*).
 const messages: Record<string, string> = {
-  'Ascendancy locked': 'Cette ascendance n’est pas encore débloquée.',
-  'Not enough Vaal Orbs': 'Il te manque des orbes de Vaal.',
-  'A card is in reprieve': 'Une de tes cartes est en sursis : rachète-la ou attends la fin du sursis avant de changer.',
-  'Only a Karui Guardian can raise a shield': 'Seul un Karui Guardian peut lever un bouclier.',
-  'A shield is already active': 'Ton bouclier est déjà levé.',
-  'Unknown reprieve': 'Cette carte n’est pas en sursis.',
-  'The card was already bought back': 'Cette carte a déjà été rachetée.',
-  'The reprieve is over': 'Le sursis est terminé : la destruction est définitive.',
-  'Only a Vaal Priest can buy a card back': 'Seul un Vaal Priest peut racheter une carte.',
-  'A card is held for the Vaal': 'Une carte sauvée attend la Vaal : vaale-la d’abord.',
+  'Ascendancy locked': 'locked',
+  'Not enough Vaal Orbs': 'orbs',
+  'A card is in reprieve': 'reprieve',
+  'Only a Karui Guardian can raise a shield': 'notKarui',
+  'A shield is already active': 'shieldActive',
+  'Unknown reprieve': 'unknownReprieve',
+  'The card was already bought back': 'boughtBack',
+  'The reprieve is over': 'reprieveOver',
+  'Only a Vaal Priest can buy a card back': 'notPriest',
+  'A card is held for the Vaal': 'held',
 }
 
 export default defineEventHandler(async event => {
@@ -27,7 +28,8 @@ export default defineEventHandler(async event => {
   const db = seasonDb()
   const refused = (error: { code?: string, message?: string }) => {
     if (error.code && ['P0001', 'P0002', '22023'].includes(error.code)) {
-      throw createError({ statusCode: 409, statusMessage: messages[error.message ?? ''] ?? 'Action refusée.' })
+      const code = messages[error.message ?? '']
+      throw createError({ statusCode: 409, statusMessage: code ? wording(`ascendancy.errors.ascendancies.${code}`) : wording('ascendancy.errors.refused') })
     }
     throw error
   }

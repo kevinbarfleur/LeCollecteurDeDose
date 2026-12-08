@@ -1,15 +1,16 @@
 // Offer a normal duplicate, withdraw an offer, or accept one with a duplicate of the same tier.
+// The refusal of the database, to the key of its text (trades.errors.*).
 const messages: Record<string, string> = {
-  'Not enough of the registry': 'Il faut posséder une plus grande part du registre pour échanger.',
-  'Too many open offers': 'Tu as déjà le maximum d’offres ouvertes.',
-  'Only a normal duplicate can be offered': 'Seul un doublon standard peut être proposé.',
-  'Unknown offer': 'Cette offre n’existe plus.',
-  'The offer is no longer open': 'Cette offre n’est plus ouverte.',
-  'You cannot accept your own offer': 'Tu ne peux pas accepter ta propre offre.',
-  'Daily trade limit reached': 'Tu as atteint ta limite d’échanges du jour.',
-  'The author reached the daily trade limit': 'L’auteur de l’offre a atteint sa limite d’échanges du jour.',
-  'This card does not fit the offer': 'Cette carte ne convient pas : il faut un doublon standard du même tier.',
-  'The author already has this card': 'L’auteur de l’offre possède déjà cette carte.',
+  'Not enough of the registry': 'notEnoughRegistry',
+  'Too many open offers': 'tooManyOffers',
+  'Only a normal duplicate can be offered': 'onlyStandardDuplicate',
+  'Unknown offer': 'unknownOffer',
+  'The offer is no longer open': 'offerClosed',
+  'You cannot accept your own offer': 'ownOffer',
+  'Daily trade limit reached': 'dailyLimit',
+  'The author reached the daily trade limit': 'authorDailyLimit',
+  'This card does not fit the offer': 'cardDoesNotFit',
+  'The author already has this card': 'authorHasCard',
 }
 
 export default defineEventHandler(async event => {
@@ -24,7 +25,7 @@ export default defineEventHandler(async event => {
   const validRequest = typeof body?.requestId === 'string' && uuidPattern.test(body.requestId)
   const refused = (error: { code?: string, message?: string }) => {
     if (error.code && ['P0001', 'P0002', '22023'].includes(error.code)) {
-      throw createError({ statusCode: 409, statusMessage: messages[error.message ?? ''] ?? 'Échange refusé.' })
+      throw createError({ statusCode: 409, statusMessage: wording(`trades.errors.${messages[error.message ?? ''] ?? 'refused'}`) })
     }
     throw error
   }

@@ -1,0 +1,143 @@
+{
+  "adminEvents": {
+    "heading": {
+      "title": "Événements Twitch",
+      "lead": "Suis les déclenchements et retrouve les règles de chaque scénario.",
+      "prepareLaunch": "Préparer le lancement",
+      "history": "Historique",
+      "catalog": "Catalogue"
+    },
+    "rules": {
+      "title": "Règles de ciblage",
+      "cooldown": "Un joueur ciblé est exclu pendant 4 h.",
+      "priority": "Le bot donne la priorité aux personnes actives dans le chat parmi les joueurs éligibles."
+    },
+    "catalog": {
+      "title": "Catalogue des scénarios",
+      "count": "{shown} sur {total} scénarios",
+      "search": "Rechercher un événement",
+      "filterLabel": "Filtrer par type de scénario",
+      "needsPartner": "exige un partenaire",
+      "messages": "Messages",
+      "editMessages": "Modifier les messages de {title}",
+      "customTitle": "Messages personnalisés",
+      "customLabel": "Personnalisés",
+      "empty": "Aucun événement ne correspond à ces filtres."
+    },
+    "phases": {
+      "all": "Tous",
+      "solo": "Individuels",
+      "group": "Collectifs"
+    },
+    "scope": {
+      "solo": "Individuel",
+      "group": "Collectif"
+    },
+    "tones": {
+      "bonus": "Bonus",
+      "malus": "Malus",
+      "mixed": "Mixte"
+    },
+    "tokens": {
+      "title": "titre du scénario",
+      "username": "joueur ciblé",
+      "targetUsername": "bénéficiaire",
+      "card": "carte concernée",
+      "oldCard": "carte d’origine",
+      "newCard": "carte obtenue",
+      "variant": "finition de la carte",
+      "count": "nombre",
+      "boostPercent": "bonus de chance de foil",
+      "result": "résultat détaillé"
+    },
+    "dialog": {
+      "messagesEyebrow": "Annonces Twitch",
+      "launchEyebrow": "Déclenchement manuel",
+      "close": "Fermer",
+      "slot": "Moment de l’annonce",
+      "customSlot": "{label} · personnalisé",
+      "defaultUsed": "Le bot utilise le message par défaut.",
+      "noExtra": "Aucune annonce supplémentaire pour ce moment.",
+      "randomVariant": "Le bot choisit une variante au hasard à chaque annonce.",
+      "variant": "Variante {number}",
+      "remove": "Retirer",
+      "removeLabel": "Retirer la variante {number}",
+      "addVariant": "Ajouter une variante",
+      "resetDefault": "Revenir au défaut",
+      "tokens": "Variables disponibles",
+      "invalidVariants": "Chaque variante doit contenir du texte et utiliser uniquement les variables proposées.",
+      "preview": "Aperçu dans le chat",
+      "scenario": "Scénario",
+      "target": "Cible facultative",
+      "targetPlaceholder": "{'@'}pseudo",
+      "targetHelp": "Sans pseudo, le bot choisit parmi les joueurs présents et éligibles. Les effets s’appliquent aux collections réelles.",
+      "cancel": "Annuler",
+      "saveMessage": "Enregistrer le message",
+      "launching": "Déclenchement…",
+      "launch": "Déclencher maintenant"
+    },
+    "feedback": {
+      "saved": "Message enregistré.",
+      "restored": "Message par défaut rétabli.",
+      "saveFailed": "Enregistrement indisponible. Tes variantes restent dans le formulaire.",
+      "invalidLogin": "Indique un pseudo Twitch valide.",
+      "launchFailed": "Le bot ne peut pas lancer cet événement."
+    },
+    "queue": {
+      "pending": "{count} en attente",
+      "target": "Cible {'@'}{login}",
+      "manual": "Demande manuelle",
+      "empty": "Aucune demande en attente.",
+      "waiting": "En attente du résultat du bot Twitch.",
+      "expiry": "Une demande expire au bout de 2 min."
+    },
+    "lines": {
+      "unavailable": "Les répliques sont indisponibles. Recharge la page.",
+      "loading": "Chargement des répliques…",
+      "saved": "Répliques enregistrées. Le bot les utilise dès sa prochaine annonce.",
+      "saveFailed": "L’enregistrement n’a pas abouti. Réessaie.",
+      "temple": {
+        "title": "Le Temple",
+        "help": "Une variante par ligne ; le bot en choisit une au hasard. Sans variante, il reprend les répliques par défaut.",
+        "variables": "Variables :",
+        "invalid": "Une variante dépasse 260 caractères ou utilise une variable inconnue."
+      },
+      "ascendancyHelp": "{intro} Une réplique par ligne (12 au plus) ; variable : {token} {meaning}.",
+      "preview": "« {line} »",
+      "saving": "Enregistrement…",
+      "save": "Enregistrer",
+      "resetDefault": "Revenir au défaut",
+      "custom": "Personnalisé",
+      "tokens": {
+        "host": "le pseudo du streamer",
+        "count": "le nombre de cartes posées",
+        "url": "le lien de la session (ajouté à la fin s’il n’est pas placé)",
+        "username": "le pseudo du joueur protégé"
+      },
+      "kinds": {
+        "karuiShield": {
+          "title": "Karui Guardian · les ancêtres",
+          "text": "Dites quand le bouclier d’un Karui sauve une carte."
+        },
+        "explorerWard": {
+          "title": "Kalguuran Explorer · les runes de garde",
+          "text": "Dites quand une rune de garde sauve une carte."
+        }
+      }
+    },
+    "bot": {
+      "unavailable": "État indisponible",
+      "online": "En ligne",
+      "offline": "Hors ligne",
+      "rehearsal": "Répétition privée",
+      "lastSignal": "Dernier signal {when}",
+      "justNow": "il y a moins d’une minute",
+      "onDate": "le {date}",
+      "noSignal": "Aucun signal reçu"
+    },
+    "desktop": {
+      "unavailable": "Les commandes locales sont indisponibles.",
+      "resize": "Redimensionner le journal du bot"
+    }
+  }
+}

@@ -7,7 +7,11 @@ type EffectDraft = { effect: EffectKind, amount: number, params: EffectParams }
 const row = defineModel<EffectDraft>({ required: true })
 const props = defineProps<{ runes: ExplorerRune[], pools: { id: string, label: string }[], disabled?: boolean, label: string }>()
 
-const help = computed(() => effectKinds.find(kind => kind.value === row.value.effect)?.help ?? '')
+const { t } = useI18n()
+const help = computed(() => {
+  const key = effectKinds.find(kind => kind.value === row.value.effect)?.helpKey
+  return key ? t(key) : ''
+})
 const fixedAmount = computed(() => row.value.effect === 'nothing' || cardEffects.includes(row.value.effect) || row.value.effect === 'pool')
 
 function setEffect(event: Event) {
@@ -30,22 +34,22 @@ function setFoil(event: Event) {
 
 <template>
   <div class="effect-fields" :title="help">
-    <select class="admin-groove" :value="row.effect" :disabled="disabled" :aria-label="`Effet · ${label}`" @change="setEffect">
-      <option v-for="kind in effectKinds" :key="kind.value" :value="kind.value">{{ kind.label }}</option>
+    <select class="admin-groove" :value="row.effect" :disabled="disabled" :aria-label="t('ascendancy.editor.effect.effect', { label })" @change="setEffect">
+      <option v-for="kind in effectKinds" :key="kind.value" :value="kind.value">{{ t(kind.labelKey) }}</option>
     </select>
     <input v-if="!fixedAmount" v-model.number="row.amount" class="admin-groove effect-fields__amount" type="number" min="1"
-      :max="row.effect === 'booster' || row.effect === 'card' ? 10 : 1000" step="1" :disabled="disabled" :aria-label="`Quantité · ${label}`">
+      :max="row.effect === 'booster' || row.effect === 'card' ? 10 : 1000" step="1" :disabled="disabled" :aria-label="t('ascendancy.editor.effect.amount', { label })">
     <template v-if="row.effect === 'card'">
-      <select class="admin-groove" :value="row.params.tier ?? ''" :disabled="disabled" :aria-label="`Tier · ${label}`" @change="setTier">
-        <option value="">Tout tier</option>
+      <select class="admin-groove" :value="row.params.tier ?? ''" :disabled="disabled" :aria-label="t('ascendancy.editor.effect.tier', { label })" @change="setTier">
+        <option value="">{{ t('ascendancy.editor.effect.anyTier') }}</option>
         <option v-for="tier in ['T0', 'T1', 'T2', 'T3']" :key="tier" :value="tier">{{ tier }}</option>
       </select>
-      <label class="effect-fields__check"><input type="checkbox" :checked="row.params.foil === true" :disabled="disabled" @change="setFoil"> foil</label>
+      <label class="effect-fields__check"><input type="checkbox" :checked="row.params.foil === true" :disabled="disabled" @change="setFoil"> {{ t('ascendancy.editor.effect.foil') }}</label>
     </template>
-    <select v-else-if="row.effect === 'rune'" v-model="row.params.rune" class="admin-groove" :disabled="disabled" :aria-label="`Rune · ${label}`">
+    <select v-else-if="row.effect === 'rune'" v-model="row.params.rune" class="admin-groove" :disabled="disabled" :aria-label="t('ascendancy.editor.effect.rune', { label })">
       <option v-for="rune in runes.filter(entry => entry.enabled)" :key="rune.id" :value="rune.id">{{ rune.name }}</option>
     </select>
-    <select v-else-if="row.effect === 'pool'" v-model="row.params.pool" class="admin-groove" :disabled="disabled" :aria-label="`Table · ${label}`">
+    <select v-else-if="row.effect === 'pool'" v-model="row.params.pool" class="admin-groove" :disabled="disabled" :aria-label="t('ascendancy.editor.effect.pool', { label })">
       <option v-for="pool in pools" :key="pool.id" :value="pool.id">{{ pool.label }}</option>
     </select>
   </div>

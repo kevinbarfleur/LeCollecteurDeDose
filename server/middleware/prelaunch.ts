@@ -30,7 +30,7 @@ export default defineEventHandler(async event => {
   if (publicRoutes.has(path) || await hasPrelaunchAccess(event)) return
 
   if (path.startsWith('/api/') || !['GET', 'HEAD'].includes(event.method)) {
-    throw createError({ statusCode: 403, statusMessage: 'Site is in prelaunch' })
+    throw createError({ statusCode: 403, statusMessage: wording('prelaunch.errors.closed') })
   }
   const destination = url.searchParams.get('error') === 'auth_failed' ? '/bientot?error=auth_failed' : '/bientot'
   return sendRedirect(event, destination, 302)

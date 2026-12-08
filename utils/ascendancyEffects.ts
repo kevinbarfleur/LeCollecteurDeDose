@@ -2,22 +2,27 @@
 // The rules live in SQL: db/neon/015_gambler_explorer.sql (collector.apply_effect).
 import type { EffectKind, EffectParams } from '~/types/seasonAdmin'
 
-export const effectKinds: { value: EffectKind, label: string, help: string }[] = [
-  { value: 'nothing', label: 'Rien', help: 'Il ne se passe rien.' },
-  { value: 'orbs', label: 'Gagner des orbes', help: 'Ajoute la quantité d’orbes de Vaal.' },
-  { value: 'lose_orbs', label: 'Perdre des orbes', help: 'Retire la quantité d’orbes, sans descendre sous zéro.' },
-  { value: 'booster', label: 'Ouvrir des boosters', help: 'Ouvre aussitôt des boosters en plus du quota du jour (10 au plus).' },
-  { value: 'card', label: 'Recevoir des cartes', help: 'Tire des cartes comme dans un booster, d’un tier donné si besoin (10 au plus).' },
-  { value: 'foil_card', label: 'Une carte devient foil', help: 'Une carte normale du joueur devient foil.' },
-  { value: 'duplicate', label: 'Dupliquer une carte', help: 'Une carte du joueur est dupliquée, avec sa finition.' },
-  { value: 'destroy_duplicate', label: 'Détruire un doublon', help: 'Un doublon normal est détruit. Jamais le dernier exemplaire.' },
-  { value: 'destroy_card', label: 'Détruire une carte', help: 'Une carte du joueur, quelle qu’elle soit, perd un exemplaire, même le dernier. Un sceau de garde la protège.' },
-  { value: 'dull_card', label: 'Ternir une foil', help: 'Une carte foil du joueur perd son éclat et redevient normale. Un sceau de garde la protège.' },
-  { value: 'ward', label: 'Garder une carte', help: 'La prochaine destruction de la carte, à l’Autel ou par le chat, devient « rien ».' },
-  { value: 'rune', label: 'Recevoir des runes', help: 'Donne des runes de l’Explorer.' },
-  { value: 'pool', label: 'Tirer dans une autre table', help: 'Tire une ligne d’une autre table : un « événement ».' },
+/** vue-i18n's t(), handed in by the component (this module never reads the dictionary itself). */
+export type Translate = (key: string, ...rest: any[]) => string
+
+// The texts are keys of the dictionary (i18n/locales/fr/ascendancy.json): `t(kind.labelKey)`.
+export const effectKinds: { value: EffectKind, labelKey: string, helpKey: string }[] = [
+  { value: 'nothing', labelKey: 'ascendancy.effects.nothing.label', helpKey: 'ascendancy.effects.nothing.help' },
+  { value: 'orbs', labelKey: 'ascendancy.effects.orbs.label', helpKey: 'ascendancy.effects.orbs.help' },
+  { value: 'lose_orbs', labelKey: 'ascendancy.effects.loseOrbs.label', helpKey: 'ascendancy.effects.loseOrbs.help' },
+  { value: 'booster', labelKey: 'ascendancy.effects.booster.label', helpKey: 'ascendancy.effects.booster.help' },
+  { value: 'card', labelKey: 'ascendancy.effects.card.label', helpKey: 'ascendancy.effects.card.help' },
+  { value: 'foil_card', labelKey: 'ascendancy.effects.foilCard.label', helpKey: 'ascendancy.effects.foilCard.help' },
+  { value: 'duplicate', labelKey: 'ascendancy.effects.duplicate.label', helpKey: 'ascendancy.effects.duplicate.help' },
+  { value: 'destroy_duplicate', labelKey: 'ascendancy.effects.destroyDuplicate.label', helpKey: 'ascendancy.effects.destroyDuplicate.help' },
+  { value: 'destroy_card', labelKey: 'ascendancy.effects.destroyCard.label', helpKey: 'ascendancy.effects.destroyCard.help' },
+  { value: 'dull_card', labelKey: 'ascendancy.effects.dullCard.label', helpKey: 'ascendancy.effects.dullCard.help' },
+  { value: 'ward', labelKey: 'ascendancy.effects.ward.label', helpKey: 'ascendancy.effects.ward.help' },
+  { value: 'rune', labelKey: 'ascendancy.effects.rune.label', helpKey: 'ascendancy.effects.rune.help' },
+  { value: 'pool', labelKey: 'ascendancy.effects.pool.label', helpKey: 'ascendancy.effects.pool.help' },
 ]
-export const effectLabel = (kind: EffectKind) => effectKinds.find(entry => entry.value === kind)?.label ?? kind
+/** The key of an effect's label; undefined for an unknown effect (show the kind itself then). */
+export const effectLabelKey = (kind: EffectKind) => effectKinds.find(entry => entry.value === kind)?.labelKey
 
 /** Effects that act on one card: the chosen one in a recipe, one at random otherwise. */
 export const cardEffects: EffectKind[] = ['foil_card', 'duplicate', 'destroy_duplicate', 'destroy_card', 'dull_card', 'ward']
@@ -28,23 +33,32 @@ export function effectValue(kind: EffectKind, amount: number, estimate: number) 
   return kind === 'nothing' ? 0 : kind === 'orbs' ? amount : kind === 'lose_orbs' ? -amount : estimate
 }
 
-/** A short French sentence for an effect, e.g. « 2 boosters », « une carte T1 foil ». */
-export function describeEffect(kind: EffectKind, amount: number, params: EffectParams = {},
+/** A short French sentence for an effect, e.g. « 2 boosters », « une carte T1 foil ». `t` comes from the component. */
+export function describeEffect(t: Translate, kind: EffectKind, amount: number, params: EffectParams = {},
   names: { runes?: Record<string, string>, pools?: Record<string, string> } = {}) {
+  const count = { count: amount }
   switch (kind) {
-    case 'nothing': return 'rien'
-    case 'orbs': return `+${amount} orbe${amount > 1 ? 's' : ''}`
-    case 'lose_orbs': return `−${amount} orbe${amount > 1 ? 's' : ''}`
-    case 'booster': return amount > 1 ? `${amount} boosters` : 'un booster'
-    case 'card': return `${amount > 1 ? `${amount} cartes` : 'une carte'}${params.tier ? ' ' + params.tier : ''}${params.foil ? ' foil' : ''}`
-    case 'foil_card': return 'une carte devient foil'
-    case 'duplicate': return 'une carte dupliquée'
-    case 'destroy_duplicate': return 'un doublon détruit'
-    case 'destroy_card': return 'une carte détruite'
-    case 'dull_card': return 'une foil ternie'
-    case 'ward': return 'une carte gardée'
-    case 'rune': return `${amount > 1 ? amount + ' × ' : ''}${names.runes?.[params.rune ?? ''] ?? params.rune ?? 'rune'}`
-    case 'pool': return `un tirage : ${names.pools?.[params.pool ?? ''] ?? params.pool ?? 'table'}`
+    case 'nothing': return t('ascendancy.effects.describe.nothing')
+    case 'orbs': return t('ascendancy.effects.describe.orbs', count, amount)
+    case 'lose_orbs': return t('ascendancy.effects.describe.loseOrbs', count, amount)
+    case 'booster': return t('ascendancy.effects.describe.booster', count, amount)
+    case 'card': {
+      const tier = params.tier
+      if (tier && params.foil) return t('ascendancy.effects.describe.cardTierFoil', { count: amount, tier }, amount)
+      if (tier) return t('ascendancy.effects.describe.cardTier', { count: amount, tier }, amount)
+      if (params.foil) return t('ascendancy.effects.describe.cardFoil', count, amount)
+      return t('ascendancy.effects.describe.card', count, amount)
+    }
+    case 'foil_card': return t('ascendancy.effects.describe.foilCard')
+    case 'duplicate': return t('ascendancy.effects.describe.duplicate')
+    case 'destroy_duplicate': return t('ascendancy.effects.describe.destroyDuplicate')
+    case 'destroy_card': return t('ascendancy.effects.describe.destroyCard')
+    case 'dull_card': return t('ascendancy.effects.describe.dullCard')
+    case 'ward': return t('ascendancy.effects.describe.ward')
+    case 'rune': return t('ascendancy.effects.describe.rune',
+      { count: amount, name: names.runes?.[params.rune ?? ''] ?? params.rune ?? t('ascendancy.effects.describe.someRune') }, amount)
+    case 'pool': return t('ascendancy.effects.describe.pool',
+      { name: names.pools?.[params.pool ?? ''] ?? params.pool ?? t('ascendancy.effects.describe.somePool') })
     default: return kind
   }
 }

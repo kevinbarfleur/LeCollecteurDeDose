@@ -13,6 +13,7 @@ const props = defineProps<{
   error?: string
 }>()
 const emit = defineEmits<{ save: [], release: [] }>()
+const { t } = useI18n()
 
 const now = ref(Date.now())
 let clock: ReturnType<typeof setInterval> | undefined
@@ -31,29 +32,29 @@ const affordable = computed(() => props.orbs >= props.cost + 1)
       <RunicBox padding="lg" class="spiral__card">
         <header class="spiral__head">
           <AscendancyEmblem id="vaal_priest" :size="84" class="spiral__emblem" />
-          <p class="spiral__eyebrow">La spirale du Vaal Priest</p>
-          <h2 id="spiral-title" class="spiral__name">{{ name }}<span v-if="foil"> · foil</span></h2>
-          <p class="spiral__epithet">vient d’être détruite… mais la spirale la retient encore.</p>
+          <p class="spiral__eyebrow">{{ t('ascendancy.spiral.eyebrow') }}</p>
+          <h2 id="spiral-title" class="spiral__name">{{ name }}<span v-if="foil">{{ t('ascendancy.spiral.foil') }}</span></h2>
+          <p class="spiral__epithet">{{ t('ascendancy.spiral.destroyed') }}</p>
         </header>
         <RunicDivider variant="accent" />
-        <p class="spiral__text">Sauve-la : elle revient sur l’Autel et retourne sous la Vaal. D’ici là, elle sera la seule carte que tu pourras vaaler, même si tu quittes la page. Si la Vaal la détruit encore, la spirale te la proposera de nouveau.</p>
+        <p class="spiral__text">{{ t('ascendancy.spiral.text') }}</p>
 
         <dl class="spiral__ledger">
           <div class="spiral__entry">
-            <dt>Prix</dt>
-            <dd><i class="spiral__gem" aria-hidden="true" /><b>{{ cost }} orbes</b><small>et une orbe pour la nouvelle Vaal · il t’en reste {{ orbs }}</small></dd>
+            <dt>{{ t('ascendancy.spiral.price') }}</dt>
+            <dd><i class="spiral__gem" aria-hidden="true" /><b>{{ t('ascendancy.common.orbs', { count: cost }) }}</b><small>{{ t('ascendancy.spiral.priceNote', { left: orbs }) }}</small></dd>
           </div>
           <div class="spiral__entry">
-            <dt>Sursis</dt>
-            <dd><b class="spiral__timer" :class="{ 'is-urgent': left < 60000 }">{{ timer }}</b><small>ensuite, la destruction est définitive</small></dd>
+            <dt>{{ t('ascendancy.spiral.reprieve') }}</dt>
+            <dd><b class="spiral__timer" :class="{ 'is-urgent': left < 60000 }">{{ timer }}</b><small>{{ t('ascendancy.spiral.reprieveNote') }}</small></dd>
           </div>
         </dl>
 
         <p v-if="error" class="spiral__error" role="alert">{{ error }}</p>
-        <p v-else-if="!affordable" class="spiral__error">Il te faut {{ cost + 1 }} orbes pour la sauver.</p>
+        <p v-else-if="!affordable" class="spiral__error">{{ t('ascendancy.spiral.missing', { cost: cost + 1 }) }}</p>
         <div class="spiral__actions">
-          <RunicButton variant="secondary" :disabled="busy" @click="emit('release')">La laisser partir</RunicButton>
-          <RunicButton :disabled="busy || !affordable || left === 0" @click="emit('save')">{{ busy ? 'La spirale tourne…' : `La sauver · ${cost} orbes` }}</RunicButton>
+          <RunicButton variant="secondary" :disabled="busy" @click="emit('release')">{{ t('ascendancy.spiral.release') }}</RunicButton>
+          <RunicButton :disabled="busy || !affordable || left === 0" @click="emit('save')">{{ busy ? t('ascendancy.spiral.saving') : t('ascendancy.spiral.save', { cost }) }}</RunicButton>
         </div>
       </RunicBox>
     </div>

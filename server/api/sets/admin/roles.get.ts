@@ -6,7 +6,7 @@ export default defineEventHandler(async event => {
   const protectedIds = protectedSeasonAdmins()
   const lookup = getQuery(event).twitchId
   if (lookup !== undefined && (typeof lookup !== 'string' || !seasonTwitchIdPattern.test(lookup))) {
-    throw createError({ statusCode: 400, statusMessage: 'Identifiant Twitch invalide' })
+    throw createError({ statusCode: 400, statusMessage: wording('seasonAdmin.errors.invalidTwitchId') })
   }
   const ids = typeof lookup === 'string' ? [lookup] : protectedIds
   const { rows } = await seasonDb().query<Omit<SeasonAdminAccount, 'role'>>(lookup ? `

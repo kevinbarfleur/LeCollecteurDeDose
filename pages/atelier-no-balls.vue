@@ -17,9 +17,10 @@ onMounted(() => {
 });
 onBeforeUnmount(() => clearInterval(timer));
 
+const { t } = useI18n();
 const points = computed(() => noBallsPoints(clock.value, elapsed.value));
-const status = computed(() => noBallsStatus(points.value, clock.value.open));
-const preview = computed(() => noBallsStatus(afterVaal(points.value), clock.value.open));
+const status = computed(() => noBallsStatus(t, points.value, clock.value.open));
+const preview = computed(() => noBallsStatus(t, afterVaal(points.value), clock.value.open));
 const foilT2 = (multiplier: number) => (8 * multiplier).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) + ' %';
 const delay = computed(() => {
   const minutes = status.value.minutesToNext;

@@ -1,0 +1,38 @@
+{
+  "cards": {
+    "empty": "Aucune carte n'a été retrouvée. RNG sus.",
+    "stats": {
+      "total": "Total"
+    },
+    "tierNames": {
+      "t0": "Relique mythique",
+      "t1": "Relique légendaire",
+      "t2": "Relique rare",
+      "t3": "Relique courante"
+    },
+    "kinds": {
+      "standard": "Standard",
+      "foil": "Foil",
+      "synth": "Synthétisée"
+    },
+    "detail": {
+      "itemSheet": "Fiche de l’objet ↗",
+      "noLore": "Lore indisponible.",
+      "wiki": "Wiki ↗",
+      "number": "N° {number}"
+    },
+    "ariaLabel": "Carte {name}",
+    "ariaLabelFoil": "Carte {name} (Foil)",
+    "stack": {
+      "count": "x{count}",
+      "variationCount": "{count} var.",
+      "variationOption": "{variation} (x{count})",
+      "variations": {
+        "synthesised": "Synthesised",
+        "foil": "Foil",
+        "standard": "Standard"
+      }
+    },
+    "limitedAlt": "Carte limitée"
+  }
+}

@@ -1,15 +1,16 @@
 // Kalguuran Explorer: buy a pack of runes (action "pack"), or make a recipe (action "craft",
 // with the chosen card when the recipe acts on one).
+// The refusals of the database, by message, to their text (ascendancy.errors.explorer.*).
 const messages: Record<string, string> = {
-  'Wrong ascendancy': 'Seul un Kalguuran Explorer peut utiliser les runes.',
-  'Not enough Vaal Orbs': 'Il te manque des orbes de Vaal pour ce paquet.',
-  'The pack is empty': 'Aucun paquet de runes n’est disponible pour le moment.',
-  'Unknown recipe': 'Cette recette n’existe plus.',
-  'The recipe needs a card': 'Choisis la carte sur laquelle graver la recette.',
-  'Not enough runes': 'Il te manque des runes pour cette recette.',
-  'Card unavailable': 'Cette carte n’est plus dans ton Coffre.',
-  'The card is already foil': 'Cette carte est déjà foil.',
-  'The card is already warded': 'Cette carte est déjà gardée.',
+  'Wrong ascendancy': 'wrongAscendancy',
+  'Not enough Vaal Orbs': 'orbs',
+  'The pack is empty': 'emptyPack',
+  'Unknown recipe': 'unknownRecipe',
+  'The recipe needs a card': 'needsCard',
+  'Not enough runes': 'runes',
+  'Card unavailable': 'cardUnavailable',
+  'The card is already foil': 'alreadyFoil',
+  'The card is already warded': 'alreadyWarded',
 }
 
 export default defineEventHandler(async event => {
@@ -22,7 +23,8 @@ export default defineEventHandler(async event => {
   if (typeof body?.requestId !== 'string' || !uuidPattern.test(body.requestId)) throw createError({ statusCode: 400 })
   const refused = (error: { code?: string, message?: string }) => {
     if (error.code && ['P0001', 'P0002', '22023'].includes(error.code)) {
-      throw createError({ statusCode: 409, statusMessage: messages[error.message ?? ''] ?? 'Action refusée.' })
+      const code = messages[error.message ?? '']
+      throw createError({ statusCode: 409, statusMessage: code ? wording(`ascendancy.errors.explorer.${code}`) : wording('ascendancy.errors.refused') })
     }
     throw error
   }

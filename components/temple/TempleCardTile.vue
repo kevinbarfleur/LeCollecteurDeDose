@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import GameCard from '~/components/card/GameCard.vue'
 import type { Card } from '~/types/card'
-import { templeOutcomeLabels } from '~/utils/templeOutcomes'
+import { templeOutcomeName } from '~/utils/templeOutcomes'
 
 // One card on the Altar of the Temple: who placed it, and what became of it.
 defineProps<{
@@ -13,18 +13,19 @@ defineProps<{
   mine?: boolean
   locked?: boolean
 }>()
+const { t } = useI18n()
 </script>
 
 <template>
   <figure class="temple-tile" :class="{ 'temple-tile--mine': mine, 'temple-tile--locked': locked, [`temple-tile--${outcome}`]: outcome }">
     <div class="temple-tile__card">
       <GameCard v-if="card" :card="{ ...card, foil }" owned />
-      <div v-else class="temple-tile__missing">Carte inconnue</div>
+      <div v-else class="temple-tile__missing">{{ t('temple.tile.unknownCard') }}</div>
     </div>
     <figcaption>
       <strong>@{{ login }}</strong>
-      <span v-if="outcome" class="temple-tile__outcome">{{ templeOutcomeLabels[outcome] ?? outcome }}</span>
-      <span v-else class="temple-tile__finish">{{ foil ? 'Foil' : 'Standard' }}</span>
+      <span v-if="outcome" class="temple-tile__outcome">{{ templeOutcomeName(t, outcome) ?? outcome }}</span>
+      <span v-else class="temple-tile__finish">{{ foil ? t('temple.finish.foil') : t('temple.finish.standard') }}</span>
       <span v-if="result" class="temple-tile__result">→ {{ result.name }}</span>
     </figcaption>
   </figure>

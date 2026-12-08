@@ -4,6 +4,7 @@
 export type LabScene = { act(name: string, payload?: unknown): Promise<void> | void, pointer(x: number, y: number): void, dispose(): void }
 const props = defineProps<{ create: (canvas: HTMLCanvasElement) => Promise<LabScene> }>()
 
+const { t } = useI18n()
 const canvas = ref<HTMLCanvasElement>()
 const failed = ref('')
 const ready = ref(false)
@@ -59,8 +60,8 @@ defineExpose({
 <template>
   <div class="lab-stage">
     <canvas ref="canvas" class="lab-stage__canvas" @pointermove="onPointer" @pointerleave="scene?.pointer(0, 0)" />
-    <p v-if="!ready && !failed" class="lab-stage__state">Construction de la scène…</p>
-    <p v-if="failed" class="lab-stage__state lab-stage__state--error">La scène n’a pas pu se construire : {{ failed }}</p>
+    <p v-if="!ready && !failed" class="lab-stage__state">{{ t('ascendancy.stage.building') }}</p>
+    <p v-if="failed" class="lab-stage__state lab-stage__state--error">{{ t('ascendancy.stage.failed', { error: failed }) }}</p>
   </div>
 </template>
 

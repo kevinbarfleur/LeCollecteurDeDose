@@ -1,0 +1,12 @@
+{
+  "errorPage": {
+    "title": "Le chemin se perd",
+    "notFound": "Cette page n’existe pas, ou plus. Le lien est peut-être ancien.",
+    "forbidden": "Cette porte ne s’ouvre pas pour toi.",
+    "unavailable": "Le site reprend son souffle. Réessaie dans un instant.",
+    "generic": "Quelque chose s’est brisé de notre côté. Réessaie, et si ça recommence, préviens le streamer.",
+    "code": "Erreur {code}",
+    "home": "Retour à l’accueil",
+    "retry": "Réessayer"
+  }
+}

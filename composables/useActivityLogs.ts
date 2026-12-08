@@ -29,6 +29,7 @@ let channel: RealtimeChannel | null = null;
 let subscriberCount = 0;
 
 export function useActivityLogs() {
+  const { t } = useI18n();
   let supabase: ReturnType<typeof useSupabaseClient<Database>> | null = null;
   
   // Get current user session to filter own notifications
@@ -54,7 +55,7 @@ export function useActivityLogs() {
         .limit(MAX_LOGS);
 
       if (fetchError) {
-        connectionError.value = 'Échec du chargement des logs';
+        connectionError.value = t('activityLogs.errors.loadFailed');
       } else if (recentLogs) {
         logs.value = recentLogs;
       }
@@ -93,11 +94,11 @@ export function useActivityLogs() {
             connectionError.value = null;
           } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
             isConnected.value = false;
-            connectionError.value = 'Connexion temps réel perdue';
+            connectionError.value = t('activityLogs.errors.realtimeLost');
           }
         });
     } catch (e) {
-      connectionError.value = 'Erreur de connexion';
+      connectionError.value = t('activityLogs.errors.connection');
     }
   };
 

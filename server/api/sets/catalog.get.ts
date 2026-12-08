@@ -5,21 +5,21 @@ import type { Card, CardTier } from '~/types/card'
 export default defineEventHandler(async event => {
   const config = useRuntimeConfig(event)
   if (!config.public.cardSets) {
-    throw createError({ statusCode: 503, statusMessage: 'Card sets are offline' })
+    throw createError({ statusCode: 503, statusMessage: wording('common.errors.cardSetsOffline') })
   }
   const requested = getQuery(event).set ?? REGISTRY_DEFAULT_SET
   const edition = registryEditions.find(({ value }) => value === requested)
   if (!edition) {
-    throw createError({ statusCode: 400, statusMessage: 'Unknown card set' })
+    throw createError({ statusCode: 400, statusMessage: wording('catalogue.errors.unknownSet') })
   }
   setResponseHeader(event, 'Cache-Control', 'private, no-store')
   if (edition.disabled) {
-    throw createError({ statusCode: 403, statusMessage: 'Card set unavailable' })
+    throw createError({ statusCode: 403, statusMessage: wording('catalogue.errors.setUnavailable') })
   }
   const setId = edition.value
   if (!process.env.DATABASE_URL) {
     if (!config.refontePreview || config.public.setsTwitchLogin) {
-      throw createError({ statusCode: 503, statusMessage: 'Card sets are offline' })
+      throw createError({ statusCode: 503, statusMessage: wording('common.errors.cardSetsOffline') })
     }
     const cards = setCards
       .filter(card => card.setId === setId || card.setId === 'community')

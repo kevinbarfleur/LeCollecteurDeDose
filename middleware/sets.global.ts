@@ -19,6 +19,7 @@ export default defineNuxtRouteMiddleware(to => {
   }, { replace: true })
   if (section === 'replay' ||
       (setsTwitchLogin && ['atelier-detail', 'charte'].includes(section))) {
-    return abortNavigation(createError({ statusCode: 404, statusMessage: 'Page not found' }))
+    // The words people read come from error.vue, by status code.
+    return abortNavigation(createError({ statusCode: 404, statusMessage: 'Page not found' })) // wording-ignore
   }
 })

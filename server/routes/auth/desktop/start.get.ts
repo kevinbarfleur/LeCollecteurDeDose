@@ -6,13 +6,13 @@ export default defineEventHandler(async (event) => {
   const { callback } = seasonTwitch(event)
   requireDesktopOrigin(event, callback)
   const flow = await beginDesktopAuth(event, callback)
-  return desktopAuthPage(event, 'Connexion dans ton navigateur', `
-    <p>Identifie-toi sur Twitch dans ton navigateur habituel, puis choisis « Revenir à l’application ».</p>
+  return desktopAuthPage(event, wording('auth.desktopStart.heading'), `
+    <p>${wording('auth.desktopStart.text')}</p>
     <div class="actions">
-      <a class="primary" id="browser" href="/auth/desktop/browser?flow=${flow}">Ouvrir mon navigateur</a>
-      <a href="/admin" id="cancel">Annuler</a>
+      <a class="primary" id="browser" href="/auth/desktop/browser?flow=${flow}">${wording('auth.desktopStart.open')}</a>
+      <a href="/admin" id="cancel">${wording('auth.desktopStart.cancel')}</a>
     </div>
-    <p id="cancel-error" role="status" hidden>La connexion n’a pas pu être annulée. Réessaie.</p>
+    <p id="cancel-error" role="status" hidden>${wording('auth.desktopStart.cancelFailed')}</p>
   `, `
     document.querySelector('#cancel').addEventListener('click', event => {
       event.preventDefault();

@@ -1,0 +1,17 @@
+{
+  "trades": {
+    "errors": {
+      "notEnoughRegistry": "Il faut posséder une plus grande part du registre pour échanger.",
+      "tooManyOffers": "Tu as déjà le maximum d’offres ouvertes.",
+      "onlyStandardDuplicate": "Seul un doublon standard peut être proposé.",
+      "unknownOffer": "Cette offre n’existe plus.",
+      "offerClosed": "Cette offre n’est plus ouverte.",
+      "ownOffer": "Tu ne peux pas accepter ta propre offre.",
+      "dailyLimit": "Tu as atteint ta limite d’échanges du jour.",
+      "authorDailyLimit": "L’auteur de l’offre a atteint sa limite d’échanges du jour.",
+      "cardDoesNotFit": "Cette carte ne convient pas : il faut un doublon standard du même tier.",
+      "authorHasCard": "L’auteur de l’offre possède déjà cette carte.",
+      "refused": "Échange refusé."
+    }
+  }
+}

@@ -12,6 +12,7 @@ type DesktopWindow = Window & {
   __TAURI__?: { core: { invoke: (command: string, args: { placement: Placement | null }) => Promise<unknown> } }
 }
 
+const { t } = useI18n()
 const available = ref(false)
 const slot = ref<HTMLElement>()
 const failed = ref(false)
@@ -134,10 +135,10 @@ onBeforeUnmount(() => {
 <template>
   <RunicBox v-if="available" padding="sm" :wear="false" class="admin-panel">
     <div ref="slot" class="desktop-bot-slot" :style="{ height: height + 'px' }">
-      <p v-if="failed" class="admin-muted" role="status">Les commandes locales sont indisponibles.</p>
+      <p v-if="failed" class="admin-muted" role="status">{{ t('adminEvents.desktop.unavailable') }}</p>
     </div>
     <div class="desktop-bot-resize" role="separator" aria-orientation="horizontal" tabindex="0"
-      aria-label="Redimensionner le journal du bot" :aria-valuemin="minimumHeight"
+      :aria-label="t('adminEvents.desktop.resize')" :aria-valuemin="minimumHeight"
       :aria-valuemax="maximumHeight" :aria-valuenow="height"
       @pointerdown="beginResize" @pointermove="resizeWithPointer" @lostpointercapture="finishResize"
       @keydown="resizeWithKeyboard" />

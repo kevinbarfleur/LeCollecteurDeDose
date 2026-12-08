@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
+const { t } = useI18n()
+
 interface Props {
   isSyncing?: boolean
   isLoading?: boolean
@@ -28,11 +30,11 @@ const status = computed(() => {
 const statusText = computed(() => {
   switch (status.value) {
     case 'error':
-      return 'Erreur'
+      return t('common.sync.error')
     case 'syncing':
-      return 'Synchronisation...'
+      return t('common.sync.syncing')
     case 'synced':
-      return 'Synchronisé'
+      return t('common.sync.synced')
     default:
       return ''
   }

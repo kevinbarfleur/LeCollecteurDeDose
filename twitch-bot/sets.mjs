@@ -9,6 +9,7 @@ import { createSeasonAdminRuntime } from './season-admin-runtime.mjs'
 import { acquireSeasonBotInstance } from './season-bot-instance.mjs'
 import { parseSeasonCommand, runSeasonChatCommand } from './season-chat-commands.mjs'
 import { createTempleAnnouncer } from './season-temple.mjs'
+import { wording } from './wording.mjs'
 
 const rewardId = process.env.TWITCH_DAILY_REWARD_ID
 const rehearsalAccount = process.env.SEASON_CHAT_TEST_TWITCH_ID
@@ -191,8 +192,7 @@ try {
       pool, rewardId, channelId: process.env.TWITCH_CHANNEL_ID, token: process.env.TWITCH_USER_TOKEN,
       canRun: () => !stopping,
       announce: (login, packs) => client.say(channel,
-        packs ? `@${login} 📦 ${packs} booster(s) du jour, ${packs * 5} cartes ajoutées à ta collection !`
-          : `@${login} Ton quota du jour est épuisé. Tes points ont été remboursés. Prochain lot à minuit (heure de Paris).`),
+        `@${login} ` + (packs ? wording('bot.boosters.rewardOpened', { packs, count: packs * 5 }) : wording('bot.boosters.rewardQuotaUsed'))),
     })
   }
 } catch (error) {

@@ -4,7 +4,7 @@ import { VAAL_OUTCOMES, FOIL_VAAL_OUTCOMES, type VaalOutcome, type FoilVaalOutco
 import { setCards as poeUniques } from "~/utils/staticCardCatalog";
 import type { Database } from "~/types/database";
 
-const { t } = useI18n();
+const { t, te } = useI18n();
 const { loggedIn, user } = useUserSession();
 const { cardSets } = useRuntimeConfig().public;
 const supabase = cardSets ? null : useSupabaseClient<Database>();
@@ -81,19 +81,7 @@ const getTriggerIcon = (actionType: string): string => {
 
 // Get trigger display name
 const getTriggerName = (actionType: string): string => {
-  const names: Record<string, string> = {
-    blessingRNGesus: 'Blessing of RNGesus',
-    cartographersGift: "Cartographer's Gift",
-    mirrorTier: 'Mirror Tier',
-    einharApproved: 'Einhar Approved',
-    heistTax: 'Heist Tax',
-    sirusVoice: 'Sirus Voice Line',
-    alchMisclick: 'Alch Misclick',
-    tradeScam: 'Trade Scam',
-    chrisVision: "Chris Wilson's Vision",
-    atlasInfluence: 'Atlas Influence',
-  };
-  return names[actionType] || actionType;
+  return te(`activityLogs.triggers.${actionType}`) ? t(`activityLogs.triggers.${actionType}`) : actionType;
 };
 
 const {

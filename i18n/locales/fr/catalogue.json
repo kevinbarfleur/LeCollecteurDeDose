@@ -1,0 +1,46 @@
+{
+  "catalogue": {
+    "title": "Le Registre des Âmes",
+    "subtitle": "Admire ces reliques… puis accepte que tu ne les posséderas probablement jamais, exile.",
+    "search": {
+      "placeholder": "Fouille les abysses…"
+    },
+    "filters": {
+      "categories": "Catégories d'objets…",
+      "sort": "Trier par…"
+    },
+    "empty": "Aucune carte n'a daigné répondre à ton appel, pauvre exile.",
+    "loading": "Chargement du registre des âmes…",
+    "auth": {
+      "title": "Prouve ton existence",
+      "description": "Les ténèbres n'accordent audience qu'aux identités vérifiées.",
+      "button": "Invoquer Twitch"
+    },
+    "ownership": {
+      "all": "Toutes",
+      "owned": "Possédées",
+      "missing": "Manquantes"
+    },
+    "vault": {
+      "sheet": "Progression du Registre",
+      "sheetGuest": "Le Registre",
+      "sealOwned": "reliques arrachées",
+      "sealGuest": "reliques à arracher",
+      "guest": "Connecte-toi pour voir ce que tu as déjà arraché, et tout ce qu'il te reste à souffrir.",
+      "tabAll": "Tout le Registre",
+      "byTierOwned": "Collection par rareté",
+      "outOf": "sur"
+    },
+    "errors": {
+      "unknownSet": "Unknown card set",
+      "setUnavailable": "Card set unavailable"
+    },
+    "editions": {
+      "label": "Édition du Registre",
+      "poe2": "Path of Exile 2",
+      "poe1": "Path of Exile 1",
+      "unavailable": "Indisponible"
+    },
+    "setError": "Le catalogue de ce set est indisponible."
+  }
+}

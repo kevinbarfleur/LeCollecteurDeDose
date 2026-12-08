@@ -113,7 +113,7 @@ async function act(id: string) {
         <h2 class="lab3d__title">Ascendance</h2>
         <div class="lab3d__variants">
           <button v-for="entry in ascendancies" :key="entry.id" type="button"
-            :class="{ active: (query.ascendancy || 'vaal_priest') === entry.id }" @click="set({ ascendancy: entry.id })">{{ entry.name }}</button>
+            :class="{ active: (query.ascendancy || 'vaal_priest') === entry.id }" @click="set({ ascendancy: entry.id })">{{ $t(entry.nameKey) }}</button>
         </div>
       </template>
       <template v-if="piece.options?.includes('finish')">

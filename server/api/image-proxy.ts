@@ -5,25 +5,25 @@
  * - Cloud metadata services
  * - Localhost and loopback addresses
  */
-function isUrlSafe(urlString: string): { safe: boolean; error?: string } {
+function isUrlSafe(urlString: string): { safe: boolean; errorKey?: string } {
   let url: URL;
 
   try {
     url = new URL(urlString);
   } catch {
-    return { safe: false, error: 'Invalid URL format' };
+    return { safe: false, errorKey: 'common.errors.imageProxy.invalidFormat' };
   }
 
   // Only allow HTTP and HTTPS protocols
   if (!['http:', 'https:'].includes(url.protocol)) {
-    return { safe: false, error: 'Only HTTP and HTTPS protocols are allowed' };
+    return { safe: false, errorKey: 'common.errors.imageProxy.protocol' };
   }
 
   const hostname = url.hostname.toLowerCase();
 
   // Block localhost and loopback addresses
   if (hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1') {
-    return { safe: false, error: 'Localhost addresses are not allowed' };
+    return { safe: false, errorKey: 'common.errors.imageProxy.localhost' };
   }
 
   // Block cloud metadata services (AWS, GCP, Azure, etc.)
@@ -35,7 +35,7 @@ function isUrlSafe(urlString: string): { safe: boolean; error?: string } {
   ];
 
   if (blockedHosts.includes(hostname)) {
-    return { safe: false, error: 'Cloud metadata services are not allowed' };
+    return { safe: false, errorKey: 'common.errors.imageProxy.cloudMetadata' };
   }
 
   // Block private IP ranges
@@ -45,27 +45,27 @@ function isUrlSafe(urlString: string): { safe: boolean; error?: string } {
 
     // 10.0.0.0/8 (Private)
     if (a === 10) {
-      return { safe: false, error: 'Private IP addresses are not allowed' };
+      return { safe: false, errorKey: 'common.errors.imageProxy.privateIp' };
     }
 
     // 172.16.0.0/12 (Private)
     if (a === 172 && b >= 16 && b <= 31) {
-      return { safe: false, error: 'Private IP addresses are not allowed' };
+      return { safe: false, errorKey: 'common.errors.imageProxy.privateIp' };
     }
 
     // 192.168.0.0/16 (Private)
     if (a === 192 && b === 168) {
-      return { safe: false, error: 'Private IP addresses are not allowed' };
+      return { safe: false, errorKey: 'common.errors.imageProxy.privateIp' };
     }
 
     // 169.254.0.0/16 (Link-local)
     if (a === 169 && b === 254) {
-      return { safe: false, error: 'Link-local addresses are not allowed' };
+      return { safe: false, errorKey: 'common.errors.imageProxy.linkLocal' };
     }
 
     // 0.0.0.0/8
     if (a === 0) {
-      return { safe: false, error: 'Invalid IP address' };
+      return { safe: false, errorKey: 'common.errors.imageProxy.invalidIp' };
     }
   }
 
@@ -77,13 +77,13 @@ export default defineEventHandler(async (event) => {
   const imageUrl = query.url as string;
 
   if (!imageUrl) {
-    throw createError({ statusCode: 400, message: 'Missing URL' });
+    throw createError({ statusCode: 400, message: wording('common.errors.imageProxy.missingUrl') });
   }
 
   // Validate URL to prevent SSRF attacks
   const validation = isUrlSafe(imageUrl);
   if (!validation.safe) {
-    throw createError({ statusCode: 400, message: validation.error || 'Invalid URL' });
+    throw createError({ statusCode: 400, message: wording(validation.errorKey || 'common.errors.imageProxy.invalidUrl') });
   }
 
   try {
@@ -109,7 +109,7 @@ export default defineEventHandler(async (event) => {
 
     return new Uint8Array(buffer);
   } catch (error: any) {
-    throw createError({ statusCode: 500, message: error.message || 'Proxy error' });
+    throw createError({ statusCode: 500, message: error.message || wording('common.errors.imageProxy.failed') });
   }
 });
 

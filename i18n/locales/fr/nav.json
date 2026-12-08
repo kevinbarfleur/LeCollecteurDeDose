@@ -1,0 +1,16 @@
+{
+  "nav": {
+    "catalogue": "Registre",
+    "collection": "Ma Collection",
+    "altar": "Autel",
+    "temple": "Temple",
+    "ascendancies": "Ascendances",
+    "ladder": "Classement",
+    "about": "À propos",
+    "home": "Retour au Seuil",
+    "label": "Navigation principale",
+    "orbs": "{count} Vaal Orbs en réserve",
+    "collectionShort": "Coffre",
+    "admin": "Administration"
+  }
+}

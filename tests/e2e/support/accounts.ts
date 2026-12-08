@@ -1,0 +1,18 @@
+// The accounts of the tests (90000010x): each signs in on its own address, e2eN.localhost, because
+// cookies belong to a host name. /auth/dev knows them; support/db.ts resets them.
+
+export const port = Number(process.env.E2E_PORT ?? 3100)
+
+export type Account = { id: string, login: string, host: string, url: (path?: string) => string }
+
+export function testAccount(index: number): Account {
+  const host = `e2e${index}.localhost:${port}`
+  return { id: `90000010${index}`, login: `e2e_${index}`, host, url: (path = '/') => `http://${host}${path}` }
+}
+
+export const anonymousUrl = (path = '/') => `http://127.0.0.1:${port}${path}`
+
+/** Read only: set up once before the run (support/global-setup.ts), for the tour of the pages. */
+export const READER = testAccount(1)
+/** An admin of the season (not the owner): also the host of the Temple in its scenario. */
+export const ADMIN = testAccount(8)

@@ -6,6 +6,7 @@ import NoBallsGauge from '~/components/noBalls/NoBallsGauge.vue'
 import { levelName, shownPoints } from '~/utils/noBalls'
 
 const { status, lastRitual, visible, refresh } = useNoBalls()
+const { t } = useI18n()
 const open = ref(false)
 const root = ref<HTMLElement>()
 let closing: ReturnType<typeof setTimeout> | undefined
@@ -38,15 +39,15 @@ function onKey(event: KeyboardEvent) { if (event.key === 'Escape') close() }
 <template>
   <div v-if="visible && status" ref="root" class="nb-seal" @mouseenter="enter" @mouseleave="leave" @keydown="onKey">
     <button type="button" class="nb-seal__button" :aria-expanded="open" aria-haspopup="dialog"
-      :aria-label="`Vaal or No Balls : ${status.started ? levelName(status.level) : 'en attente'}, ${shownPoints(status.points)} sur 100. Lire le sceau`"
+      :aria-label="t('noBalls.seal.label', { level: status.started ? levelName(t, status.level) : t('noBalls.seal.waiting'), points: shownPoints(status.points) })"
       @click="open ? close() : show()">
       <span class="nb-seal__row">
-        <strong>{{ status.started ? levelName(status.level) : 'No Balls' }}</strong>
+        <strong>{{ status.started ? levelName(t, status.level) : t('noBalls.short') }}</strong>
         <span v-if="status.started"><b>{{ shownPoints(status.points) }}</b> / 100</span>
-        <span v-else class="nb-seal__wait">en attente</span>
+        <span v-else class="nb-seal__wait">{{ t('noBalls.seal.waiting') }}</span>
       </span>
       <NoBallsGauge :points="status.points" :thresholds="status.thresholds" :paused="!status.open || !status.started" />
-      <span v-if="status.started && !status.open" class="nb-seal__pause">En pause · Autel fermé</span>
+      <span v-if="status.started && !status.open" class="nb-seal__pause">{{ t('noBalls.seal.paused') }}</span>
     </button>
 
     <Teleport to="body">

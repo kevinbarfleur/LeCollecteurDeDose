@@ -190,7 +190,7 @@ function beam(stage: Stage, top: number, bottom: number) {
 // ---------- The orb ----------
 
 const orbVertex = /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
-const orbFragment = /* glsl */ `
+const orbFragment = /* glsl, wording-ignore: shader code */ `
   uniform sampler2D uMap; uniform vec3 uRed; uniform float uBeat, uLevel;
   varying vec2 vUv;
   void main() {

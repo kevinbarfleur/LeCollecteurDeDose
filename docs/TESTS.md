@@ -1,0 +1,65 @@
+# Les tests
+
+Il y a trois étages de tests, du plus rapide au plus complet.
+
+| Commande | Ce qu'elle vérifie | Durée | Base de données |
+|---|---|---|---|
+| `npm test` | Le dictionnaire des textes (`npm run wording`), les fonctions SQL de la saison et le formatage des textes du serveur et du bot | Quelques secondes | Une base PostgreSQL en mémoire (PGlite), jetable |
+| `npm run e2e` | Le site comme le joue une personne, dans Chrome : pages, boutons, scènes, enregistrements | Quelques minutes | La base de développement (`.env.neon.local`) |
+| `npm run e2e:temple` | Une session complète du Temple par l'API, avec les notifications du bot | Une minute | La base de développement |
+
+## Les tests de bout en bout (`npm run e2e`)
+
+Ils sont écrits avec Playwright, dans `tests/e2e/`, et tournent dans le Chrome installé sur la machine.
+- `npm run e2e -- --headed` affiche les fenêtres pendant le test.
+- `npm run e2e:report` ouvre le rapport du dernier passage, avec les captures, les vidéos et les traces des échecs.
+
+### Ce qui est couvert
+
+| Fichier | Scénarios |
+|---|---|
+| `smoke.spec.ts` | **Le tour des pages.** Chaque page de saison s'ouvre pour un visiteur, un joueur et un admin (les 12 onglets), sur ordinateur et sur téléphone. Elle ne doit pas déborder en largeur. L'administration refuse les visiteurs et les joueurs. |
+| `collection.spec.ts` | Le Coffre invite le visiteur à se connecter et montre ses cartes au joueur. Le Registre montre toute la saison au visiteur (dos des cartes). La recherche par nom marche pour le joueur, dans le Coffre et dans le Registre. |
+| `altar.spec.ts` | **Un rituel réel à l'Autel** : choisir sa carte et glisser l'orbe à la souris. Une orbe est consommée et le verdict est enregistré. Un essai ne dépense rien. |
+| `ascendancies.spec.ts` | **Le Labyrinthe** : porte fermée sous le seuil du registre, premier choix gratuit, « Pas encore » sans effet. Les pouvoirs : bouclier Karui payé une fois et toujours levé au retour, partie du Gambler, livre de l'Explorer, changement d'ascendance à son prix. |
+| `temple.spec.ts` | **Une session du Temple à trois navigateurs.** L'admin ouvre, deux joueurs posent une carte, l'admin ferme les portes et sacrifie. Chaque carte subit le verdict, et la session apparaît dans les archives. |
+| `admin.spec.ts` | Un réglage d'équilibrage modifié, annulé puis enregistré, est relu en base puis remis à sa valeur. La navigation nomme chaque onglet. |
+| `wording.spec.ts` | Une page inconnue répond en français. Le mode repérage des textes s'allume et s'éteint. |
+
+### Les gardes automatiques
+
+Chaque page de chaque test est surveillée (`tests/e2e/support/fixtures.ts`). Un test échoue si la page montre l'un de ces problèmes, même quand ses propres vérifications passent :
+- une erreur JavaScript non rattrapée, ou une erreur dans la console ;
+- une requête du site qui répond 5xx ;
+- une clé du dictionnaire affichée à la place de son texte (`temple.door.close`).
+
+Une incohérence d'hydratation ne fait pas échouer le test. Elle a lieu quand le HTML du serveur diffère de celui du navigateur ; c'est un défaut réel (un texte ou un bouton qui change d'un coup), mais il ne bloque pas un joueur. Elle est notée comme avertissement « hydratation » sur le test, avec la page concernée, dans le rapport.
+
+### Les textes dans les tests
+
+Un test trouve un bouton par le texte que voit la personne, mais il lit ce texte dans le dictionnaire : `w('temple.session.closeDoors')` (`tests/e2e/support/wording.ts`). Changer un wording ne casse donc aucun test.
+
+### Les comptes et la base
+
+- **Comptes dédiés.** Les tests jouent avec huit comptes réservés, `900000101` à `900000108`, chacun sur sa propre adresse (`e2e1.localhost`…). Ils ne touchent jamais au streamer ni aux joueurs de test 1 à 3.
+- **Remise à zéro.** Avant chaque scénario, son compte est effacé puis recréé dans l'état voulu : orbes, cartes, ascendance, droits d'admin (`tests/e2e/support/db.ts`). La suppression suit les clés étrangères de la base : elle reste juste quand une migration ajoute une table.
+- **Nettoyage.** À la fin du passage, les comptes de test sont effacés : ils n'apparaissent ni dans le classement ni dans l'admin.
+- **Données globales.** Le Temple et les réglages sont partagés par toute la base :
+  - le scénario du Temple ne touche jamais une session ouverte par une personne ; il se met de côté et le dit ;
+  - le scénario de l'admin remet le réglage modifié à sa valeur, même en cas d'échec.
+
+### Le site des tests
+
+Les tests jouent sur un **build de production** du site, celui que reçoivent les joueurs. Il est servi sur le port **3100**, branché sur la base de développement (`tools/e2e/serve.mjs`).
+
+- **Isolé du serveur de dev.** Le build a ses propres dossiers (`.nuxt-e2e`, `.output-e2e`). Le serveur de travail du port 3000 n'est jamais touché.
+- **Reconstruit seulement si besoin.** Le build est refait quand un fichier du site a changé depuis le précédent ; sinon le passage démarre aussitôt. `node tools/e2e/serve.mjs --rebuild` force un build.
+- **La connexion des comptes de test** n'existe que dans ce build-là (`import.meta.e2e`), et seulement pour les comptes `90000010x`. Dans le build déployé, ce code est retiré à la compilation.
+- **Pourquoi pas le serveur de dev.** En développement, Vite compile chaque page à sa première visite et recharge la page quand il découvre une dépendance. Les tests y seraient lents et instables, et ne verraient pas ce que voit un joueur.
+
+## Ajouter un scénario
+
+1. Prendre un compte de test libre (`testAccount(n)` dans `tests/e2e/support/accounts.ts`), ou un compte déjà utilisé par un scénario du même fichier.
+2. Le remettre à zéro dans `beforeEach` avec `resetPlayer(...)`.
+3. Agir comme une personne : rôles et textes du dictionnaire (`getByRole('button', { name: w('…') })`), jamais des classes CSS quand un rôle existe.
+4. Vérifier à l'écran **et** en base : ce que la personne voit, et ce qui a été enregistré.

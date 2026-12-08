@@ -46,14 +46,14 @@ const confirmButtonVariants = {
           variant="ghost"
           @click="handleCancel"
         >
-          {{ confirmState.cancelText }}
+          {{ confirmState.cancelText || t('common.cancel') }}
         </RunicButton>
         <RunicButton
           size="sm"
           :variant="confirmButtonVariants[confirmState.variant]"
           @click="handleConfirm"
         >
-          {{ confirmState.confirmText }}
+          {{ confirmState.confirmText || t('common.confirm') }}
         </RunicButton>
       </div>
     </template>

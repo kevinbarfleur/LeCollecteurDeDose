@@ -19,6 +19,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ approach: [level: number], use: [] }>()
 
+const { t } = useI18n()
 const orbImage = '/images/vaal-risitas.png'
 const container = ref<HTMLElement | null>(null)
 const floating = ref<HTMLElement | null>(null)
@@ -117,7 +118,7 @@ onBeforeUnmount(detach)
       <span class="reservoir__accent reservoir__accent--right" />
       <div class="reservoir__head">
         <div>
-          <h3 class="reservoir__title"><span>◆</span>{{ title ?? 'Vaal Orbs' }}<span>◆</span></h3>
+          <h3 class="reservoir__title"><span>◆</span>{{ title ?? t('altar.vaalOrbs.title') }}<span>◆</span></h3>
           <p v-if="subtitle" class="reservoir__subtitle">{{ subtitle }}</p>
         </div>
         <RunicNumber :value="count" color="vaal" size="sm" :icon-src="orbImage" />
@@ -131,12 +132,14 @@ onBeforeUnmount(detach)
             :class="{ 'vaal-orb--disabled': disabled, 'vaal-orb--dragging': orb.isBeingDragged }"
             :style="{ transform: `translate(${orb.x}px, ${orb.y}px) rotate(${orb.angle}rad)` }"
             @mousedown="event => pick(event, index)" @touchstart="event => pick(event, index)">
-            <img :src="orbImage" alt="Vaal Orb" class="vaal-orb__image" draggable="false">
+            <img :src="orbImage" :alt="t('altar.images.vaalOrb')" class="vaal-orb__image" draggable="false">
           </div>
         </template>
         <div v-if="count === 0" class="reservoir__empty">
           <span>◇</span>
-          <p>Plus une orbe : tape <code>!vaals</code> dans le chat.</p>
+          <i18n-t scope="global" keypath="altar.season.noOrbs" tag="p">
+            <template #command><code>{{ t('altar.season.vaalsCommand') }}</code></template>
+          </i18n-t>
         </div>
       </div>
     </RunicBox>

@@ -11,7 +11,7 @@ import LegacyAltar from '~/components/altar/LegacyAltar.vue'
 import TempleAssembly, { type AssemblyEntry } from '~/components/temple/TempleAssembly.vue'
 import TempleSatellites from '~/components/temple/TempleSatellites.vue'
 import { cardByUid, seasonCards } from '~/utils/staticCardCatalog'
-import { templeStatusLabels } from '~/utils/templeOutcomes'
+import { templeStatusName } from '~/utils/templeOutcomes'
 import '~/assets/css/temple-room.css'
 import type { Card } from '~/types/card'
 
@@ -19,6 +19,7 @@ if (!import.meta.dev) throw createError({ statusCode: 404 })
 useHead({ title: 'Le Temple · salle de l’Autel · atelier' })
 
 const route = useRoute()
+const { t } = useI18n()
 const host = computed(() => route.query.vue === 'streamer')
 const verdict = ref<string>()
 const status = computed(() => verdict.value ? 'resolved' as const : route.query.etat === 'ferme' || route.query.verdict ? 'closed' as const : 'open' as const)
@@ -90,7 +91,7 @@ const hint = computed(() => host.value
       <template #banner>
         <div class="temple-room__bar">
           <h1 class="temple-room__title">Le Temple</h1>
-          <span class="temple-room__chip" :class="`temple-room__chip--${status}`">{{ templeStatusLabels[status] }}</span>
+          <span class="temple-room__chip" :class="`temple-room__chip--${status}`">{{ templeStatusName(t, status) }}</span>
           <p>{{ statusLine }}</p>
           <span class="temple-room__spacer" />
           <RunicButton size="sm" variant="secondary">Copier le lien</RunicButton>

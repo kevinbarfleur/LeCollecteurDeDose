@@ -6,35 +6,39 @@ import ExplorerContentEditor from '~/components/admin/content/ExplorerContentEdi
 const props = withDefaults(defineProps<{ endpoint?: string }>(), { endpoint: '/api/sets/admin' })
 const emit = defineEmits<{ change: [] }>()
 const { user } = useUserSession()
+const { t, te } = useI18n()
 const { data, error, refresh } = useFetch<{ settings: GameSetting[], content?: AscendancyContent }>(() => props.endpoint, {
   query: { view: 'balance' }, lazy: true, server: false, deep: false,
 })
 
 // One tab per feature. The next ones appear with their feature, already announced here.
 const sections = [
-  { value: 'altar', label: 'Autel' },
-  { value: 'temple', label: 'Temple' },
-  { value: 'no_balls', label: 'No Balls' },
-  { value: 'ascendancies', label: 'Ascendances' },
-  { value: 'trades', label: 'Échanges' },
-  { value: 'gambler', label: 'Perandus Gambler' },
-  { value: 'explorer', label: 'Kalguuran Explorer' },
+  { value: 'altar', labelKey: 'adminBalance.sections.altar' },
+  { value: 'temple', labelKey: 'adminBalance.sections.temple' },
+  { value: 'no_balls', labelKey: 'adminBalance.sections.noBalls' },
+  { value: 'ascendancies', labelKey: 'adminBalance.sections.ascendancies' },
+  { value: 'trades', labelKey: 'adminBalance.sections.trades' },
+  { value: 'gambler', labelKey: 'adminBalance.sections.gambler' },
+  { value: 'explorer', labelKey: 'adminBalance.sections.explorer' },
 ]
-const groupTitles: Record<string, string> = {
-  'altar.normal': 'Autel · carte normale',
-  'altar.foil': 'Autel · carte foil',
-  'altar.atlas': 'Atlas Influence',
-  no_balls: 'Vaal or No Balls',
-  ascendancy: 'Ascendances · déblocage et changement',
-  karui: 'Karui Guardian',
-  priest: 'Vaal Priest',
-  trades: 'Échanges',
-  gambler: 'Perandus Gambler · mise',
-  explorer: 'Kalguuran Explorer · paquets',
+const groupTitles: Record<string, { titleKey: string }> = {
+  'altar.normal': { titleKey: 'adminBalance.groups.altarNormal' },
+  'altar.foil': { titleKey: 'adminBalance.groups.altarFoil' },
+  'altar.atlas': { titleKey: 'adminBalance.groups.altarAtlas' },
+  no_balls: { titleKey: 'adminBalance.groups.noBalls' },
+  ascendancy: { titleKey: 'adminBalance.groups.ascendancy' },
+  karui: { titleKey: 'adminBalance.groups.karui' },
+  priest: { titleKey: 'adminBalance.groups.priest' },
+  trades: { titleKey: 'adminBalance.groups.trades' },
+  gambler: { titleKey: 'adminBalance.groups.gambler' },
+  explorer: { titleKey: 'adminBalance.groups.explorer' },
 }
-const units: Record<GameSettingUnit, string> = {
-  percent: '%', orbs: 'orbes', points: 'points', hours: 'h', minutes: 'min', days: 'jours', count: '',
+const groupTitle = (key: string) => {
+  const entry = groupTitles[key]
+  return entry ? t(entry.titleKey) : key
 }
+// A count has no unit.
+const unitLabel = (unit: GameSettingUnit) => unit === 'count' ? '' : t(`adminBalance.units.${unit}`)
 const colours: Record<string, string> = {
   nothing: '#7a7062', foil: '#d6a85a', destroyed: '#9a4330', transform: '#7d6a9e', duplicate: '#4f8a7e',
   synthesised: '#6fb1c9', lose_foil: '#8d8170', bonus: '#d6a85a',
@@ -63,8 +67,14 @@ watch(settings, list => {
 }, { immediate: true })
 
 const format = (value: number) => value.toLocaleString('fr-FR', { maximumFractionDigits: 2 })
+// A setting added by a later migration keeps the label and help stored with it until the dictionary has its own.
+const settingLabel = (setting: GameSetting) => te(`adminBalance.settings.${setting.key}.label`)
+  ? t(`adminBalance.settings.${setting.key}.label`) : setting.label
+const settingHelp = (setting: GameSetting) => te(`adminBalance.settings.${setting.key}.help`)
+  ? t(`adminBalance.settings.${setting.key}.help`) : setting.help
 const shortLabel = (setting: GameSetting) => {
-  const label = setting.label.split(' · ').slice(1).join(' · ') || setting.label
+  const full = settingLabel(setting)
+  const label = full.split(' · ').slice(1).join(' · ') || full
   return label.charAt(0).toLocaleUpperCase('fr-FR') + label.slice(1)
 }
 const outcomeOf = (key: string) => key.split('.').at(-1) ?? ''
@@ -86,7 +96,7 @@ const groups = computed(() => {
   return [...byGroup].map(([key, rows]) => {
     const shares = Boolean(rows[0]?.totalGroup)
     const total = rows.reduce((sum, row) => sum + (Number.isFinite(valueOf(row)) ? valueOf(row) : 0), 0)
-    return { key, title: groupTitles[key] ?? key, rows, shares, total: Math.round(total * 100) / 100 }
+    return { key, title: groupTitle(key), rows, shares, total: Math.round(total * 100) / 100 }
   })
 })
 
@@ -94,17 +104,19 @@ const pending = computed(() => settings.value.filter(changed))
 const problems = computed(() => {
   const list: string[] = []
   for (const setting of settings.value) {
-    if (outOfBounds(setting)) list.push(`${setting.label} : entre ${format(setting.minimum)} et ${format(setting.maximum)}, deux décimales au plus.`)
+    if (outOfBounds(setting)) {
+      list.push(t('adminBalance.problems.bounds', { label: settingLabel(setting), minimum: format(setting.minimum), maximum: format(setting.maximum) }))
+    }
   }
   const shareGroups = new Map<string, number>()
   for (const setting of settings.value) {
     if (setting.totalGroup) shareGroups.set(setting.totalGroup, (shareGroups.get(setting.totalGroup) ?? 0) + (valueOf(setting) || 0))
   }
   for (const [group, total] of shareGroups) {
-    if (Math.round(total * 100) !== 10000) list.push(`${groupTitles[group] ?? group} : les parts doivent totaliser 100 % (actuellement ${format(total)} %).`)
+    if (Math.round(total * 100) !== 10000) list.push(t('adminBalance.problems.shares', { group: groupTitle(group), total: format(total) }))
   }
   const bonus = draft['altar.atlas.bonus'], nothing = draft['altar.normal.nothing']
-  if (bonus != null && nothing != null && bonus > nothing) list.push('Le bonus Atlas ne peut pas dépasser la chance de « Rien ».')
+  if (bonus != null && nothing != null && bonus > nothing) list.push(t('adminBalance.problems.atlasBonus'))
   return list
 })
 const lastChange = computed(() => settings.value
@@ -139,14 +151,14 @@ async function save() {
       method: 'POST', body: { action: 'game_settings', requestId, data: { values } },
     })
     retry.value = undefined
-    feedback.value = result.updated > 1 ? `${result.updated} réglages enregistrés.` : 'Réglage enregistré.'
+    feedback.value = t('adminBalance.saved', { count: result.updated }, result.updated)
     await refresh()
     emit('change')
   } catch (cause) {
     const status = (cause as { statusCode?: number }).statusCode
     if (status && status < 500) retry.value = undefined
     failure.value = (cause as { statusMessage?: string, data?: { statusMessage?: string } }).data?.statusMessage
-      ?? 'L’enregistrement a échoué. Réessaie : il ne sera appliqué qu’une fois.'
+      ?? t('adminBalance.saveFailed')
   } finally {
     saving.value = false
   }
@@ -154,20 +166,20 @@ async function save() {
 </script>
 
 <template>
-  <section class="season-balance" aria-label="Équilibrage">
-    <div class="balance-tabs" role="tablist" aria-label="Sections">
+  <section class="season-balance" :aria-label="t('adminBalance.label')">
+    <div class="balance-tabs" role="tablist" :aria-label="t('adminBalance.sectionsLabel')">
       <button v-for="entry in sections" :key="entry.value" type="button" role="tab" class="balance-tab"
         :class="{ 'balance-tab--active': section === entry.value }" :aria-selected="section === entry.value"
         :disabled="!available.has(entry.value)" @click="section = entry.value">
-        {{ entry.label }}<small v-if="!available.has(entry.value)">à venir</small>
+        {{ t(entry.labelKey) }}<small v-if="!available.has(entry.value)">{{ t('adminBalance.upcoming') }}</small>
       </button>
     </div>
 
     <RunicBox v-if="error && !data" padding="sm" :wear="false" class="admin-panel" role="alert">
-      <p>Les réglages sont indisponibles.</p>
-      <RunicButton size="sm" rune-left="" rune-right="" @click="refresh()">Réessayer</RunicButton>
+      <p>{{ t('adminBalance.unavailable') }}</p>
+      <RunicButton size="sm" rune-left="" rune-right="" @click="refresh()">{{ t('adminBalance.retry') }}</RunicButton>
     </RunicBox>
-    <p v-else-if="!data" role="status">Chargement des réglages…</p>
+    <p v-else-if="!data" role="status">{{ t('adminBalance.loading') }}</p>
 
     <template v-else>
       <RunicBox v-for="group in groups" :key="group.key" padding="sm" :wear="false" class="admin-panel balance-group"
@@ -179,35 +191,34 @@ async function save() {
           <span v-if="group.total < 100" class="balance-stack__gap" :style="{ flexGrow: 100 - group.total }" />
         </div>
         <p v-if="group.shares" class="balance-total" :class="{ 'balance-total--error': group.total !== 100 }">
-          Total : {{ format(group.total) }} %
-          <template v-if="group.total === 100"> · le tirage est complet</template>
-          <template v-else-if="group.total < 100"> · il manque {{ format(100 - group.total) }} points</template>
-          <template v-else> · {{ format(group.total - 100) }} points de trop</template>
+          <template v-if="group.total === 100">{{ t('adminBalance.total.complete', { total: format(group.total) }) }}</template>
+          <template v-else-if="group.total < 100">{{ t('adminBalance.total.missing', { total: format(group.total), gap: format(100 - group.total) }) }}</template>
+          <template v-else>{{ t('adminBalance.total.excess', { total: format(group.total), excess: format(group.total - 100) }) }}</template>
         </p>
         <div class="balance-table" role="table" :aria-label="group.title">
           <div class="balance-row balance-row--head" role="row">
-            <span role="columnheader">Issue</span><span role="columnheader">Part</span>
-            <span role="columnheader">Valeur</span><span role="columnheader">Par défaut</span>
+            <span role="columnheader">{{ t('adminBalance.columns.outcome') }}</span><span role="columnheader">{{ t('adminBalance.columns.share') }}</span>
+            <span role="columnheader">{{ t('adminBalance.columns.value') }}</span><span role="columnheader">{{ t('adminBalance.columns.default') }}</span>
           </div>
           <div v-for="row in group.rows" :key="row.key" class="balance-row" role="row"
             :class="{ 'balance-row--changed': changed(row) }">
             <div role="cell">
               <h3>{{ shortLabel(row) }}</h3>
-              <p v-if="row.help" class="admin-muted">{{ row.help }}</p>
+              <p v-if="settingHelp(row)" class="admin-muted">{{ settingHelp(row) }}</p>
             </div>
             <div role="cell" class="balance-bar" aria-hidden="true">
               <span :style="{ width: Math.min(100, Math.max(0, (valueOf(row) || 0) / row.maximum * 100)) + '%', background: colours[outcomeOf(row.key)] ?? '#a8743f' }" />
             </div>
             <label role="cell" class="balance-field" :class="{ 'balance-field--error': outOfBounds(row) }">
               <input class="admin-groove" type="number" inputmode="decimal" :min="row.minimum" :max="row.maximum" step="0.01"
-                :value="draft[row.key] ?? ''" :aria-label="row.label" :disabled="saving" @input="input(row, $event)">
-              <span>{{ units[row.unit] }}</span>
+                :value="draft[row.key] ?? ''" :aria-label="settingLabel(row)" :disabled="saving" @input="input(row, $event)">
+              <span>{{ unitLabel(row.unit) }}</span>
             </label>
             <div role="cell" class="balance-default">
               <button v-if="changed(row)" type="button" :disabled="saving" @click="draft[row.key] = row.defaultValue">
-                {{ format(row.defaultValue) }} {{ units[row.unit] }} · rétablir
+                {{ t('adminBalance.restore', { value: format(row.defaultValue), unit: unitLabel(row.unit) }) }}
               </button>
-              <span v-else>{{ format(row.defaultValue) }} {{ units[row.unit] }}</span>
+              <span v-else>{{ format(row.defaultValue) }} {{ unitLabel(row.unit) }}</span>
             </div>
           </div>
         </div>
@@ -215,24 +226,25 @@ async function save() {
 
       <div class="balance-save" :class="{ 'balance-save--pending': pending.length }">
         <div>
-          <strong v-if="pending.length">{{ pending.length }} modification{{ pending.length > 1 ? 's' : '' }} non enregistrée{{ pending.length > 1 ? 's' : '' }}</strong>
-          <strong v-else>Aucune modification en attente</strong>
+          <strong v-if="pending.length">{{ t('adminBalance.pending', { count: pending.length }, pending.length) }}</strong>
+          <strong v-else>{{ t('adminBalance.noPending') }}</strong>
           <p v-for="problem in problems" :key="problem" class="balance-save__error" role="alert">{{ problem }}</p>
           <p v-if="failure" class="balance-save__error" role="alert">{{ failure }}</p>
           <p v-else-if="feedback" role="status">{{ feedback }}</p>
         </div>
-        <RunicButton size="sm" variant="secondary" rune-left="" rune-right="" :disabled="saving || !pending.length" @click="reset">Annuler</RunicButton>
+        <RunicButton size="sm" variant="secondary" rune-left="" rune-right="" :disabled="saving || !pending.length" @click="reset">{{ t('adminBalance.cancel') }}</RunicButton>
         <RunicButton size="sm" rune-left="" rune-right="" :disabled="saving || !pending.length || problems.length > 0" @click="save">
-          {{ saving ? 'Enregistrement…' : 'Enregistrer' }}
+          {{ t(saving ? 'adminBalance.saving' : 'adminBalance.save') }}
         </RunicButton>
       </div>
       <p class="admin-muted balance-last">
         <template v-if="lastChange">
-          Dernière modification : {{ dateLabel(lastChange.updatedAt!) }},
-          {{ lastChange.updatedBy === user?.id ? 'par ton compte' : 'par le compte Twitch ' + lastChange.updatedBy }}.
+          {{ lastChange.updatedBy === user?.id
+            ? t('adminBalance.lastChange.byYou', { date: dateLabel(lastChange.updatedAt!) })
+            : t('adminBalance.lastChange.byAccount', { date: dateLabel(lastChange.updatedAt!), account: lastChange.updatedBy }) }}
         </template>
-        <template v-else>Toutes les valeurs sont celles de départ.</template>
-        Chaque changement est inscrit au Journal admin.
+        <template v-else>{{ t('adminBalance.lastChange.none') }}</template>
+        {{ t('adminBalance.lastChange.journal') }}
       </p>
 
       <template v-if="content">

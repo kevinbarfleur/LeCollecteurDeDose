@@ -4,6 +4,7 @@ import { seasonCards } from "~/utils/staticCardCatalog";
 import { useComptoirShowcase, type ShowcaseAltar } from "~/composables/useComptoirShowcase";
 import type { AltarTestCard } from "~/types/altarTest";
 
+const { t } = useI18n();
 const LegacyAltar = defineAsyncComponent(() => import("~/components/altar/LegacyAltar.vue"));
 const stage = ref<HTMLElement | null>(null);
 const fan = ref<HTMLElement | null>(null);
@@ -22,7 +23,7 @@ const demo = headhunter && adorned && prism && project ? {
     { card: headhunter, owned: true },
   ],
   cards: [prism, project, headhunter].map(card => ({
-    ...card, setId: "poe2", setLabel: "Path of Exile 2",
+    ...card, setId: "poe2", setLabel: t("catalogue.editions.poe2"),
   } satisfies AltarTestCard)),
   offerings: { destroyed: prism.id, duplicate: project.id, foil: headhunter.id },
 } : null;
@@ -34,7 +35,7 @@ const { phase, outcome, fanVisible, altarVisible, flying, active, flightStyle, f
 <template>
   <div class="comptoir-media">
     <div v-if="demo && !failed" ref="stage" class="comptoir-scene" :data-phase="phase" :data-cas="outcome"
-      :data-actif="active" aria-label="Démonstration de l’Autel">
+      :data-actif="active" :aria-label="t('home.showcase.label')">
       <Teleport to="body" :disabled="!flying">
         <div v-show="fanVisible && (!flying || active)" ref="fan" class="comptoir-fan" :class="{ 'comptoir-fan--flight': flying }"
           :style="flying ? flightStyle : undefined" aria-hidden="true" inert>

@@ -49,6 +49,7 @@ export function useComptoirShowcase(
   let fragmentAnimations: Animation[] = [];
 
   function ensureAlive() {
+    // wording-ignore: a message for developers, caught below and never shown
     if (!alive) throw new DOMException("La démonstration a été fermée", "AbortError");
   }
   async function ready() {

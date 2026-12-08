@@ -31,6 +31,13 @@ const selectedSet = computed(() =>
   registryEditions.find(edition => edition.value === route.query.set && !edition.disabled)?.value ?? REGISTRY_DEFAULT_SET
 )
 
+// The editions of the Registry, with their names from the dictionary.
+const editionOptions = computed(() => registryEditions.map(({ labelKey, descriptionKey, ...edition }) => ({
+  ...edition,
+  label: t(labelKey),
+  ...(descriptionKey ? { description: t(descriptionKey) } : {}),
+})));
+
 function selectSet(set: string | string[]) {
   if (set !== selectedSet.value && registryEditions.some(edition => edition.value === set && !edition.disabled)) {
     void router.push({ query: { ...route.query, set } })
@@ -426,7 +433,7 @@ const vaultHeadStuck = useStuck(vaultHead);
           class="vault__header"
         />
 
-        <p v-if="setError" role="alert">Le catalogue de ce set est indisponible.</p>
+        <p v-if="setError" role="alert">{{ t("catalogue.setError") }}</p>
         <div class="vault__layout">
           <!-- Progression du Registre -->
           <aside class="vault__sidebar" :aria-label="t('catalogue.vault.sheet')">
@@ -434,9 +441,9 @@ const vaultHeadStuck = useStuck(vaultHead);
               <RunicSelect
                 v-if="cardSets"
                 class="vault-sheet__edition"
-                label="Édition du Registre"
+                :label="t('catalogue.editions.label')"
                 size="sm"
-                :options="registryEditions"
+                :options="editionOptions"
                 :model-value="selectedSet"
                 @update:model-value="selectSet"
               />
@@ -453,7 +460,7 @@ const vaultHeadStuck = useStuck(vaultHead);
 
               <section v-if="catalogueTotal" class="vault-sheet__section vault-rarity">
                 <h2 class="vault-kicker">
-                  {{ loggedIn ? "Collection par rareté" : t("collection.vault.byTier") }}
+                  {{ loggedIn ? t("catalogue.vault.byTierOwned") : t("collection.vault.byTier") }}
                 </h2>
                 <ul class="vault-rarity__rows" role="list">
                   <li v-for="row in rarityBreakdown" :key="row.tier" class="vault-rarity__row"
@@ -461,7 +468,7 @@ const vaultHeadStuck = useStuck(vaultHead);
                     <span class="vault-rarity__tier">{{ row.tier }}</span>
                     <span class="vault-rarity__count">
                       <template v-if="loggedIn">
-                        <strong>{{ row.owned }}</strong><span aria-hidden="true"> / </span><span class="sr-only"> sur </span>{{ row.total }}
+                        <strong>{{ row.owned }}</strong><span aria-hidden="true"> / </span><span class="sr-only"> {{ t("catalogue.vault.outOf") }} </span>{{ row.total }}
                       </template>
                       <strong v-else>{{ row.total }}</strong>
                     </span>

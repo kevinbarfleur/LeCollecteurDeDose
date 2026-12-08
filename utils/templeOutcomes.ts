@@ -1,22 +1,26 @@
-/** Names and movements of the Temple outcomes, shared by the live room and its archive. */
-export const templeOutcomeLabels: Record<string, string> = {
-  nothing: 'Rien', foil: 'Devient foil', synthesised: 'Synthétisée', lose_foil: 'Perd sa brillance',
-  destroyed: 'Détruite', transform: 'Transformée', duplicate: 'Dupliquée',
+// Names and movements of the Temple outcomes, shared by the live room and its archive. The texts
+// are in the dictionary (temple.outcomes.<outcome>, temple.movements.<movement>, temple.status.<status>):
+// the functions take `t` from the component.
+type Translate = (key: string) => string
+
+/** The movement of every card placed, for each outcome of the streamer's card. */
+const movements: Record<string, string> = {
+  nothing: 'still', foil: 'rise', synthesised: 'rise', lose_foil: 'fall', destroyed: 'burn', transform: 'change', duplicate: 'double',
 }
 
-export const templeMovements: Record<string, { label: string, effect: string }> = {
-  nothing: { label: 'Rien ne bouge', effect: 'Toutes les cartes posées restent telles quelles.' },
-  foil: { label: 'Monte d’un cran', effect: 'Les cartes standard deviennent foil, les foils deviennent synthétisées.' },
-  synthesised: { label: 'Monte d’un cran', effect: 'Les cartes standard deviennent foil, les foils deviennent synthétisées.' },
-  lose_foil: { label: 'Descend d’un cran', effect: 'Les foils redeviennent standard ; les cartes standard n’ont rien à perdre.' },
-  destroyed: { label: 'Tout brûle', effect: 'Toutes les cartes posées sont détruites. Aucune protection ne joue au Temple.' },
-  transform: { label: 'Tout se transforme', effect: 'Chaque carte devient une autre carte du set, en gardant sa finition.' },
-  duplicate: { label: 'Tout se double', effect: 'Chaque carte posée gagne un exemplaire de plus, dans sa finition.' },
+/** The name of an outcome, or undefined for one the Temple does not know. */
+export function templeOutcomeName(t: Translate, outcome: string | null | undefined) {
+  return outcome && Object.hasOwn(movements, outcome) ? t(`temple.outcomes.${outcome}`) : undefined
 }
 
-export const templeStatusLabels: Record<string, string> = {
-  open: 'Portes ouvertes', closed: 'Portes fermées', resolved: 'Verdict rendu', cancelled: 'Session annulée',
+/** What the outcome does to every card placed. */
+export function templeMovement(t: Translate, outcome: string | null | undefined) {
+  const movement = outcome ? movements[outcome] : undefined
+  return movement ? { label: t(`temple.movements.${movement}.label`), effect: t(`temple.movements.${movement}.effect`) } : undefined
 }
+
+/** The name of a state of the session (open, closed, resolved, cancelled). */
+export const templeStatusName = (t: Translate, status: string) => t(`temple.status.${status}`)
 
 export function templeTime(value: string | null | undefined, withDate = false) {
   if (!value) return ''

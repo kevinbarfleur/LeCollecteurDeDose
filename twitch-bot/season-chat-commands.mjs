@@ -2,6 +2,7 @@ import { claimDailyChatBoosters } from './chat-boosters.mjs'
 import { claimChatVaals } from './chat-vaals.mjs'
 
 import { templeSite as site } from './season-temple.mjs'
+import { wording } from './wording.mjs'
 const publicCommands = new Set(['boosters', 'vaals', 'vaal', 'collection', 'stats', 'ping', 'ladder', 'classement', 'vaalorb', 'aide'])
 
 export function parseSeasonCommand(message) {
@@ -13,15 +14,15 @@ export function parseSeasonCommand(message) {
 
 async function playerSummary(db, tags, args, command) {
   const lookup = args.toLowerCase().replace(/^@/, '')
-  if (args && !/^[a-z0-9_]{1,25}$/.test(lookup)) return `Usage : !${command} [pseudo Twitch].`
+  if (args && !/^[a-z0-9_]{1,25}$/.test(lookup)) return wording('bot.commands.usage', { command })
   const { rows: [player] } = await db.query(`
     SELECT twitch_id,login,vaal_orbs FROM collector.players
     WHERE CASE WHEN $1::text IS NULL THEN login=$2 ELSE twitch_id=$1 END
     ORDER BY login_observed_at DESC,twitch_id LIMIT 1
   `, [args ? null : tags['user-id'], lookup])
-  if (!player) return args ? 'Aucun joueur trouvé pour ce pseudo.' : `Ta réserve contient 0 orbe de Vaal. Utilise !boosters pour commencer ta collection.`
+  if (!player) return wording(args ? 'bot.commands.unknownPlayer' : 'bot.commands.emptyReserve')
   if (command === 'vaal') {
-    return `${player.login} a ${player.vaal_orbs} orbe${player.vaal_orbs === 1 ? '' : 's'} de Vaal en réserve.`
+    return wording('bot.commands.reserve', { login: player.login, count: player.vaal_orbs })
   }
   const { rows: [stats] } = await db.query(`
     WITH active AS (SELECT active_set FROM collector.season WHERE singleton), quantities AS (
@@ -34,29 +35,29 @@ async function playerSummary(db, tags, args, command) {
     FROM quantities q JOIN collector.cards c USING (uid) JOIN collector.sets s ON s.id=c.set_id
     JOIN active a ON s.shared OR c.set_id=a.active_set
   `, [player.twitch_id])
-  const packs = command === 'stats' ? ` · ${stats.packs} boosters ouverts` : ''
-  return `${player.login} · ${stats.cards} cartes, dont ${stats.foils} brillantes${packs} · ${player.vaal_orbs} orbes de Vaal.`
+  const packs = command === 'stats' ? wording('bot.commands.summaryPacks', { count: stats.packs }) : ''
+  return wording('bot.commands.summary', { login: player.login, cards: stats.cards, foils: stats.foils, packs, orbs: player.vaal_orbs })
 }
 
 async function answer(db, names, tags, { name, args }, settings) {
   const prefix = '@' + tags.username + ' '
   if (name === 'boosters') {
-    if (!settings.boosters) return prefix + 'La commande !boosters est désactivée.'
-    if (args && args.toLowerCase() !== 'all') return prefix + 'Tape !boosters pour ouvrir tous tes boosters restants.'
+    if (!settings.boosters) return prefix + wording('bot.commands.boostersOff')
+    if (args && args.toLowerCase() !== 'all') return prefix + wording('bot.commands.boostersUsage')
     return claimDailyChatBoosters(db, names, tags, '!boosters')
   }
   if (name === 'vaals') {
-    if (!settings.vaals) return prefix + 'La commande !vaals est désactivée. !vaal affiche ta réserve.'
-    if (args) return prefix + 'Tape !vaals sans argument pour récupérer tes orbes du jour.'
+    if (!settings.vaals) return prefix + wording('bot.commands.vaalsOff')
+    if (args) return prefix + wording('bot.commands.vaalsUsage')
     return claimChatVaals(db, tags, '!vaals')
   }
   if (name === 'vaal' || name === 'collection' || name === 'stats') {
     return prefix + await playerSummary(db, tags, args, name)
   }
-  if (name === 'ping') return 'Pong !'
-  if (name === 'ladder' || name === 'classement') return '🏛️ Classement : ' + site + '/ladder'
-  if (name === 'vaalorb') return prefix + 'Pour appliquer un orbe à une carte, ouvre l’Autel : ' + site + '/altar'
-  return prefix + '!boosters · !vaals · !vaal [pseudo] · !collection [pseudo] · !stats [pseudo] · !classement · !ping'
+  if (name === 'ping') return wording('bot.commands.pong')
+  if (name === 'ladder' || name === 'classement') return wording('bot.commands.ladder', { url: site + '/ladder' })
+  if (name === 'vaalorb') return prefix + wording('bot.commands.altar', { url: site + '/altar' })
+  return prefix + wording('bot.commands.help')
 }
 
 export async function runSeasonChatCommand(pool, names, tags, command, settings) {

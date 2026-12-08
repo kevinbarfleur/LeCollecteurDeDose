@@ -120,10 +120,10 @@ export const emblems: Record<AscendancyId | 'sealed', EmblemLayer[]> = {
   vaal_priest: vaal, perandus_gambler: gambler, karui_guardian: karui, kalguuran_explorer: explorer, sealed,
 }
 
-/** Why each emblem looks as it does, for the design document and the docs. */
-export const emblemNotes: Record<AscendancyId, string> = {
-  vaal_priest: 'Le masque du grand prêtre Vaal, couronné de la pyramide à degrés, une larme de sang sous l’œil : le sang de Vaal et la spirale qui sauve une carte.',
-  perandus_gambler: 'La roue de fortune frappée comme une pièce de Perandus, et son pointeur doré qui mord le bord : exactement la machine de la page.',
-  karui_guardian: 'Le bouclier de guerre des ancêtres karuis, deux korus face à face et des plumes : il se lève devant le joueur.',
-  kalguuran_explorer: 'Le livre de l’expédition, ouvert, d’où monte une rune de lumière : la même rune hexagonale que dans le sac de runes.',
+/** Why each emblem looks as it does, for the design document and the docs: keys of the dictionary. */
+export const emblemNoteKeys: Record<AscendancyId, string> = {
+  vaal_priest: 'ascendancy.emblemNotes.vaalPriest',
+  perandus_gambler: 'ascendancy.emblemNotes.perandusGambler',
+  karui_guardian: 'ascendancy.emblemNotes.karuiGuardian',
+  kalguuran_explorer: 'ascendancy.emblemNotes.kalguuranExplorer',
 }

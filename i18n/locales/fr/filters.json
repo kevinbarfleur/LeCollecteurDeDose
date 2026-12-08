@@ -1,0 +1,14 @@
+{
+  "filters": {
+    "active": "Filtres actifs",
+    "remove": "Retirer le filtre {label}",
+    "dates": {
+      "all": "Toutes les dates",
+      "lastDays": "{count} derniers jours",
+      "custom": "Période personnalisée",
+      "placeholder": "Période",
+      "from": "Du",
+      "to": "Au"
+    }
+  }
+}

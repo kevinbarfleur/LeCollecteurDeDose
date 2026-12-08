@@ -89,7 +89,7 @@ const showGameOfflineMessage = computed(() => {
         <NuxtLink to="/" class="app-header__brand" :aria-label="t('nav.home')">
           <img src="/images/logo.png" alt="" class="app-header__brand-logo" />
           <span class="app-header__brand-text">
-            <span class="app-header__brand-name">Le Collecteur</span>
+            <span class="app-header__brand-name">{{ t("app.brand") }}</span>
             <span class="app-header__brand-tag">{{ t("app.tagline") }}</span>
           </span>
         </NuxtLink>
@@ -128,7 +128,7 @@ const showGameOfflineMessage = computed(() => {
             v-if="canSeeAdminLink"
             to="/admin"
             class="admin-link"
-            :title="cardSets ? 'Administration' : t('admin.title')"
+            :title="cardSets ? t('nav.admin') : t('admin.title')"
           >
             <svg
               viewBox="0 0 24 24"
@@ -221,7 +221,7 @@ const showGameOfflineMessage = computed(() => {
           <NuxtLink to="/" class="app-footer__brand">
             <img src="/images/logo.png" alt="" class="app-footer__brand-logo" />
             <span class="app-footer__brand-text">
-              <span class="app-footer__brand-name">Le Collecteur <em>{{ t("app.tagline") }}</em></span>
+              <span class="app-footer__brand-name">{{ t("app.brand") }} <em>{{ t("app.tagline") }}</em></span>
               <span class="app-footer__brand-tag">{{ t("footer.tagline") }}</span>
             </span>
           </NuxtLink>

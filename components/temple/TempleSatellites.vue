@@ -63,7 +63,8 @@ const hostEntry = computed<AssemblyEntry | null>(() => props.host
   ? { login: props.host.login, card: props.host.card, foil: Boolean(props.host.foil), outcome: props.host.outcome, result: props.host.result }
   : null)
 const entryOf = (key: string) => key === HOST ? hostEntry.value ?? undefined : byKey.value.get(key)
-const finish = (entry: AssemblyEntry) => entry.foil ? 'Foil' : 'Standard'
+const { t } = useI18n()
+const finish = (entry: AssemblyEntry) => entry.foil ? t('temple.finish.foil') : t('temple.finish.standard')
 const tierColour = (card?: Card) => card ? TIER_CONFIG[card.tier].glowColor : '#daa158'
 const socketStyle = computed(() => seal.value ? {
   left: `${seal.value.socket.x * 100}%`, top: `${seal.value.socket.y * 100}%`, width: `${seal.value.socket.w * 100}%`, height: `${seal.value.socket.h * 100}%`,
@@ -721,7 +722,7 @@ watch(() => props.reveal, index => { opened.value = index === undefined ? null :
       <button v-for="key in [...keys, ...(hostEntry ? [HOST] : [])]" :key="key" :ref="element => bind(key, element)" type="button" class="satellite"
         :class="{ 'satellite--tip': tipKey === key, 'satellite--host': key === HOST, 'satellite--burning': burning[key] }"
         :data-fate="fate(key)" :style="{ '--tier': tierColour(entryOf(key)?.card) }"
-        :aria-label="key === HOST ? `Autel de @${hostEntry?.login}` : `@${key}`"
+        :aria-label="key === HOST ? t('temple.satellites.hostAltarLabel', { login: hostEntry?.login ?? '' }) : `@${key}`"
         @mouseenter="hovered = key" @mouseleave="hovered = null" @focus="hovered = key" @blur="hovered = null"
         @click="opened = entryOf(key)?.card ? entryOf(key)! : null">
         <span class="satellite__altar">
@@ -746,17 +747,17 @@ watch(() => props.reveal, index => { opened.value = index === undefined ? null :
           <span v-if="status === 'closed' && key !== HOST" class="satellite__seal">◆</span>
         </span>
         <span class="satellite__login">@{{ key === HOST ? hostEntry?.login : key }}</span>
-        <span v-if="key === HOST" class="satellite__role">le streamer</span>
+        <span v-if="key === HOST" class="satellite__role">{{ t('temple.satellites.streamer') }}</span>
         <span v-if="tipKey === key" class="satellite__tip" role="tooltip">
           <template v-if="key === HOST">
-            <span class="satellite__tier">L’Autel du streamer</span>
-            <template v-if="hostEntry?.card"><strong>{{ hostEntry.card.name }}</strong><span>{{ finish(hostEntry) }} · clique pour voir la carte</span></template>
-            <template v-else><strong>Sa carte reste secrète</strong><span>Elle se révèle au sacrifice. Ce qu’elle subira, la tienne le subira.</span></template>
+            <span class="satellite__tier">{{ t('temple.satellites.hostAltar') }}</span>
+            <template v-if="hostEntry?.card"><strong>{{ hostEntry.card.name }}</strong><span>{{ t('temple.satellites.clickToSee', { finish: finish(hostEntry) }) }}</span></template>
+            <template v-else><strong>{{ t('temple.satellites.secret') }}</strong><span>{{ t('temple.satellites.secretHint') }}</span></template>
           </template>
           <template v-else-if="entryOf(key)?.card">
             <span class="satellite__tier" :style="{ color: tierColour(entryOf(key)?.card) }">{{ entryOf(key)!.card!.tier }}</span>
             <strong>{{ entryOf(key)!.card!.name }}</strong>
-            <span>{{ finish(entryOf(key)!) }} · clique pour voir la carte</span>
+            <span>{{ t('temple.satellites.clickToSee', { finish: finish(entryOf(key)!) }) }}</span>
           </template>
         </span>
       </button>

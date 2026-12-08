@@ -12,6 +12,7 @@ const { setsTwitchLogin, setsLiveAltar, altar3d: altar3dEnabled } = useRuntimeCo
 // The 3D Altar, as in the Temple: always in development, in production when NUXT_PUBLIC_ALTAR_3D is set.
 const altar3d = import.meta.dev || Boolean(altar3dEnabled);
 const { user } = useUserSession();
+const { t } = useI18n();
 const { data: settings } = useFetch('/api/sets/settings');
 const fetchSeason = useRequestFetch();
 const twitchId = computed(() => setsTwitchLogin ? user.value?.id : undefined);
@@ -140,7 +141,7 @@ async function save() {
     await altar.value?.priestReturn(result.uid, result.foil, undefined, undefined, result.vaalOrbs);
     await loadAscendancy();
   } catch (cause) {
-    spiralError.value = fail(cause, "La spirale n’a pas répondu. Réessaie : elle ne sera payée qu’une fois.");
+    spiralError.value = fail(cause, t("altar.season.spiralSaveFailed"));
   } finally { saving.value = false; }
 }
 async function release() {
@@ -154,10 +155,10 @@ async function release() {
     echo.value = { outcome: "released" };
     await loadAscendancy();
   } catch (cause) {
-    spiralError.value = fail(cause, "La spirale n’a pas répondu. Réessaie.");
+    spiralError.value = fail(cause, t("altar.season.spiralReleaseFailed"));
   } finally { saving.value = false; }
 }
-const cardName = (uid: number) => cardByUid.get(uid)?.name ?? "Une carte";
+const cardName = (uid: number) => cardByUid.get(uid)?.name ?? t("altar.season.someCard");
 </script>
 
 <template>

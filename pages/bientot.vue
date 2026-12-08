@@ -10,10 +10,11 @@ const { data } = await useFetch<{ allowed: boolean }>("/api/sets/prelaunch", {
 });
 const allowed = computed(() => Boolean(data.value?.allowed));
 const authFailed = computed(() => route.query.error === "auth_failed");
+const { t } = useI18n();
 
 useHead({
-  title: "Nouvelle collection le " + seasonLaunchLabel + " · Le Collecteur de Dose",
-  meta: [{ name: "description", content: "La nouvelle collection de cartes arrive le " + seasonLaunchLabel + " pour la sortie de Path of Exile 2 en version 1.0." }],
+  title: t("prelaunch.meta.title", { date: seasonLaunchLabel }),
+  meta: [{ name: "description", content: t("prelaunch.meta.description", { date: seasonLaunchLabel }) }],
 });
 
 async function changeAccount() {
@@ -31,25 +32,26 @@ async function changeAccount() {
       <RunicOrnament position="br" seed="launch-br" class="launch__corner launch__corner--br" />
 
       <img src="/images/logo.png" alt="" class="launch__mascot" width="108" height="108" />
-      <p class="launch__brand">Le Collecteur de Dose</p>
-      <h1 id="launch-title" class="launch__title">
-        Nouvelle collection
-        <time :datetime="seasonLaunchDate">{{ seasonLaunchLabel }}</time>
-      </h1>
-      <p class="launch__subtitle">Pour la sortie de <em>Path of Exile 2</em> en version 1.0.</p>
+      <p class="launch__brand">{{ t("app.name") }}</p>
+      <i18n-t scope="global" id="launch-title" keypath="prelaunch.title" tag="h1" class="launch__title">
+        <template #date><time :datetime="seasonLaunchDate">{{ seasonLaunchLabel }}</time></template>
+      </i18n-t>
+      <i18n-t scope="global" keypath="prelaunch.subtitle" tag="p" class="launch__subtitle">
+        <template #game><em>{{ t("prelaunch.game") }}</em></template>
+      </i18n-t>
 
       <div v-if="config.setsTwitchLogin" class="launch__access">
-        <RunicButton v-if="allowed" to="/" variant="primary" size="sm">Entrer sur le site</RunicButton>
+        <RunicButton v-if="allowed" to="/" variant="primary" size="sm">{{ t("prelaunch.enter") }}</RunicButton>
         <RunicButton v-else-if="loggedIn" variant="ghost" size="sm" @click="changeAccount">
-          Se reconnecter avec Twitch
+          {{ t("prelaunch.reconnect") }}
         </RunicButton>
         <RunicButton v-else href="/auth/twitch/start" :external="false" variant="ghost" size="sm" icon="twitch">
-          Connexion Twitch
+          {{ t("prelaunch.signIn") }}
         </RunicButton>
-        <p v-if="loggedIn && !allowed && user?.id" class="launch__account">
-          Ton identifiant Twitch <code>{{ user.id }}</code>
-        </p>
-        <p v-if="authFailed" class="launch__error" role="status">La connexion Twitch a échoué. Tu peux réessayer.</p>
+        <i18n-t scope="global" v-if="loggedIn && !allowed && user?.id" keypath="prelaunch.account" tag="p" class="launch__account">
+          <template #id><code>{{ user.id }}</code></template>
+        </i18n-t>
+        <p v-if="authFailed" class="launch__error" role="status">{{ t("prelaunch.authFailed") }}</p>
       </div>
     </section>
   </main>

@@ -1,0 +1,24 @@
+{
+  "settings": {
+    "title": "Paramètres Admin",
+    "close": "Fermer",
+    "dataSource": {
+      "title": "Source des Données",
+      "description": "Choisis la source des collections et du catalogue.",
+      "mock": "Données Mock",
+      "mockHint": "Utilise les données locales de test (mockCards.ts)",
+      "api": "API Externe",
+      "apiHint": "Récupère les données depuis l'API de production",
+      "warning": "Changer la source rechargera les données. L'API doit être accessible."
+    },
+    "foilEffect": {
+      "effects": {
+        "trainerGallery": "Galerie du dresseur",
+        "holoVertical": "Holo vertical",
+        "holoHorizontal": "Holo horizontal",
+        "cosmos": "Cosmos",
+        "radial": "Radial"
+      }
+    }
+  }
+}

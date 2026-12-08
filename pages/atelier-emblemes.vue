@@ -4,9 +4,10 @@
 import type { AscendancyId } from '~/types/ascendancy'
 import AscendancyEmblem from '~/components/ascendancy/AscendancyEmblem.vue'
 import { ascendancies } from '~/utils/ascendancies'
-import { emblemNotes } from '~/utils/ascendancyEmblems'
+import { emblemNoteKeys } from '~/utils/ascendancyEmblems'
 
 if (!import.meta.dev) throw createError({ statusCode: 404 })
+const { t } = useI18n()
 useHead({ title: 'Emblèmes des ascendances · atelier' })
 definePageMeta({ layout: false })
 
@@ -21,9 +22,9 @@ const ids = ascendancies.map(entry => entry.id) as AscendancyId[]
     <section v-if="view === 'planche'" class="plates">
       <article v-for="entry in ascendancies" :key="entry.id" class="plate" :style="{ '--hue': entry.hue }">
         <div class="plate__halo"><AscendancyEmblem :id="entry.id" :size="250" /></div>
-        <p class="plate__eyebrow">{{ entry.epithet }}</p>
-        <h2 class="plate__name">{{ entry.name }}</h2>
-        <p class="plate__note">{{ emblemNotes[entry.id] }}</p>
+        <p class="plate__eyebrow">{{ t(entry.epithetKey) }}</p>
+        <h2 class="plate__name">{{ t(entry.nameKey) }}</h2>
+        <p class="plate__note">{{ t(emblemNoteKeys[entry.id]) }}</p>
       </article>
     </section>
 
@@ -32,7 +33,7 @@ const ids = ascendancies.map(entry => entry.id) as AscendancyId[]
       <h1 class="sheet__title">Du plus petit au plus grand</h1>
       <div v-for="id in [...ids, null]" :key="id ?? 'sealed'" class="sizes__row">
         <AscendancyEmblem v-for="size in [20, 28, 40, 64, 110]" :key="size" :id="id" :size="size" />
-        <span class="sizes__name">{{ id ? ascendancies.find(entry => entry.id === id)!.name : 'Épreuve scellée' }}</span>
+        <span class="sizes__name">{{ id ? t(ascendancies.find(entry => entry.id === id)!.nameKey) : 'Épreuve scellée' }}</span>
       </div>
     </section>
 
@@ -43,8 +44,8 @@ const ids = ascendancies.map(entry => entry.id) as AscendancyId[]
         <div v-for="(entry, k) in ascendancies" :key="entry.id" class="context__plaque" :class="{ 'is-active': k === 1 }" :style="{ '--hue': entry.hue }">
           <AscendancyEmblem :id="entry.id" :size="54" :dim="k === 3" />
           <div>
-            <strong>{{ entry.name }}</strong>
-            <span>{{ k === 3 ? 'Épreuve en cours · 2/5' : k === 1 ? 'Ton ascendance' : entry.epithet }}</span>
+            <strong>{{ t(entry.nameKey) }}</strong>
+            <span>{{ k === 3 ? 'Épreuve en cours · 2/5' : k === 1 ? 'Ton ascendance' : t(entry.epithetKey) }}</span>
           </div>
         </div>
       </div>

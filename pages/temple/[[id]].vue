@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import TempleDoor from '~/components/temple/TempleDoor.vue'
 import TempleSession from '~/components/temple/TempleSession.vue'
-import { templeOutcomeLabels, templeStatusLabels, templeTime } from '~/utils/templeOutcomes'
+import { templeOutcomeName, templeStatusName, templeTime } from '~/utils/templeOutcomes'
 
 // The Temple: one page for /temple and /temple/<id>, kept alive from one to the other, so that the
 // door stays in place while the streamer opens a session and everyone crosses into its room.
@@ -10,7 +10,8 @@ import { templeOutcomeLabels, templeStatusLabels, templeTime } from '~/utils/tem
 // - /temple/<id> live: the door in front of the room (pushed three times, it opens and lets the
 //   visitor cross); once crossed in this tab, the room directly. Judged: the frozen room.
 definePageMeta({ key: 'temple' })
-useHead({ title: 'Le Temple' })
+const { t } = useI18n()
+useHead({ title: t('temple.title') })
 
 type Session = { id: string, status: string, openedAt: string, resolvedAt: string | null, hostOutcome: string | null, hostLogin: string | null, entries: number }
 const route = useRoute()
@@ -59,7 +60,7 @@ async function openTemple() {
   } catch (cause) {
     const status = (cause as { statusCode?: number }).statusCode
     if (status && status < 500) openRequest = undefined
-    failure.value = (cause as { data?: { statusMessage?: string } }).data?.statusMessage ?? 'Le Temple n’a pas pu ouvrir. Réessaie.'
+    failure.value = (cause as { data?: { statusMessage?: string } }).data?.statusMessage ?? t('temple.list.openFailed')
     opening.value = false
     door.value?.reset()
     await refresh()
@@ -83,37 +84,37 @@ onBeforeUnmount(() => clearInterval(timer))
     <TempleSession v-if="id" :key="id" :id="id" @state="state => session = state" />
     <NuxtLayout v-else>
       <div class="temples">
-        <RunicHeader title="Le Temple" subtitle="Le streamer ouvre son Temple. Chacun pose une carte, et tous subissent le sort de la sienne." />
-        <p v-if="error && !list" class="temples__muted" role="alert">Le Temple est inaccessible pour le moment. Recharge la page.</p>
+        <RunicHeader :title="t('temple.title')" :subtitle="t('temple.subtitle')" />
+        <p v-if="error && !list" class="temples__muted" role="alert">{{ t('temple.unreachable') }}</p>
         <template v-else-if="list">
           <RunicBox v-if="list.live" padding="md" class="temples__live">
-            <span class="temples__chip" :class="`temples__chip--${list.live.status}`">{{ templeStatusLabels[list.live.status] }}</span>
-            <p>Session en cours · ouverte à {{ templeTime(list.live.openedAt) }} · {{ list.live.entries }} carte{{ list.live.entries > 1 ? 's' : '' }} posée{{ list.live.entries > 1 ? 's' : '' }}</p>
-            <RunicButton :to="`/temple/${list.live.id}`" :external="false">Aller à la porte du Temple</RunicButton>
+            <span class="temples__chip" :class="`temples__chip--${list.live.status}`">{{ templeStatusName(t, list.live.status) }}</span>
+            <p>{{ t('temple.list.live', { time: templeTime(list.live.openedAt), count: list.live.entries }, list.live.entries) }}</p>
+            <RunicButton :to="`/temple/${list.live.id}`" :external="false">{{ t('temple.list.goToDoor') }}</RunicButton>
           </RunicBox>
           <RunicBox v-else padding="md" class="temples__live">
-            <p class="temples__muted">Aucune session n’est ouverte. Le lien apparaîtra dans le chat quand le streamer ouvrira son Temple.</p>
-            <RunicButton v-if="list.canHost" :disabled="opening" @click="openTemple">{{ opening ? 'Ouverture…' : 'Ouvrir une session' }}</RunicButton>
-            <RunicButton to="/temple" :external="false" variant="secondary">Revenir à la porte</RunicButton>
+            <p class="temples__muted">{{ t('temple.list.none') }}</p>
+            <RunicButton v-if="list.canHost" :disabled="opening" @click="openTemple">{{ opening ? t('temple.list.openingSession') : t('temple.list.openSession') }}</RunicButton>
+            <RunicButton to="/temple" :external="false" variant="secondary">{{ t('temple.list.backToDoor') }}</RunicButton>
             <p v-if="failure" class="temples__error" role="alert">{{ failure }}</p>
           </RunicBox>
           <RunicBox padding="md" class="temples__archives">
-            <h2>Archives</h2>
+            <h2>{{ t('temple.list.archives') }}</h2>
             <table v-if="archives.length">
-              <thead><tr><th>Date</th><th>Streamer</th><th>Issue</th><th>Cartes posées</th><th><span class="sr-only">Lien</span></th></tr></thead>
+              <thead><tr><th>{{ t('temple.list.columns.date') }}</th><th>{{ t('temple.list.columns.streamer') }}</th><th>{{ t('temple.list.columns.outcome') }}</th><th>{{ t('temple.list.columns.cards') }}</th><th><span class="sr-only">{{ t('temple.list.columns.link') }}</span></th></tr></thead>
               <tbody>
                 <tr v-for="item in archives" :key="item.id">
                   <td>{{ templeTime(item.resolvedAt ?? item.openedAt, true) }}</td>
                   <td>{{ item.hostLogin ? '@' + item.hostLogin : '—' }}</td>
                   <td :class="`temples__outcome temples__outcome--${item.status === 'cancelled' ? 'cancelled' : item.hostOutcome}`">
-                    {{ item.status === 'cancelled' ? 'Annulée' : templeOutcomeLabels[item.hostOutcome ?? ''] ?? '—' }}
+                    {{ item.status === 'cancelled' ? t('temple.list.cancelled') : templeOutcomeName(t, item.hostOutcome) ?? '—' }}
                   </td>
                   <td>{{ item.entries }}</td>
-                  <td><NuxtLink :to="`/temple/${item.id}`">Revoir →</NuxtLink></td>
+                  <td><NuxtLink :to="`/temple/${item.id}`">{{ t('temple.list.review') }}</NuxtLink></td>
                 </tr>
               </tbody>
             </table>
-            <p v-else class="temples__muted">Aucune session n’a encore eu lieu.</p>
+            <p v-else class="temples__muted">{{ t('temple.list.empty') }}</p>
           </RunicBox>
         </template>
       </div>

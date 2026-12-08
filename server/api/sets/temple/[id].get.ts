@@ -9,7 +9,7 @@ export default defineEventHandler(async event => {
     if (rows[0]?.version === version) return { unchanged: true }
   }
   const temple = await readTemple(id)
-  if (!temple) throw createError({ statusCode: 404, statusMessage: 'Cette session du Temple n’existe pas.' })
+  if (!temple) throw createError({ statusCode: 404, statusMessage: wording('temple.errors.unknownSession') })
   const { user } = await getUserSession(event)
   return { temple, viewer: user?.id ?? null, canHost: await isSeasonAdmin(event, user?.id) }
 })
