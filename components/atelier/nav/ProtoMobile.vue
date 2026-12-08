@@ -3,12 +3,15 @@
 // the values and the emblem at the top, four tabs under the thumb, and « Jouer » letting up a sheet
 // with the three windows of the triptych, smaller, side by side.
 import AscendancyEmblem from '~/components/ascendancy/AscendancyEmblem.vue'
+import AltarArt from '~/components/atelier/nav/art/AltarArt.vue'
+import TempleArt from '~/components/atelier/nav/art/TempleArt.vue'
+import LabyrinthArt from '~/components/atelier/nav/art/LabyrinthArt.vue'
 
 const props = withDefaults(defineProps<{ sheet?: boolean }>(), { sheet: true })
 const places = [
-  { id: 'altar', name: 'L’Autel', state: '12 orbes', art: '/images/menu/autel.webp', focus: '50% 45%' },
-  { id: 'temple', name: 'Le Temple', state: 'En direct', live: true, art: '/images/menu/temple.webp', focus: '50% 40%' },
-  { id: 'labyrinth', name: 'Labyrinthe', state: 'Karui', art: '/images/menu/labyrinthe.webp', focus: '64% 50%' },
+  { id: 'altar', name: 'L’Autel', state: '12 orbes' },
+  { id: 'temple', name: 'Le Temple', state: 'En direct', live: true },
+  { id: 'labyrinth', name: 'Labyrinthe', state: 'Karui' },
 ] as const
 </script>
 
@@ -36,7 +39,9 @@ const places = [
       <div class="sheet__windows">
         <a v-for="place in places" :key="place.id" class="mini" :class="{ 'is-live': 'live' in place }">
           <span class="mini__arch">
-            <img :src="place.art" alt="" :style="{ objectPosition: place.focus }">
+            <AltarArt v-if="place.id === 'altar'" />
+            <TempleArt v-else-if="place.id === 'temple'" :live="'live' in place" />
+            <LabyrinthArt v-else worn="karui_guardian" />
             <span class="mini__shade" />
             <svg class="mini__frame" viewBox="0 0 104 140" preserveAspectRatio="none" aria-hidden="true"><path d="M1.5 140V52C1.5 24 24 1.5 52 1.5S102.5 24 102.5 52v88" /></svg>
           </span>
@@ -81,7 +86,7 @@ const places = [
 .sheet__windows { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
 .mini { display: grid; justify-items: center; gap: 5px; text-align: center; }
 .mini__arch { position: relative; width: 104px; height: 140px; clip-path: path("M0 140V52C0 23 23 0 52 0s52 23 52 52v88Z"); background: #0b0908; }
-.mini__arch img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.mini__arch > :first-child { position: absolute; inset: 0; }
 .mini__shade { position: absolute; inset: 0; background: radial-gradient(ellipse 85% 70% at 50% 45%, transparent 45%, rgba(8, 6, 5, .7)); }
 .mini__frame { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: #c9a26b; stroke-width: 2.5; }
 .mini.is-live .mini__frame { stroke: #e7895f; }

@@ -5,6 +5,9 @@
 // The entry in use lights its arches and lets a gold drop bead under them. « Jouer » lets down a
 // triptych of gothic windows hung from the cornice by chains, each showing its place in 3D.
 import AscendancyEmblem from '~/components/ascendancy/AscendancyEmblem.vue'
+import AltarArt from '~/components/atelier/nav/art/AltarArt.vue'
+import TempleArt from '~/components/atelier/nav/art/TempleArt.vue'
+import LabyrinthArt from '~/components/atelier/nav/art/LabyrinthArt.vue'
 
 const props = withDefaults(defineProps<{
   open?: 'play' | 'account' | null
@@ -22,9 +25,9 @@ const entries = [
 const lit = computed(() => entries.find(entry => props.open === 'play' ? entry.id === 'play' : entry.id === props.active)!)
 
 const places = [
-  { id: 'altar', name: 'L’Autel', line: 'Une carte, une Vaal Orb, la RNG décide.', state: '12 orbes', art: '/images/menu/autel.webp', focus: '50% 45%' },
-  { id: 'temple', name: 'Le Temple', line: 'Ta carte subit la Vaal du streamer.', state: 'En direct', live: true, art: '/images/menu/temple.webp', focus: '50% 40%' },
-  { id: 'labyrinth', name: 'Le Labyrinthe', line: 'Ton ascendance et son pouvoir.', state: 'Karui Guardian', art: '/images/menu/labyrinthe.webp', focus: '64% 50%' },
+  { id: 'altar', name: 'L’Autel', line: 'Une carte, une Vaal Orb, la RNG décide.', state: '12 orbes' },
+  { id: 'temple', name: 'Le Temple', line: 'Ta carte subit la Vaal du streamer.', state: 'En direct', live: true },
+  { id: 'labyrinth', name: 'Le Labyrinthe', line: 'Ton ascendance et son pouvoir.', state: 'Karui Guardian' },
 ] as const
 </script>
 
@@ -57,11 +60,13 @@ const places = [
       </div>
     </div>
 
+    <!-- « Jouer » open: the page darkens from the band down, behind the cornice -->
+    <div v-if="props.open === 'play'" class="bar__veil" aria-hidden="true" />
+
     <!-- The cornice of the chapel, its arches and the seal: the entry in use lights its arches -->
     <div class="bar__cornice" aria-hidden="true">
       <RunicCornice variant="eave" seed="app-header" class="bar__eave" />
-      <span class="bar__glow" :style="{ left: `calc(50% + ${lit.center}px)`, width: `${lit.arches * 44}px` }" />
-      <span class="bar__drop" :style="{ left: `calc(50% + ${lit.center}px)` }"><i /></span>
+      <span class="bar__mark" :style="{ left: `calc(50% + ${lit.center}px)`, width: `${lit.arches * 44}px` }"><i class="bar__rail" /><i class="bar__glow" /></span>
       <LabyrinthKeystone class="bar__keystone" />
     </div>
 
@@ -71,7 +76,9 @@ const places = [
         :class="{ 'is-live': 'live' in place, 'is-hover': props.hover === place.id }">
         <span class="window__chains" aria-hidden="true"><i /><i /></span>
         <span class="window__arch">
-          <img :src="place.art" alt="" :style="{ objectPosition: place.focus }">
+          <AltarArt v-if="place.id === 'altar'" />
+          <TempleArt v-else-if="place.id === 'temple'" :live="'live' in place" />
+          <LabyrinthArt v-else worn="karui_guardian" />
           <span class="window__shade" />
           <svg class="window__frame" viewBox="0 0 230 300" preserveAspectRatio="none" aria-hidden="true">
             <path d="M2 300V113C2 52 52 2 115 2s113 50 113 111v187" />
@@ -137,25 +144,25 @@ const places = [
 .bar__login { font: 600 .82rem "Cinzel", serif; letter-spacing: .05em; }
 
 /* The cornice, its lit arches and the drop */
-.bar__cornice { position: relative; height: 36px; pointer-events: none; }
+.bar__cornice { position: relative; z-index: 2; height: 36px; pointer-events: none; }
+.bar__band { z-index: 3; }
+.bar__veil { position: absolute; top: 64px; left: 0; right: 0; z-index: 1; height: 100vh; background: linear-gradient(180deg, rgba(5, 4, 3, .9), rgba(5, 4, 3, .82) 45%, rgba(5, 4, 3, .7)); pointer-events: none; }
 .bar__eave { position: absolute; top: 0; left: 50%; width: 2400px; transform: translateX(-50%); }
-.bar__glow { position: absolute; top: -6px; height: 44px; transform: translateX(-50%); background: radial-gradient(ellipse 50% 70% at 50% 35%, rgba(255, 196, 110, .55), rgba(224, 140, 60, .18) 55%, transparent 80%); mix-blend-mode: screen; filter: blur(1px); }
-.bar__glow::after { content: ""; position: absolute; top: 4px; right: 10%; left: 10%; height: 2px; background: linear-gradient(90deg, transparent, #ffd793, transparent); box-shadow: 0 0 12px #f0b06a; }
-.bar__drop { position: absolute; top: 30px; width: 2px; height: 22px; transform: translateX(-50%); background: linear-gradient(180deg, rgba(240, 176, 106, .9), rgba(240, 176, 106, 0)); }
-.bar__drop i { position: absolute; bottom: -7px; left: -3px; width: 8px; height: 10px; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; background: radial-gradient(circle at 40% 35%, #fff1c6, #e7a24f 55%, #8c4a22); box-shadow: 0 0 10px rgba(240, 176, 106, .9); }
+.bar__mark { position: absolute; top: 0; height: 36px; overflow: hidden; transform: translateX(-50%); }
+/* the gold of the rail under the entry, and its light caught in the arches: never past the cornice */
+.bar__rail { position: absolute; top: 1px; right: 8%; left: 8%; height: 3px; border-radius: 2px; background: linear-gradient(90deg, transparent, #ffd793 20%, #fff1c6 50%, #ffd793 80%, transparent); box-shadow: 0 0 8px #f0b06a; }
+.bar__glow { position: absolute; inset: 0; background: radial-gradient(ellipse 55% 90% at 50% 0%, rgba(255, 200, 120, .55), rgba(224, 140, 60, .15) 60%, transparent 85%); mix-blend-mode: screen; }
 .bar__keystone { position: absolute; top: -3px; left: 50%; width: 120px; height: 68px; transform: translateX(-50%); }
 
 /* « Jouer »: the triptych hung under the cornice */
-.triptych { position: absolute; top: 116px; left: calc(50% - 154px); display: grid; grid-template-columns: repeat(3, 230px); gap: 26px; transform: translateX(-50%); }
-.triptych::before { content: ""; position: absolute; inset: -16px -2000px -900px; z-index: -1; background: radial-gradient(ellipse 900px 600px at 50% 220px, rgba(0, 0, 0, .55), rgba(0, 0, 0, .85)); pointer-events: none; }
+.triptych { position: absolute; z-index: 2; top: 116px; left: calc(50% - 154px); display: grid; grid-template-columns: repeat(3, 230px); gap: 26px; transform: translateX(-50%); }
 .window { position: relative; display: grid; justify-items: center; gap: 10px; cursor: pointer; }
 .window__chains { position: absolute; top: -24px; right: 0; left: 0; height: 26px; }
 .window__chains i { position: absolute; top: 0; width: 2px; height: 100%; background: repeating-linear-gradient(180deg, #c9a26b 0 4px, transparent 4px 6px); opacity: .75; }
 .window__chains i:first-child { left: 44px; }
 .window__chains i:last-child { right: 44px; }
 .window__arch { position: relative; width: 230px; height: 300px; clip-path: path("M0 300V113C0 51 51 0 115 0s115 51 115 113v187Z"); background: #0b0908; transition: transform .3s; }
-.window__arch img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: saturate(1.05) contrast(1.05); }
-.window__shade { position: absolute; inset: 0; background: radial-gradient(ellipse 85% 70% at 50% 45%, transparent 45%, rgba(8, 6, 5, .75)), linear-gradient(180deg, transparent 60%, rgba(8, 6, 5, .55)); }
+.window__shade { position: absolute; inset: 0; background: radial-gradient(ellipse 95% 80% at 50% 45%, transparent 60%, rgba(8, 6, 5, .55)); pointer-events: none; }
 .window__frame { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; }
 .window__frame path { stroke: #c9a26b; stroke-width: 3; }
 .window__frame .window__inner { stroke: rgba(240, 207, 154, .35); stroke-width: 1; }
@@ -165,7 +172,7 @@ const places = [
 .window.is-live .window__frame path:first-child { stroke: #e7895f; }
 .window.is-hover .window__arch { transform: translateY(6px); }
 .window.is-hover .window__frame path:first-child { stroke: #ffd793; stroke-width: 4; }
-.window.is-hover .window__shade { background: radial-gradient(ellipse 85% 70% at 50% 45%, transparent 55%, rgba(8, 6, 5, .6)); }
+.window.is-hover .window__shade { background: radial-gradient(ellipse 95% 80% at 50% 45%, transparent 70%, rgba(8, 6, 5, .4)); }
 .window__plate { display: grid; align-content: center; justify-items: center; gap: 2px; width: 214px; height: 96px; box-sizing: border-box; padding: 9px 10px 10px; border-top: 1px solid rgba(201, 122, 58, .5); border-bottom: 1px solid rgba(201, 122, 58, .2); background: linear-gradient(180deg, rgba(24, 20, 17, .92), rgba(12, 10, 9, .92)); text-align: center; }
 .window__plate b { color: #f6e8d2; font: 700 1.05rem "Cinzel", serif; letter-spacing: .06em; }
 .window__plate small { color: #b3a48d; font-size: .98rem; line-height: 1.2; }
