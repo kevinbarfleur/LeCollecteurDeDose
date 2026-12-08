@@ -1,5 +1,5 @@
 export const seasonChronicleQuery = `
-  SELECT h.replay_id AS id, h.replay_id, h.foil, p.login AS username, NULL AS user_avatar,
+  SELECT h.replay_id AS id, h.replay_id, h.temple_id, h.foil, p.login AS username, NULL AS user_avatar,
          c.slug AS card_id, c.tier AS card_tier, h.outcome, r.slug AS result_card_id,
          h.created_at, d.data->>'name' AS card_name, rd.data->>'name' AS result_card_name
   FROM collector.corruptions h

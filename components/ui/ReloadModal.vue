@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useReloadModal } from '~/composables/useReloadModal'
 
+const { t } = useI18n()
 const { reloadModalState, handleReload } = useReloadModal()
 </script>
 
@@ -15,7 +16,7 @@ const { reloadModalState, handleReload } = useReloadModal()
     <template #header>
       <h2 class="reload-modal__title">
         <span class="reload-modal__icon">⚠</span>
-        {{ reloadModalState.title }}
+        {{ reloadModalState.title || t('common.reloadModal.title') }}
       </h2>
     </template>
 
@@ -24,7 +25,7 @@ const { reloadModalState, handleReload } = useReloadModal()
         {{ reloadModalState.message }}
       </p>
       <p class="reload-modal__hint">
-        Ne t'inquiète pas, tes données sont en sécurité. Il suffit juste de rafraîchir la page pour repartir sur de bonnes bases.
+        {{ t('common.reloadModal.hint') }}
       </p>
     </template>
 
@@ -35,7 +36,7 @@ const { reloadModalState, handleReload } = useReloadModal()
           variant="primary"
           @click="handleReload"
         >
-          {{ reloadModalState.reloadText }}
+          {{ reloadModalState.reloadText || t('common.reloadModal.reload') }}
         </RunicButton>
       </div>
     </template>

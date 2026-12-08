@@ -1,6 +1,11 @@
 import { randomBytes } from 'node:crypto'
 import type { H3Event } from 'h3'
 
+/** Texts for the inline script of a page, as a JavaScript object literal safe inside <script>. */
+export function scriptTexts(texts: Record<string, string>) {
+  return JSON.stringify(texts).replace(/</g, '\\u003c')
+}
+
 export function desktopAuthPage(event: H3Event, heading: string, content: string, script = '') {
   const nonce = randomBytes(18).toString('base64')
   setResponseHeaders(event, {
@@ -15,7 +20,7 @@ export function desktopAuthPage(event: H3Event, heading: string, content: string
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>${heading} · Le Collecteur de Dose</title>
+  <title>${wording('auth.page.title', { heading })}</title>
   <style nonce="${nonce}">
     :root { color-scheme: dark; font: 16px/1.55 system-ui, sans-serif; color: #ede2cf; background: #100e0d; }
     body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 20px; box-sizing: border-box;

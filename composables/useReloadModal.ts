@@ -11,6 +11,7 @@ export interface ReloadModalOptions {
   reloadText?: string
 }
 
+// An empty title or button text shows the default one of the dictionary (common.reloadModal.*).
 interface ReloadModalState {
   isOpen: boolean
   title: string
@@ -20,9 +21,9 @@ interface ReloadModalState {
 
 const reloadModalState = ref<ReloadModalState>({
   isOpen: false,
-  title: 'Oups, quelque chose a mal tourné',
+  title: '',
   message: '',
-  reloadText: 'Rafraîchir',
+  reloadText: '',
 })
 
 /**
@@ -37,9 +38,9 @@ const reloadModalState = ref<ReloadModalState>({
 export function showReloadModal(options: ReloadModalOptions): void {
   reloadModalState.value = {
     isOpen: true,
-    title: options.title || 'Oups, quelque chose a mal tourné',
+    title: options.title || '',
     message: options.message,
-    reloadText: options.reloadText || 'Rafraîchir',
+    reloadText: options.reloadText || '',
   }
 }
 

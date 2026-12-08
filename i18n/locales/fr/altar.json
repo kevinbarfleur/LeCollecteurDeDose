@@ -1,0 +1,168 @@
+{
+  "altar": {
+    "title": "L’Autel",
+    "subtitle": "Pose une carte, glisse une Vaal Orb dessus. GL.",
+    "live": {
+      "mode": "Mode saison",
+      "notice": "Chaque Vaal coûte une orbe, et le résultat est appliqué à ton Coffre.",
+      "practiceNotice": "Tu peux t’entraîner sur une copie de tes cartes, sans rien risquer.",
+      "try": "Revenir au mode essai",
+      "enter": "Jouer avec mes orbes",
+      "refresh": "Actualiser mes orbes",
+      "replay": "Rediffusion",
+      "replayNotice": "Choisis la carte d’origine et glisse une orbe pour revoir le résultat enregistré.",
+      "replayAgain": "Rejouer",
+      "claim": "Réclame des orbes avec !vaals dans le chat des Doseurs."
+    },
+    "practice": {
+      "subtitle": "Choisis une carte, glisse une Vaal Orb dessus et regarde ce qui arrive.",
+      "mode": "Mode d’essai",
+      "restart": "Recommencer les essais",
+      "notice": "Les vraies Vaals arrivent avec PoE 2. En attendant, tes essais ne touchent ni à tes cartes ni à tes orbes.",
+      "normal": "Standard ×{count}",
+      "foil": "Foil ×{count}",
+      "demo": "Cartes de démonstration",
+      "owned": "{count} cartes différentes dans ton Coffre",
+      "card": "Carte",
+      "signIn": "Utiliser mon Coffre",
+      "stage": "Autel",
+      "empty": "Choisis une carte",
+      "inspect": "Sélectionne la carte pour ouvrir sa fiche.",
+      "rite": "Appliquer une Vaal Orb",
+      "outcome": "Issue à tester",
+      "random": "Aléatoire",
+      "apply": "Vaaler la carte",
+      "charging": "Vaal en cours…",
+      "guide": "Glisse l’orbe sur la carte, ou utilise le bouton.",
+      "orb": "Orbe de Vaal à appliquer",
+      "release": "Lâche l’orbe pour vaaler la carte.",
+      "synthesisChance": "Une foil a {chance} % de chances de se synthétiser en tirage aléatoire.",
+      "reuseFoil": "Rejouer la foil obtenue",
+      "trialFoil": "Carte actuelle · foil obtenue pendant un essai",
+      "resetOffering": "Reprendre la carte du Coffre",
+      "history": "Essais de cette visite",
+      "noHistory": "Tes résultats apparaîtront ici après le premier essai."
+    },
+    "closed": {
+      "title": "L’Autel est fermé",
+      "description": "Il rouvrira au prochain live.",
+      "hint": "Viens sur le live pour ne pas rater la réouverture.",
+      "seasonDescription": "L’Autel est ouvert en mode d’essai pour la saison Path of Exile 2."
+    },
+    "auth": {
+      "title": "Connecte-toi pour utiliser l’Autel",
+      "description": "Il te faut un compte Twitch pour vaaler tes cartes.",
+      "button": "Se connecter avec Twitch"
+    },
+    "selector": {
+      "chooseCard": "Choisir une carte",
+      "selectCard": "Choisir une carte…",
+      "variant": "Variante",
+      "chooseVariant": "Choisir la variante…",
+      "remove": "Retirer la carte",
+      "tiers": "Rareté des cartes"
+    },
+    "variations": {
+      "foil": "✦ Foil",
+      "standard": "Standard",
+      "synthesised": "◈ Synthétisée"
+    },
+    "empty": "Pose une carte pour commencer.",
+    "verdict": {
+      "emptySocket": "Pose une carte sur l’Autel",
+      "pending": "Vaal en cours…",
+      "unconfirmed": "Résultat non confirmé",
+      "nothing": "Aucun changement",
+      "foil": "Carte devenue foil",
+      "destroyed": "Carte détruite",
+      "transform": "Carte transformée",
+      "duplicate": "Carte dupliquée",
+      "synthesised": "Carte synthétisée",
+      "lose_foil": "Foil perdu",
+      "copy": "+1 exemplaire"
+    },
+    "vaalOrbs": {
+      "title": "Vaal Orbs",
+      "subtitle": "Glisse une orbe sur ta carte.",
+      "foilMessage": "✦ Une foil. Sûr de toi ?",
+      "synthesisedMessage": "◈ Synthétisée : elle ne se vaale plus.",
+      "empty": "Tu n’as plus de Vaal Orbs. Skill issue.",
+      "recording": "Enregistrement…",
+      "rec": "REC",
+      "loading": "Chargement…",
+      "syncing": "Synchronisation…",
+      "overflow": "{count} orbes en réserve",
+      "infoLink": "Infos sur les taux",
+      "infoModal": {
+        "title": "Les taux",
+        "message": "Tu croyais vraiment qu’on allait te donner les taux ? Vaale comme un grand.",
+        "submessage": "La RNG ne négocie pas, exile."
+      }
+    },
+    "preferences": {
+      "title": "Préférences",
+      "close": "Fermer",
+      "autoRecording": "Enregistrement automatique",
+      "autoRecordingHint": "Enregistre automatiquement les résultats rares.",
+      "experimental": "En test : les résultats, les taux et les effets peuvent changer à tout moment.",
+      "adminTitle": "Admin / Debug",
+      "forceOutcome": "Forcer le résultat",
+      "forceOutcomeHint": "Choisis le résultat pour tester les animations.",
+      "vaalOrbsLabel": "Vaal Orbs",
+      "vaalOrbsHint": "Modifie ton nombre de Vaal Orbs."
+    },
+    "share": {
+      "copied": "✓ Copié",
+      "copy": "Copier",
+      "generating": "Création du lien…"
+    },
+    "offering": {
+      "title": "Choisis une carte",
+      "hint": "Pose une carte sur l’Autel, puis glisse une Vaal Orb dessus. La RNG ne rend jamais ce qu’elle prend."
+    },
+    "chronicle": {
+      "title": "Dernières Vaals"
+    },
+    "season": {
+      "vaalsCommand": "!vaals",
+      "noOrbs": "Plus une orbe : tape {command} dans le chat.",
+      "spiralSaveFailed": "Ça n’a pas marché. Réessaie, tu ne paieras qu’une fois.",
+      "spiralReleaseFailed": "Ça n’a pas marché. Réessaie.",
+      "someCard": "Une carte"
+    },
+    "errors": {
+      "closed": "L’Autel est fermé.",
+      "invalidSession": "Session de l’Autel invalide. Recharge la page.",
+      "invalidRequest": "Demande invalide. Recharge la page.",
+      "cardHeld": "Vaale d’abord la carte que le Priest a sauvée.",
+      "unavailable": "Cette carte ou cette Vaal Orb n’est plus disponible.",
+      "conflict": "Cette demande entre en conflit avec une Vaal déjà enregistrée. Recharge la page.",
+      "adminOnly": "Réservé aux admins.",
+      "invalidOutcome": "Ce résultat est impossible pour cette finition.",
+      "ritualNotFound": "Vaal introuvable."
+    },
+    "images": {
+      "vaalOrb": "Vaal Orb",
+      "logo": "Logo",
+      "risitas": "Risitas"
+    },
+    "test": {
+      "pageTitle": "Autel de test · Le Collecteur de Dose",
+      "reference": "Référence du revamp · cartes et orbes de démonstration",
+      "banner": "Cartes et orbes fictives · Session privée",
+      "edition": "Édition",
+      "allEditions": "Toutes les éditions",
+      "allTiers": "Tous",
+      "card": "Carte de test",
+      "outcome": "Issue à tester",
+      "applyOrb": "Appliquer une orbe",
+      "reset": "Réinitialiser l’essai",
+      "variant": "Finition"
+    },
+    "reload": {
+      "title": "Quelque chose a planté",
+      "message": "La synchronisation a échoué. Recharge la page pour ne rien perdre.",
+      "action": "Recharger la page"
+    }
+  }
+}

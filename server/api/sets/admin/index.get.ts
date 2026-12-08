@@ -1,5 +1,6 @@
 import { scenarios } from '~/twitch-bot/season-scenarios.mjs'
 import { scenarioDetails } from '~/twitch-bot/season-event-messages.mjs'
+import { templeLineSlots } from '~/twitch-bot/season-temple.mjs'
 import { cardByUid } from '~/utils/staticCardCatalog'
 import type { Card, CardTier } from '~/types/card'
 import type { SeasonAdminSummary } from '~/types/seasonAdmin'
@@ -13,9 +14,13 @@ export default defineEventHandler(async event => {
   const query = getQuery(event)
   if (typeof query.player === 'string') {
     const login = query.player.trim().replace(/^@/, '').toLowerCase()
-    if (!/^[a-z0-9_]{1,25}$/.test(login)) throw createError({ statusCode: 400, statusMessage: 'Pseudo ou identifiant Twitch invalide' })
+    if (!/^[a-z0-9_]{1,25}$/.test(login)) throw createError({ statusCode: 400, statusMessage: wording('seasonAdmin.errors.invalidPlayerQuery') })
     const { rows } = await db.query('SELECT collector.admin_player($1) AS players', [login])
-    return { players: rows[0]?.players ?? [] }
+    const players: { twitch_id: string }[] = rows[0]?.players ?? []
+    // The ascendancy worn this season, so the admin can switch it while testing.
+    const worn = await Promise.all(players.map(player => db.query(
+      "SELECT collector.ascendancy_state($1)->>'current' AS ascendancy", [player.twitch_id]).then(result => result.rows[0]?.ascendancy ?? null, () => null)))
+    return { players: players.map((player, index) => ({ ...player, ascendancy: worn[index] })) }
   }
   if (typeof query.backup === 'string') {
     if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(query.backup)) throw createError({ statusCode: 400 })
@@ -60,7 +65,22 @@ export default defineEventHandler(async event => {
   }
 
   if (query.view === 'registry') return { cards: await readCards() }
+  if (query.view === 'balance') return { settings: await readGameSettings(db), content: await readAscendancyContent(db) }
   if (query.view === 'events') return { scenarios: await readScenarios() }
+  if (query.view === 'lines') {
+    // What the bot says: the Temple (custom variants or the defaults) and the ascendancies.
+    const [{ rows: temple }, { rows: ascendancy }] = await Promise.all([
+      db.query<{ slot: string, variants: string[] }>("SELECT slot,variants FROM collector.admin_event_messages WHERE scenario='temple'"),
+      db.query<{ kind: string, line: string }>("SELECT kind,line FROM collector.ascendancy_lines WHERE kind IN ('karui_shield','explorer_ward') ORDER BY kind,line"),
+    ])
+    const custom = new Map(temple.map(row => [row.slot, row.variants]))
+    return {
+      temple: Object.entries(templeLineSlots).map(([slot, definition]) => ({
+        slot, label: definition.label, tokens: definition.tokens, defaults: definition.defaults, variants: custom.get(slot) ?? [],
+      })),
+      ascendancy: ['karui_shield', 'explorer_ward'].map(kind => ({ kind, lines: ascendancy.filter(row => row.kind === kind).map(row => row.line) })),
+    }
+  }
   const { rows: [{ state }] } = await db.query<{ state: SeasonAdminSummary }>('SELECT collector.admin_summary() AS state')
   const [cards, eventScenarios] = await Promise.all([readCards(state.setId), readScenarios()])
   return { state, cards, scenarios: eventScenarios }

@@ -12,7 +12,7 @@ export default defineEventHandler(async event => {
   if (typeof twitchId !== 'string' || !seasonTwitchIdPattern.test(twitchId) || (change !== 'grant' && change !== 'edit' && change !== 'revoke')
     || typeof note !== 'string' || Array.from(note).length > 120 || /[\x00-\x1f\x7f]/.test(note)
     || typeof requestId !== 'string' || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(requestId)) {
-    throw createError({ statusCode: 400, statusMessage: 'Modification admin invalide' })
+    throw createError({ statusCode: 400, statusMessage: wording('seasonAdmin.errors.roles.invalid') })
   }
   try {
     await seasonDb().query('SELECT collector.admin_set_role($1,$2,$3,$4,$5,$6)',
@@ -20,9 +20,9 @@ export default defineEventHandler(async event => {
     return { updated: true }
   } catch (error) {
     const { code } = error as { code?: string }
-    if (code === '42501') throw createError({ statusCode: 403, statusMessage: 'Ce rôle ne peut pas être modifié depuis ton compte' })
-    if (code === 'P0002') throw createError({ statusCode: 404, statusMessage: 'Compte Twitch ou rôle introuvable' })
-    if (code === '22023') throw createError({ statusCode: 409, statusMessage: 'Demande de rôle en conflit' })
+    if (code === '42501') throw createError({ statusCode: 403, statusMessage: wording('seasonAdmin.errors.roles.protected') })
+    if (code === 'P0002') throw createError({ statusCode: 404, statusMessage: wording('seasonAdmin.errors.roles.notFound') })
+    if (code === '22023') throw createError({ statusCode: 409, statusMessage: wording('seasonAdmin.errors.roles.conflict') })
     throw error
   }
 })

@@ -1,0 +1,38 @@
+{
+  "cards": {
+    "empty": "Aucune carte n’a été retrouvée. RNG sus.",
+    "stats": {
+      "total": "Total"
+    },
+    "tierNames": {
+      "t0": "Carte mythique",
+      "t1": "Carte légendaire",
+      "t2": "Carte rare",
+      "t3": "Carte courante"
+    },
+    "kinds": {
+      "standard": "Standard",
+      "foil": "Foil",
+      "synth": "Synthétisée"
+    },
+    "detail": {
+      "itemSheet": "Fiche de l’objet ↗",
+      "noLore": "Lore indisponible.",
+      "wiki": "Wiki ↗",
+      "number": "N° {number}"
+    },
+    "ariaLabel": "Carte {name}",
+    "ariaLabelFoil": "Carte {name} (Foil)",
+    "stack": {
+      "count": "x{count}",
+      "variationCount": "{count} var.",
+      "variationOption": "{variation} (x{count})",
+      "variations": {
+        "synthesised": "Synthétisée",
+        "foil": "Foil",
+        "standard": "Standard"
+      }
+    },
+    "limitedAlt": "Carte limitée"
+  }
+}

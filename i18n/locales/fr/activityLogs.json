@@ -1,0 +1,43 @@
+{
+  "activityLogs": {
+    "title": "Activité des joueurs",
+    "toggleLabel": "Voir l’activité",
+    "tabActivity": "Activité",
+    "tabHistory": "Twitch",
+    "empty": "Aucune activité. Tout le monde farme.",
+    "noResults": "Aucun joueur ni aucune carte ne correspond.",
+    "searchPlaceholder": "Joueur ou carte…",
+    "allOutcomes": "Tous les résultats",
+    "connected": "Connecté en temps réel",
+    "disconnected": "Déconnecté",
+    "justNow": "À l’instant",
+    "minutesAgo": "Il y a {n} min",
+    "hoursAgo": "Il y a {n} h",
+    "replay": "Voir",
+    "watchReplay": "Revoir la corruption",
+    "loadingHistory": "Chargement de ton historique…",
+    "noTriggerHistory": "Aucun événement Twitch pour toi pour l’instant.",
+    "cardsChange": "Cartes : {before} → {after}",
+    "vaalsChange": "Vaal Orbs : {before} → {after}",
+    "offline": "Hors ligne",
+    "season": "Saison Path of Exile 2",
+    "seasonTriggerEmpty": "Aucun événement Twitch enregistré pour cette saison.",
+    "errors": {
+      "loadFailed": "L’activité n’a pas pu être chargée. Réessaie dans un instant.",
+      "realtimeLost": "Connexion en direct perdue",
+      "connection": "Erreur de connexion. Réessaie dans un instant."
+    },
+    "triggers": {
+      "blessingRNGesus": "Blessing of RNGesus",
+      "cartographersGift": "Cartographer’s Gift",
+      "mirrorTier": "Mirror Tier",
+      "einharApproved": "Einhar Approved",
+      "heistTax": "Heist Tax",
+      "sirusVoice": "Sirus Voice Line",
+      "alchMisclick": "Alch Misclick",
+      "tradeScam": "Trade Scam",
+      "chrisVision": "Chris Wilson’s Vision",
+      "atlasInfluence": "Atlas Influence"
+    }
+  }
+}

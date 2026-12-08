@@ -1,0 +1,23 @@
+{
+  "meta": {
+    "description": "Des cartes Path of Exile à collectionner pendant les lives Twitch des Doseurs.",
+    "home": {
+      "title": "Accueil · Le Collecteur de Dose"
+    },
+    "collection": {
+      "title": "Coffre · Le Collecteur de Dose"
+    },
+    "altar": {
+      "title": "Autel · Le Collecteur de Dose"
+    },
+    "replay": {
+      "title": "Replay · Le Collecteur de Dose"
+    },
+    "ladder": {
+      "title": "Classement · Le Collecteur de Dose"
+    },
+    "guide": {
+      "title": "{page} · Guide · Le Collecteur de Dose"
+    }
+  }
+}

@@ -37,6 +37,7 @@ export interface LadderFilters {
 }
 
 export function useLadder() {
+  const { t } = useI18n()
   const { cardSets, setsLiveAltar } = useRuntimeConfig().public
   const supabase = cardSets ? null : useSupabaseClient()
 
@@ -100,7 +101,7 @@ export function useLadder() {
         rawPlayers.value = (ladderData as any[]).map((row: any, index: number) => ({
           userId: row.user_id,
           twitchUsername: row.twitch_username || '',
-          displayName: row.display_name || row.twitch_username || 'Unknown',
+          displayName: row.display_name || row.twitch_username || t('ladder.unknownPlayer'),
           avatarUrl: row.avatar_url,
           uniqueCards: Number(row.unique_cards) || 0,
           totalCards: Number(row.total_cards) || 0,

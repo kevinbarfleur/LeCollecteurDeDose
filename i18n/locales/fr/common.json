@@ -1,0 +1,42 @@
+{
+  "common": {
+    "loading": "Chargement…",
+    "close": "Fermer",
+    "cancel": "Annuler",
+    "search": "Rechercher…",
+    "clear": "Effacer",
+    "clearAll": "Tout effacer",
+    "noResults": "Aucun résultat",
+    "select": "Sélectionner…",
+    "selected": "{count} sélectionnés",
+    "unknownCard": "Carte non identifiée",
+    "clickToReveal": "Clique pour voir les indices",
+    "errors": {
+      "cardSetsOffline": "Les cartes sont hors ligne pour le moment.",
+      "legacyDisabled": "Ce service de l’ancien site est désactivé.",
+      "imageProxy": {
+        "missingUrl": "Adresse d’image manquante.",
+        "invalidUrl": "Adresse d’image invalide.",
+        "invalidFormat": "Format d’adresse invalide.",
+        "protocol": "Seules les adresses HTTP et HTTPS sont acceptées.",
+        "localhost": "Les adresses locales ne sont pas acceptées.",
+        "cloudMetadata": "Cette adresse n’est pas acceptée.",
+        "privateIp": "Les adresses IP privées ne sont pas acceptées.",
+        "linkLocal": "Les adresses link-local ne sont pas acceptées.",
+        "invalidIp": "Adresse IP invalide.",
+        "failed": "L’image n’a pas pu être chargée."
+      }
+    },
+    "confirm": "Confirmer",
+    "reloadModal": {
+      "title": "Quelque chose a planté",
+      "hint": "Tes cartes ne sont pas perdues. Recharge la page pour repartir.",
+      "reload": "Recharger"
+    },
+    "sync": {
+      "error": "Erreur",
+      "syncing": "Synchronisation…",
+      "synced": "Synchronisé"
+    }
+  }
+}

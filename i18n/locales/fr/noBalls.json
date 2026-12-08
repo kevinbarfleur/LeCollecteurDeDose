@@ -1,0 +1,65 @@
+{
+  "noBalls": {
+    "name": "Vaal or No Balls",
+    "short": "No Balls",
+    "level": {
+      "none": "Aucun malus",
+      "named": "No Balls {roman}"
+    },
+    "delay": {
+      "underHour": "dans moins d’une heure",
+      "hours": "dans {hours} h",
+      "days": "dans {days} j",
+      "daysHours": "dans {days} j {hours} h"
+    },
+    "nextStep": {
+      "paused": "En pause",
+      "max": "Maximum atteint",
+      "level": "Niveau {roman} {delay}"
+    },
+    "fullGauge": {
+      "wraeclast": "Maximum atteint. Tes balls ont officiellement quitté Wraeclast.",
+      "navali": "Cent points. Même Navali n’avait pas prédit autant de prudence.",
+      "azurite": "Jauge pleine : on cherche encore tes balls au fond des Mines d’Azurite.",
+      "kitava": "Maximum atteint. Kitava a regardé ton Coffre, et il a eu pitié.",
+      "dust": "Cent sur cent. Tes cartes prennent la poussière, et ton courage aussi.",
+      "einhar": "Plafond touché. Même Einhar capture plus de bêtes que tu ne poses de Vaal.",
+      "patience": "Maximum atteint. Les Vaal t’attendent ; ils ont tout leur temps, eux."
+    },
+    "seal": {
+      "label": "Vaal or No Balls : {level}, {points} sur 100. Voir le détail",
+      "waiting": "en attente",
+      "paused": "En pause · Autel fermé"
+    },
+    "detail": {
+      "eyebrow": "Effet de saison",
+      "close": "Fermer le détail",
+      "waiting": "En attente",
+      "boosterFoil": "Foil d’un booster T2",
+      "nextLevel": "Prochain palier",
+      "firstBooster": "Au premier booster",
+      "backToAltar": "Revenir à l’Autel",
+      "backToVault": "Revenir au Coffre",
+      "chooseOffering": "Choisir une carte",
+      "text": {
+        "notStarted": "La jauge démarre à ton premier booster. Ensuite, elle monte de {count} points par heure, et chaque Vaal posée à l’Autel en retire {debit}. Plus elle monte, moins tes boosters donnent de foils. | La jauge démarre à ton premier booster. Ensuite, elle monte d’un point par heure, et chaque Vaal posée à l’Autel en retire {debit}. Plus elle monte, moins tes boosters donnent de foils. | La jauge démarre à ton premier booster. Ensuite, elle monte de {count} points par heure, et chaque Vaal posée à l’Autel en retire {debit}. Plus elle monte, moins tes boosters donnent de foils.",
+        "paused": "L’Autel est fermé : la jauge est en pause, et aucun malus ne touche tes boosters. Elle reprend à la réouverture, là où elle s’était arrêtée.",
+        "ritual": "Ta Vaal a retiré {count} point. Même détruite, ta carte compte. | Ta Vaal a retiré {count} points. Même détruite, ta carte compte.",
+        "ritualNothing": "Ta jauge était déjà à zéro : ta Vaal n’avait rien à retirer.",
+        "full": "{line} Une Vaal à l’Autel en retire {debit}, même si la carte est détruite.",
+        "running": "La jauge monte de {count} points par heure. Risque une carte à l’Autel pour en retirer {debit}, même si elle est détruite. | La jauge monte d’un point par heure. Risque une carte à l’Autel pour en retirer {debit}, même si elle est détruite. | La jauge monte de {count} points par heure. Risque une carte à l’Autel pour en retirer {debit}, même si elle est détruite."
+      }
+    },
+    "note": {
+      "demo": "Essai · ta jauge No Balls ne change pas.",
+      "verdict": "{level} · {points} / 100 · −{count} point | {level} · {points} / 100 · −{count} points",
+      "verdictEmpty": "{level} · {points} / 100 · la jauge était déjà à zéro",
+      "needOrb": "Il te faut une orbe : tape {command} dans le chat.",
+      "transition": "{from} → {to}",
+      "points": "{before} → {after} {unit}",
+      "unit": "points",
+      "debit": "−{count} point, même en cas de destruction. | −{count} points, même en cas de destruction.",
+      "debitNone": "Ta jauge est déjà à zéro : la Vaal ne retire rien."
+    }
+  }
+}

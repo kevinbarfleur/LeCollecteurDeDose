@@ -100,12 +100,12 @@ const individual = (weight, title, apply, needsPartner = false) => ({ weight, ti
 const group = (title, apply, needsPartner = false) => ({ title, apply, needsPartner, group: true })
 
 export const scenarios = {
-  blessing_rngesus: individual(23, 'Blessing of RNGesus', p => playerChange(p, { orbs: 1, slot: 'gain_orb', text: `@${p.login} gagne un orbe de Vaal` })),
+  blessing_rngesus: individual(23, 'Blessing of RNGesus', p => playerChange(p, { orbs: 1, slot: 'gain_orb', text: `@${p.login} gagne une orbe de Vaal` })),
   cartographer_gift: individual(22, "Cartographer’s Gift", gift),
   einhar_approved: individual(10, 'Einhar Approved', p => shine(p)),
-  heist_tax: individual(10, 'Heist Tax', p => p.orbs > 0 && playerChange(p, { orbs: -1, slot: 'lose_orb', text: `@${p.login} perd un orbe de Vaal` })),
+  heist_tax: individual(10, 'Heist Tax', p => p.orbs > 0 && playerChange(p, { orbs: -1, slot: 'lose_orb', text: `@${p.login} perd une orbe de Vaal` })),
   alch_misclick: individual(10, 'Alch & Go Misclick', swap),
-  atlas_influence: individual(7, 'Atlas Influence', p => !p.atlas && playerChange(p, { atlas: true, slot: 'atlas', tokens: { boostPercent: 10 }, text: `@${p.login} gagne un bonus foil sur sa prochaine corruption standard` })),
+  atlas_influence: individual(7, 'Atlas Influence', p => !p.atlas && playerChange(p, { atlas: true, slot: 'atlas', tokens: { boostPercent: 10 }, text: `@${p.login} gagne un bonus foil sur sa prochaine Vaal d’une carte standard` })),
   mirror_moment: individual(5, 'Mirror-tier Moment', copy),
   trade_scam: individual(5, 'Trade Scam', transfer, true),
   chris_wilson: individual(5, "Chris Wilson’s Vision", p => dull(p)),

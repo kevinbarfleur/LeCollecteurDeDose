@@ -1,0 +1,54 @@
+{
+  "vaalOutcomes": {
+    "random": "Aléatoire",
+    "nothing": {
+      "label": "Rien",
+      "emoji": "😐",
+      "shareTitle": "Rien du tout",
+      "shareText": "La Vaal n’a rien fait. Même pas une brick.",
+      "shareLinkText": "Voir la Vaal"
+    },
+    "foil": {
+      "label": "Foil",
+      "emoji": "✨",
+      "shareTitle": "Foil !",
+      "shareText": "Ta carte est devenue foil. Sûrement un bug de la RNG.",
+      "shareLinkText": "Voir la foil"
+    },
+    "destroyed": {
+      "label": "Détruite",
+      "emoji": "💀",
+      "shareTitle": "Carte détruite",
+      "shareText": "Ta carte est partie en fumée. Classique.",
+      "shareLinkText": "Voir les dégâts"
+    },
+    "transform": {
+      "label": "Transformée",
+      "emoji": "🔄",
+      "shareTitle": "Carte transformée",
+      "shareText": "Ta carte est devenue une autre carte. Cope.",
+      "shareLinkText": "Voir la nouvelle carte"
+    },
+    "duplicate": {
+      "label": "Dupliquée",
+      "emoji": "👯",
+      "shareTitle": "Dupliquée !",
+      "shareText": "RNGesus t’offre une copie. Ne t’habitue pas.",
+      "shareLinkText": "Voir le doublon"
+    },
+    "synthesised": {
+      "label": "Synthétisée",
+      "emoji": "⚡",
+      "shareTitle": "Synthétisée !",
+      "shareText": "Ta foil est devenue synthétisée. Plus haut, ça n’existe pas.",
+      "shareLinkText": "Voir la carte"
+    },
+    "lose_foil": {
+      "label": "Foil perdu",
+      "emoji": "💫",
+      "shareTitle": "Foil perdu",
+      "shareText": "Ta foil redevient une carte standard. La RNG reprend ce qu’elle donne.",
+      "shareLinkText": "Pleurer la perte"
+    }
+  }
+}

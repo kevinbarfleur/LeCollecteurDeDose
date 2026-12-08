@@ -1,0 +1,21 @@
+{
+  "home.hero.description": "Des cartes Path of Exile à collectionner pendant les lives des Doseurs. Tu ouvres des boosters, tu vaales tes cartes, la RNG fait le reste.",
+  "home.hero.highlight": "Spoiler : surtout des doublons.",
+  "home.cta.collection": "Voir mon Coffre",
+  "home.path.title": "Comment ça marche",
+  "home.path.open.text": "Chaque carte va dans ton Coffre, doublons compris. Rien ne se perd, tout se collectionne.",
+  "home.path.corrupt.title": "Corromps à l’Autel",
+  "home.path.corrupt.link": "Aller à l’Autel",
+  "home.chronicle.title": "Dernières corruptions",
+  "home.chronicle.seasonEmpty": "Aucune corruption cette saison pour l’instant.",
+  "home.chronicle.replay": "Revoir la corruption",
+  "home.chronicle.empty": "Personne n’est encore passé à l’Autel.",
+  "home.chronicle.emptyLink": "Aller à l’Autel",
+  "home.registry.caption": "cartes",
+  "home.registry.title": "{count} cartes à collectionner cette saison.",
+  "home.registry.subtitle": "Dont {count} en T0. Tu en as combien ?",
+  "home.season.title": "Les cartes",
+  "home.season.description": "Des cartes Path of Exile 2 à collectionner pendant les lives des Doseurs. Tu ouvres des boosters, tu vaales tes cartes, la RNG fait le reste.",
+  "home.season.steps.vault.title": "Retrouve tes cartes",
+  "home.season.steps.corrupt.link": "Aller à l’Autel"
+}

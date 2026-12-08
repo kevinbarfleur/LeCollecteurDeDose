@@ -1,0 +1,10 @@
+{
+  "maintenance": {
+    "title": "Maintenance",
+    "text": "Le site est en maintenance. Reviens dans quelques instants.",
+    "back": "Revenir à l’accueil",
+    "errors": {
+      "gameplay": "Maintenance de la saison"
+    }
+  }
+}

@@ -67,6 +67,8 @@ const entries = computed(() =>
       label: te(`home.chronicle.outcomes.${outcome}`) ? t(`home.chronicle.outcomes.${outcome}`) : outcome,
       ago: ago(log.created_at),
       replay: log.replay_id,
+      // A corruption of the Temple leads to its session, not to a replay of the Altar.
+      link: "temple_id" in log && typeof log.temple_id === "string" ? `/temple/${log.temple_id}` : null,
     };
   })
 );
@@ -104,7 +106,7 @@ const entries = computed(() =>
 
       <NuxtLink
         v-if="entry.replay"
-        :to="`/${season ? 'rituel' : 'replay'}/${entry.replay}`"
+        :to="entry.link ?? `/${season ? 'altar' : 'replay'}/${entry.replay}`"
         :target="external ? '_blank' : undefined"
         class="chronicle__replay"
         :title="t('home.chronicle.replay')"

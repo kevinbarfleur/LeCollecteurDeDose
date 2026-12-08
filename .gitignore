@@ -54,3 +54,9 @@ coverage
 deno.lock
 **/deno.lock
 .neon
+
+# End-to-end tests (Playwright)
+tests/e2e/.results/
+tests/e2e/.report/
+.nuxt-e2e/
+.output-e2e/

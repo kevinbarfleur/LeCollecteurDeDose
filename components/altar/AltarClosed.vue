@@ -8,7 +8,7 @@ const { t } = useI18n();
       <div class="altar-closed__icon">
         <img
           src="/images/vaal-risitas.png"
-          alt="Vaal Orb"
+          :alt="t('altar.images.vaalOrb')"
           class="altar-closed__icon-image"
         />
       </div>

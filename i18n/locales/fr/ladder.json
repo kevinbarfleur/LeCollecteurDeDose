@@ -1,0 +1,70 @@
+{
+  "ladder": {
+    "title": "Classement",
+    "subtitle": "Les plus gros collectionneurs de la saison.",
+    "loading": "Chargement…",
+    "retry": "Réessayer",
+    "empty": "Personne au classement pour l’instant.",
+    "emptyFiltered": "Aucun joueur ne correspond. Élargis ta recherche.",
+    "search": {
+      "placeholder": "Chercher un joueur…"
+    },
+    "sort": {
+      "label": "Trier le classement",
+      "completion": "Complétion",
+      "unique": "Cartes uniques",
+      "total": "Total cartes",
+      "foils": "Foils",
+      "t0": "Mythiques"
+    },
+    "filters": {
+      "label": "Filtres",
+      "clear": "Effacer filtres",
+      "hasFoils": "A des Foils",
+      "hasFoilsDesc": "Joueurs avec au moins une foil",
+      "hasT0": "A des T0",
+      "hasT0Desc": "Joueurs avec au moins une carte T0",
+      "min25": "25%+",
+      "min25Desc": "Complétion minimum 25%",
+      "min50": "50%+",
+      "min50Desc": "Complétion minimum 50%",
+      "min75": "75%+",
+      "min75Desc": "Complétion minimum 75%"
+    },
+    "stats": {
+      "players": "Joueurs",
+      "distributed": "Cartes distribuées",
+      "held": "Exemplaires dans les coffres",
+      "catalogue": "Cartes au catalogue"
+    },
+    "columns": {
+      "player": "Joueur",
+      "completion": "Complétion",
+      "unique": "Uniques",
+      "total": "Total",
+      "foils": "Foils",
+      "rank": "Rang",
+      "relics": "Cartes par rang"
+    },
+    "you": "Toi",
+    "myPlace": "Ta place",
+    "outOf": "sur {count} joueurs",
+    "podium": "Les trois premiers",
+    "roll": "Classement complet",
+    "errorTitle": "Classement indisponible",
+    "errorText": "Le classement n’a pas pu être chargé. Réessaie dans un instant.",
+    "waitingTitle": "Personne au classement pour l’instant",
+    "waitingText": "Les boosters tombent pendant les lives. Ta première carte fera de toi une légende. Ou une statistique.",
+    "waitingCta": "Rejoindre le stream",
+    "seasonTitle": "Le classement de saison est en préparation",
+    "seasonText": "Ouvre tes boosters pendant le live et suis ta progression dans ton Coffre.",
+    "row": {
+      "tierCounts": "T0 {t0} · T1 {t1} · T2 {t2} · T3 {t3}"
+    },
+    "unknownPlayer": "Inconnu",
+    "ordinal": {
+      "first": "er",
+      "other": "e"
+    }
+  }
+}

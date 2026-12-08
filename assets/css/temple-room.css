@@ -1,0 +1,60 @@
+/* The Altar room of the Temple (/temple/<id> while live).
+   Left: you (your offering; for the streamer, his Vaal orbs under it). The rest: the Altar, with
+   the other participants as small Altars orbiting it (components/temple/TempleSatellites.vue).
+   One line instead of the big header: the room has to fit on one screen, on stream too. */
+
+@media (min-width: 1280px) {
+  .temple-room .altar-workbench { grid-template-columns: 300px minmax(0, 1fr); grid-template-areas: "offering altar"; column-gap: 1rem; }
+  .temple-room--host .altar-workbench {
+    grid-template-rows: auto auto 1fr;
+    grid-template-areas: "offering altar" "orbs-head altar" "orbs altar";
+    row-gap: 0;
+  }
+  .temple-room .altar-workbench .vaal-orbs-section { display: contents; }
+  .temple-room .altar-workbench > .altar-area {
+    grid-area: altar; grid-row: 1 / -1; position: relative; top: 0; align-self: start;
+    height: max(640px, calc(100vh - 215px)); min-height: 0;
+  }
+  .temple-room .altar-platform { z-index: 60; }
+  .temple-room--host .altar-offering { position: static; margin-bottom: 1rem; }
+  .temple-room--host .altar-offering__hint, .temple-room--host .vaal-header__subtitle, .temple-room--host .vaal-info-link { display: none; }
+  .temple-room--host .vaal-header-wrapper { grid-area: orbs-head; }
+  .temple-room--host .vaal-header__title { white-space: nowrap !important; font-size: 1.05rem !important; }
+  .temple-room--host .vaal-orbs-box { grid-area: orbs; align-self: start; }
+  .temple-room--host .altar-workbench .vaal-orbs-physics-container { height: 200px; min-height: 200px; }
+  .temple-room__narrow { display: none; }
+}
+/* Too narrow for orbits: the participants as a grid under the Altar. */
+@media (max-width: 1279px) {
+  .temple-room .satellites { display: none; }
+  .temple-room--guest .altar-workbench > .altar-area { grid-column: 1 / -1; }
+  .temple-room__narrow .assembly__inspect, .temple-room__narrow .assembly__foot { display: none !important; }
+}
+
+.temple-room .altar-page { gap: 1.2rem; }
+.temple-room .altar-selector-section, .temple-room .altar-chronicle { display: none; }
+/* The verdict is told in the status line: under the Altar it would cover the satellites. */
+.temple-room .altar-verdict { display: none; }
+.temple-room .altar-offering a[href="/auth/twitch/start"] { display: none; }
+
+.temple-room__bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; width: min(1360px, 100% - 32px); margin: 0 auto; padding: 6px 0 2px;
+}
+.temple-room__title { margin: 0 8px 0 0; color: #ede0c4; font: 700 1.6rem/1 "Cinzel", Georgia, serif; letter-spacing: .12em; text-transform: uppercase; }
+.temple-room__bar p { margin: 0; color: #c9baa1; font: italic 1.05rem/1.3 "Crimson Text", Georgia, serif; }
+.temple-room__spacer { flex: 1; }
+.temple-room__chip {
+  display: inline-flex; align-items: center; gap: 8px; padding: 4px 14px; border: 1px solid; border-radius: 999px;
+  font: 700 .74rem/1.4 "Cinzel", Georgia, serif; letter-spacing: .1em; text-transform: uppercase;
+}
+.temple-room__chip::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.temple-room__chip--open { color: #c7e09a; background: #16200f; border-color: #6f8f3f; }
+.temple-room__chip--closed { color: #f2b98f; background: #241510; border-color: #9a5a35; }
+.temple-room__chip--resolved { color: #f0cf9a; background: #1d1712; border-color: #a37343; }
+.temple-room__chip--cancelled { color: #b9b0c4; background: #18161a; border-color: #5f5866; }
+
+/* A judged session: the verdict in the left column, no offering to choose, no empty-socket hint. */
+.temple-room--archive .altar-offering, .temple-room--archive .altar-empty__text { display: none; }
+@media (min-width: 1280px) {
+  .temple-room--archive .temple-archive__panel { grid-area: offering; align-self: start; }
+}

@@ -1,0 +1,251 @@
+{
+  "adminBalance": {
+    "label": "Équilibrage",
+    "sectionsLabel": "Sections",
+    "upcoming": "à venir",
+    "sections": {
+      "altar": "Autel",
+      "temple": "Temple",
+      "noBalls": "No Balls",
+      "ascendancies": "Ascendances",
+      "trades": "Échanges",
+      "gambler": "Perandus Gambler",
+      "explorer": "Kalguuran Explorer"
+    },
+    "groups": {
+      "altarNormal": "Autel · carte normale",
+      "altarFoil": "Autel · carte foil",
+      "altarAtlas": "Atlas Influence",
+      "noBalls": "Vaal or No Balls",
+      "ascendancy": "Ascendances · déblocage et changement",
+      "karui": "Karui Guardian",
+      "priest": "Vaal Priest",
+      "trades": "Échanges",
+      "gambler": "Perandus Gambler · mise",
+      "explorer": "Kalguuran Explorer · paquets"
+    },
+    "units": {
+      "percent": "%",
+      "orbs": "orbes",
+      "points": "points",
+      "hours": "h",
+      "minutes": "min",
+      "days": "jours"
+    },
+    "settings": {
+      "altar": {
+        "normal": {
+          "nothing": {
+            "label": "Carte normale · rien",
+            "help": "La carte reste telle quelle."
+          },
+          "foil": {
+            "label": "Carte normale · devient foil"
+          },
+          "destroyed": {
+            "label": "Carte normale · détruite"
+          },
+          "transform": {
+            "label": "Carte normale · transformée",
+            "help": "Remplacée par une autre carte du set actif ou d’un set partagé."
+          },
+          "duplicate": {
+            "label": "Carte normale · dupliquée"
+          }
+        },
+        "foil": {
+          "synthesised": {
+            "label": "Carte foil · synthétisée"
+          },
+          "lose_foil": {
+            "label": "Carte foil · perd sa brillance"
+          },
+          "destroyed": {
+            "label": "Carte foil · détruite"
+          }
+        },
+        "atlas": {
+          "bonus": {
+            "label": "Atlas Influence · bonus foil",
+            "help": "Points retirés à « Rien » et ajoutés à « Devient foil » pour la prochaine Vaal sur une carte normale."
+          }
+        }
+      },
+      "ascendancy": {
+        "registry_percent": {
+          "label": "Registre requis",
+          "help": "Part du registre du set actif à posséder pour voir la page des ascendances."
+        },
+        "change_cost": {
+          "label": "Prix d’un changement",
+          "help": "Orbes pour passer à une autre ascendance débloquée. Le premier choix est gratuit."
+        },
+        "feat_priest": {
+          "label": "Exploit Vaal Priest · corruptions",
+          "help": "Corruptions réelles (Autel, ou streamer du Temple) pendant la saison."
+        },
+        "feat_gambler": {
+          "label": "Exploit Perandus Gambler · foils posées",
+          "help": "Foils vaalées à l’Autel, quel que soit le résultat."
+        },
+        "feat_karui": {
+          "label": "Exploit Karui Guardian · jauge atteinte",
+          "help": "Points de No Balls atteints au moins une fois."
+        },
+        "feat_explorer": {
+          "label": "Exploit Kalguuran Explorer · partenaires",
+          "help": "Échanges conclus avec autant de joueurs différents."
+        }
+      },
+      "karui": {
+        "shield_cost": {
+          "label": "Prix du bouclier",
+          "help": "Orbes pour activer un bouclier. Un seul actif à la fois, sans expiration."
+        }
+      },
+      "priest": {
+        "daily_bonus": {
+          "label": "Orbes en plus par jour",
+          "help": "Ajoutées à la première réclamation d’orbes du jour."
+        },
+        "reprieve_minutes": {
+          "label": "Durée du sursis",
+          "help": "Temps pour racheter une carte détruite."
+        },
+        "redeem_cost": {
+          "label": "Prix du rachat",
+          "help": "Orbes pour sauver la carte, en plus de l’orbe de la nouvelle Vaal."
+        }
+      },
+      "explorer": {
+        "pack_cost": {
+          "label": "Prix d’un paquet de runes",
+          "help": "Orbes pour un paquet. Ces orbes ne font pas baisser la jauge No Balls : c’est voulu."
+        },
+        "pack_size": {
+          "label": "Runes par paquet",
+          "help": "Tirages dans la table « Paquet de runes »."
+        }
+      },
+      "gambler": {
+        "stake": {
+          "label": "Mise d’une partie",
+          "help": "Orbes pour une partie de la machine. Le gain moyen de la table doit rester sous la mise."
+        }
+      },
+      "no_balls": {
+        "enabled": {
+          "label": "Jauge · activée",
+          "help": "1 : la jauge tourne et ses malus s’appliquent. 0 : tout est suspendu."
+        },
+        "points_per_hour": {
+          "label": "Jauge · points par heure",
+          "help": "Gagnés à chaque heure où l’Autel est ouvert, jusqu’à 100."
+        },
+        "vaal_debit": {
+          "label": "Jauge · baisse par Vaal",
+          "help": "Retirée à chaque corruption qui consomme une orbe."
+        },
+        "level1": {
+          "label": "Niveau I · seuil"
+        },
+        "level2": {
+          "label": "Niveau II · seuil"
+        },
+        "level3": {
+          "label": "Niveau III · seuil"
+        },
+        "multiplier1": {
+          "label": "Niveau I · chance de foil conservée",
+          "help": "Part de la chance de foil des boosters qui reste au niveau I."
+        },
+        "multiplier2": {
+          "label": "Niveau II · chance de foil conservée"
+        },
+        "multiplier3": {
+          "label": "Niveau III · chance de foil conservée"
+        },
+        "taunt_level": {
+          "label": "Piques · à partir du niveau",
+          "help": "Une pique peut suivre !boosters à partir de ce niveau."
+        },
+        "taunt_player_days": {
+          "label": "Piques · délai par joueur",
+          "help": "Au plus une pique par joueur sur cette durée."
+        },
+        "taunt_channel_hours": {
+          "label": "Piques · délai par chaîne",
+          "help": "Au plus une pique sur la chaîne sur cette durée."
+        }
+      },
+      "trades": {
+        "registry_percent": {
+          "label": "Registre requis",
+          "help": "Part du registre à posséder pour proposer ou accepter un échange."
+        },
+        "daily_limit": {
+          "label": "Échanges par jour",
+          "help": "Échanges conclus par joueur et par jour, qu’il propose ou qu’il accepte."
+        },
+        "offer_days": {
+          "label": "Durée d’une offre",
+          "help": "Au-delà, l’offre expire et la carte revient à son propriétaire."
+        },
+        "max_open_offers": {
+          "label": "Offres ouvertes par joueur",
+          "help": "Nombre d’offres qu’un joueur peut avoir en même temps."
+        }
+      }
+    },
+    "unavailable": "Les réglages sont indisponibles.",
+    "retry": "Réessayer",
+    "loading": "Chargement des réglages…",
+    "total": {
+      "complete": "Total : {total} % · le tirage est complet",
+      "missing": "Total : {total} % · il manque {gap} points",
+      "excess": "Total : {total} % · {excess} points de trop"
+    },
+    "columns": {
+      "outcome": "Issue",
+      "share": "Part",
+      "value": "Valeur",
+      "default": "Par défaut"
+    },
+    "restore": "{value} {unit} · rétablir",
+    "problems": {
+      "bounds": "{label} : entre {minimum} et {maximum}, deux décimales au plus.",
+      "shares": "{group} : les parts doivent totaliser 100 % (actuellement {total} %).",
+      "atlasBonus": "Le bonus Atlas ne peut pas dépasser la chance de « Rien »."
+    },
+    "pending": "{count} modification non enregistrée | {count} modifications non enregistrées",
+    "noPending": "Aucune modification en attente",
+    "cancel": "Annuler",
+    "saving": "Enregistrement…",
+    "save": "Enregistrer",
+    "saved": "Réglage enregistré. | {count} réglages enregistrés.",
+    "saveFailed": "L’enregistrement a échoué. Réessaie : il ne sera appliqué qu’une fois.",
+    "lastChange": {
+      "byYou": "Dernière modification : {date}, par ton compte.",
+      "byAccount": "Dernière modification : {date}, par le compte Twitch {account}.",
+      "none": "Toutes les valeurs sont celles de départ.",
+      "journal": "Chaque changement est inscrit au Journal admin."
+    },
+    "altarTest": {
+      "loadFailed": "Impossible de charger le catalogue de test.",
+      "retry": "Réessayer",
+      "loading": "Chargement des cartes de test…"
+    },
+    "cardPreviews": {
+      "title": "Aperçus de la carte",
+      "finishLabel": "Finition de l’aperçu",
+      "preview": "Aperçu de la carte",
+      "detail": "Vue détaillée",
+      "newCard": "Nouvelle carte",
+      "finishes": {
+        "standard": "Classique",
+        "foil": "Foil",
+        "synthesised": "Synthétisée"
+      }
+    }
+  }
+}

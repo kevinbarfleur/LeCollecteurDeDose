@@ -13,6 +13,7 @@ const props = defineProps<{
   launchError: string
 }>()
 
+const { t, te } = useI18n()
 const view = ref('catalog')
 const mode = ref<'messages' | 'launch'>('messages')
 const filter = ref<string | boolean>('all')
@@ -29,21 +30,12 @@ const selected = computed(() => props.scenarios.find(scenario => scenario.id ===
 const slot = computed(() => selected.value?.slots.find(entry => entry.key === slotKey.value))
 const scenarioOptions = computed(() => props.scenarios.map(scenario => ({ value: scenario.id, label: scenario.title })))
 const slotOptions = computed(() => (selected.value?.slots ?? []).map(entry => ({
-  value: entry.key, label: entry.label + (selected.value?.messages[entry.key]?.length ? ' · personnalisé' : ''),
+  value: entry.key, label: selected.value?.messages[entry.key]?.length ? t('adminEvents.dialog.customSlot', { label: entry.label }) : entry.label,
 })))
 const allowedVariants = computed(() => variants.value.every(value => validEventTemplate(slotKey.value, value.trim())))
 const hasChanges = computed(() => JSON.stringify(variants.value.map(value => value.trim())) !== JSON.stringify(selected.value?.messages[slotKey.value] ?? []))
-const phaseOptions = [
-  { value: 'all', label: 'Tous' },
-  { value: 'solo', label: 'Individuels' },
-  { value: 'group', label: 'Collectifs' },
-]
-const typeLabel = { bonus: 'Bonus', malus: 'Malus', mixed: 'Mixte' }
-const tokenLabels: Record<string, string> = {
-  title: 'titre du scénario', username: 'joueur ciblé', targetUsername: 'bénéficiaire',
-  card: 'carte concernée', oldCard: 'carte d’origine', newCard: 'carte obtenue',
-  variant: 'finition de la carte', count: 'nombre', boostPercent: 'bonus de chance de foil', result: 'résultat détaillé',
-}
+const phaseOptions = computed(() => (['all', 'solo', 'group'] as const).map(value => ({ value, label: t(`adminEvents.phases.${value}`) })))
+const tokenLabel = (token: string) => te(`adminEvents.tokens.${token}`) ? t(`adminEvents.tokens.${token}`) : ''
 const normalize = (value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
 const catalogs = computed(() => {
   const match = normalize(search.value.trim())
@@ -107,9 +99,9 @@ async function saveMessage() {
   failure.value = feedback.value = ''
   if (await props.save(selected.value.id, slot.value.key, variants.value.map(value => value.trim()))) {
     loadSlot(slot.value.key)
-    feedback.value = variants.value.length ? 'Message enregistré.' : 'Message par défaut rétabli.'
+    feedback.value = t(variants.value.length ? 'adminEvents.feedback.saved' : 'adminEvents.feedback.restored')
   } else {
-    failure.value = 'Enregistrement indisponible. Tes variantes restent dans le formulaire.'
+    failure.value = t('adminEvents.feedback.saveFailed')
   }
 }
 
@@ -117,11 +109,11 @@ async function send() {
   if (!props.ready || !selected.value) return
   const login = target.value.trim()
   if (login && !/^@?[a-z0-9_]{1,25}$/i.test(login)) {
-    failure.value = 'Indique un pseudo Twitch valide.'
+    failure.value = t('adminEvents.feedback.invalidLogin')
     return
   }
   if (await props.launch(selected.value.id, login)) close()
-  else failure.value = props.launchError || 'Le bot ne peut pas lancer cet événement.'
+  else failure.value = props.launchError || t('adminEvents.feedback.launchFailed')
 }
 </script>
 
@@ -129,14 +121,14 @@ async function send() {
   <div class="season-events">
     <header class="admin-view-heading">
       <div>
-        <h1 tabindex="-1">Événements Twitch</h1>
-        <p>Suis les déclenchements et retrouve les règles de chaque scénario.</p>
+        <h1 tabindex="-1">{{ t('adminEvents.heading.title') }}</h1>
+        <p>{{ t('adminEvents.heading.lead') }}</p>
       </div>
       <div class="admin-inline">
         <RunicButton v-if="view === 'catalog'" size="sm" rune-left="" rune-right="" :disabled="!scenarios.length || busy"
-          @click="openLaunch">Préparer le lancement</RunicButton>
+          @click="openLaunch">{{ t('adminEvents.heading.prepareLaunch') }}</RunicButton>
         <RunicButton size="sm" variant="secondary" rune-left="" rune-right=""
-          @click="view = view === 'catalog' ? 'history' : 'catalog'">{{ view === 'catalog' ? 'Historique' : 'Catalogue' }}</RunicButton>
+          @click="view = view === 'catalog' ? 'history' : 'catalog'">{{ t(view === 'catalog' ? 'adminEvents.heading.history' : 'adminEvents.heading.catalog') }}</RunicButton>
       </div>
     </header>
 
@@ -144,21 +136,21 @@ async function send() {
       <div class="admin-overview__grid">
         <slot name="queue" />
         <RunicBox padding="sm" :wear="false" class="admin-panel">
-          <h2>Règles de ciblage</h2>
+          <h2>{{ t('adminEvents.rules.title') }}</h2>
           <div class="season-events__rules">
-            <p><strong>Un joueur ciblé est exclu pendant 4 h.</strong></p>
-            <p class="admin-muted">Le bot donne la priorité aux personnes actives dans le chat parmi les joueurs éligibles.</p>
+            <p><strong>{{ t('adminEvents.rules.cooldown') }}</strong></p>
+            <p class="admin-muted">{{ t('adminEvents.rules.priority') }}</p>
           </div>
         </RunicBox>
       </div>
 
       <RunicBox padding="sm" :wear="false" class="admin-panel">
         <div class="admin-panel__heading">
-          <div><h2>Catalogue des scénarios</h2><p class="admin-muted" aria-live="polite">{{ catalogs.length }} sur {{ scenarios.length }} scénarios</p></div>
+          <div><h2>{{ t('adminEvents.catalog.title') }}</h2><p class="admin-muted" aria-live="polite">{{ t('adminEvents.catalog.count', { shown: catalogs.length, total: scenarios.length }) }}</p></div>
           <div class="admin-inline season-events__filters">
-            <RunicInput v-model="search" size="sm" icon="search" placeholder="Rechercher un événement"
+            <RunicInput v-model="search" size="sm" icon="search" :placeholder="t('adminEvents.catalog.search')"
               :input-attrs="{ type: 'search' }" />
-            <RunicRadio v-model="filter" :options="phaseOptions" size="sm" aria-label="Filtrer par type de scénario" />
+            <RunicRadio v-model="filter" :options="phaseOptions" size="sm" :aria-label="t('adminEvents.catalog.filterLabel')" />
           </div>
         </div>
         <ul v-if="catalogs.length" class="season-events__catalog">
@@ -166,16 +158,16 @@ async function send() {
             <div class="season-events__description">
               <h3>{{ scenario.title }}</h3>
               <p>{{ scenario.description }}</p>
-              <small>{{ scenario.group ? 'Collectif' : 'Individuel' }}<span v-if="scenario.needsPartner"> · exige un partenaire</span></small>
+              <small>{{ t(scenario.group ? 'adminEvents.scope.group' : 'adminEvents.scope.solo') }}<span v-if="scenario.needsPartner"> · {{ t('adminEvents.catalog.needsPartner') }}</span></small>
             </div>
-            <span class="admin-state season-events__tone" :data-tone="scenario.tone">{{ typeLabel[scenario.tone] }}</span>
+            <span class="admin-state season-events__tone" :data-tone="scenario.tone">{{ t(`adminEvents.tones.${scenario.tone}`) }}</span>
             <RunicButton size="xs" variant="secondary" rune-left="" rune-right=""
-              :aria-label="'Modifier les messages de ' + scenario.title" @click="open(scenario, 'messages')">
-              Messages<span v-if="Object.keys(scenario.messages).length" class="season-events__custom" title="Messages personnalisés" aria-label="Personnalisés">◆</span>
+              :aria-label="t('adminEvents.catalog.editMessages', { title: scenario.title })" @click="open(scenario, 'messages')">
+              {{ t('adminEvents.catalog.messages') }}<span v-if="Object.keys(scenario.messages).length" class="season-events__custom" :title="t('adminEvents.catalog.customTitle')" :aria-label="t('adminEvents.catalog.customLabel')">◆</span>
             </RunicButton>
           </li>
         </ul>
-        <p v-else class="admin-muted">Aucun événement ne correspond à ces filtres.</p>
+        <p v-else class="admin-muted">{{ t('adminEvents.catalog.empty') }}</p>
       </RunicBox>
     </template>
     <slot v-else name="history" />
@@ -184,58 +176,58 @@ async function send() {
       <template v-if="selected">
         <header class="admin-dialog__heading">
           <div>
-            <p class="admin-eyebrow">{{ mode === 'messages' ? 'Annonces Twitch' : 'Déclenchement manuel' }}</p>
+            <p class="admin-eyebrow">{{ t(mode === 'messages' ? 'adminEvents.dialog.messagesEyebrow' : 'adminEvents.dialog.launchEyebrow') }}</p>
             <h2 id="event-dialog-title">{{ selected.title }}</h2>
           </div>
-          <RunicButton size="xs" variant="secondary" icon="close" icon-only aria-label="Fermer" :disabled="busy" @click="close" />
+          <RunicButton size="xs" variant="secondary" icon="close" icon-only :aria-label="t('adminEvents.dialog.close')" :disabled="busy" @click="close" />
         </header>
         <div class="admin-dialog__body">
           <p v-if="failure" class="admin-feedback admin-feedback--error" role="alert">{{ failure }}</p>
           <p v-if="feedback" class="admin-feedback" role="status">{{ feedback }}</p>
           <template v-if="mode === 'messages' && slot">
-            <RunicSelect :model-value="slotKey" label="Moment de l’annonce" :options="slotOptions" size="sm" :disabled="busy"
+            <RunicSelect :model-value="slotKey" :label="t('adminEvents.dialog.slot')" :options="slotOptions" size="sm" :disabled="busy"
               @update:model-value="key => loadSlot(String(key))" />
-            <p v-if="variants.length === 0" class="admin-muted">{{ slot.text ? 'Le bot utilise le message par défaut.' : 'Aucune annonce supplémentaire pour ce moment.' }}</p>
-            <p v-else class="admin-muted">Le bot choisit une variante au hasard à chaque annonce.</p>
+            <p v-if="variants.length === 0" class="admin-muted">{{ t(slot.text ? 'adminEvents.dialog.defaultUsed' : 'adminEvents.dialog.noExtra') }}</p>
+            <p v-else class="admin-muted">{{ t('adminEvents.dialog.randomVariant') }}</p>
             <div v-for="(_, index) in variants" :key="index" class="season-events__variant">
-              <label class="admin-field admin-grow">Variante {{ index + 1 }}
+              <label class="admin-field admin-grow">{{ t('adminEvents.dialog.variant', { number: index + 1 }) }}
                 <textarea v-model="variants[index]" class="admin-groove" rows="2" maxlength="260" :disabled="busy" @focus="previewIndex = index" />
               </label>
               <RunicButton size="xs" variant="secondary" rune-left="" rune-right=""
-                :aria-label="'Retirer la variante ' + (index + 1)" :disabled="busy" @click="removeVariant(index)">Retirer</RunicButton>
+                :aria-label="t('adminEvents.dialog.removeLabel', { number: index + 1 })" :disabled="busy" @click="removeVariant(index)">{{ t('adminEvents.dialog.remove') }}</RunicButton>
             </div>
             <div class="admin-inline">
-              <RunicButton size="xs" variant="secondary" rune-left="" rune-right="" :disabled="busy || variants.length >= 8" @click="addVariant()">Ajouter une variante</RunicButton>
+              <RunicButton size="xs" variant="secondary" rune-left="" rune-right="" :disabled="busy || variants.length >= 8" @click="addVariant()">{{ t('adminEvents.dialog.addVariant') }}</RunicButton>
               <RunicButton v-if="variants.length" size="xs" variant="secondary" rune-left="" rune-right=""
-                :disabled="busy" @click="variants = []; previewIndex = 0">Revenir au défaut</RunicButton>
+                :disabled="busy" @click="variants = []; previewIndex = 0">{{ t('adminEvents.dialog.resetDefault') }}</RunicButton>
             </div>
             <details class="season-events__tokens">
-              <summary>Variables disponibles</summary>
-              <div><span v-for="token in slot.tokens" :key="token"><code>{{ '{' + token + '}' }}</code> {{ tokenLabels[token] }}</span></div>
+              <summary>{{ t('adminEvents.dialog.tokens') }}</summary>
+              <div><span v-for="token in slot.tokens" :key="token"><code>{{ '{' + token + '}' }}</code> {{ tokenLabel(token) }}</span></div>
             </details>
-            <p v-if="!allowedVariants" class="admin-muted">Chaque variante doit contenir du texte et utiliser uniquement les variables proposées.</p>
+            <p v-if="!allowedVariants" class="admin-muted">{{ t('adminEvents.dialog.invalidVariants') }}</p>
             <RunicBox v-if="preview" padding="sm" :wear="false" class="admin-panel season-events__preview">
-              <h3>Aperçu dans le chat</h3><p>{{ preview }}</p>
+              <h3>{{ t('adminEvents.dialog.preview') }}</h3><p>{{ preview }}</p>
             </RunicBox>
           </template>
           <template v-else>
-            <RunicSelect :model-value="currentId" label="Scénario" :options="scenarioOptions" searchable size="sm" :disabled="busy"
+            <RunicSelect :model-value="currentId" :label="t('adminEvents.dialog.scenario')" :options="scenarioOptions" searchable size="sm" :disabled="busy"
               @update:model-value="value => selectLaunchScenario(String(value))" />
             <p>{{ selected.description }}</p>
             <p v-if="!ready" class="admin-feedback">{{ botTitle }} · {{ availability }}</p>
             <div class="admin-field">
-              <label for="admin-event-target">Cible facultative</label>
-              <RunicInput v-model="target" size="sm" placeholder="@pseudo" :clearable="false"
+              <label for="admin-event-target">{{ t('adminEvents.dialog.target') }}</label>
+              <RunicInput v-model="target" size="sm" :placeholder="t('adminEvents.dialog.targetPlaceholder')" :clearable="false"
                 :input-attrs="{ id: 'admin-event-target', maxlength: 26, disabled: busy || !ready }" />
             </div>
-            <p class="admin-muted">Sans pseudo, le bot choisit parmi les joueurs présents et éligibles. Les effets s’appliquent aux collections réelles.</p>
+            <p class="admin-muted">{{ t('adminEvents.dialog.targetHelp') }}</p>
           </template>
         </div>
         <footer class="admin-dialog__footer">
-          <RunicButton size="sm" variant="secondary" rune-left="" rune-right="" :disabled="busy" @click="close">Annuler</RunicButton>
+          <RunicButton size="sm" variant="secondary" rune-left="" rune-right="" :disabled="busy" @click="close">{{ t('adminEvents.dialog.cancel') }}</RunicButton>
           <RunicButton v-if="mode === 'messages'" size="sm" rune-left="" rune-right="" :disabled="busy || !hasChanges || !allowedVariants"
-            @click="saveMessage">Enregistrer le message</RunicButton>
-          <RunicButton v-else size="sm" rune-left="" rune-right="" :disabled="busy || !ready" @click="send">{{ busy ? 'Déclenchement…' : 'Déclencher maintenant' }}</RunicButton>
+            @click="saveMessage">{{ t('adminEvents.dialog.saveMessage') }}</RunicButton>
+          <RunicButton v-else size="sm" rune-left="" rune-right="" :disabled="busy || !ready" @click="send">{{ t(busy ? 'adminEvents.dialog.launching' : 'adminEvents.dialog.launch') }}</RunicButton>
         </footer>
       </template>
     </dialog>

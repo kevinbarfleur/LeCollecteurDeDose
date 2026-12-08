@@ -1,0 +1,24 @@
+{
+  "legal": {
+    "title": "Mentions légales",
+    "close": "Fermer",
+    "disclaimer": {
+      "title": "Clause de non-affiliation",
+      "text": "Ce site est un fansite non officiel de Path of Exile. Il n’est ni affilié à Grinding Gear Games, ni approuvé par Grinding Gear Games. Juste des fans, et pas mal de cope."
+    },
+    "trademarks": {
+      "title": "Propriété intellectuelle",
+      "text": "Path of Exile® est une marque de Grinding Gear Games. Tous les éléments associés leur appartiennent."
+    },
+    "liability": {
+      "title": "Limitation de responsabilité",
+      "text": "Les informations de ce site sont là pour le jeu, sans garantie. Tu l’utilises à tes risques et périls."
+    },
+    "links": {
+      "title": "Liens officiels",
+      "poe_terms": "Conditions d’utilisation de Path of Exile",
+      "poe_site": "Site officiel de Path of Exile",
+      "ggg_site": "Site officiel de Grinding Gear Games"
+    }
+  }
+}

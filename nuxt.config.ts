@@ -1,3 +1,16 @@
+import { readdirSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+
+// The dictionary of every text of the site: one file per namespace, i18n/locales/fr/<namespace>.json
+// holds the keys `<namespace>.*` (docs/TEXTES.md). The list is read when the server starts: a new
+// file needs a fresh start of the development server (an in-process restart of Nuxt breaks
+// @nuxtjs/i18n, which then loses every message).
+const wordingDir = fileURLToPath(new URL('./i18n/locales/fr/', import.meta.url))
+const wordingFiles = () => readdirSync(wordingDir).filter(name => name.endsWith('.json')).sort().map(name => `fr/${name}`)
+
+// The production build of the end-to-end tests (tools/e2e/serve.mjs, docs/TESTS.md). Never deployed.
+const e2eBuild = process.env.COLLECTEUR_E2E_BUILD === '1'
+
 const refontePreview = process.env.VERCEL_ENV === 'preview' &&
   process.env.VERCEL_GIT_COMMIT_REF === 'codex/reprise-refonte'
 const cardSets = refontePreview || process.env.NUXT_PUBLIC_CARD_SETS === 'true'
@@ -14,14 +27,55 @@ const seasonLogin = Boolean(
 export default defineNuxtConfig({
   routeRules: {
     '/catalog/art/**': { headers: { 'cache-control': 'public, max-age=31536000, immutable' } },
+    // Altar sessions used to live under a French path: old links shared in chat keep working.
+    '/rituel/**': { redirect: { to: '/altar/**', statusCode: 301 } },
   },
   compatibilityDate: '2025-05-15',
+  // The build of the end-to-end tests (tools/e2e/serve.mjs): a production build in folders of its
+  // own, so that it never touches the development server's.
+  ...(e2eBuild ? { buildDir: '.nuxt-e2e' } : {}),
+  // i18n/format.js is plain JavaScript shared with the Twitch bot: the server bundles it like its
+  // own code instead of leaving it outside (where its path would not resolve).
+  nitro: {
+    externals: { inline: [fileURLToPath(new URL('./i18n/', import.meta.url))] },
+    // `import.meta.e2e` is true only in the build of the tests: the sign-in of the test accounts
+    // exists there (server/routes/auth/dev.get.ts); in any other build, the code is removed.
+    replace: { 'import.meta.e2e': JSON.stringify(e2eBuild) },
+    ...(e2eBuild ? { output: { dir: '.output-e2e' } } : {}),
+  },
   vite: {
+    ...(e2eBuild ? { cacheDir: 'node_modules/.cache/vite-e2e' } : {}),
+    define: { 'import.meta.e2e': JSON.stringify(e2eBuild) },
     server: { hmr: { host: '127.0.0.1' } },
     // Nuxt disables HMR for SSR; Vite 7 otherwise still opens its own WebSocket listener.
     $server: { server: { ws: false } },
+    // Bundled when the development server starts: discovered later, on the first visit to the
+    // Altar or the Labyrinth, they made Vite reload the whole page in the middle of a visit.
+    optimizeDeps: {
+      include: [
+        'three',
+        'three/examples/jsm/environments/RoomEnvironment.js',
+        'three/examples/jsm/postprocessing/EffectComposer.js',
+        'three/examples/jsm/postprocessing/RenderPass.js',
+        'three/examples/jsm/postprocessing/UnrealBloomPass.js',
+        'three/examples/jsm/postprocessing/OutputPass.js',
+        'three/examples/jsm/loaders/GLTFLoader.js',
+        'three/examples/jsm/loaders/SVGLoader.js',
+        'three/examples/jsm/utils/BufferGeometryUtils.js',
+        'three/examples/jsm/lines/Line2.js',
+        'three/examples/jsm/lines/LineGeometry.js',
+        'three/examples/jsm/lines/LineMaterial.js',
+        'gsap',
+        'matter-js',
+        'html2canvas',
+        '@formkit/auto-animate/vue',
+        '@tanstack/vue-virtual',
+      ],
+    },
   },
-  devtools: { enabled: process.env.ALTAR_STUDY !== '1' },
+  // Nuxt DevTools add about a second to every request of the development server on this machine
+  // (measured on 8 December 2026: 1.3 s against 0.15 s): off unless asked, NUXT_DEVTOOLS=1.
+  devtools: { enabled: process.env.NUXT_DEVTOOLS === '1' },
   
   modules: [
     '@pinia/nuxt',
@@ -46,7 +100,7 @@ export default defineNuxtConfig({
   },
 
   i18n: {
-    locales: [{ code: 'fr', name: 'Français', file: 'fr.json' }],
+    locales: [{ code: 'fr', name: 'Français', files: wordingFiles() }],
     defaultLocale: 'fr',
     langDir: 'locales',
     strategy: 'no_prefix',
@@ -90,11 +144,10 @@ export default defineNuxtConfig({
     head: {
       // dessin des cartes « Pleine illustration » (assets/css/cards-illustration.css)
       htmlAttrs: { 'data-cartes': 'plein' },
-      title: 'Le Collecteur de Dose',
+      // The title and the description come from the dictionary (app.vue).
       meta: [
         { charset: 'utf-8' },
         { name: 'viewport', content: 'width=device-width, initial-scale=1' },
-        { name: 'description', content: 'Collection de cartes Path of Exile pour Twitch' }
       ],
       link: [
         { rel: 'preconnect', href: 'https://fonts.googleapis.com' },

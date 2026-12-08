@@ -6,31 +6,34 @@ export default defineEventHandler(async event => {
   setResponseHeader(event, 'Cache-Control', 'private, no-store')
   const { cardSets, setsTwitchLogin, setsLiveAltar } = useRuntimeConfig(event).public
   if (!cardSets || !setsTwitchLogin || !setsLiveAltar || !(await seasonSettings()).altar_open) {
-    throw createError({ statusCode: 403, statusMessage: 'Season altar is closed' })
+    throw createError({ statusCode: 403, statusMessage: wording('altar.errors.closed') })
   }
   const { user } = await requireUserSession(event)
   if (!user?.id || getHeader(event, 'origin') !== getRequestURL(event).origin) {
-    throw createError({ statusCode: 403, statusMessage: 'Invalid altar session' })
+    throw createError({ statusCode: 403, statusMessage: wording('altar.errors.invalidSession') })
   }
   const body = await readBody<{ uid?: unknown, foil?: unknown, requestId?: unknown }>(event)
   if (typeof body?.uid !== 'number' || !Number.isSafeInteger(body.uid) || body.uid < 1 || body.uid > 2147483647 ||
     typeof body.foil !== 'boolean' || typeof body.requestId !== 'string' ||
     !/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(body.requestId)) {
-    throw createError({ statusCode: 400, statusMessage: 'Invalid corruption request' })
+    throw createError({ statusCode: 400, statusMessage: wording('altar.errors.invalidRequest') })
   }
 
   const db = seasonDb()
-  const result = await db.query<{ outcome: AnyVaalOutcome, result_uid: number | null }>(
-    'SELECT outcome,result_uid FROM collector.corrupt_card($1,$2,$3,$4)',
+  const result = await db.query<{ outcome: AnyVaalOutcome, result_uid: number | null, no_balls_before: string | null, no_balls_after: string | null, blocked_outcome: string | null, reprieve_id: string | null, ward_id: string | null }>(
+    'SELECT outcome,result_uid,no_balls_before,no_balls_after,blocked_outcome,reprieve_id,ward_id FROM collector.corrupt_card($1,$2,$3,$4)',
     [user.id, body.requestId, body.uid, body.foil],
   ).catch((error: { code?: string }) => {
-    if (error.code === 'P0001' || error.code === 'P0002') {
-      throw createError({ statusCode: 409, statusMessage: 'Unavailable card or Vaal Orb' })
+    if (error.code === 'P0001' && (error as { message?: string }).message === 'A card is held for the Vaal') {
+      throw createError({ statusCode: 409, statusMessage: wording('altar.errors.cardHeld') })
     }
-    if (error.code === '22023') throw createError({ statusCode: 409, statusMessage: 'Conflicting corruption request' })
+    if (error.code === 'P0001' || error.code === 'P0002') {
+      throw createError({ statusCode: 409, statusMessage: wording('altar.errors.unavailable') })
+    }
+    if (error.code === '22023') throw createError({ statusCode: 409, statusMessage: wording('altar.errors.conflict') })
     throw error
   })
-  const { outcome, result_uid } = result.rows[0]!
+  const { outcome, result_uid, no_balls_before, no_balls_after, blocked_outcome, reprieve_id, ward_id } = result.rows[0]!
   const replacement = result_uid ? await db.query<{ uid: number, tier: CardTier, descriptor: Card | null }>(
     'SELECT c.uid,c.tier,d.data AS descriptor FROM collector.cards c LEFT JOIN collector.card_descriptors d USING(uid) WHERE c.uid=$1',
     [result_uid],
@@ -39,6 +42,13 @@ export default defineEventHandler(async event => {
   return {
     outcome,
     vaalOrbs: balance.rows[0]!.vaal_orbs,
+    // The drop actually applied to the No Balls gauge, null when the gauge does not apply.
+    noBalls: no_balls_before === null ? null : { before: Number(no_balls_before), after: Number(no_balls_after) },
+    // The outcome turned into nothing, by an Explorer's ward (warded) or else a Karui shield.
+    // Priest: the reprieve of a destroyed card.
+    shielded: blocked_outcome,
+    warded: ward_id !== null,
+    reprieveId: reprieve_id,
     newCard: replacement && {
       uid: replacement.uid, id: replacement.id, name: replacement.name, tier: replacement.tier, game_data: replacement.gameData,
     },

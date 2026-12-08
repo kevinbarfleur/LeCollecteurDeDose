@@ -3,6 +3,8 @@ import type { Card, CardTier } from "~/types/card";
 import { TIER_CONFIG } from "~/types/card";
 import GameCard from "~/components/card/GameCard.vue";
 
+const { t } = useI18n();
+
 interface Props {
   card: Card;
   flipped?: boolean;
@@ -103,7 +105,7 @@ const truncatedFlavour = computed(() => {
         <div class="card-back__logo-wrapper">
           <img
             :src="cardBackLogoUrl"
-            alt="Le Collecteur de Dose"
+            :alt="t('app.name')"
             class="card-back__logo"
           />
         </div>
@@ -140,7 +142,7 @@ const truncatedFlavour = computed(() => {
           <img
             v-if="cardImage && !card.isLimited"
             :src="cardImage"
-            :alt="card.isLimited ? 'Carte limitée' : card.name"
+            :alt="card.isLimited ? t('cards.limitedAlt') : card.name"
             class="detail__image"
           />
           <div v-else class="detail__image-placeholder" :class="{ 'detail__image-placeholder--limited': card.isLimited }">
@@ -178,7 +180,7 @@ const truncatedFlavour = computed(() => {
         <!-- Bottom info -->
         <div class="detail__bottom-info">
           <span class="detail__collector-number">#{{ card.uid }}</span>
-          <span v-if="!card.isLimited" class="detail__wiki-link">Wiki ↗</span>
+          <span v-if="!card.isLimited" class="detail__wiki-link">{{ t("cards.detail.wiki") }}</span>
           <span v-if="card.gameData?.weight && !card.isLimited" class="detail__weight">
             ◆ {{ card.gameData.weight }}
           </span>

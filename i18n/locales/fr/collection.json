@@ -1,0 +1,75 @@
+{
+  "collection": {
+    "title": "Mon Coffre",
+    "subtitle": "Tout ce que tu as looté. Doublons compris.",
+    "auth": {
+      "title": "Connecte-toi pour voir ton Coffre",
+      "description": "Tes cartes sont liées à ton compte Twitch.",
+      "button": "Se connecter avec Twitch",
+      "logoAlt": "Logo"
+    },
+    "profile": {
+      "role": "Exile",
+      "fallbackName": "Test User"
+    },
+    "stats": {
+      "cards": "Cartes",
+      "unique": "Uniques"
+    },
+    "filters": {
+      "showDuplicates": "Afficher les doublons",
+      "resultCount": "{count} cartes affichées",
+      "categories": "Catégories possédées…",
+      "sort": "Trier par…",
+      "variation": "Variante…",
+      "variations": {
+        "all": "Toutes variantes",
+        "standard": "Standard",
+        "foil": "Foil",
+        "synthesised": "Synthétisée"
+      },
+      "showMissing": "Afficher les cartes manquantes"
+    },
+    "empty": "Rien ici. Aussi vide que tes résistances. Tape !boosters pendant le live.",
+    "loading": "Chargement de ton Coffre…",
+    "tiers": {
+      "all": "Tous",
+      "t0": "T0",
+      "t1": "T1",
+      "t2": "T2",
+      "t3": "T3"
+    },
+    "history": {
+      "title": "Historique des boosters",
+      "button": "Historique"
+    },
+    "vault": {
+      "title": "Le Coffre",
+      "sheet": "Ton profil",
+      "relics": "Cartes",
+      "distinct": "Distinctes",
+      "duplicates": "Doublons",
+      "completion": "Registre complété",
+      "byTier": "Par rareté",
+      "recent": "Derniers drops",
+      "recentEmpty": "Aucun booster ouvert. Tape !boosters pendant le live.",
+      "seasonLoadError": "Ton Coffre n’a pas pu être chargé. Réessaie dans un instant.",
+      "retry": "Réessayer",
+      "missing": "Ce qu’il te manque",
+      "tabAll": "Tout le Coffre",
+      "tabsLabel": "Onglets du Coffre",
+      "ago": {
+        "minutes": "il y a {n} min",
+        "hours": "il y a {n} h",
+        "days": "il y a {n} j"
+      },
+      "trades": "Échanger mes doublons"
+    },
+    "missing": {
+      "slotLabel": "Carte manquante, {tier}, {itemClass}. Voir l’indice",
+      "kicker": "Carte manquante",
+      "noHint": "Pas d’indice pour celle-là. Bonne chance.",
+      "drop": "Elle tombe des boosters, comme les autres."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "bot.commands.emptyReserve": "Tu n’as encore rien. Tape !boosters pour commencer ta collection.",
+  "bot.commands.summary": "{login} · {cards} cartes, dont {foils} foils{packs} · {orbs} orbes de Vaal.",
+  "bot.commands.altar": "Pour vaaler une carte, c’est sur l’Autel : {url}",
+  "bot.boosters.foils": ", dont {count} foil | , dont {count} foils"
+}

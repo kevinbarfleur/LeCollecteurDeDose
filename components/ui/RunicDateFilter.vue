@@ -18,12 +18,12 @@ const emit = defineEmits<{
 
 // Date filter options
 const dateFilterOptions = computed(() => [
-  { value: '', label: 'Toutes les dates' },
-  { value: '3d', label: '3 derniers jours' },
-  { value: '7d', label: '7 derniers jours' },
-  { value: '30d', label: '30 derniers jours' },
-  { value: '90d', label: '90 derniers jours' },
-  { value: 'custom', label: 'Période personnalisée' },
+  { value: '', label: t('filters.dates.all') },
+  { value: '3d', label: t('filters.dates.lastDays', { count: 3 }) },
+  { value: '7d', label: t('filters.dates.lastDays', { count: 7 }) },
+  { value: '30d', label: t('filters.dates.lastDays', { count: 30 }) },
+  { value: '90d', label: t('filters.dates.lastDays', { count: 90 }) },
+  { value: 'custom', label: t('filters.dates.custom') },
 ])
 
 // Current selected period (e.g., '3d', '7d', etc.)
@@ -122,7 +122,7 @@ const formatDate = (dateString: string): string => {
     <RunicSelect
       v-model="selectedPeriod"
       :options="dateFilterOptions"
-      :placeholder="placeholder || 'Période'"
+      :placeholder="placeholder || t('filters.dates.placeholder')"
       :size="size"
       class="runic-date-filter__select"
     />
@@ -131,7 +131,7 @@ const formatDate = (dateString: string): string => {
     <div v-if="showCustomDates" class="runic-date-filter__custom">
       <div class="runic-date-filter__custom-inputs">
         <div class="runic-date-filter__custom-input-wrapper">
-          <label class="runic-date-filter__custom-label">Du</label>
+          <label class="runic-date-filter__custom-label">{{ t('filters.dates.from') }}</label>
           <input
             v-model="customStartDate"
             type="date"
@@ -139,7 +139,7 @@ const formatDate = (dateString: string): string => {
           />
         </div>
         <div class="runic-date-filter__custom-input-wrapper">
-          <label class="runic-date-filter__custom-label">Au</label>
+          <label class="runic-date-filter__custom-label">{{ t('filters.dates.to') }}</label>
           <input
             v-model="customEndDate"
             type="date"

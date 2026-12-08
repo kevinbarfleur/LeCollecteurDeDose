@@ -6,6 +6,66 @@ export function rankParticipants(players, random = Math.random) {
     .map(({ player }) => player)
 }
 
+/**
+ * The cards a plan takes from a player: those they lose for good (their collection shrinks) and
+ * the foils that lose their shine. A swap or a new foil is not a threat.
+ */
+export function threatenedCards(plan, player) {
+  const mine = plan.changes.filter(change => change.player.id === player.id)
+  const shrinks = mine.reduce((total, change) => total + change.delta, 0) < 0
+  const threatened = new Set()
+  for (const change of mine) {
+    if (change.delta >= 0) continue
+    const dulled = change.stack.variant === 'foil' && mine.some(other =>
+      other.delta > 0 && other.stack.uid === change.stack.uid && other.stack.variant === 'normal')
+    if (shrinks || dulled) threatened.add(change.stack.uid)
+  }
+  const losesOrb = (plan.orbs ?? 0) < 0 && plan.players[0]?.id === player.id
+  return { threatened, losesOrb }
+}
+
+/**
+ * The cards a plan destroys or takes from a player for good: an Explorer's ward can save them.
+ * Losing the shine is not a destruction, and a synthesised card cannot be warded.
+ */
+export function lostCards(plan, player) {
+  const { threatened } = threatenedCards(plan, player)
+  const mine = plan.changes.filter(change => change.player.id === player.id)
+  return mine.filter(change => change.delta < 0 && threatened.has(change.stack.uid) && change.stack.variant !== 'synthesised'
+    && !mine.some(other => other.delta > 0 && other.stack.uid === change.stack.uid))
+    .map(change => ({ uid: change.stack.uid, foil: change.stack.variant === 'foil' }))
+}
+
+function speak(plan, line, player) {
+  const text = line.replaceAll('{username}', player.login)
+  plan.text = text
+  plan.notices = [{ slot: 'shield', text, values: { username: player.login } }]
+}
+
+/**
+ * A warded card stays with its owner; then a Karui with a shield keeps everything else a plan
+ * threatened. Either way the ancestors (or the runes) speak instead of the event.
+ */
+async function shieldPlans(db, plans, scenario) {
+  for (const plan of plans) {
+    for (const player of plan.players) {
+      for (const { uid, foil } of lostCards(plan, player)) {
+        const { rows: [{ line }] } = await db.query('SELECT collector.ward_absorb($1,$2,$3,$4) AS line', [player.id, uid, foil, 'event:' + scenario])
+        if (!line) continue
+        plan.changes = plan.changes.filter(change => change.stack.uid !== uid)
+        speak(plan, line, player)
+      }
+      const { threatened, losesOrb } = threatenedCards(plan, player)
+      if (!threatened.size && !losesOrb) continue
+      const { rows: [{ line }] } = await db.query('SELECT collector.karui_absorb($1,$2) AS line', [player.id, 'event:' + scenario])
+      if (!line) continue
+      plan.changes = plan.changes.filter(change => !threatened.has(change.stack.uid))
+      if (losesOrb) plan.orbs = 0
+      speak(plan, line, player)
+    }
+  }
+}
+
 async function applyChanges(db, plan) {
   for (const { player, stack, delta } of plan.changes) {
     const synthesised = stack.variant === 'synthesised'
@@ -96,7 +156,21 @@ export async function applySeasonEvent(pool, catalog, { id, channel, scenario, s
       plan.players.forEach(person => used.add(person.id))
       if (!definition.group || used.size >= 4 || target) break
     }
+    // Automatic Einhar under No Balls: the conversion succeeds with the share of the foil chance
+    // the player keeps; otherwise Einhar offers a standard copy of the chosen card.
+    if (scenario === 'einhar_approved' && source === 'automatic') {
+      for (const plan of plans) {
+        const player = plan.players[0]
+        const { rows: [{ keep }] } = await db.query('SELECT collector.no_balls_multiplier($1,now())::float8 AS keep', [player.id])
+        if (Math.random() < keep) continue
+        const { stack } = plan.changes.find(change => change.delta > 0)
+        plan.changes = [{ player, stack: { ...stack, variant: 'normal' }, delta: 1 }]
+        plan.text = `@${player.login} reçoit une copie standard de ${stack.name}`
+        plan.notices = [{ slot: 'copy', text: plan.text, values: { username: player.login, card: stack.name } }]
+      }
+    }
     if (plans.length && plans.every(plan => plan.players.every(isPresent))) {
+      await shieldPlans(db, plans, scenario)
       const summary = plans.map(plan => plan.text).join(' · ')
       await db.query('INSERT INTO collector.chat_events(id,channel,scenario,source,summary) VALUES($1,$2,$3,$4,$5)',
         [id, channel, scenario, source, summary])

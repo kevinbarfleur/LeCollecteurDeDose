@@ -6,6 +6,7 @@ export default defineNuxtRouteMiddleware(async (to, from) => {
   if (!loggedIn.value || !twitchId) return navigateTo(entrance)
 
   if (cardSets) {
+    const { t } = useNuxtApp().$i18n
     const grant = useState<{ twitchId: string; checkedAt: number } | null>('season-admin-grant', () => null)
     const fetch = useRequestFetch()
     const check = () => fetch<{ allowed: boolean }>('/api/sets/admin/access', { retry: 0 }).catch(error =>
@@ -35,7 +36,7 @@ export default defineNuxtRouteMiddleware(async (to, from) => {
     if (!access?.allowed) {
       grant.value = null
       if (prelaunch) return navigateTo('/bientot', { replace: true })
-      return abortNavigation(createError({ statusCode: 403, statusMessage: 'Administration réservée' }))
+      return abortNavigation(createError({ statusCode: 403, statusMessage: t('seasonAdmin.errors.forbidden') }))
     }
     grant.value = { twitchId, checkedAt: Date.now() }
     return

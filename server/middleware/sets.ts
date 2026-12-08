@@ -8,6 +8,6 @@ export default defineEventHandler(event => {
     return {}
   }
   if (path.startsWith('/api/') && !path.startsWith('/api/sets/') && !path.startsWith('/api/_auth/')) {
-    throw createError({ statusCode: 503, statusMessage: 'Legacy service disabled in card-set environment' })
+    throw createError({ statusCode: 503, statusMessage: wording('common.errors.legacyDisabled') })
   }
 })

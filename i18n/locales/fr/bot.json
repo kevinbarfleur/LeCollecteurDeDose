@@ -1,0 +1,39 @@
+{
+  "bot": {
+    "commands": {
+      "usage": "Usage : !{command} [pseudo Twitch].",
+      "unknownPlayer": "Aucun joueur trouvé pour ce pseudo.",
+      "emptyReserve": "Tu n’as encore rien. Tape !boosters pour commencer ta collection.",
+      "reserve": "{login} a {count} orbes de Vaal en réserve. | {login} a {count} orbe de Vaal en réserve. | {login} a {count} orbes de Vaal en réserve.",
+      "summary": "{login} · {cards} cartes, dont {foils} foils{packs} · {orbs} orbes de Vaal.",
+      "summaryPacks": " · {count} boosters ouverts",
+      "boostersOff": "La commande !boosters est désactivée.",
+      "boostersUsage": "Tape !boosters pour ouvrir tous tes boosters restants.",
+      "vaalsOff": "La commande !vaals est désactivée. !vaal affiche ta réserve.",
+      "vaalsUsage": "Tape !vaals sans argument pour récupérer tes orbes du jour.",
+      "pong": "Pong !",
+      "ladder": "🏛️ Classement : {url}",
+      "altar": "Pour vaaler une carte, c’est sur l’Autel : {url}",
+      "help": "!boosters · !vaals · !vaal [pseudo] · !collection [pseudo] · !stats [pseudo] · !classement · !ping"
+    },
+    "boosters": {
+      "quotaUsed": "Tu as déjà récupéré tes 10 boosters. Prochain lot à minuit (heure de Paris).",
+      "oneOpened": "1 booster ouvert : {cards}",
+      "opened": "{packs} boosters ouverts, {count} cartes ajoutées{foils} !",
+      "foils": ", dont {count} foil | , dont {count} foils",
+      "rewardOpened": "📦 {packs} booster(s) du jour, {count} cartes ajoutées à ta collection !",
+      "rewardQuotaUsed": "Ton quota du jour est épuisé. Tes points ont été remboursés. Prochain lot à minuit (heure de Paris)."
+    },
+    "vaals": {
+      "claimed": "reçoit {count} orbes de Vaal. Réserve : {balance}.",
+      "quotaUsed": "Ton quota d’orbes est épuisé. Prochain lot à minuit (heure de Paris)."
+    },
+    "noBalls": {
+      "orbsWaiting": "Tes {count} orbe de Vaal attendent toujours leur moment. | Tes {count} orbes de Vaal attendent toujours leur moment.",
+      "gauge": "No Balls {level} · {points} points. L’Autel t’attend."
+    },
+    "events": {
+      "noTarget": "{title} · Aucune cible éligible, aucun effet appliqué."
+    }
+  }
+}

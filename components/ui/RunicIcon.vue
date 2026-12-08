@@ -32,7 +32,8 @@ type IconName =
   | "edit"
   | "menu"
   | "refresh"
-  | "gift";
+  | "gift"
+  | "scale";
 
 type IconSize = "xs" | "sm" | "md" | "lg" | "xl";
 
@@ -81,6 +82,7 @@ const iconSize = computed(() => sizeClasses[props.size]);
     <path v-else-if="name === 'edit'" d="m4 20 1-5L16 4l4 4L9 19l-5 1ZM13 7l4 4" />
     <path v-else-if="name === 'menu'" d="M4 6h16M4 12h16M4 18h16" />
     <path v-else-if="name === 'refresh'" d="M20 5v5h-5M4 19v-5h5m10.5-4A7.5 7.5 0 0 0 6 6.5m-1.5 7A7.5 7.5 0 0 0 18 17.5" />
+    <path v-else-if="name === 'scale'" d="M12 3v18M8 21h8M5 6h14M5 6l-3 7a3 3 0 0 0 6 0L5 6Zm14 0-3 7a3 3 0 0 0 6 0l-3-7Z" />
     <path v-else-if="name === 'gift'" d="M4 10h16v11H4zM3 6h18v4H3zM12 6v15m0-15C8-1 3 4 8 6m4 0c4-7 9-2 4 0" />
 
     <!-- Close (X) -->

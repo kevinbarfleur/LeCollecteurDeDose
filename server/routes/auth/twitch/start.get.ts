@@ -18,8 +18,8 @@ export default defineEventHandler(async (event) => {
     const desktop = await desktopBrowserState(event, callback)
     if (!desktop) {
       setResponseStatus(event, 400)
-      return desktopAuthPage(event, 'Connexion expirée',
-        '<p>Relance la connexion depuis l’application pour ouvrir une nouvelle session.</p>')
+      return desktopAuthPage(event, wording('auth.expired.heading'),
+        `<p>${wording('auth.expired.text')}</p>`)
     }
     stateCookie += '.' + desktop
   }

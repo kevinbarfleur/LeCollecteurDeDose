@@ -1,0 +1,465 @@
+{
+  "seasonAdmin": {
+    "meta": {
+      "title": "Administration · Le Collecteur de Dose",
+      "altarTitle": "Autel de test · Le Collecteur de Dose"
+    },
+    "nav": {
+      "label": "Administration de saison",
+      "pending": "{count} en attente",
+      "groups": {
+        "season": "Saison",
+        "operations": "Exploitation"
+      },
+      "views": {
+        "overview": {
+          "label": "Vue d’ensemble"
+        },
+        "registry": {
+          "label": "Registre"
+        },
+        "altar": {
+          "label": "Autel de test"
+        },
+        "players": {
+          "label": "Joueurs",
+          "description": "Gère le coffre, les orbes, les quotas et l’ascendance d’un compte Twitch."
+        },
+        "events": {
+          "label": "Événements Twitch",
+          "description": "Suis les déclenchements et retrouve les règles de chaque scénario."
+        },
+        "lines": {
+          "label": "Répliques du bot",
+          "description": "Ce que le bot dit dans le chat pour le Temple et les ascendances. Une modification vaut dès la prochaine annonce."
+        },
+        "balance": {
+          "label": "Équilibrage",
+          "description": "Chaque chiffre du jeu. Une modification vaut pour les tirages suivants, jamais pour les résultats déjà enregistrés."
+        },
+        "bot": {
+          "label": "Bot et commandes"
+        },
+        "system": {
+          "label": "Réglages du jeu"
+        },
+        "backups": {
+          "label": "Sauvegardes"
+        },
+        "admins": {
+          "label": "Comptes admin"
+        },
+        "audit": {
+          "label": "Journal admin"
+        }
+      }
+    },
+    "shell": {
+      "brandLabel": "Retour au catalogue du Collecteur de Dose",
+      "brand": "Le Collecteur {suffix}",
+      "brandSuffix": "de Dose",
+      "title": "Administration",
+      "refresh": "Actualiser",
+      "menu": "Menu de l’administration",
+      "closeMenu": "Fermer le menu",
+      "accountFallback": "Administrateur",
+      "accountKind": "Compte Twitch"
+    },
+    "setName": {
+      "poe2": "Path of Exile 2",
+      "poe1": "Path of Exile",
+      "fallback": "Saison"
+    },
+    "feedback": {
+      "unavailable": "Les données d’administration sont indisponibles.",
+      "retry": "Réessayer",
+      "loading": "Chargement de l’administration…",
+      "saving": "Enregistrement en cours…",
+      "refreshFailed": "L’actualisation a échoué.",
+      "boostersOpened": "{amount} booster(s) ouvert(s)",
+      "actionSaved": "Action enregistrée",
+      "eventSent": "Signal envoyé au bot. Résultat non confirmé.",
+      "actionFailed": "Action indisponible. Tu peux réessayer."
+    },
+    "actions": {
+      "card": "Carte enregistrée",
+      "settings": "Réglages mis à jour",
+      "give_boosters": "Boosters ouverts",
+      "give_vaals": "Vaal Orbs créditées",
+      "reset_limits": "Quota du joueur renouvelé",
+      "backup": "Sauvegarde créée",
+      "restore_inventory": "Collection restaurée",
+      "event": "Déclenchement manuel",
+      "event_messages": "Annonce Twitch modifiée",
+      "admin_role": "Accès admin modifié",
+      "game_settings": "Équilibrage modifié",
+      "ascendancy": "Ascendance attribuée"
+    },
+    "requestStatus": {
+      "queued": "En attente du résultat du bot",
+      "applied": "Appliqué",
+      "skipped": "Aucune cible éligible, aucun effet appliqué",
+      "failed": "Échec du déclenchement",
+      "expired": "Le bot n’a pas confirmé le déclenchement"
+    },
+    "settings": {
+      "on": "Activé",
+      "off": "Désactivé",
+      "inherit": "Suivre la configuration locale",
+      "labels": {
+        "chat_boosters": "Commande !boosters",
+        "chat_vaals": "Commande !vaals",
+        "chat_events": "Événements automatiques",
+        "altar_open": "Autel réel",
+        "activity_visible": "Chronique de la saison",
+        "maintenance": "Mode maintenance"
+      },
+      "descriptions": {
+        "chat_boosters": "Récupération du quota de boosters depuis le chat.",
+        "chat_vaals": "Récupération des demandes d’orbes depuis le chat.",
+        "chat_events": "Sélection et déclenchement de scénarios pendant les lives.",
+        "altar_open": "Autorise les corruptions qui modifient de vraies cartes.",
+        "activity_visible": "Affiche les événements et les Vaals sur le site."
+      }
+    },
+    "bot": {
+      "title": {
+        "unavailable": "État du bot indisponible",
+        "online": "Bot en ligne",
+        "offline": "Bot hors ligne"
+      },
+      "availability": {
+        "checkFailed": "La prochaine lecture du signal se fera automatiquement.",
+        "expired": "Le dernier signal du bot a expiré.",
+        "disconnected": "Le bot est déconnecté du chat Twitch.",
+        "rehearsal": "Les événements réels sont suspendus pendant la répétition privée.",
+        "engineMissing": "Le moteur d’événements est indisponible sur le bot local.",
+        "ready": "Le bot peut traiter les demandes envoyées depuis le panneau."
+      },
+      "connection": "Connexion Twitch",
+      "commands": "Commandes et automatisation",
+      "detected": "Détecté dans le bot",
+      "lastReported": "Dernier état signalé par le bot",
+      "waiting": "En attente du bot"
+    },
+    "registry": {
+      "title": "Cartes {desktop}",
+      "titleDesktop": "du Registre",
+      "addLabel": "Ajouter une carte",
+      "add": "Ajouter{desktop}",
+      "addDesktop": " une carte",
+      "filters": {
+        "all": "Toutes",
+        "community": "Easter eggs",
+        "searchLabel": "Rechercher une carte",
+        "searchPlaceholder": "Nom, type ou identifiant",
+        "origin": "Origine",
+        "draw": "Disponibilité"
+      },
+      "activeSet": "Set actif",
+      "easterEgg": "Easter egg",
+      "drawActive": "En tirage",
+      "drawInactive": "Hors tirage",
+      "tier": "Rareté",
+      "loadFailed": "Impossible de charger le Registre.",
+      "loading": "Chargement des cartes…",
+      "tableLabel": "Cartes du Registre",
+      "columns": {
+        "card": "Carte",
+        "rank": "Rang",
+        "weight": "Poids",
+        "draw": "Tirage",
+        "action": "Action"
+      },
+      "editLabel": "Modifier {name}",
+      "edit": "Modifier",
+      "pagination": "{from}–{to} sur {total} cartes",
+      "previous": "Précédent",
+      "next": "Suivant",
+      "empty": {
+        "title": "Aucune carte trouvée",
+        "text": "Essaie un autre nom ou enlève les filtres.",
+        "clear": "Effacer les filtres"
+      },
+      "editor": {
+        "eyebrow": "Registre · {origin}",
+        "editTitle": "Modifier la carte",
+        "createTitle": "Ajouter un easter egg",
+        "jumpToPreviews": "Aperçus",
+        "close": "Fermer l’éditeur",
+        "sheet": "Fiche de la carte",
+        "name": "Nom",
+        "namePlaceholder": "Nom de la carte",
+        "type": "Type",
+        "typePlaceholder": "Classe de l’objet",
+        "description": "Description",
+        "descriptionPlaceholder": "Texte de la carte",
+        "slug": "Identifiant personnalisé",
+        "slugPlaceholder": "Facultatif, généré à partir du nom",
+        "image": "Illustration",
+        "chooseFile": "Choisir un fichier",
+        "fileHint": "PNG, JPEG, WebP ou GIF · 2 Mo maximum",
+        "drawRules": "Règles de tirage",
+        "weight": "Poids de tirage",
+        "enabled": "Inclure dans les prochains tirages",
+        "previews": "Prévisualisations de la carte",
+        "jumpToSheet": "Retour à la fiche",
+        "saving": "Enregistrement…",
+        "save": "Enregistrer la carte",
+        "imageTooLarge": "Choisis une image de 2 Mo maximum.",
+        "readImageFailed": "Impossible de lire l’illustration."
+      }
+    },
+    "players": {
+      "search": {
+        "title": "Rechercher un joueur",
+        "label": "Compte Twitch",
+        "placeholder": "Pseudo ou identifiant Twitch",
+        "searching": "Recherche…",
+        "submit": "Rechercher",
+        "emptyTitle": "Aucun joueur trouvé",
+        "emptyText": "Vérifie le pseudo ou essaie l’identifiant Twitch.",
+        "several": "Plusieurs comptes correspondent",
+        "choose": "Choisir le joueur",
+        "failed": "Recherche du joueur indisponible."
+      },
+      "twitchId": "Identifiant Twitch {id}",
+      "metrics": {
+        "cards": "Cartes dans le Coffre",
+        "remaining": "Boosters restants aujourd’hui",
+        "vaalOrbs": "Vaal Orbs"
+      },
+      "boosters": {
+        "title": "Ouvrir des boosters",
+        "help": "Les boosters ouverts sont déduits du quota de ce joueur.",
+        "amount": "Nombre de boosters",
+        "submit": "Ouvrir",
+        "exhausted": "Le quota du jour est épuisé."
+      },
+      "orbs": {
+        "title": "Créditer des Vaal Orbs",
+        "help": "Les orbes sont ajoutées directement au solde du joueur.",
+        "amount": "Nombre d’orbes",
+        "submit": "Créditer"
+      },
+      "account": {
+        "title": "Quota, ascendance et restauration"
+      },
+      "reset": {
+        "title": "Renouveler les quotas",
+        "help": "Rend les quotas du jour à ce joueur en conservant ses cartes et orbes.",
+        "action": "Renouveler",
+        "confirmMessage": "Redonner les quotas du jour à {login} ?"
+      },
+      "ascendancy": {
+        "title": "Ascendance",
+        "help": "Débloque et porte aussitôt l’ascendance choisie, sans exploit ni coût. Utile pour tester chaque pouvoir.",
+        "label": "Ascendance du joueur",
+        "none": "Aucune"
+      },
+      "restore": {
+        "title": "Restaurer la collection",
+        "help": "Réintègre les cartes de la sauvegarde et conserve les acquis récents.",
+        "open": "Restaurer",
+        "seeBackups": "Voir les sauvegardes",
+        "text": "Les cartes de la sauvegarde seront réintégrées au Coffre de {login}. Les cartes récentes seront conservées.",
+        "backup": "Sauvegarde",
+        "choose": "Choisir une sauvegarde"
+      }
+    },
+    "events": {
+      "launchFeedback": "{scenario} · {status}",
+      "loadFailed": "Impossible de charger les scénarios Twitch.",
+      "loading": "Chargement des scénarios Twitch…",
+      "queueTitle": "Déclenchements en cours",
+      "requests": {
+        "title": "Suivi des demandes",
+        "automaticTarget": "Cible automatique",
+        "empty": "Aucune demande envoyée depuis le panneau."
+      },
+      "applied": {
+        "title": "Événements appliqués",
+        "empty": "Aucun événement enregistré pour l’instant."
+      }
+    },
+    "system": {
+      "title": "Disponibilité du jeu",
+      "maintenance": {
+        "title": "Maintenance",
+        "active": "Les joueurs voient la page de maintenance.",
+        "help": "Ferme le jeu aux joueurs pendant une intervention.",
+        "enable": "Mettre en maintenance",
+        "enableTitle": "Mettre le jeu en maintenance",
+        "enableMessage": "Les joueurs verront la page de maintenance à la place du jeu.",
+        "reopenGame": "Rouvrir le jeu",
+        "reopen": "Rouvrir",
+        "reopenMessage": "Les joueurs pourront accéder au jeu."
+      }
+    },
+    "backups": {
+      "title": "Sauvegardes des collections",
+      "create": "Créer une sauvegarde",
+      "download": "Télécharger le JSON",
+      "empty": "Aucune sauvegarde disponible.",
+      "restore": "Restaurer chez un joueur"
+    },
+    "audit": {
+      "title": "Dernières actions enregistrées",
+      "self": "Ton compte",
+      "account": "Compte Twitch {id}",
+      "empty": "Aucune action enregistrée pour l’instant."
+    },
+    "overview": {
+      "stats": {
+        "activeCards": {
+          "title": "Cartes actives",
+          "detail": "Set actif et easter eggs"
+        },
+        "activePlayers": {
+          "title": "Joueurs actifs",
+          "detail": "Boosters ou Vaals · 7 jours"
+        },
+        "boosters": {
+          "title": "Boosters ouverts"
+        },
+        "rituals": {
+          "title": "Vaals réalisées"
+        },
+        "lastSevenDays": "7 derniers jours"
+      },
+      "recent": {
+        "title": "Activité récente",
+        "adminAction": "Intervention admin",
+        "eventApplied": "{scenario} exécuté",
+        "automatic": "Déclenchement automatique",
+        "manual": "Déclenchement manuel",
+        "empty": "Aucune action enregistrée pour l’instant."
+      },
+      "site": {
+        "prelaunch": {
+          "label": "Préouverture",
+          "description": "Accès réservé aux admins"
+        },
+        "maintenance": {
+          "label": "Maintenance",
+          "description": "Le jeu est temporairement fermé"
+        },
+        "open": {
+          "label": "Ouvert",
+          "description": "Accessible aux joueurs"
+        }
+      },
+      "activeSeason": "Saison active",
+      "announcedOpening": "Ouverture annoncée",
+      "publicSite": "Site public",
+      "chart": {
+        "title": "Activité des boosters",
+        "period": "Ouvertures du {period}",
+        "label": "Boosters ouverts par jour",
+        "day": "{day} · {count} booster(s)",
+        "empty": "Aucun booster ouvert sur cette période.",
+        "unavailable": "Les statistiques sont indisponibles pour le moment.",
+        "loading": "Chargement de l’activité…"
+      },
+      "queueTitle": "File Twitch",
+      "seeEvents": "Voir les événements",
+      "service": {
+        "title": "État du service",
+        "bot": "Bot Twitch",
+        "backup": "Sauvegarde",
+        "noBackup": "Aucune sauvegarde disponible",
+        "backupDone": "Terminée",
+        "backupMissing": "À créer"
+      }
+    },
+    "roles": {
+      "role": {
+        "owner": "Propriétaire",
+        "configured": "Admin configuré",
+        "admin": "Admin",
+        "player": "Joueur"
+      },
+      "twitchAccount": "Compte Twitch",
+      "lookup": {
+        "notFound": "Compte introuvable. Demande à cette personne de se connecter avec Twitch sur le site.",
+        "failed": "Impossible de vérifier le compte Twitch pour le moment."
+      },
+      "feedback": {
+        "revoked": "Droits admin retirés.",
+        "granted": "Droits admin accordés.",
+        "noteSaved": "Note enregistrée.",
+        "failed": "Modification indisponible. Tu peux réessayer."
+      },
+      "grant": {
+        "title": "Accorder un accès",
+        "help": "La personne se connecte avec Twitch, puis te transmet l’identifiant affiché sur la page d’attente.",
+        "idLabel": "Identifiant Twitch",
+        "idPlaceholder": "Identifiant numérique",
+        "searching": "Recherche…",
+        "check": "Vérifier le compte"
+      },
+      "list": {
+        "title": "Comptes administrateurs",
+        "unavailable": "La liste est indisponible.",
+        "retry": "Réessayer",
+        "loading": "Chargement des comptes…",
+        "self": "{role} · toi",
+        "editLabel": "Modifier le rôle de {account}",
+        "edit": "Modifier"
+      },
+      "dialog": {
+        "eyebrow": "Accès administrateur",
+        "grantAdmin": "Donner les droits admin",
+        "revokeAdmin": "Retirer les droits admin",
+        "grantWarning": "Ce compte pourra gérer le jeu, les joueurs et les autres admins.",
+        "revokeWarning": "Ce compte perdra l’accès à l’administration dès la prochaine requête.",
+        "noteLabel": "Note interne facultative",
+        "notePlaceholder": "Par exemple, modération du live",
+        "protected": "Ce rôle est protégé depuis ton compte.",
+        "grantConfirm": "Donner les droits",
+        "revoke": "Retirer les droits",
+        "saveNote": "Enregistrer la note"
+      }
+    },
+    "errors": {
+      "invalidAction": "Action administrateur invalide",
+      "invalidField": "Champ invalide",
+      "imageFormat": "Formats acceptés : PNG, JPEG, WebP et GIF",
+      "invalidTierOrWeight": "Rareté ou poids invalide",
+      "invalidCardId": "Identifiant de carte invalide",
+      "missingImage": "Ajoute une illustration à la nouvelle carte",
+      "invalidEvent": "Scénario ou cible invalide",
+      "invalidEventMessages": "Vérifie les variantes et les variables du message.",
+      "invalidTempleLines": "Vérifie les variantes et les variables de la réplique.",
+      "invalidAmount": "Quantité invalide",
+      "invalidBackup": "Sauvegarde invalide",
+      "invalidAscendancy": "Ascendance invalide",
+      "invalidSetting": "Réglage invalide",
+      "invalidPool": "Table invalide",
+      "invalidExplorerContent": "Runes ou recettes invalides",
+      "invalidAscendancyLines": "Vérifie les répliques : une par ligne, 260 caractères au plus, seule variable {'{'}username{'}'}.",
+      "invalidTwitchId": "Identifiant Twitch invalide",
+      "cardNotFound": "Carte introuvable",
+      "botOutdated": "Démarre la version à jour du bot pour lancer cet événement.",
+      "duplicateId": "Identifiant déjà utilisé",
+      "refusedByRules": "Action refusée par les règles de la saison",
+      "invalidImage": "Illustration invalide ou trop lourde",
+      "invalidPlayerQuery": "Pseudo ou identifiant Twitch invalide",
+      "altarCatalogIncomplete": "Catalogue de test incomplet",
+      "roles": {
+        "invalid": "Modification admin invalide",
+        "protected": "Ce rôle ne peut pas être modifié depuis ton compte",
+        "notFound": "Compte Twitch ou rôle introuvable",
+        "conflict": "Demande de rôle en conflit"
+      },
+      "forbidden": "Administration réservée",
+      "gameSettings": {
+        "total": "Les chances d’un même tirage doivent totaliser 100 %.",
+        "stake": "La mise doit rester au-dessus du gain moyen de la machine du Gambler.",
+        "atlas": "Le bonus Atlas ne peut pas dépasser la chance de « rien ».",
+        "conflict": "Cette requête a déjà été utilisée pour d’autres valeurs.",
+        "outOfBounds": "Valeur hors des bornes autorisées."
+      }
+    }
+  }
+}

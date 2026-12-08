@@ -1,0 +1,22 @@
+{
+  "ladder.title": "Classement",
+  "ladder.subtitle": "Les plus gros collectionneurs de la saison.",
+  "ladder.loading": "Chargement…",
+  "ladder.empty": "Personne au classement pour l’instant.",
+  "ladder.emptyFiltered": "Aucun joueur ne correspond. Élargis ta recherche.",
+  "ladder.search.placeholder": "Chercher un joueur…",
+  "ladder.filters.hasFoilsDesc": "Joueurs avec au moins une foil",
+  "ladder.filters.hasT0Desc": "Joueurs avec au moins une carte T0",
+  "ladder.stats.players": "Joueurs",
+  "ladder.columns.player": "Joueur",
+  "ladder.columns.relics": "Cartes par rang",
+  "ladder.myPlace": "Ta place",
+  "ladder.outOf": "sur {count} joueurs",
+  "ladder.roll": "Classement complet",
+  "ladder.errorTitle": "Classement indisponible",
+  "ladder.errorText": "Le classement n’a pas pu être chargé. Réessaie dans un instant.",
+  "ladder.waitingTitle": "Personne au classement pour l’instant",
+  "ladder.waitingText": "Les boosters tombent pendant les lives. Ta première carte fera de toi une légende. Ou une statistique.",
+  "ladder.seasonText": "Retrouve les cartes de Path of Exile 2 dans le Registre et suis ta progression dans ton Coffre.",
+  "ladder.unknownPlayer": "Inconnu"
+}

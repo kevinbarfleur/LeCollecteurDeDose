@@ -6,7 +6,7 @@ export default defineEventHandler(event => {
   requireDesktopOrigin(event, callback)
   setResponseHeader(event, 'Cache-Control', 'private, no-store')
   if (getHeader(event, 'origin') !== callback.origin) {
-    throw createError({ statusCode: 403, statusMessage: 'Invalid application callback origin' })
+    throw createError({ statusCode: 403, statusMessage: wording('auth.errors.invalidAppOrigin') })
   }
   clearDesktopProof(event, callback)
   return sendNoContent(event)

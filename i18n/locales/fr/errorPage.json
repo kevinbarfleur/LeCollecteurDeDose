@@ -1,0 +1,13 @@
+{
+  "errorPage": {
+    "title": "Page indisponible",
+    "notFound": "Cette page n’existe pas, ou plus. Le lien est peut-être ancien.",
+    "forbidden": "Accès refusé. Cette page est réservée aux admins.",
+    "unavailable": "Le site ne répond pas pour le moment. Réessaie dans un instant.",
+    "generic": "Quelque chose a planté de notre côté. Réessaie, et si ça recommence, préviens le streamer.",
+    "code": "Erreur {code}",
+    "home": "Retour à l’accueil",
+    "retry": "Réessayer",
+    "signIn": "Connecte-toi avec Twitch pour voir cette page."
+  }
+}

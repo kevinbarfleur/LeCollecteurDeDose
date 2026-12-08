@@ -1,0 +1,31 @@
+name: Vérifications
+
+# npm test at every push and pull request: the dictionary of texts (no text written in the code, no
+# missing key), the SQL functions of the season on an in-memory PostgreSQL, and the formatting of
+# the server's and the bot's texts. No secret, no database. The end-to-end tests (npm run e2e) need
+# the development database: they run on a machine of the team (docs/TESTS.md).
+
+on:
+  push:
+    branches-ignore: ['dependabot/**']
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test

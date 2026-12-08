@@ -1,0 +1,61 @@
+{
+  "nav": {
+    "label": "Navigation principale",
+    "home": "Accueil",
+    "vault": "Mon Coffre",
+    "vaultShort": "Coffre",
+    "play": "Jouer",
+    "ladder": "Classement",
+    "guide": "Guide",
+    "templeLive": "Le Temple est ouvert",
+    "places": {
+      "label": "Où jouer",
+      "altar": {
+        "name": "L’Autel",
+        "line": "Une carte, une Vaal Orb, la RNG décide."
+      },
+      "temple": {
+        "name": "Le Temple",
+        "line": "Ta carte prend la Vaal du streamer."
+      },
+      "labyrinth": {
+        "name": "Le Labyrinthe",
+        "line": "Ton ascendance et son pouvoir."
+      },
+      "state": {
+        "orbs": "{count} orbe | {count} orbes",
+        "live": "En direct",
+        "closed": "Fermé",
+        "chooseAscendancy": "À choisir"
+      }
+    },
+    "values": {
+      "orbs": "{count} Vaal Orb en réserve | {count} Vaal Orbs en réserve",
+      "cards": "{owned} cartes sur {total}"
+    },
+    "account": {
+      "open": "Mon compte",
+      "noAscendancy": "Pas encore d’ascendance",
+      "orbs": "orbes",
+      "cards": "cartes",
+      "noBalls": "No Balls",
+      "vault": "Mon Coffre",
+      "ascendancy": "Mon ascendance",
+      "admin": "Administration",
+      "logout": "Se déconnecter",
+      "trades": "Le Marché"
+    },
+    "signIn": "Se connecter",
+    "signInLabel": "Se connecter avec Twitch",
+    "preload": {
+      "title": "Préparation des lieux",
+      "status": "{step} · {percent} %",
+      "steps": {
+        "pages": "Les pages",
+        "temple": "La porte du Temple",
+        "labyrinth": "La salle du Labyrinthe",
+        "power": "Ton ascendance"
+      }
+    }
+  }
+}

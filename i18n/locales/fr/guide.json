@@ -1,0 +1,308 @@
+{
+  "guide": {
+    "ui": {
+      "label": "Sommaire du guide",
+      "toggle": "Sommaire",
+      "search": "Chercher dans le guide…",
+      "searchLabel": "Chercher dans le guide",
+      "results": "{count} page trouvée | {count} pages trouvées",
+      "noResult": "Rien trouvé. Essaie un autre mot.",
+      "toc": "Sur cette page",
+      "crumbs": "Fil d’Ariane",
+      "home": "Guide",
+      "previous": "Précédent",
+      "next": "Suivant"
+    },
+    "cave": {
+      "title": "La Cave",
+      "twitch": "Les Doseurs",
+      "youtube": "Les Doseurs",
+      "youtubePoe": "Les Doseurs POE",
+      "booklet": "Le livret d’origine",
+      "twitchKind": "Twitch",
+      "youtubeKind": "YouTube",
+      "pdfKind": "PDF"
+    },
+    "sections": {
+      "start": "Démarrer",
+      "vault": "Le Coffre",
+      "altar": "L’Autel",
+      "temple": "Le Temple",
+      "labyrinth": "Le Labyrinthe",
+      "ladder": "Le classement"
+    },
+    "hero": {
+      "kicker": "Le guide du jeu",
+      "title": "Le Collecteur",
+      "tagline": "de Dose",
+      "lead": "Des cartes Path of Exile 2 à collectionner pendant les lives des Doseurs. Tu ouvres des boosters, tu vaales tes cartes, la RNG fait le reste.",
+      "glory": "Le but : compléter le Registre. Le reste, c’est du bonus.",
+      "booklet": "Livret d’origine (PDF)",
+      "twitch": "Les Doseurs sur Twitch"
+    },
+    "quote": {
+      "text": "An aspirant can be promising, but an Emperor must keep those promises.",
+      "author": "— Izaro",
+      "farewell": "Bonne chance. Plein de T0, peu de doublons,\net des foils plein ton Coffre."
+    },
+    "tiers": {
+      "t0": "Cartes mythiques",
+      "t1": "Cartes légendaires",
+      "t2": "Cartes rares",
+      "t3": "Cartes courantes",
+      "count": "{count} cartes cette saison"
+    },
+    "outcomes": {
+      "outcome": "Issue",
+      "effect": "Ce qui se passe",
+      "nothing": "La carte ne bouge pas. Ton orbe, elle, est partie.",
+      "foil": "Elle devient foil.",
+      "destroyed": "Elle part en fumée : un exemplaire de moins.",
+      "transform": "Elle devient une autre carte du set, avec la même finition.",
+      "duplicate": "Tu gagnes un exemplaire de plus.",
+      "lose_foil": "Elle redevient standard.",
+      "synthesised": "Elle monte d’un cran : synthétisée. Elle ne se vaale plus."
+    },
+    "verdicts": {
+      "verdict": "Verdict",
+      "effect": "Pour toutes les cartes posées"
+    },
+    "commands": {
+      "command": "Commande",
+      "effect": "Ce qu’elle fait",
+      "list": {
+        "boosters": {
+          "name": "!boosters",
+          "effect": "Ouvre d’un coup tous tes boosters du jour. Les cartes vont dans ton Coffre."
+        },
+        "vaals": {
+          "name": "!vaals",
+          "effect": "Récupère tes Vaal Orbs du jour."
+        },
+        "vaal": {
+          "name": "!vaal [pseudo]",
+          "effect": "Affiche ta réserve d’orbes, ou celle d’un autre joueur."
+        },
+        "collection": {
+          "name": "!collection [pseudo]",
+          "effect": "Résume un Coffre : cartes, foils, orbes."
+        },
+        "stats": {
+          "name": "!stats [pseudo]",
+          "effect": "Pareil, avec le nombre de boosters ouverts."
+        },
+        "ladder": {
+          "name": "!classement",
+          "effect": "Donne le lien du classement."
+        },
+        "altar": {
+          "name": "!vaalorb",
+          "effect": "Donne le lien de l’Autel."
+        },
+        "help": {
+          "name": "!aide",
+          "effect": "Liste les commandes."
+        }
+      }
+    },
+    "hints": {
+      "title": "Les quatre indices",
+      "door": "Porte {number}"
+    },
+    "pages": {
+      "basics": {
+        "title": "Le jeu en deux minutes",
+        "widget_hero": "L’en-tête du guide : le Collecteur dans sa niche, le livret et Twitch.",
+        "h_what": "C’est quoi",
+        "p_what": "Un jeu de cartes à collectionner qui tourne pendant les lives Twitch des Doseurs. Chaque carte est un objet unique de Path of Exile 2. Tu les loot dans des boosters, tu les ranges dans ton Coffre, et tu peux les risquer à l’Autel.",
+        "h_loop": "La boucle",
+        "steps_loop": {
+          "1": "Connecte-toi avec ton compte Twitch, en haut à droite.",
+          "2": "Pendant le live, tape **!boosters** dans le chat : tes boosters du jour s’ouvrent et les cartes tombent dans ton Coffre.",
+          "3": "Tape **!vaals** pour récupérer tes Vaal Orbs du jour.",
+          "4": "Va à l’Autel, pose une carte, glisse une orbe dessus. Foil, doublon, ou poussière.",
+          "5": "Débloque une ascendance au Labyrinthe : elle change une règle du jeu en ta faveur. Un peu."
+        },
+        "h_goal": "Le but",
+        "p_goal": "Compléter le Registre, c’est-à-dire la liste de toutes les cartes de la saison : en avoir au moins un exemplaire de chaque. Les doublons ne comptent pas, les finitions non plus. Le classement dit qui est le plus proche.",
+        "note_free": "Tout est gratuit. Pas de boutique, pas de carte bleue. Juste toi, le chat et la RNG.",
+        "goto_chat": "Les commandes du chat",
+        "widget_quote": "La citation d’Izaro et le mot de la fin."
+      },
+      "chat": {
+        "title": "Les commandes du chat",
+        "lede": "Une partie du jeu se passe dans le chat Twitch des Doseurs. Un bot écoute ces commandes et te répond.",
+        "widget_commands": "Le tableau des commandes du chat.",
+        "note_pseudo": "Les commandes avec [pseudo] marchent sur toi sans pseudo, ou sur n’importe quel joueur avec. Oui, tu peux espionner le Coffre des autres.",
+        "goto_boosters": "Boosters et quota du jour"
+      },
+      "boosters": {
+        "title": "Boosters et quota du jour",
+        "lede": "Toutes tes cartes sortent des boosters. Le reste, c’est ce que tu en fais.",
+        "h_open": "Ouvrir ses boosters",
+        "p_open": "Tape **!boosters** dans le chat pendant le live. Le bot ouvre d’un coup tous les boosters qu’il te reste pour la journée et range les cartes dans ton Coffre.",
+        "h_content": "Ce qu’il y a dedans",
+        "p_content": "Cinq cartes par booster, dont au moins une T2 ou mieux. Le reste, c’est la RNG. Certaines sortent foil, la plupart non.",
+        "h_quota": "Le quota du jour",
+        "p_quota": "Le nombre de boosters par jour est limité. Le compteur repart à zéro à minuit, heure de Paris. Pas la peine de spammer la commande : le bot sait compter.",
+        "note_noBalls": "Si tu ne vaales jamais rien, la jauge No Balls finit par rogner les foils de tes boosters.",
+        "goto_noBalls": "Vaal or No Balls"
+      },
+      "events": {
+        "title": "Les événements du chat",
+        "lede": "Pendant le live, le bot lance des événements au hasard. Ils tombent sur des gens qui parlent dans le chat.",
+        "h_who": "Qui est touché",
+        "p_who": "Les cibles sont tirées parmi les joueurs qui ont écrit dans le chat juste avant. Les commandes ne comptent pas : il faut vraiment parler.",
+        "h_good": "Les bonus",
+        "list_good": {
+          "1": "Une Vaal Orb offerte.",
+          "2": "Une carte offerte, ou la copie d’une carte que tu as déjà.",
+          "3": "Une carte standard qui devient foil.",
+          "4": "L’influence de l’Atlas : plus de chances de foil sur ta prochaine Vaal d’une carte standard."
+        },
+        "h_bad": "Les malus",
+        "list_bad": {
+          "1": "Une Vaal Orb taxée.",
+          "2": "Une carte détruite.",
+          "3": "Une foil qui redevient standard.",
+          "4": "Une carte transférée à un autre joueur. Oui, un trade scam."
+        },
+        "p_mixed": "Certains événements sont des pile ou face. GL.",
+        "note_silent": "Tu ne veux rien risquer ? Ne parle pas. Mais bon, c’est un live, pas une bibliothèque."
+      },
+      "tiers": {
+        "title": "Les rangs T0 à T3",
+        "lede": "Chaque carte a un rang. Plus le chiffre est petit, plus elle est rare.",
+        "widget_tiers": "Les quatre rangs, avec leur nombre de cartes cette saison.",
+        "p_rare": "Les T0 sont les plus rares de la saison. Si t’en as une, tu le sais déjà. Le chat aussi.",
+        "p_registry": "Le rang ne change rien au Registre : une T3 compte autant qu’une T0 pour le compléter. Elle est juste beaucoup plus facile à trouver."
+      },
+      "finishes": {
+        "title": "Standard, foil et synthétisée",
+        "lede": "Une même carte existe en trois finitions.",
+        "widget_finishes": "La même carte dans ses trois finitions.",
+        "h_standard": "Standard",
+        "p_standard": "La version de base. C’est la plupart de ce que tu loot.",
+        "h_foil": "Foil",
+        "p_foil": "Plus brillante, plus rare. Elle tombe parfois d’un booster, ou sort de l’Autel quand la RNG est de bonne humeur. Dans ton Coffre, elle reste rangée avec sa version standard.",
+        "h_synthesised": "Synthétisée",
+        "p_synthesised": "Le cran au-dessus de la foil. Elle ne s’obtient qu’en vaalant une foil, et elle ne se vaale plus : elle est finie.",
+        "note_risk": "Une foil à l’Autel, c’est un pari : elle peut monter, mais aussi perdre son foil ou partir en fumée.",
+        "goto_outcomes": "Les issues de l’Autel"
+      },
+      "vault": {
+        "title": "Doublons et cartes manquantes",
+        "lede": "Ton Coffre range tout ce que tu as looté. Deux interrupteurs changent ce qu’il montre.",
+        "widget_vault": "Une carte du Coffre et une carte manquante, côte à côte.",
+        "h_duplicates": "Les doublons",
+        "p_duplicates": "Par défaut, chaque carte n’apparaît qu’une fois, avec son nombre d’exemplaires. Active **Afficher les doublons** pour voir chaque exemplaire séparément.",
+        "h_missing": "Les cartes manquantes",
+        "p_missing": "Active **Afficher les cartes manquantes** : les cartes du set que tu n’as pas encore prennent leur place, en emplacements vides. Tu vois leur rang et leur type d’objet, pas leur nom.",
+        "p_hint": "Clique sur un emplacement pour lire son indice : le texte d’ambiance de la carte. À toi de deviner laquelle c’est.",
+        "h_filters": "Trier et filtrer",
+        "p_filters": "Les onglets filtrent par rang. La recherche, les catégories, les variantes et le tri sont en haut du Coffre. Il retient tes réglages pendant ta visite.",
+        "link_vault": "Ouvrir mon Coffre"
+      },
+      "vaal": {
+        "title": "Vaaler une carte",
+        "lede": "L’Autel, c’est là que tu risques tes cartes. Une Vaal Orb, une carte, et la RNG décide.",
+        "widget_altarArt": "L’illustration de l’Autel, comme dans le menu « Jouer ».",
+        "h_how": "Comment faire",
+        "steps_how": {
+          "1": "Va à l’Autel et choisis une carte de ton Coffre.",
+          "2": "Glisse une Vaal Orb sur la carte, ou utilise le bouton.",
+          "3": "Regarde le résultat. Il est appliqué à ton Coffre tout de suite. Pas de retour en arrière."
+        },
+        "h_orbs": "Les Vaal Orbs",
+        "p_orbs": "Chaque Vaal coûte une orbe. Tu récupères tes orbes du jour avec **!vaals** dans le chat. Ta réserve est affichée en haut à droite du site.",
+        "h_practice": "Le mode essai",
+        "p_practice": "Tu peux t’entraîner sur une copie de tes cartes. Rien n’est risqué, rien n’est gagné. Parfait pour voir les animations sans pleurer après.",
+        "link_altar": "Aller à l’Autel",
+        "goto_outcomes": "Les issues possibles"
+      },
+      "outcomes": {
+        "title": "Les issues de l’Autel",
+        "lede": "Ce qui peut arriver à une carte vaalée dépend de sa finition.",
+        "h_standard": "Une carte standard",
+        "widget_outcomesStandard": "Les issues d’une carte standard.",
+        "h_foil": "Une carte foil",
+        "widget_outcomesFoil": "Les issues d’une carte foil.",
+        "p_synthesised": "Une carte synthétisée ne se vaale plus. Elle est déjà au max.",
+        "h_odds": "Et les taux ?",
+        "p_odds": "Secret. Ils sont réglés par les admins et peuvent changer pendant la saison. Vaale comme un grand.",
+        "h_atlas": "L’influence de l’Atlas",
+        "p_atlas": "Un bonus gagné pendant un événement du chat : il augmente tes chances de foil sur ta prochaine Vaal d’une carte standard. Il ne se cumule pas.",
+        "note_labyrinth": "Certaines ascendances changent la donne à l’Autel. Lesquelles ? Le Labyrinthe te le dira.",
+        "goto_labyrinth": "Le Labyrinthe"
+      },
+      "noBalls": {
+        "title": "Vaal or No Balls",
+        "lede": "Garder ses cartes au chaud, c’est tentant. La jauge No Balls est là pour te le reprocher.",
+        "h_gauge": "La jauge",
+        "p_gauge": "Elle démarre à ton premier booster et monte toute seule avec le temps. Chaque Vaal posée à l’Autel la fait redescendre, même si la carte part en fumée.",
+        "h_levels": "Les paliers",
+        "p_levels": "En montant, la jauge passe des paliers : No Balls I, II, puis III. À chaque palier, tes boosters donnent moins de foils.",
+        "h_pause": "Autel fermé",
+        "p_pause": "Quand l’Autel est fermé, la jauge se met en pause et aucun malus ne touche tes boosters. Elle reprend là où elle s’était arrêtée.",
+        "p_where": "Ta jauge est affichée dans ton Coffre et à l’Autel, avec le prochain palier.",
+        "note_moral": "Moralité : vaale.",
+        "link_altar": "Aller à l’Autel"
+      },
+      "temple": {
+        "title": "Une session du Temple",
+        "lede": "Le Temple, c’est une Vaal collective : le streamer vaale sa carte, et ce qui arrive à la sienne arrive à la tienne.",
+        "widget_templeArt": "L’illustration de la porte du Temple, comme dans le menu « Jouer ».",
+        "h_session": "Comment ça se passe",
+        "steps_session": {
+          "1": "Le streamer ouvre une session pendant le live. Le lien arrive dans le chat, et un point rouge s’allume sur « Jouer ».",
+          "2": "Tu entres et tu poses une carte de ton Coffre. C’est gratuit, et tu peux en changer tant que les portes sont ouvertes.",
+          "3": "Le streamer ferme les portes. Plus personne n’entre, les cartes posées sont bloquées.",
+          "4": "Il vaale sa carte. Toutes les cartes posées prennent le même résultat."
+        },
+        "h_risk": "Le risque",
+        "p_risk": "Au Temple, aucune protection ne joue : ni ascendance, ni Atlas. Si le verdict est « Tout est détruit », tout est détruit.",
+        "h_archives": "Les archives",
+        "p_archives": "Chaque session terminée reste consultable : qui a posé quoi, et ce que c’est devenu.",
+        "link_temple": "Aller au Temple",
+        "goto_verdicts": "Les verdicts"
+      },
+      "verdicts": {
+        "title": "Les verdicts",
+        "lede": "La Vaal du streamer donne un verdict, appliqué à toutes les cartes posées.",
+        "widget_verdicts": "Le tableau des verdicts du Temple.",
+        "p_finish": "Une carte garde sa finition quand elle est transformée ou dupliquée.",
+        "link_temple": "Aller au Temple"
+      },
+      "labyrinth": {
+        "title": "Les ascendances",
+        "lede": "Quatre ascendances. Tu n’en portes qu’une à la fois, et chacune change une règle du jeu en ta faveur.",
+        "widget_labyrinthArt": "L’illustration du Labyrinthe, comme dans le menu « Jouer ».",
+        "h_enter": "Entrer",
+        "p_enter": "Le Labyrinthe reste fermé tant que ton Coffre n’est pas assez rempli. La page te dit combien du Registre il te faut.",
+        "h_doors": "Les portes",
+        "p_doors": "Dedans, quatre portes scellées. Chacune cache une ascendance et son épreuve. Tu ne connais ni son nom ni son pouvoir : juste un indice.",
+        "widget_hints": "Les quatre indices du Labyrinthe, sans le nom des ascendances.",
+        "p_unlock": "Réussis l’épreuve, et la porte s’ouvre : tu découvres l’ascendance et son pouvoir.",
+        "h_choose": "Choisir et changer",
+        "p_choose": "Ton premier choix est gratuit. Changer ensuite coûte des orbes, et le prix est affiché avant de confirmer. Tu perds le pouvoir de l’ancienne ascendance, pas tes cartes, et tu peux y revenir plus tard.",
+        "note_spoil": "Ce guide ne spoile pas les ascendances. Les découvrir fait partie du jeu.",
+        "link_labyrinth": "Aller au Labyrinthe"
+      },
+      "ladder": {
+        "title": "Comment on est classé",
+        "lede": "Le classement compare les Coffres de la saison.",
+        "p_sort": "Par défaut, il trie par complétion : la part du Registre que tu as. Tu peux aussi trier par cartes uniques, total de cartes, foils ou mythiques.",
+        "p_podium": "Les trois premiers ont droit au podium. Les autres ont droit au chat.",
+        "p_find": "Connecté, tu vois ta place en haut de la page. Dans le chat, **!classement** donne le lien.",
+        "link_ladder": "Voir le classement"
+      }
+    },
+    "figures": {
+      "standard": "Standard",
+      "foil": "Foil",
+      "synthesised": "Synthétisée",
+      "owned": "Dans ton Coffre",
+      "missing": "Manquante : clique pour l’indice"
+    }
+  }
+}

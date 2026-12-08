@@ -179,8 +179,9 @@ const [gridRef] = useAutoAnimate({
         :key="group.cards[0].id"
         class="card-grid__item"
       >
+        <MissingCardSlot v-if="group.cards[0].isLimited" :card="group.cards[0]" />
         <GameCard
-          v-if="group.count === 1"
+          v-else-if="group.count === 1"
           :card="group.cards[0]"
           :show-flavour="false"
           :owned="isCardOwned(group.cards[0].id)"
@@ -214,7 +215,9 @@ const [gridRef] = useAutoAnimate({
         :data-virtual-card="cardKey(card)"
         :style="{ top: `${top}px`, '--card-column': column }"
       >
+        <MissingCardSlot v-if="card.isLimited" :card="card" />
         <GameCard
+          v-else
           :card="card"
           :show-flavour="false"
           :owned="isCardOwned(card.id)"
@@ -229,7 +232,9 @@ const [gridRef] = useAutoAnimate({
         :key="cardKey(card)"
         class="card-grid__item"
       >
+        <MissingCardSlot v-if="card.isLimited" :card="card" />
         <GameCard
+          v-else
           :card="card"
           :show-flavour="false"
           :owned="isCardOwned(card.id)"

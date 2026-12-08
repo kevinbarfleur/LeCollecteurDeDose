@@ -1,0 +1,6 @@
+{
+  "noBalls.seal.label": "Vaal or No Balls : {level}, {points} sur 100. Voir le détail",
+  "noBalls.detail.chooseOffering": "Choisir une carte",
+  "noBalls.detail.text.ritual": "Ta Vaal a retiré {count} point. Même détruite, ta carte compte. | Ta Vaal a retiré {count} points. Même détruite, ta carte compte.",
+  "noBalls.detail.text.ritualNothing": "Ta jauge était déjà à zéro : ta Vaal n’avait rien à retirer."
+}

@@ -1,0 +1,113 @@
+{
+  "home": {
+    "hero": {
+      "title": "Le Collecteur",
+      "accent": "de Dose",
+      "description": "Des cartes Path of Exile à collectionner pendant les lives des Doseurs. Tu ouvres des boosters, tu vaales tes cartes, la RNG fait le reste.",
+      "highlight": "Spoiler : surtout des doublons."
+    },
+    "cta": {
+      "collection": "Voir mon Coffre"
+    },
+    "kicker": "Fansite Path of Exile · cartes à collectionner sur Twitch",
+    "path": {
+      "title": "Comment ça marche",
+      "watch": {
+        "title": "Regarde le stream",
+        "text": "Les boosters tombent pendant les lives Twitch. Sois là quand la RNG frappe.",
+        "link": "Rejoindre les Doseurs"
+      },
+      "open": {
+        "title": "Ouvre tes boosters",
+        "text": "Chaque carte va dans ton Coffre, doublons compris. Rien ne se perd, tout se collectionne.",
+        "seasonText": "Tape !boosters dans le chat des Doseurs pour ouvrir tous tes boosters disponibles et retrouver les cartes dans ton coffre.",
+        "link": "Ouvrir le Coffre"
+      },
+      "corrupt": {
+        "title": "Corromps à l’Autel",
+        "text": "Une Vaal Orb, une carte, et la RNG décide. Foil, mutation… ou poussière. Courage.",
+        "link": "Aller à l’Autel"
+      }
+    },
+    "chatEvents": {
+      "title": "Les événements du chat",
+      "empty": "Aucun événement de saison enregistré."
+    },
+    "chronicle": {
+      "title": "Dernières corruptions",
+      "seasonEmpty": "Aucune corruption cette saison pour l’instant.",
+      "live": "En direct",
+      "replay": "Revoir la corruption",
+      "empty": "Personne n’est encore passé à l’Autel.",
+      "emptyLink": "Aller à l’Autel",
+      "ago": {
+        "now": "à l’instant",
+        "minutes": "il y a {n} min",
+        "hours": "il y a {n} h",
+        "days": "il y a {n} j"
+      },
+      "verbs": {
+        "nothing": "a corrompu, pour rien,",
+        "foil": "a fait briller",
+        "destroyed": "a réduit en poussière",
+        "transform": "a vu muter",
+        "duplicate": "a dupliqué",
+        "synthesised": "a synthétisé",
+        "lose_foil": "a terni"
+      },
+      "outcomes": {
+        "nothing": "Rien",
+        "foil": "Foil",
+        "destroyed": "Détruite",
+        "transform": "Transformée",
+        "duplicate": "Dupliquée",
+        "synthesised": "Synthétisée",
+        "lose_foil": "Ternie"
+      }
+    },
+    "registry": {
+      "caption": "cartes",
+      "title": "{count} cartes à collectionner cette saison.",
+      "subtitle": "Dont {count} en T0. Tu en as combien ?",
+      "cta": "Ouvrir mon Coffre"
+    },
+    "season": {
+      "kicker": "Collection Path of Exile 2",
+      "title": "Les cartes",
+      "accent": "des Doseurs.",
+      "description": "Des cartes Path of Exile 2 à collectionner pendant les lives des Doseurs. Tu ouvres des boosters, tu vaales tes cartes, la RNG fait le reste.",
+      "cta": {
+        "collection": "Ouvrir mon Coffre",
+        "guide": "Lire le guide"
+      },
+      "steps": {
+        "join": {
+          "title": "Rejoins le live",
+          "text": "Tape {command} dans le chat des Doseurs pour ouvrir tous tes boosters disponibles.",
+          "command": "!boosters",
+          "link": "Voir les Doseurs"
+        },
+        "vault": {
+          "title": "Retrouve tes cartes",
+          "text": "Tes cartes et leurs variantes t’attendent dans ton Coffre.",
+          "link": "Ouvrir mon Coffre"
+        },
+        "corrupt": {
+          "title": "Tente la corruption",
+          "text": "Pose une Vaal Orb sur une carte. Elle peut en ressortir transformée ou partir en cendres.",
+          "link": "Aller à l’Autel"
+        }
+      }
+    },
+    "howToPlay": {
+      "title": "Comment jouer",
+      "link": "Comment jouer"
+    },
+    "activity": {
+      "title": "Activité"
+    },
+    "showcase": {
+      "label": "Démonstration de l’Autel"
+    }
+  }
+}

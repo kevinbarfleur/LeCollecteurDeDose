@@ -1,0 +1,15 @@
+{
+  "catalogue.title": "Le Registre",
+  "catalogue.subtitle": "Toutes les cartes de la saison. Tu ne les auras pas toutes, mais tu peux rêver.",
+  "catalogue.search.placeholder": "Chercher une carte…",
+  "catalogue.filters.categories": "Catégories d’objets…",
+  "catalogue.empty": "Aucune carte ne correspond.",
+  "catalogue.loading": "Chargement…",
+  "catalogue.auth.title": "Connecte-toi pour voir tes cartes",
+  "catalogue.auth.description": "Tu verras ce que tu as déjà et ce qu’il te manque.",
+  "catalogue.auth.button": "Se connecter avec Twitch",
+  "catalogue.vault.sealOwned": "cartes trouvées",
+  "catalogue.vault.sealGuest": "cartes à trouver",
+  "catalogue.vault.guest": "Connecte-toi pour voir ce que tu as déjà, et tout ce qu’il te reste à farmer.",
+  "catalogue.setError": "Cette édition du Registre n’a pas pu être chargée. Réessaie dans un instant."
+}

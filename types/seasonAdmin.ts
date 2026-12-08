@@ -42,3 +42,40 @@ export type SeasonAdminMetrics = {
   rituals: number
   days: { day: string; packs: number }[]
 }
+
+export type GameSettingUnit = 'percent' | 'orbs' | 'points' | 'hours' | 'minutes' | 'days' | 'count'
+
+/** One tunable number of the game, as stored in collector.game_settings. */
+export type GameSetting = {
+  key: string
+  section: string
+  label: string
+  help: string
+  unit: GameSettingUnit
+  /** Settings of the same group are shares of one roll and always total 100. */
+  totalGroup: string | null
+  value: number
+  defaultValue: number
+  minimum: number
+  maximum: number
+  updatedAt: string | null
+  updatedBy: string | null
+}
+
+/** The effects a pool line or a recipe can give (db/neon/015_gambler_explorer.sql). */
+export type EffectKind = 'nothing' | 'orbs' | 'lose_orbs' | 'booster' | 'card' | 'foil_card' | 'duplicate'
+  | 'destroy_duplicate' | 'destroy_card' | 'dull_card' | 'ward' | 'rune' | 'pool'
+export type EffectParams = { tier?: 'T0' | 'T1' | 'T2' | 'T3', foil?: boolean, rune?: string, pool?: string }
+export type EffectPoolEntry = {
+  id: string, label: string, line: string, weight: number, effect: EffectKind, amount: number, params: EffectParams, valueOrbs: number
+}
+export type EffectPool = {
+  id: string, label: string, help: string, stakeSetting: string | null, stake: number | null, expectation: number | null,
+  entries: EffectPoolEntry[]
+}
+export type ExplorerRune = { id: string, name: string, help: string, enabled: boolean }
+export type ExplorerRecipe = {
+  id: string, name: string, help: string, line: string, enabled: boolean, effect: EffectKind, amount: number,
+  params: EffectParams, runes: Record<string, number>
+}
+export type AscendancyContent = { pools: EffectPool[], runes: ExplorerRune[], recipes: ExplorerRecipe[] }

@@ -1,0 +1,19 @@
+{
+  "catalogue": {
+    "search": {
+      "placeholder": "Chercher une carte…"
+    },
+    "vault": {
+      "sealOwned": "cartes trouvées"
+    },
+    "errors": {
+      "unknownSet": "Ce set de cartes n’existe pas.",
+      "setUnavailable": "Ce set de cartes n’est pas disponible."
+    },
+    "editions": {
+      "poe2": "Path of Exile 2",
+      "poe1": "Path of Exile 1",
+      "unavailable": "Indisponible"
+    }
+  }
+}

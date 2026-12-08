@@ -1,0 +1,19 @@
+{
+  "prelaunch": {
+    "meta": {
+      "title": "Nouvelle collection le {date} · Le Collecteur de Dose",
+      "description": "La nouvelle collection de cartes arrive le {date} pour la sortie de Path of Exile 2 en version 1.0."
+    },
+    "title": "Nouvelle collection {date}",
+    "subtitle": "Pour la sortie de {game} en version 1.0.",
+    "game": "Path of Exile 2",
+    "enter": "Entrer sur le site",
+    "reconnect": "Se reconnecter avec Twitch",
+    "signIn": "Connexion Twitch",
+    "account": "Ton identifiant Twitch {id}",
+    "authFailed": "La connexion Twitch a échoué. Tu peux réessayer.",
+    "errors": {
+      "closed": "Le site n’est pas encore ouvert."
+    }
+  }
+}

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { applySeasonEvent } from './season-event-store.mjs'
 import { randomScenario, scenarios } from './season-scenarios.mjs'
 import { eventChatLines } from './season-event-messages.mjs'
+import { wording } from './wording.mjs'
 
 const SPEAKER_TTL = 10 * 60_000
 const CHATTERS_TTL = 2 * 60_000
@@ -203,7 +204,7 @@ export async function startSeasonEvents({ client, pool, cards, channel, botLogin
       if (!listening || paused) throw Error('Twitch chat unavailable')
       const result = await resolveEvent({ id, scenario, target, source: 'manual', start: Date.now() }, false)
       if (!result && listening && !paused) {
-        await client.say(channel, `${scenarios[scenario].title} · Aucune cible éligible, aucun effet appliqué.`)
+        await client.say(channel, wording('bot.events.noTarget', { title: scenarios[scenario].title }))
       }
       return result
     },

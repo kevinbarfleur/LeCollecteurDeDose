@@ -145,8 +145,7 @@ const layers = computed(() => {
           <g :clip-path="`url(#${layer.maskId})`">
             <g :transform="`translate(25 ${layer.top}) scale(1 ${layer.height / 47})`">
               <g class="seal-globe__current">
-                <path d="M-8 21 C21 1 37 29 65 16 S121 4 155 17
-                  C117 8 98 37 68 27 S19 11 -8 26 Z"
+                <path d="M-8 21 C21 1 37 29 65 16 S121 4 155 17 C117 8 98 37 68 27 S19 11 -8 26 Z"
                   :fill="`url(#${causticId})`" />
                 <path d="M-4 41 C22 35 40 16 64 28 S110 43 154 27"
                   fill="none" :stroke="layer.color.rim" stroke-width="1.1" opacity=".16" />

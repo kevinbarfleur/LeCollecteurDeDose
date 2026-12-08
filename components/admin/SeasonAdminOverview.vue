@@ -23,6 +23,7 @@ const props = defineProps<{
   eventAvailability: string
 }>()
 
+const { t } = useI18n()
 const shortDate = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'medium' })
 const weekDate = new Intl.DateTimeFormat('fr-FR', { timeZone: 'UTC', day: 'numeric', month: 'long' })
 const logDate = new Intl.DateTimeFormat('fr-FR', {
@@ -33,10 +34,10 @@ const number = new Intl.NumberFormat('fr-FR')
 const dayTime = (day: string) => Date.parse(day + 'T00:00:00Z')
 const today = computed(() => shortDate.format(props.now))
 const stats = computed(() => [
-  { title: 'Cartes actives', value: props.activeCards, icon: 'cards', detail: 'Set actif et easter eggs' },
-  { title: 'Joueurs actifs', value: props.metrics?.activePlayers, icon: 'users', detail: 'Boosters ou rituels · 7 jours' },
-  { title: 'Boosters ouverts', value: props.metrics?.boosters, icon: 'pack', detail: '7 derniers jours' },
-  { title: 'Rituels réalisés', value: props.metrics?.rituals, icon: 'altar', detail: '7 derniers jours' },
+  { title: t('seasonAdmin.overview.stats.activeCards.title'), value: props.activeCards, icon: 'cards', detail: t('seasonAdmin.overview.stats.activeCards.detail') },
+  { title: t('seasonAdmin.overview.stats.activePlayers.title'), value: props.metrics?.activePlayers, icon: 'users', detail: t('seasonAdmin.overview.stats.activePlayers.detail') },
+  { title: t('seasonAdmin.overview.stats.boosters.title'), value: props.metrics?.boosters, icon: 'pack', detail: t('seasonAdmin.overview.stats.lastSevenDays') },
+  { title: t('seasonAdmin.overview.stats.rituals.title'), value: props.metrics?.rituals, icon: 'altar', detail: t('seasonAdmin.overview.stats.lastSevenDays') },
 ] as const)
 const days = computed(() => props.metrics?.days ?? [])
 const period = computed(() => {
@@ -53,24 +54,21 @@ const scale = computed(() => {
 const recent = computed(() => [
   ...props.summary.audit.map(action => ({
     id: 'audit-' + action.request_id, at: action.created_at,
-    title: props.actionLabels[action.action] ?? action.action, detail: 'Intervention admin',
+    title: props.actionLabels[action.action] ?? action.action, detail: t('seasonAdmin.overview.recent.adminAction'),
     icon: action.action === 'backup' ? 'archive' as const : 'edit' as const,
   })),
   ...props.summary.events.map(event => ({
     id: 'event-' + event.id, at: event.applied_at,
-    title: (props.titles.get(event.scenario) ?? event.scenario) + ' exécuté',
-    detail: event.source === 'automatic' ? 'Déclenchement automatique' : 'Déclenchement manuel',
+    title: t('seasonAdmin.overview.recent.eventApplied', { scenario: props.titles.get(event.scenario) ?? event.scenario }),
+    detail: event.source === 'automatic' ? t('seasonAdmin.overview.recent.automatic') : t('seasonAdmin.overview.recent.manual'),
     icon: 'bolt' as const,
   })),
 ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 3))
 
 const latestBackup = computed(() => props.summary.backups[0])
-const siteLabel = computed(() => props.prelaunch ? 'Préouverture' : props.summary.settings.maintenance ? 'Maintenance' : 'Ouvert')
-const siteDescription = computed(() => ({
-  Préouverture: 'Accès réservé aux admins',
-  Maintenance: 'Le jeu est temporairement fermé',
-  Ouvert: 'Accessible aux joueurs',
-})[siteLabel.value])
+const siteState = computed(() => props.prelaunch ? 'prelaunch' : props.summary.settings.maintenance ? 'maintenance' : 'open')
+const siteLabel = computed(() => t(`seasonAdmin.overview.site.${siteState.value}.label`))
+const siteDescription = computed(() => t(`seasonAdmin.overview.site.${siteState.value}.description`))
 </script>
 
 <template>
@@ -78,13 +76,13 @@ const siteDescription = computed(() => ({
     <RunicBox padding="sm" :wear="false" class="admin-panel admin-season">
       <div class="admin-season__content">
         <div>
-          <p class="admin-eyebrow">Saison active</p>
+          <p class="admin-eyebrow">{{ t('seasonAdmin.overview.activeSeason') }}</p>
           <h2>{{ setName }}</h2>
           <p class="admin-season__status"><span aria-hidden="true">◆</span> {{ siteDescription }}</p>
         </div>
         <LabyrinthKeystone class="admin-season__seal" />
         <div class="admin-season__opening">
-          <p class="admin-eyebrow">{{ prelaunch ? 'Ouverture annoncée' : 'Site public' }}</p>
+          <p class="admin-eyebrow">{{ prelaunch ? t('seasonAdmin.overview.announcedOpening') : t('seasonAdmin.overview.publicSite') }}</p>
           <time v-if="prelaunch" :datetime="seasonLaunchDate">{{ seasonLaunchLabel }}</time>
           <strong v-else>{{ siteLabel }}</strong>
           <RunicOrnament variant="fleuron" class="admin-season__fleuron" />
@@ -105,43 +103,43 @@ const siteDescription = computed(() => ({
       <RunicBox padding="sm" :wear="false" class="admin-panel admin-booster-chart">
         <div class="admin-panel__heading">
           <div>
-            <h2>Activité des boosters</h2>
-            <p v-if="period" class="admin-muted">Ouvertures du {{ period }}</p>
+            <h2>{{ t('seasonAdmin.overview.chart.title') }}</h2>
+            <p v-if="period" class="admin-muted">{{ t('seasonAdmin.overview.chart.period', { period }) }}</p>
           </div>
         </div>
         <div v-if="days.length" class="admin-chart">
           <div class="admin-chart__grid" aria-hidden="true">
             <span v-for="(tick, index) in scale.ticks" :key="tick" :style="{ top: index * 25 + '%' }">{{ tick }}</span>
           </div>
-          <ol class="admin-chart__days" aria-label="Boosters ouverts par jour">
+          <ol class="admin-chart__days" :aria-label="t('seasonAdmin.overview.chart.label')">
             <li v-for="entry in days" :key="entry.day"
               :style="{ '--bar-height': entry.packs / scale.max * 100 + '%' }"
-              :title="weekDate.format(dayTime(entry.day)) + ' · ' + entry.packs + ' booster(s)'">
+              :title="t('seasonAdmin.overview.chart.day', { day: weekDate.format(dayTime(entry.day)), count: entry.packs })">
               <div class="admin-chart__column" aria-hidden="true">
                 <span v-if="entry.packs" class="admin-chart__bar"></span>
                 <span v-if="entry.packs" class="admin-chart__value">{{ entry.packs }}</span>
               </div>
               <time :datetime="entry.day">
                 <span aria-hidden="true">{{ Number(entry.day.slice(-2)) }}</span>
-                <span class="sr-only">{{ weekDate.format(dayTime(entry.day)) }} · {{ entry.packs }} booster(s)</span>
+                <span class="sr-only">{{ t('seasonAdmin.overview.chart.day', { day: weekDate.format(dayTime(entry.day)), count: entry.packs }) }}</span>
               </time>
             </li>
           </ol>
         </div>
-        <p v-if="days.length && !metrics?.boosters" class="admin-muted">Aucun booster ouvert sur cette période.</p>
-        <p v-else-if="metricsUnavailable" class="admin-muted">Les statistiques sont indisponibles pour le moment.</p>
-        <p v-else-if="!days.length" class="admin-muted" role="status">Chargement de l’activité…</p>
+        <p v-if="days.length && !metrics?.boosters" class="admin-muted">{{ t('seasonAdmin.overview.chart.empty') }}</p>
+        <p v-else-if="metricsUnavailable" class="admin-muted">{{ t('seasonAdmin.overview.chart.unavailable') }}</p>
+        <p v-else-if="!days.length" class="admin-muted" role="status">{{ t('seasonAdmin.overview.chart.loading') }}</p>
       </RunicBox>
 
-      <SeasonEventQueue compact title="File Twitch" :requests="requests" :titles="titles" :now="now"
+      <SeasonEventQueue compact :title="t('seasonAdmin.overview.queueTitle')" :requests="requests" :titles="titles" :now="now"
         :available="eventsReady" :availability="eventAvailability">
         <template #footer>
-          <RunicButton size="sm" :to="seasonAdminLink('events')" icon="arrow-right">Voir les événements</RunicButton>
+          <RunicButton size="sm" :to="seasonAdminLink('events')" icon="arrow-right">{{ t('seasonAdmin.overview.seeEvents') }}</RunicButton>
         </template>
       </SeasonEventQueue>
 
       <RunicBox padding="sm" :wear="false" class="admin-panel">
-        <div class="admin-panel__heading"><h2>Activité récente</h2><span class="admin-muted">{{ today }}</span></div>
+        <div class="admin-panel__heading"><h2>{{ t('seasonAdmin.overview.recent.title') }}</h2><span class="admin-muted">{{ today }}</span></div>
         <ul v-if="recent.length" class="admin-log admin-log--recent">
           <li v-for="entry in recent" :key="entry.id">
             <span class="admin-emblem"><RunicIcon :name="entry.icon" size="sm" /></span>
@@ -149,22 +147,22 @@ const siteDescription = computed(() => ({
             <time :datetime="entry.at" :title="logDate.format(Date.parse(entry.at))">{{ timeOnly.format(Date.parse(entry.at)) }}</time>
           </li>
         </ul>
-        <p v-else class="admin-muted">Aucune action enregistrée pour l’instant.</p>
+        <p v-else class="admin-muted">{{ t('seasonAdmin.overview.recent.empty') }}</p>
       </RunicBox>
 
       <RunicBox padding="sm" :wear="false" class="admin-panel">
-        <div class="admin-panel__heading"><h2>État du service</h2></div>
+        <div class="admin-panel__heading"><h2>{{ t('seasonAdmin.overview.service.title') }}</h2></div>
         <ul class="admin-log admin-service">
           <li>
-            <div><strong>Site public</strong><small>{{ siteDescription }}</small></div>
-            <span class="admin-signal" :data-tone="siteLabel === 'Ouvert' ? 'ok' : 'waiting'">{{ siteLabel }}</span>
+            <div><strong>{{ t('seasonAdmin.overview.publicSite') }}</strong><small>{{ siteDescription }}</small></div>
+            <span class="admin-signal" :data-tone="siteState === 'open' ? 'ok' : 'waiting'">{{ siteLabel }}</span>
           </li>
           <li>
-            <SeasonBotConnection title="Bot Twitch" :signal="bot" :online="botOnline" :check-failed="botCheckFailed" :now="now" />
+            <SeasonBotConnection :title="t('seasonAdmin.overview.service.bot')" :signal="bot" :online="botOnline" :check-failed="botCheckFailed" :now="now" />
           </li>
           <li>
-            <div><strong>Sauvegarde</strong><small>{{ latestBackup ? logDate.format(Date.parse(latestBackup.created_at)) : 'Aucune sauvegarde disponible' }}</small></div>
-            <span class="admin-signal" :data-tone="latestBackup ? 'ok' : 'waiting'">{{ latestBackup ? 'Terminée' : 'À créer' }}</span>
+            <div><strong>{{ t('seasonAdmin.overview.service.backup') }}</strong><small>{{ latestBackup ? logDate.format(Date.parse(latestBackup.created_at)) : t('seasonAdmin.overview.service.noBackup') }}</small></div>
+            <span class="admin-signal" :data-tone="latestBackup ? 'ok' : 'waiting'">{{ latestBackup ? t('seasonAdmin.overview.service.backupDone') : t('seasonAdmin.overview.service.backupMissing') }}</span>
           </li>
         </ul>
       </RunicBox>

@@ -1,26 +1,27 @@
 import { createHash } from 'node:crypto'
 import { scenarios } from '~/twitch-bot/season-scenarios.mjs'
 import { allowedScenarioSlot, validEventTemplate } from '~/twitch-bot/season-event-messages.mjs'
+import { templeLineSlots, validTempleTemplate } from '~/twitch-bot/season-temple.mjs'
 import { cardByUid } from '~/utils/staticCardCatalog'
 
 
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i
 const maxArt = 2 * 1024 * 1024
 const settingKeys = ['altar_open', 'activity_visible', 'maintenance', 'chat_boosters', 'chat_vaals', 'chat_events'] as const
-const invalid = (statusMessage = 'Action administrateur invalide') => createError({ statusCode: 400, statusMessage })
+const invalid = (statusMessage = wording('seasonAdmin.errors.invalidAction')) => createError({ statusCode: 400, statusMessage })
 
 function text(value: unknown, length: number, required = false) {
   if (value == null && !required) return ''
-  if (typeof value !== 'string' || value.length > length || (required && !value.trim())) throw invalid('Champ invalide')
+  if (typeof value !== 'string' || value.length > length || (required && !value.trim())) throw invalid(wording('seasonAdmin.errors.invalidField'))
   return value.trim()
 }
 
 function artwork(value: unknown) {
   if (typeof value !== 'string' || value.length > Math.ceil(maxArt * 4 / 3) + 4 || !/^[A-Za-z0-9+/]+={0,2}$/.test(value)) {
-    throw invalid('Illustration invalide ou trop lourde')
+    throw invalid(wording('seasonAdmin.errors.invalidImage'))
   }
   const bytes = Buffer.from(value, 'base64')
-  if (bytes.length > maxArt || bytes.length < 20) throw invalid('Illustration invalide ou trop lourde')
+  if (bytes.length > maxArt || bytes.length < 20) throw invalid(wording('seasonAdmin.errors.invalidImage'))
   let mime: string | undefined
   if (bytes.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex')) && bytes.toString('ascii', 12, 16) === 'IHDR') {
     const width = bytes.readUInt32BE(16)
@@ -34,7 +35,7 @@ function artwork(value: unknown) {
     Math.max(bytes.readUInt16LE(6), bytes.readUInt16LE(8)) <= 4096) {
     mime = 'image/gif'
   }
-  if (!mime) throw invalid('Formats acceptés : PNG, JPEG, WebP et GIF')
+  if (!mime) throw invalid(wording('seasonAdmin.errors.imageFormat'))
   return { bytes, mime, digest: createHash('sha256').update(bytes).digest('hex') }
 }
 
@@ -47,15 +48,15 @@ async function cardPayload(data: Record<string, unknown>) {
   const tier = text(data.tier, 2, true)
   const weight = data.weight
   if (!['T0','T1','T2','T3'].includes(tier) || typeof weight !== 'number' ||
-    !Number.isFinite(weight) || weight < .0001 || weight > 100 || typeof data.enabled !== 'boolean') throw invalid('Rareté ou poids invalide')
+    !Number.isFinite(weight) || weight < .0001 || weight > 100 || typeof data.enabled !== 'boolean') throw invalid(wording('seasonAdmin.errors.invalidTierOrWeight'))
   const slug = typeof uid === 'number' ? null : 'community-' + text(data.slug, 70, true)
-  if (slug && !/^community-[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) throw invalid('Identifiant de carte invalide')
+  if (slug && !/^community-[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) throw invalid(wording('seasonAdmin.errors.invalidCardId'))
   const image = data.image ? artwork(data.image) : undefined
   const previous = typeof uid === 'number'
     ? (await seasonDb().query('SELECT data FROM collector.card_descriptors WHERE uid=$1', [uid])).rows[0]?.data ?? cardByUid.get(uid)
     : undefined
-  if (uid != null && !previous) throw createError({ statusCode: 404, statusMessage: 'Carte introuvable' })
-  if (!image && !previous) throw invalid('Ajoute une illustration à la nouvelle carte')
+  if (uid != null && !previous) throw createError({ statusCode: 404, statusMessage: wording('seasonAdmin.errors.cardNotFound') })
+  if (!image && !previous) throw invalid(wording('seasonAdmin.errors.missingImage'))
   const descriptor = {
     name, itemClass, flavourText: flavourText || null, wikiUrl: previous?.wikiUrl ?? '',
     rarity: previous?.rarity ?? 'Unique', tier,
@@ -93,7 +94,7 @@ export default defineEventHandler(async event => {
     case 'event': {
       const scenario = text(data.scenario, 80, true)
       const target = text(data.target, 26).toLowerCase().replace(/^@/, '')
-      if (!Object.hasOwn(scenarios, scenario) || (target && !/^[a-z0-9_]{1,25}$/.test(target))) throw invalid('Scénario ou cible invalide')
+      if (!Object.hasOwn(scenarios, scenario) || (target && !/^[a-z0-9_]{1,25}$/.test(target))) throw invalid(wording('seasonAdmin.errors.invalidEvent'))
       payload = { scenario, target: target || null }
       break
     }
@@ -102,9 +103,29 @@ export default defineEventHandler(async event => {
       const slot = text(data.slot, 40, true)
       if (!Object.hasOwn(scenarios, scenario) || !allowedScenarioSlot(scenario, slot) || !Array.isArray(data.variants)
         || data.variants.length > 8 || data.variants.some(variant => !validEventTemplate(slot, variant))) {
-        throw invalid('Vérifie les variantes et les variables du message.')
+        throw invalid(wording('seasonAdmin.errors.invalidEventMessages'))
       }
       payload = { scenario, slot, variants: data.variants.map((variant: string) => variant.trim()) }
+      break
+    }
+    case 'temple_lines': {
+      // The bot's lines for the Temple; no variant brings the defaults back.
+      const slot = text(data.slot, 40, true)
+      if (!Object.hasOwn(templeLineSlots, slot) || !Array.isArray(data.variants) || data.variants.length > 8
+        || data.variants.some(variant => !validTempleTemplate(slot, variant))) {
+        throw invalid(wording('seasonAdmin.errors.invalidTempleLines'))
+      }
+      payload = { scenario: 'temple', slot, variants: data.variants.map((variant: string) => variant.trim()) }
+      break
+    }
+    case 'ascendancy_lines': {
+      const kind = text(data.kind, 40, true)
+      if (!['karui_shield', 'explorer_ward'].includes(kind) || !Array.isArray(data.lines) || !data.lines.length || data.lines.length > 12
+        || data.lines.some(line => typeof line !== 'string' || !line.trim() || Array.from(line).length > 260 || /[\x00-\x1f\x7f]/.test(line)
+          || /[{}]/.test(line.replace(/\{username\}/g, '')))) {
+        throw invalid(wording('seasonAdmin.errors.invalidAscendancyLines'))
+      }
+      payload = { kind, lines: data.lines.map((line: string) => line.trim()) }
       break
     }
     case 'give_boosters':
@@ -112,20 +133,43 @@ export default defineEventHandler(async event => {
     case 'reset_limits':
     case 'restore_inventory': {
       const playerId = text(data.playerId, 25, true)
-      if (!/^\d+$/.test(playerId)) throw invalid('Identifiant Twitch invalide')
+      if (!/^\d+$/.test(playerId)) throw invalid(wording('seasonAdmin.errors.invalidTwitchId'))
       payload = { playerId }
       if (body.action === 'give_boosters' || body.action === 'give_vaals') {
         const amount = data.amount
-        if (typeof amount !== 'number' || !Number.isInteger(amount) || amount < 1 || amount > (body.action === 'give_boosters' ? 10 : 100)) throw invalid('Quantité invalide')
+        if (typeof amount !== 'number' || !Number.isInteger(amount) || amount < 1 || amount > (body.action === 'give_boosters' ? 10 : 100)) throw invalid(wording('seasonAdmin.errors.invalidAmount'))
         payload.amount = amount
       }
       if (body.action === 'restore_inventory') {
         const backupId = text(data.backupId, 36, true)
-        if (!uuid.test(backupId)) throw invalid('Sauvegarde invalide')
+        if (!uuid.test(backupId)) throw invalid(wording('seasonAdmin.errors.invalidBackup'))
         payload.backupId = backupId
       }
       break
     }
+    case 'ascendancy': {
+      const playerId = text(data.playerId, 25, true)
+      const ascendancy = data.ascendancy
+      if (!/^\d+$/.test(playerId) || (ascendancy !== null && !['vaal_priest', 'perandus_gambler', 'kalguuran_explorer', 'karui_guardian'].includes(String(ascendancy)))) {
+        throw invalid(wording('seasonAdmin.errors.invalidAscendancy'))
+      }
+      payload = { playerId, ascendancy }
+      break
+    }
+    case 'game_settings':
+      if (!validGameSettingValues(data.values)) throw invalid(wording('seasonAdmin.errors.invalidSetting'))
+      payload = { values: data.values }
+      break
+    case 'effect_pool':
+      if (typeof data.pool !== 'string' || !/^[a-z][a-z0-9_]{1,40}$/.test(data.pool) || !Array.isArray(data.entries)
+        || data.entries.length > 60 || JSON.stringify(data.entries).length > 60_000) throw invalid(wording('seasonAdmin.errors.invalidPool'))
+      payload = { pool: data.pool, entries: data.entries }
+      break
+    case 'explorer_content':
+      if (!Array.isArray(data.runes) || !Array.isArray(data.recipes) || data.runes.length > 40 || data.recipes.length > 40
+        || JSON.stringify([data.runes, data.recipes]).length > 60_000) throw invalid(wording('seasonAdmin.errors.invalidExplorerContent'))
+      payload = { runes: data.runes, recipes: data.recipes }
+      break
     case 'backup': break
     default: throw invalid()
   }
@@ -137,7 +181,17 @@ export default defineEventHandler(async event => {
           pg_notify('collector_manual_event', $2::uuid::text)
         WHERE NOT pg_try_advisory_xact_lock_shared(hashtext('collector:manual-event-listener'))
       `, [actor, body.requestId, payload])
-      if (!rows.length) throw createError({ statusCode: 503, statusMessage: 'Démarre la version à jour du bot pour lancer cet événement.' })
+      if (!rows.length) throw createError({ statusCode: 503, statusMessage: wording('seasonAdmin.errors.botOutdated') })
+      return rows[0].result
+    }
+    if (body.action === 'temple_lines') {
+      const { rows } = await seasonDb().query('SELECT collector.admin_set_event_messages($1,$2,$3,$4,$5) AS result',
+        [actor, body.requestId, 'temple', payload.slot, payload.variants])
+      return rows[0].result
+    }
+    if (body.action === 'ascendancy_lines') {
+      const { rows } = await seasonDb().query('SELECT collector.admin_set_ascendancy_lines($1,$2,$3,$4) AS result',
+        [actor, body.requestId, payload.kind, payload.lines])
       return rows[0].result
     }
     if (body.action === 'event_messages') {
@@ -145,13 +199,27 @@ export default defineEventHandler(async event => {
         [actor, body.requestId, payload.scenario, payload.slot, payload.variants])
       return rows[0].result
     }
+    if (body.action === 'ascendancy') {
+      const { rows } = await seasonDb().query('SELECT collector.admin_set_ascendancy($1,$2,$3,$4) AS result',
+        [actor, body.requestId, payload.playerId, payload.ascendancy])
+      return rows[0].result
+    }
+    if (body.action === 'effect_pool') {
+      return await writeEffectPool(seasonDb(), actor, body.requestId, payload.pool as string, payload.entries as unknown[])
+    }
+    if (body.action === 'explorer_content') {
+      return await writeExplorerContent(seasonDb(), actor, body.requestId, payload.runes as unknown[], payload.recipes as unknown[])
+    }
+    if (body.action === 'game_settings') {
+      return await writeGameSettings(seasonDb(), actor, body.requestId, payload.values as Record<string, number>)
+    }
     const { rows } = await seasonDb().query('SELECT collector.admin_apply($1,$2,$3,$4,$5,$6,$7) AS result',
       [actor, body.requestId, body.action, payload, image?.digest, image?.mime, image?.bytes])
     return rows[0].result
   } catch (error) {
     const { code } = error as { code?: string }
-    if (code === '23505') throw createError({ statusCode: 409, statusMessage: 'Identifiant déjà utilisé' })
-    if (code === '22023') throw createError({ statusCode: 409, statusMessage: 'Action refusée par les règles de la saison' })
+    if (code === '23505') throw createError({ statusCode: 409, statusMessage: wording('seasonAdmin.errors.duplicateId') })
+    if (code === '22023') throw createError({ statusCode: 409, statusMessage: wording('seasonAdmin.errors.refusedByRules') })
     throw error
   }
 })

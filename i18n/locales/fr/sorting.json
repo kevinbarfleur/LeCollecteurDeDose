@@ -1,0 +1,8 @@
+{
+  "sorting": {
+    "rarityAsc": "Rareté (T0 d’abord)",
+    "rarityDesc": "Rareté (T3 d’abord)",
+    "nameAsc": "Nom (A → Z)",
+    "nameDesc": "Nom (Z → A)"
+  }
+}

@@ -691,12 +691,12 @@ const isSynthesised = computed(() => {
 const cardKind = computed(() => (isSynthesised.value ? "synth" : isFoil.value ? "foil" : "standard"));
 
 const TIER_NAMES: Record<string, string> = {
-  T0: "Relique mythique",
-  T1: "Relique légendaire",
-  T2: "Relique rare",
-  T3: "Relique courante",
+  T0: t("cards.tierNames.t0"),
+  T1: t("cards.tierNames.t1"),
+  T2: t("cards.tierNames.t2"),
+  T3: t("cards.tierNames.t3"),
 };
-const KIND_NAMES = { standard: "Standard", foil: "Foil", synth: "Synthétisée" } as const;
+const KIND_NAMES = { standard: t("cards.kinds.standard"), foil: t("cards.kinds.foil"), synth: t("cards.kinds.synth") } as const;
 // le symbole d'édition, en bout de ligne de type
 const KIND_SYMBOLS = { standard: "◆", foil: "✦", synth: "◈" } as const;
 
@@ -924,6 +924,16 @@ function onArtworkLoad(event: Event) {
   artWidth.value = (event.currentTarget as HTMLImageElement).naturalWidth
   imageStatus.value = "loaded"
 }
+// An image sent by the server is often loaded (or found in the cache) before the page hydrates:
+// its `load` event fires before anyone listens, and the card would keep its spinner over the art
+// for good. Each image says so itself when it is mounted.
+function checkArtwork(element: unknown) {
+  if (!(element instanceof HTMLImageElement) || imageStatus.value !== "loading" || !element.complete) return
+  if (element.naturalWidth > 0) {
+    artWidth.value = element.naturalWidth
+    imageStatus.value = "loaded"
+  } else imageStatus.value = "error"
+}
 const showPlaceholder = computed(() => imageStatus.value === "error" || !hasImageUrl.value)
 
 const isFloating = computed(() => animationState.value !== "idle");
@@ -1067,6 +1077,7 @@ defineExpose({
                   :src="artwork"
                   loading="lazy"
                   decoding="async"
+                  :ref="checkArtwork"
                   @load="onArtworkLoad"
                   @error="imageStatus = 'error'"
                   :alt="card.name"
@@ -1120,7 +1131,7 @@ defineExpose({
               <div class="card-back__logo-wrapper">
                 <img
                   :src="cardBackLogoUrl"
-                  alt="Le Collecteur de Dose"
+                  :alt="t('app.name')"
                   class="card-back__logo"
                 />
               </div>
@@ -1158,6 +1169,7 @@ defineExpose({
                   :src="artwork"
                   loading="lazy"
                   decoding="async"
+                  :ref="checkArtwork"
                   @load="onArtworkLoad"
                   @error="imageStatus = 'error'"
                   :alt="card.name"
@@ -1208,8 +1220,8 @@ defineExpose({
                   rel="noopener noreferrer"
                   class="detail__wiki-link"
                   @click.stop
-                >Fiche de l’objet ↗</a>
-                <p v-else class="detail__no-flavour">Lore indisponible.</p>
+                >{{ t("cards.detail.itemSheet") }}</a>
+                <p v-else class="detail__no-flavour">{{ t("cards.detail.noLore") }}</p>
               </div>
 
               <div
@@ -1234,7 +1246,7 @@ defineExpose({
                   class="detail__wiki-link"
                   @click.stop
                 >
-                  Wiki ↗
+                  {{ t("cards.detail.wiki") }}
                 </a>
                 <span class="detail__weight" v-if="card.gameData.weight">
                   ◆ {{ card.gameData.weight }}
@@ -1281,12 +1293,12 @@ defineExpose({
                     rel="noopener noreferrer"
                     class="codex__wiki"
                     @click.stop
-                  >Fiche de l’objet ↗</a>
-                  <template v-else>Lore indisponible.</template>
+                  >{{ t("cards.detail.itemSheet") }}</a>
+                  <template v-else>{{ t("cards.detail.noLore") }}</template>
                 </p>
               </div>
               <footer class="codex__foot codex__part">
-                <span v-if="card.uid">N° {{ card.uid }}</span>
+                <span v-if="card.uid">{{ t("cards.detail.number", { number: card.uid }) }}</span>
                 <a
                   v-if="card.wikiUrl && flavourText"
                   :href="card.wikiUrl"
@@ -1294,7 +1306,7 @@ defineExpose({
                   rel="noopener noreferrer"
                   class="codex__wiki"
                   @click.stop
-                >Wiki ↗</a>
+                >{{ t("cards.detail.wiki") }}</a>
                 <span v-if="card.gameData?.weight">◆ {{ card.gameData.weight }}</span>
               </footer>
             </div>
@@ -1372,7 +1384,7 @@ defineExpose({
         <div class="card-back__logo-wrapper">
           <img
             :src="cardBackLogoUrl"
-            alt="Le Collecteur de Dose"
+            :alt="t('app.name')"
             class="card-back__logo"
           />
         </div>
@@ -1395,7 +1407,7 @@ defineExpose({
         ref="cardRef"
         :role="viewOnly ? undefined : 'button'"
         :tabindex="viewOnly ? undefined : 0"
-        :aria-label="viewOnly ? undefined : `Carte ${card.name}${isFoil ? ' (Foil)' : ''}`"
+        :aria-label="viewOnly ? undefined : t(isFoil ? 'cards.ariaLabelFoil' : 'cards.ariaLabel', { name: card.name })"
         class="game-card game-card--preview"
         :class="cardClasses"
         :style="{ ...tierStyles, ...foilStyles, ...glitchStyles }"
@@ -1439,7 +1451,8 @@ defineExpose({
             :src="artwork"
             loading="lazy"
             decoding="async"
-            @load="onArtworkLoad"
+            :ref="checkArtwork"
+                  @load="onArtworkLoad"
             @error="imageStatus = 'error'"
             :alt="card.name"
             class="game-card__image"

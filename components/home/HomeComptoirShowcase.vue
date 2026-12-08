@@ -4,6 +4,7 @@ import { seasonCards } from "~/utils/staticCardCatalog";
 import { useComptoirShowcase, type ShowcaseAltar } from "~/composables/useComptoirShowcase";
 import type { AltarTestCard } from "~/types/altarTest";
 
+const { t } = useI18n();
 const LegacyAltar = defineAsyncComponent(() => import("~/components/altar/LegacyAltar.vue"));
 const stage = ref<HTMLElement | null>(null);
 const fan = ref<HTMLElement | null>(null);
@@ -22,7 +23,7 @@ const demo = headhunter && adorned && prism && project ? {
     { card: headhunter, owned: true },
   ],
   cards: [prism, project, headhunter].map(card => ({
-    ...card, setId: "poe2", setLabel: "Path of Exile 2",
+    ...card, setId: "poe2", setLabel: t("catalogue.editions.poe2"),
   } satisfies AltarTestCard)),
   offerings: { destroyed: prism.id, duplicate: project.id, foil: headhunter.id },
 } : null;
@@ -34,7 +35,7 @@ const { phase, outcome, fanVisible, altarVisible, flying, active, flightStyle, f
 <template>
   <div class="comptoir-media">
     <div v-if="demo && !failed" ref="stage" class="comptoir-scene" :data-phase="phase" :data-cas="outcome"
-      :data-actif="active" aria-label="Démonstration de l’Autel">
+      :data-actif="active" :aria-label="t('home.showcase.label')">
       <Teleport to="body" :disabled="!flying">
         <div v-show="fanVisible && (!flying || active)" ref="fan" class="comptoir-fan" :class="{ 'comptoir-fan--flight': flying }"
           :style="flying ? flightStyle : undefined" aria-hidden="true" inert>
@@ -55,6 +56,9 @@ const { phase, outcome, fanVisible, altarVisible, flying, active, flightStyle, f
 
 <style scoped>
 :global(body:has(.comptoir-scene[data-actif="false"]) > [data-comptoir-orbe]) { visibility: hidden; }
+/* What the demonstration sends flying over the page (the cards, the orb) passes over the rest of
+   the home page (z-index 1), never over the top bar and the overlay of its menus (z-index 50). */
+:global(body > [data-comptoir-orbe]) { z-index: 45 !important; }
 .comptoir-media { min-width: 0; }
 .comptoir-scene { position: relative; min-width: 0; container-type: inline-size; height: clamp(480px, 39vw, 595px); overflow: visible; }
 .comptoir-fan {
@@ -64,7 +68,7 @@ const { phase, outcome, fanVisible, altarVisible, flying, active, flightStyle, f
   --fan-spacing: clamp(54px, 7.3vw, 121px);
   --edge-spacing: clamp(13px, 2.3vw, 37px);
 }
-.comptoir-fan--flight { position: fixed; inset: auto; z-index: 2147483647; }
+.comptoir-fan--flight { position: fixed; inset: auto; z-index: 45; }
 .comptoir-fan__piece { position: absolute; top: 46%; left: 50%; width: 0; height: 0; }
 .comptoir-fan__tilt { width: max-content; transform: translate(-50%,-50%) rotate(var(--angle)); }
 .comptoir-fan__piece:nth-child(1) { left: calc(50% - var(--fan-spacing) - var(--edge-spacing)); top: 54%; --angle: -15deg; }

@@ -9,8 +9,9 @@ const props = defineProps<{
   title?: string
 }>()
 
+const { t } = useI18n()
 const tone = computed(() => props.checkFailed ? 'waiting' : props.online ? 'ok' : 'offline')
-const label = computed(() => props.checkFailed ? 'État indisponible' : props.online ? 'En ligne' : 'Hors ligne')
+const label = computed(() => t(props.checkFailed ? 'adminEvents.bot.unavailable' : props.online ? 'adminEvents.bot.online' : 'adminEvents.bot.offline'))
 const relative = new Intl.RelativeTimeFormat('fr-FR')
 const date = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'short', timeStyle: 'short' })
 const lastSignal = computed(() => {
@@ -18,8 +19,8 @@ const lastSignal = computed(() => {
   const received = Date.parse(props.signal.seen_at)
   const minutes = Math.max(0, Math.floor((props.now - received) / 60_000))
   const exact = date.format(received)
-  const description = minutes < 1 ? 'il y a moins d’une minute'
-    : minutes < 60 ? relative.format(-minutes, 'minute') : 'le ' + exact
+  const description = minutes < 1 ? t('adminEvents.bot.justNow')
+    : minutes < 60 ? relative.format(-minutes, 'minute') : t('adminEvents.bot.onDate', { date: exact })
   return { exact, description }
 })
 </script>
@@ -28,11 +29,11 @@ const lastSignal = computed(() => {
   <div class="admin-bot-connection">
     <div class="admin-bot-connection__details">
       <strong v-if="title">{{ title }}</strong>
-      <small v-if="online && signal?.rehearsal" class="admin-bot-connection__mode">Répétition privée</small>
-      <small v-if="signal && lastSignal">
-        Dernier signal <time :datetime="signal.seen_at" :title="lastSignal.exact">{{ lastSignal.description }}</time>
-      </small>
-      <small v-else>Aucun signal reçu</small>
+      <small v-if="online && signal?.rehearsal" class="admin-bot-connection__mode">{{ t('adminEvents.bot.rehearsal') }}</small>
+      <i18n-t v-if="signal && lastSignal" keypath="adminEvents.bot.lastSignal" scope="global" tag="small">
+        <template #when><time :datetime="signal.seen_at" :title="lastSignal.exact">{{ lastSignal.description }}</time></template>
+      </i18n-t>
+      <small v-else>{{ t('adminEvents.bot.noSignal') }}</small>
     </div>
     <span class="admin-signal admin-bot-connection__badge" :data-tone="tone" role="status">{{ label }}</span>
   </div>

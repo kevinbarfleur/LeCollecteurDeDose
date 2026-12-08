@@ -1,0 +1,62 @@
+import { ADMIN, READER } from './support/accounts'
+import { anonymousUrl, expect, signIn, test, type Account } from './support/fixtures'
+import { w } from './support/wording'
+
+// The tour of the pages: every page of the season opens, for a visitor, a player and an admin, on a
+// computer and on a phone, without an error, a failed request, a raw key of the dictionary, or a
+// page wider than the screen. The guards of support/fixtures.ts do most of the checking.
+
+const PUBLIC = ['/', '/collection', '/guide', '/ladder', '/altar', '/temple']
+const PLAYER = [...PUBLIC, '/ascendances']
+const ADMIN_TABS = ['', 'registry', 'altar', 'players', 'events', 'lines', 'balance', 'bot', 'system', 'backups', 'admins', 'audit']
+
+async function settle(page: import('@playwright/test').Page) {
+  await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => undefined)
+}
+
+async function fitsTheScreen(page: import('@playwright/test').Page) {
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+  expect(overflow, 'la page ne doit pas déborder en largeur').toBeLessThanOrEqual(1)
+}
+
+test.describe('visiteur', () => {
+  for (const path of PUBLIC) {
+    test(`ouvre ${path}`, async ({ page }) => {
+      const response = await page.goto(anonymousUrl(path))
+      expect(response?.status(), `HTTP de ${path}`).toBeLessThan(400)
+      await settle(page)
+      await expect(page.locator('body')).not.toBeEmpty()
+      await fitsTheScreen(page)
+    })
+  }
+
+  test('l’administration renvoie un visiteur ailleurs', async ({ page }) => {
+    await page.goto(anonymousUrl('/admin'))
+    await expect(page).not.toHaveURL(/\/admin/)
+  })
+})
+
+function tour(name: string, account: Account, paths: string[]) {
+  test.describe(name, () => {
+    for (const path of paths) {
+      test(`ouvre ${path}`, async ({ page }) => {
+        await signIn(page, account, path)
+        await settle(page)
+        await expect(page.locator('body')).not.toBeEmpty()
+        await fitsTheScreen(page)
+      })
+    }
+  })
+}
+
+tour('joueur', READER, PLAYER)
+tour('admin', ADMIN, ADMIN_TABS.map(tab => tab ? `/admin?tab=${tab}` : '/admin'))
+
+test('un joueur n’entre pas dans l’administration', async ({ page, guard }) => {
+  guard.allow(/403|Forbidden|error caught/i)
+  await signIn(page, READER, '/collection')
+  await page.goto(READER.url('/admin'))
+  // The door stays shut: the error page in the site's words, and nothing of the administration.
+  await expect(page.getByText(w('errorPage.forbidden'))).toBeVisible()
+  await expect(page.getByRole('link', { name: w('seasonAdmin.nav.views.balance.label') })).toHaveCount(0)
+})

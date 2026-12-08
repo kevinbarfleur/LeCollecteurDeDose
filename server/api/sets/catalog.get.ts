@@ -5,21 +5,21 @@ import type { Card, CardTier } from '~/types/card'
 export default defineEventHandler(async event => {
   const config = useRuntimeConfig(event)
   if (!config.public.cardSets) {
-    throw createError({ statusCode: 503, statusMessage: 'Card sets are offline' })
+    throw createError({ statusCode: 503, statusMessage: wording('common.errors.cardSetsOffline') })
   }
   const requested = getQuery(event).set ?? REGISTRY_DEFAULT_SET
   const edition = registryEditions.find(({ value }) => value === requested)
   if (!edition) {
-    throw createError({ statusCode: 400, statusMessage: 'Unknown card set' })
+    throw createError({ statusCode: 400, statusMessage: wording('catalogue.errors.unknownSet') })
   }
   setResponseHeader(event, 'Cache-Control', 'private, no-store')
   if (edition.disabled) {
-    throw createError({ statusCode: 403, statusMessage: 'Card set unavailable' })
+    throw createError({ statusCode: 403, statusMessage: wording('catalogue.errors.setUnavailable') })
   }
   const setId = edition.value
   if (!process.env.DATABASE_URL) {
     if (!config.refontePreview || config.public.setsTwitchLogin) {
-      throw createError({ statusCode: 503, statusMessage: 'Card sets are offline' })
+      throw createError({ statusCode: 503, statusMessage: wording('common.errors.cardSetsOffline') })
     }
     const cards = setCards
       .filter(card => card.setId === setId || card.setId === 'community')
@@ -29,20 +29,23 @@ export default defineEventHandler(async event => {
   const pool = seasonDb()
   const playerId = config.public.setsTwitchLogin ? (await getUserSession(event)).user?.id : undefined
   const live = config.public.setsLiveAltar && Boolean(playerId)
-  const result = await pool.query<{ uid: number, tier: CardTier, foil: number, normal: number, synthesised: number | null, descriptor: Card | null }>(`
+  // Cards set aside (Temple, trade offers) are still owned: they count in the registry.
+  const result = await pool.query<{ uid: number, tier: CardTier, foil: number, normal: number, reservedNormal: number, reservedFoil: number, synthesised: number | null, descriptor: Card | null }>(`
     SELECT c.uid, c.tier, d.data AS descriptor,
       COALESCE(sum(i.quantity) FILTER (WHERE i.foil),0)::integer AS foil,
       COALESCE(sum(i.quantity) FILTER (WHERE NOT i.foil),0)::integer AS normal,
+      COALESCE(sum(i.reserved) FILTER (WHERE NOT i.foil),0)::integer AS "reservedNormal",
+      COALESCE(sum(i.reserved) FILTER (WHERE i.foil),0)::integer AS "reservedFoil",
       ${live ? '(SELECT quantity FROM collector.synthesised_inventory WHERE uid=c.uid AND player_id=$2)' : '0'} AS synthesised
     FROM collector.cards c
     LEFT JOIN collector.card_descriptors d USING(uid)
-    LEFT JOIN collector.inventory i ON i.uid=c.uid AND i.player_id=$2
+    LEFT JOIN collector.owned_cards i ON i.uid=c.uid AND i.player_id=$2
     WHERE c.set_id=$1 OR c.set_id IN (SELECT id FROM collector.sets WHERE shared)
     GROUP BY c.uid,d.data ORDER BY c.uid`, [setId, playerId ?? null])
   const balance = live ? await pool.query('SELECT vaal_orbs FROM collector.players WHERE twitch_id=$1', [playerId]) : undefined
   return {
     setId,
     vaalOrbs: balance?.rows[0]?.vaal_orbs ?? 0,
-    cards: result.rows.map(({ uid, tier, foil, normal, synthesised, descriptor }) => ({ uid, tier, foil, normal, synthesised: synthesised ?? 0, descriptor })),
+    cards: result.rows.map(({ uid, tier, foil, normal, reservedNormal, reservedFoil, synthesised, descriptor }) => ({ uid, tier, foil, normal, reservedNormal, reservedFoil, synthesised: synthesised ?? 0, descriptor })),
   }
 })

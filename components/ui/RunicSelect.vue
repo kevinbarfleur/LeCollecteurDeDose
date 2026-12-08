@@ -413,9 +413,9 @@ onBeforeUnmount(() => {
                 v-if="option.standardCount || option.foilCount || option.synthesisedCount"
                 class="runic-select-panel__tags"
               >
-                <span v-if="option.standardCount" class="runic-select-panel__tag" title="Standard">{{ option.standardCount }}</span>
-                <span v-if="option.foilCount" class="runic-select-panel__tag runic-select-panel__tag--foil" title="Foil">✦ {{ option.foilCount }}</span>
-                <span v-if="option.synthesisedCount" class="runic-select-panel__tag runic-select-panel__tag--synth" title="Synthétisée">◈ {{ option.synthesisedCount }}</span>
+                <span v-if="option.standardCount" class="runic-select-panel__tag" :title="t('cards.kinds.standard')">{{ option.standardCount }}</span>
+                <span v-if="option.foilCount" class="runic-select-panel__tag runic-select-panel__tag--foil" :title="t('cards.kinds.foil')">✦ {{ option.foilCount }}</span>
+                <span v-if="option.synthesisedCount" class="runic-select-panel__tag runic-select-panel__tag--synth" :title="t('cards.kinds.synth')">◈ {{ option.synthesisedCount }}</span>
               </span>
               <span v-else-if="option.count !== undefined && option.count > 1" class="runic-select-panel__count">
                 ×{{ option.count }}

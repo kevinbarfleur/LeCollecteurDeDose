@@ -1,19 +1,21 @@
 export const seasonAdminNavigation = [
-  { label: '', views: [
-    { value: 'overview', label: 'Vue d’ensemble', icon: 'grid', description: '' },
+  { labelKey: '', views: [
+    { value: 'overview', labelKey: 'seasonAdmin.nav.views.overview.label', icon: 'grid', descriptionKey: '' },
   ] },
-  { label: 'Saison', views: [
-    { value: 'registry', label: 'Registre', icon: 'cards', description: '' },
-    { value: 'altar', label: 'Autel de test', icon: 'altar', description: '' },
-    { value: 'players', label: 'Joueurs', icon: 'users', description: 'Gère le coffre, les orbes et les quotas d’un compte Twitch.' },
-    { value: 'events', label: 'Événements Twitch', icon: 'bolt', description: 'Suis les déclenchements et retrouve les règles de chaque scénario.' },
+  { labelKey: 'seasonAdmin.nav.groups.season', views: [
+    { value: 'registry', labelKey: 'seasonAdmin.nav.views.registry.label', icon: 'cards', descriptionKey: '' },
+    { value: 'altar', labelKey: 'seasonAdmin.nav.views.altar.label', icon: 'altar', descriptionKey: '' },
+    { value: 'players', labelKey: 'seasonAdmin.nav.views.players.label', icon: 'users', descriptionKey: 'seasonAdmin.nav.views.players.description' },
+    { value: 'events', labelKey: 'seasonAdmin.nav.views.events.label', icon: 'bolt', descriptionKey: 'seasonAdmin.nav.views.events.description' },
+    { value: 'lines', labelKey: 'seasonAdmin.nav.views.lines.label', icon: 'twitch', descriptionKey: 'seasonAdmin.nav.views.lines.description' },
+    { value: 'balance', labelKey: 'seasonAdmin.nav.views.balance.label', icon: 'scale', descriptionKey: 'seasonAdmin.nav.views.balance.description' },
   ] },
-  { label: 'Exploitation', views: [
-    { value: 'bot', label: 'Bot et commandes', icon: 'twitch', description: '' },
-    { value: 'system', label: 'Réglages du jeu', icon: 'sliders', description: '' },
-    { value: 'backups', label: 'Sauvegardes', icon: 'archive', description: '' },
-    { value: 'admins', label: 'Comptes admin', icon: 'shield', description: '' },
-    { value: 'audit', label: 'Journal admin', icon: 'journal', description: '' },
+  { labelKey: 'seasonAdmin.nav.groups.operations', views: [
+    { value: 'bot', labelKey: 'seasonAdmin.nav.views.bot.label', icon: 'twitch', descriptionKey: '' },
+    { value: 'system', labelKey: 'seasonAdmin.nav.views.system.label', icon: 'sliders', descriptionKey: '' },
+    { value: 'backups', labelKey: 'seasonAdmin.nav.views.backups.label', icon: 'archive', descriptionKey: '' },
+    { value: 'admins', labelKey: 'seasonAdmin.nav.views.admins.label', icon: 'shield', descriptionKey: '' },
+    { value: 'audit', labelKey: 'seasonAdmin.nav.views.audit.label', icon: 'journal', descriptionKey: '' },
   ] },
 ] as const
 

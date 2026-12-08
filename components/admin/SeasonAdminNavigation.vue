@@ -3,18 +3,19 @@ import { seasonAdminLink, seasonAdminNavigation, type SeasonAdminTab } from '~/u
 
 defineProps<{ active: SeasonAdminTab; pending: number }>()
 defineEmits<{ select: [] }>()
+const { t } = useI18n()
 </script>
 
 <template>
-  <nav class="admin-nav" aria-label="Administration de saison">
-    <div v-for="group in seasonAdminNavigation" :key="group.label" class="admin-nav__group">
-      <p v-if="group.label">{{ group.label }}</p>
+  <nav class="admin-nav" :aria-label="t('seasonAdmin.nav.label')">
+    <div v-for="group in seasonAdminNavigation" :key="group.labelKey" class="admin-nav__group">
+      <p v-if="group.labelKey">{{ t(group.labelKey) }}</p>
       <NuxtLink v-for="entry in group.views" :key="entry.value" :to="seasonAdminLink(entry.value)"
         :aria-current="active === entry.value ? 'page' : undefined" @click="$emit('select')">
         <RunicIcon :name="entry.icon" size="sm" />
-        <span>{{ entry.label }}</span>
+        <span>{{ t(entry.labelKey) }}</span>
         <span v-if="entry.value === 'events' && pending" class="admin-state is-pending admin-nav__count"
-          :aria-label="pending + ' en attente'">{{ pending }}</span>
+          :aria-label="t('seasonAdmin.nav.pending', { count: pending })">{{ pending }}</span>
       </NuxtLink>
     </div>
   </nav>

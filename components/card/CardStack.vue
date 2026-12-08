@@ -16,6 +16,8 @@ const props = defineProps<{
   hasMultipleVariations?: boolean;
 }>();
 
+const { t } = useI18n();
+
 // Visual stack count (max 5)
 const visualStackCount = computed(() => Math.min(props.count, 5));
 
@@ -83,7 +85,7 @@ const selectedCard = computed(() => {
 const variationOptions = computed(() => {
   return sortedVariations.value.map(v => ({
     value: v.variation,
-    label: `${VARIATION_CONFIG[v.variation].label} (x${v.count})`,
+    label: t("cards.stack.variationOption", { variation: t(`cards.stack.variations.${v.variation}`), count: v.count }),
     color: topCard.value.tier.toLowerCase() // Use tier color for the radio
   }));
 });
@@ -198,11 +200,11 @@ const handleStackClick = () => {
         />
         <!-- Count badge -->
         <div class="card-stack__count">
-          <span>x{{ count }}</span>
+          <span>{{ t("cards.stack.count", { count }) }}</span>
         </div>
         <!-- Variation indicator badge -->
         <div v-if="hasMultipleVariations" class="card-stack__variation-indicator">
-          <span>{{ sortedVariations.length }} var.</span>
+          <span>{{ t("cards.stack.variationCount", { count: sortedVariations.length }) }}</span>
         </div>
       </div>
     </div>

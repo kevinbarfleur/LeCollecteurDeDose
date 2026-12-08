@@ -1,0 +1,177 @@
+{
+  "temple": {
+    "title": "Le Temple",
+    "subtitle": "Tu poses une carte, le streamer vaale la sienne. Ce qui arrive à sa carte arrive à la tienne.",
+    "roomSubtitle": "Pose une carte. Ce qui arrive à celle du streamer arrive à la tienne.",
+    "unreachable": "Impossible de charger le Temple. Recharge la page.",
+    "opening": "Le Temple s’ouvre…",
+    "backToSessions": "← Toutes les sessions du Temple",
+    "copyLink": "Copier le lien",
+    "linkCopied": "Lien copié",
+    "signInTwitch": "Se connecter avec Twitch",
+    "devSignIn": "Connexion de développement",
+    "finish": {
+      "foil": "Foil",
+      "standard": "Standard"
+    },
+    "outcomes": {
+      "nothing": "Rien",
+      "foil": "Foil",
+      "synthesised": "Synthétisée",
+      "lose_foil": "Foil perdu",
+      "destroyed": "Détruite",
+      "transform": "Transformée",
+      "duplicate": "Dupliquée"
+    },
+    "movements": {
+      "still": {
+        "label": "Rien ne bouge",
+        "effect": "Toutes les cartes posées restent telles quelles."
+      },
+      "rise": {
+        "label": "Monte d’un cran",
+        "effect": "Les cartes standard deviennent foil, les foils deviennent synthétisées."
+      },
+      "fall": {
+        "label": "Descend d’un cran",
+        "effect": "Les foils redeviennent standard ; les cartes standard n’ont rien à perdre."
+      },
+      "burn": {
+        "label": "Tout est détruit",
+        "effect": "Toutes les cartes posées sont détruites. Aucune protection ne joue au Temple."
+      },
+      "change": {
+        "label": "Tout se transforme",
+        "effect": "Chaque carte devient une autre carte du set, en gardant sa finition."
+      },
+      "double": {
+        "label": "Tout est dupliqué",
+        "effect": "Chaque carte posée gagne un exemplaire de plus, dans sa finition."
+      }
+    },
+    "status": {
+      "open": "Portes ouvertes",
+      "closed": "Portes fermées",
+      "resolved": "Session terminée",
+      "cancelled": "Session annulée"
+    },
+    "errors": {
+      "altarClosed": "L’Autel est fermé : impossible d’ouvrir le Temple.",
+      "alreadyLive": "Une session du Temple est déjà en cours.",
+      "unknownSession": "Cette session du Temple n’existe pas.",
+      "doorsClosed": "Les portes sont fermées : tu ne peux plus poser ni retirer de carte.",
+      "cardUnavailable": "Cette carte n’est plus dans ton Coffre.",
+      "cannotClose": "Cette session ne peut plus être fermée.",
+      "cannotCancel": "La carte du streamer est déjà vaalée : trop tard pour annuler.",
+      "closeFirst": "Ferme les portes avant de vaaler ta carte.",
+      "noVaalOrb": "Il te faut une Vaal Orb. Tape !vaals dans le chat.",
+      "alreadyResolved": "Cette session est déjà terminée.",
+      "refused": "Action refusée. Recharge la page."
+    },
+    "list": {
+      "live": "Session en cours · ouverte à {time} · {count} carte posée | Session en cours · ouverte à {time} · {count} cartes posées",
+      "goToDoor": "Aller à la porte du Temple",
+      "none": "Aucune session n’est ouverte. Le lien apparaîtra dans le chat quand le streamer ouvrira son Temple.",
+      "openSession": "Ouvrir une session",
+      "openingSession": "Ouverture…",
+      "backToDoor": "Revenir à la porte",
+      "openFailed": "Le Temple n’a pas pu ouvrir. Réessaie.",
+      "archives": "Archives",
+      "columns": {
+        "date": "Date",
+        "streamer": "Streamer",
+        "outcome": "Issue",
+        "cards": "Cartes posées",
+        "link": "Lien"
+      },
+      "cancelled": "Annulée",
+      "review": "Revoir →",
+      "empty": "Aucune session n’a encore eu lieu."
+    },
+    "door": {
+      "sealedHost": "Le Temple est fermé. Pousse la porte pour ouvrir une session.",
+      "sealed": "Le Temple est fermé. Le streamer l’ouvre en live, le lien arrivera dans le chat.",
+      "signIn": "Le Temple est ouvert. Connecte-toi avec Twitch pour entrer.",
+      "closed": "Les portes sont fermées : plus personne ne pose. Pousse la porte pour voir le résultat.",
+      "open": "Le Temple est ouvert. Pousse la porte pour entrer.",
+      "openTemple": "Ouvrir le Temple",
+      "enter": "Entrer dans le Temple",
+      "push": "Pousser la porte",
+      "pastSessions": "Les sessions passées"
+    },
+    "session": {
+      "failed": "L’action n’a pas abouti. Réessaie.",
+      "placed": "Ta carte est dans le Temple. Tu peux encore en changer tant que les portes sont ouvertes.",
+      "withdrawn": "Ta carte est revenue dans ton Coffre.",
+      "doorsClosed": "Portes fermées. Glisse une orbe sur ta carte pour la vaaler.",
+      "confirmCancel": "Annuler la session ? Toutes les cartes posées reviennent à leurs propriétaires.",
+      "cancelled": "La session est annulée.",
+      "sacrificeFailed": "Ça n’a pas marché. Réessaie, tu ne paieras qu’une fois.",
+      "statusLine": {
+        "open": "Session {id} · ouverte à {time} · {count} carte posée · le streamer ferme quand il veut | Session {id} · ouverte à {time} · {count} cartes posées · le streamer ferme quand il veut",
+        "closed": "Session {id} · fermée à {time} · {count} carte sur l’Autel · plus personne ne peut entrer | Session {id} · fermée à {time} · {count} cartes sur l’Autel · plus personne ne peut entrer",
+        "resolved": "Session {id} · {date} · {count} participant · archive permanente | Session {id} · {date} · {count} participants · archive permanente",
+        "cancelled": "Session {id} · annulée · toutes les cartes sont revenues à leurs propriétaires"
+      },
+      "hint": {
+        "host": "Choisis ta carte. Ferme les portes quand tu veux, puis glisse une orbe dessus : toutes les cartes posées prennent le même résultat.",
+        "closed": "Portes fermées : ta carte est bloquée sur l’Autel jusqu’à la Vaal du streamer.",
+        "resolved": "C’est joué : ta carte a pris le même résultat que celle du streamer.",
+        "open": "Pose une carte sur l’Autel. C’est gratuit, elle reste bloquée jusqu’au résultat, et rien ne la protège : ni ascendance, ni Atlas."
+      },
+      "roomLine": {
+        "openHost": "Ouverte à {time} · {count} participant | Ouverte à {time} · {count} participants",
+        "open": "Ouverte à {time} · {count} participant · le streamer ferme quand il veut | Ouverte à {time} · {count} participants · le streamer ferme quand il veut",
+        "closedHost": "Fermée à {time} · glisse une orbe sur ta carte",
+        "closed": "Fermée à {time} · {count} participant · plus personne ne peut entrer | Fermée à {time} · {count} participants · plus personne ne peut entrer",
+        "rehearsal": "Répétition, rien n’est enregistré · {outcome}",
+        "sameFate": "même résultat pour une carte posée | même résultat pour {count} cartes posées"
+      },
+      "crowd": "dev · +10 joueurs",
+      "crowdTitle": "Développement : dix joueurs de test rejoignent, un toutes les quelques secondes",
+      "crowdNotice": "Des joueurs de test arrivent, un toutes les quelques secondes.",
+      "replay": "Rejouer",
+      "closeDoors": "Fermer les portes",
+      "cancel": "Annuler",
+      "cancelTitle": "Annuler la session : chaque carte revient à son propriétaire",
+      "gallery": "Cartes posées dans le Temple",
+      "allSessions": "Toutes les sessions",
+      "sacrifice": "La Vaal du streamer",
+      "yourCardOutcome": "Ta carte : {name} · {outcome}",
+      "noOrbSpent": "Aucune orbe dépensée par les participants.",
+      "ashes": "La carte du streamer a été détruite.",
+      "join": "Rejoindre le Temple",
+      "joinHint": "Connecte-toi avec Twitch pour poser une carte sur l’Autel.",
+      "yourCard": "Ta carte",
+      "fates": "Résultat par carte · {count}",
+      "placedCards": "Cartes posées · {count}",
+      "emptyOpen": "Personne n’a encore posé de carte.",
+      "empty": "Aucune carte n’a été posée."
+    },
+    "assembly": {
+      "title": "Participants",
+      "count": "{count} carte | {count} cartes",
+      "lead": {
+        "open": "Ce qui arrive à la carte du streamer arrivera à chacune de ces cartes.",
+        "closed": "Portes fermées : les cartes sont bloquées jusqu’au résultat.",
+        "resolved": "Le résultat de chaque carte.",
+        "cancelled": "Session annulée : chaque carte est revenue à son propriétaire."
+      },
+      "you": "toi",
+      "yourCard": "Ta carte",
+      "empty": "Personne n’a encore posé de carte. Le lien est dans le chat.",
+      "foot": "Survole une carte pour l’inspecter. Les nouvelles poses apparaissent d’elles-mêmes."
+    },
+    "tile": {
+      "unknownCard": "Carte inconnue"
+    },
+    "satellites": {
+      "hostAltarLabel": "Autel de {'@'}{login}",
+      "streamer": "le streamer",
+      "hostAltar": "L’Autel du streamer",
+      "clickToSee": "{finish} · clique pour voir la carte",
+      "secret": "Sa carte reste secrète",
+      "secretHint": "Tu la verras quand il la vaalera. Ce qui lui arrive arrivera à la tienne."
+    }
+  }
+}

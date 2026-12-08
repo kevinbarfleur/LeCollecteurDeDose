@@ -6,13 +6,14 @@ import {
   type CardGroupWithVariations,
 } from "~/composables/useCardGrouping";
 import { useCardSorting, type SortOption } from "~/composables/useCardSorting";
-import { mergeUserDataToCards } from "~/utils/dataTransform";
+import { mergeUserDataToCards, sanitizeCardForCatalogue } from "~/utils/dataTransform";
 import { allCards } from "~/data/mockCards";
 import { resolveSeasonCard } from "~/utils/staticCardCatalog";
+import NoBallsSeal from "~/components/noBalls/NoBallsSeal.vue";
 
 const { t } = useI18n();
 const route = useRoute();
-const { cardSets, setsTwitchLogin } = useRuntimeConfig().public;
+const { cardSets, setsTwitchLogin, setsLiveAltar } = useRuntimeConfig().public;
 
 useHead({ title: t("meta.collection.title") });
 
@@ -59,7 +60,7 @@ watch(
 );
 
 const user = computed(() => ({
-  name: authUser.value?.displayName || "Test User",
+  name: authUser.value?.displayName || t("collection.profile.fallbackName"),
   avatar:
     authUser.value?.avatar ||
     "https://static-cdn.jtvnw.net/jtv_user_pictures/default-profile_image-300x300.png",
@@ -201,6 +202,8 @@ const selectedCategories = usePersistedFilter<string[]>(
   []
 );
 const showDuplicates = usePersistedFilter("collection_duplicates", false);
+// The cards of the set not owned yet, shown in their place as empty slots (MissingCardSlot.vue).
+const showMissing = usePersistedFilter("collection_missing", false);
 const selectedTier = usePersistedFilter<CardTier | "all">(
   "collection_tier",
   "all"
@@ -253,7 +256,7 @@ const {
 const categoryOptions = computed(() => {
   const categoryMap = new Map<string, number>();
 
-  collection.value.forEach((card) => {
+  [...collection.value, ...missingCards.value].forEach((card) => {
     const current = categoryMap.get(card.itemClass) || 0;
     categoryMap.set(card.itemClass, current + 1);
   });
@@ -286,8 +289,34 @@ const variationOptions = computed(() => [
   { value: "standard", label: t("collection.filters.variations.standard") },
 ]);
 
+// The missing cards: the set's cards the player has no copy of, without their name nor their art
+// (only their tier, their kind of item and their flavour text, the hint).
+const missingCards = computed<Card[]>(() => {
+  if (!showMissing.value) return [];
+  const owned = new Set(collection.value.map((card) => card.id));
+  return catalogueCards.value
+    .filter((card) => !owned.has(card.id))
+    .map((card) => sanitizeCardForCatalogue(card, false));
+});
+
+const missingGroups = computed<CardGroupWithVariations[]>(() =>
+  missingCards.value.map((card) => ({
+    cardId: card.id,
+    name: card.name,
+    tier: card.tier,
+    itemClass: card.itemClass,
+    cards: [card],
+    count: 1,
+    variations: [{ variation: "standard", cards: [card], count: 1 }],
+    hasMultipleVariations: false,
+  }))
+);
+
 const filteredGroupedCards = computed(() => {
-  let groups = groupedCards.value;
+  // A variation filter is about the player's copies: the missing cards have none.
+  let groups = selectedVariation.value === "all"
+    ? [...groupedCards.value, ...missingGroups.value]
+    : groupedCards.value;
 
   // Filter by search query
   if (searchQuery.value) {
@@ -324,7 +353,9 @@ const filteredGroupedCards = computed(() => {
 });
 
 const filteredIndividualCards = computed(() => {
-  let cards = collection.value;
+  let cards = selectedVariation.value === "all"
+    ? [...collection.value, ...missingCards.value]
+    : collection.value;
 
   // Filter by search query
   if (searchQuery.value) {
@@ -406,15 +437,17 @@ const completion = computed(() => {
 });
 
 const tierTabs = computed(() => {
+  const missingFor = (tier?: string) =>
+    missingCards.value.filter((c) => !tier || c.tier === tier).length;
   const countFor = (tier: string) =>
-    showDuplicates.value
+    (showDuplicates.value
       ? collection.value.filter((c) => c.tier === tier).length
-      : groupedCards.value.filter((g) => g.tier === tier).length;
+      : groupedCards.value.filter((g) => g.tier === tier).length) + missingFor(tier);
   return [
     {
       value: "all",
       label: t("collection.vault.tabAll"),
-      count: showDuplicates.value ? stats.value.total : stats.value.unique,
+      count: (showDuplicates.value ? stats.value.total : stats.value.unique) + missingFor(),
     },
     ...TIERS.map((tier) => ({
       value: tier,
@@ -460,12 +493,10 @@ onMounted(() => {
   if (img && img.complete && img.naturalWidth === 0) profileAvatarFailed.value = true;
 });
 
-// Ouvre le Registre directement sur les reliques manquantes
+// Montre les cartes manquantes à leur place, et descend jusqu'à elles
 function openMissing() {
-  if (import.meta.client) {
-    sessionStorage.setItem("filter_catalogue_ownership", JSON.stringify("missing"));
-  }
-  navigateTo("/catalogue");
+  showMissing.value = true;
+  vaultHead.value?.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 </script>
 
@@ -480,7 +511,7 @@ function openMissing() {
           <div class="w-40 h-40 mx-auto mb-6">
             <img
               src="/images/logo.png"
-              alt="Logo"
+              :alt="t('collection.auth.logoAlt')"
               class="w-full h-full object-contain"
             />
           </div>
@@ -536,7 +567,8 @@ function openMissing() {
                 </div>
                 <div class="collection-profile__identity">
                   <h1 class="collection-profile__name">{{ user.name }}</h1>
-                  <p class="collection-profile__role">
+                  <NoBallsSeal v-if="cardSets && setsTwitchLogin" />
+                  <p v-else class="collection-profile__role">
                     <span aria-hidden="true">◆</span>
                     {{ t("collection.profile.role") }}
                     <span aria-hidden="true">◆</span>
@@ -614,6 +646,9 @@ function openMissing() {
                 <RunicButton variant="ghost" size="sm" @click="openMissing">
                   {{ t("collection.vault.missing") }}
                 </RunicButton>
+                <RunicButton v-if="cardSets && setsLiveAltar" to="/trades" variant="secondary" size="sm">
+                  {{ t("collection.vault.trades") }}
+                </RunicButton>
               </div>
             </RunicBox>
           </aside>
@@ -677,15 +712,26 @@ function openMissing() {
                     {{ t("collection.filters.resultCount", { count: resultCount }) }}
                   </span>
 
-                  <label class="vault-toolbar__toggle">
-                    <RunicRadio
-                      v-model="showDuplicates"
-                      :toggle="true"
-                      toggle-color="default"
-                      size="sm"
-                    />
-                    <span>{{ t("collection.filters.showDuplicates") }}</span>
-                  </label>
+                  <div class="vault-toolbar__toggles">
+                    <label class="vault-toolbar__toggle">
+                      <RunicRadio
+                        v-model="showDuplicates"
+                        :toggle="true"
+                        toggle-color="default"
+                        size="sm"
+                      />
+                      <span>{{ t("collection.filters.showDuplicates") }}</span>
+                    </label>
+                    <label class="vault-toolbar__toggle">
+                      <RunicRadio
+                        v-model="showMissing"
+                        :toggle="true"
+                        toggle-color="default"
+                        size="sm"
+                      />
+                      <span>{{ t("collection.filters.showMissing") }}</span>
+                    </label>
+                  </div>
                 </div>
               </div>
             </div>
@@ -722,6 +768,18 @@ function openMissing() {
 </template>
 
 <style scoped>
+.vault-toolbar__toggles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.25rem;
+  margin-left: auto;
+}
+
+.vault-toolbar__toggles .vault-toolbar__toggle {
+  margin-left: 0;
+}
+
 .collection-profile {
   display: flex;
   align-items: center;

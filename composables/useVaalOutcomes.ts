@@ -292,7 +292,7 @@ export function useVaalOutcomes(context: VaalOutcomeContext) {
       if (sameTierCards.length === 0) {
         console.error('[VaalOutcomes] executeTransform: No other cards in this tier');
         isAnimating.value = false;
-        return { success: false, message: 'No other cards in this tier' };
+        return { success: false, message: 'No other cards in this tier' }; // wording-ignore: a message for developers, never shown
       }
 
       // Pick a random card from the same tier
