@@ -150,7 +150,7 @@ export async function createDoor(canvas: HTMLCanvasElement, options: { seal?: SV
   const friezeY = TOP + FRAME + .95, friezeW = 7.5, friezeH = .6;
   const archOut = HALF + FRAME + .025, medallion = { r: .47, y: TOP + FRAME + .32 };
   const blocks = new THREE.Mesh(await blockWallAsync({
-    width: wallW, height: wallH, z: .15, seed: 12, surface: wallStone,
+    key: 'temple-door', width: wallW, height: wallH, z: .15, seed: 12, surface: wallStone,
     floorOf: x => {
       let top = -Infinity;
       if (Math.abs(x) <= archOut) top = SPRING + Math.sqrt(Math.max(0, archOut ** 2 - x * x));
@@ -198,7 +198,7 @@ export async function createDoor(canvas: HTMLCanvasElement, options: { seal?: SV
       for (let step = 0; step < 6 + rand() * 8; step++) { cx += (rand() - .5) * 18; cy += 4 + rand() * 12; g.lineTo(cx, cy); }
       g.stroke();
     }
-  }), [-wallW / 2, 0, wallW, wallH], 'xy');
+  }, 40, 'temple-door-wall'), [-wallW / 2, 0, wallW, wallH], 'xy');
   // Behind the blocks, the mortar of the joints.
   const wallShape = new THREE.Shape();
   wallShape.moveTo(-wallW / 2, 0); wallShape.lineTo(-HALF - FRAME + .02, 0); wallShape.lineTo(-HALF - FRAME + .02, SPRING);
@@ -254,7 +254,7 @@ export async function createDoor(canvas: HTMLCanvasElement, options: { seal?: SV
     way.addColorStop(0, 'rgba(70, 60, 54, 0)'); way.addColorStop(.5, 'rgba(70, 60, 54, .3)'); way.addColorStop(1, 'rgba(70, 60, 54, 0)');
     g.fillStyle = way;
     g.fillRect(...to(14 - 1.6, 15.25), 3.2 * 40, 15.25 * 40);
-  }), [-14, -.25, 28, 15.25], 'xz');
+  }, 40, 'temple-door-floor'), [-14, -.25, 28, 15.25], 'xz');
   // The grout under the slabs.
   const groutGeometry = new THREE.PlaneGeometry(60, 30.25);
   const groutUv = groutGeometry.getAttribute('uv') as THREE.BufferAttribute;

@@ -259,7 +259,7 @@ export async function createLabyrinth(canvas: HTMLCanvasElement, options: { door
     return top;
   };
   const blocks = new THREE.Mesh(await blockWallAsync({
-    width: wallW, height: wallH, z: .15, seed: 31, surface: wallStone, floorOf,
+    key: 'labyrinth-hall', width: wallW, height: wallH, z: .15, seed: 31, surface: wallStone, floorOf,
     breaks: xs.flatMap(cx => [cx - archOut, cx + archOut, cx - medallion.r, cx + medallion.r]),
     bands: [{ y: friezeY - friezeH / 2, height: friezeH, clear: friezeW / 2 + .03 }],
   }), builtStone(wallStone, { normal: 1.4 }));
@@ -281,7 +281,7 @@ export async function createLabyrinth(canvas: HTMLCanvasElement, options: { door
     foot.addColorStop(0, 'rgba(58, 48, 40, .55)'); foot.addColorStop(1, 'rgba(128, 128, 128, 0)');
     g.fillStyle = foot;
     g.fillRect(0, to(0, 1.2)[1], g.canvas.width, to(0, 0)[1] - to(0, 1.2)[1]);
-  }), [-wallW / 2, 0, wallW, wallH], 'xy');
+  }, 40, 'labyrinth-hall-wall'), [-wallW / 2, 0, wallW, wallH], 'xy');
   // Mortar behind the blocks, with an opening for each door.
   const backShape = new THREE.Shape();
   backShape.moveTo(-wallW / 2, 0);

@@ -99,6 +99,19 @@ Aucune scène ne doit bloquer la page : ni à l'arrivée, ni pendant une travers
 
   Au premier passage, le reste vient de l'environnement de reflets (PMREM) et du code JavaScript pas encore optimisé ; Chrome garde ensuite les shaders sur disque.
 
+## Cache et préchargement des scènes 3D (8 décembre 2026)
+
+Mesuré : le mode dev n'y était pour rien (mêmes temps en production). Chaque scène recalculait à chaque visite ses gravures, sa pierre, ses murs, son sol et sa crasse (le Temple : 4,6 s puis encore 2,3 s).
+
+- **`utils/labyrinth3d/buildCache.ts`** garde ces pièces calculées : en mémoire pour la visite, dans IndexedDB pour les visites suivantes. La version du cache est le build du site (`plugins/scene-cache.client.ts`) ; en dev, une empreinte du code des constructeurs. Une nouvelle version repart d'un cache vide.
+  - Gravures (`createEngraver`) : la clé est l'empreinte de chaque pixel dessiné et des réglages. Rien à faire côté scène.
+  - Pierres (`stoneSurfaceAsync`) et sols (`slabFloorAsync`) : la clé vient des réglages.
+  - Murs (`blockWallAsync`) et crasse (`grimeCanvasAsync`) : ils reçoivent du code (`floorOf`, `paint`), il faut donc leur donner une clé (`key`) qui nomme ce que ce code dessine. Sans clé, rien n'est gardé.
+- **`utils/scenePreload.ts`** prépare les lieux une fois par visite, dès que la barre connaît le joueur : la porte du Temple, la salle du Labyrinthe, la scène de l'ascendance portée, le code de l'Autel 3D. Chaque scène est construite hors écran puis jetée ; ses pièces restent en cache. Pas dans le build des tests de bout en bout.
+- Mesures (Chrome visible) : le Temple passe de 4,6 s à 0,9 s, le Labyrinthe de 3,4 s à 1,4 s. La préparation prend environ 12 s à la toute première visite, environ 5 s ensuite, sans gel de la page.
+- Ce qui reste : la compilation des shaders (environ 0,2 s, propre à chaque moteur de rendu) et le chargement de la page. Piste : garder les scènes vivantes d'une page à l'autre.
+- L'affichage du chargement est proposé dans `design/chargement.design` (A : écran d'arrivée ; B : mini-loader dans le sceau de la corniche).
+
 ## Maquettes Hideout utiles
 
 - *No Balls* : `design/sceau-vaal-bureau.design` et `design/sceau-vaal-mobile.design` (référence), plus anciennes `vaal-or-no-balls.design`, `vaal-integration.design`.

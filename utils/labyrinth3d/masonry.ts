@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { noise } from '~/utils/altar3d/stoneMaps';
 import { runSliced, runSync, type Work } from '~/utils/cooperative';
+import { canvasCodec, keep, recall, remember, type Codec } from '~/utils/labyrinth3d/buildCache';
 
 // Stone that is built rather than painted. Every block of a wall, every slab of a floor is its own
 // piece of geometry: cut a little irregular, chipped at the corners, bevelled, set a hair out of
@@ -11,6 +12,30 @@ import { runSliced, runSync, type Work } from '~/utils/cooperative';
 // wall, stains.
 
 type Point = [number, number];
+
+type StoredGeometry = { attributes: Record<string, { array: ArrayLike<number>, itemSize: number, normalized: boolean, type: string }>, index: ArrayLike<number> | null, groups: { start: number, count: number, materialIndex?: number }[] };
+/** A geometry, as kept by buildCache.ts: its attributes, its index and its groups, as typed arrays. */
+export const geometryCodec: Codec<THREE.BufferGeometry> = {
+  async encode(geometry) {
+    const attributes: StoredGeometry['attributes'] = {};
+    for (const [name, attribute] of Object.entries(geometry.attributes)) {
+      const a = attribute as THREE.BufferAttribute;
+      attributes[name] = { array: a.array, itemSize: a.itemSize, normalized: a.normalized, type: a.array.constructor.name };
+    }
+    return { attributes, index: geometry.index?.array ?? null, groups: geometry.groups.map(g => ({ ...g })) } satisfies StoredGeometry;
+  },
+  async decode(stored) {
+    const { attributes, index, groups } = stored as StoredGeometry;
+    const geometry = new THREE.BufferGeometry();
+    for (const [name, a] of Object.entries(attributes)) geometry.setAttribute(name, new THREE.BufferAttribute(a.array as THREE.TypedArray, a.itemSize, a.normalized));
+    if (index) geometry.setIndex(new THREE.BufferAttribute(index as THREE.TypedArray, 1));
+    for (const g of groups) geometry.addGroup(g.start, g.count, g.materialIndex);
+    geometry.computeBoundingBox();
+    geometry.computeBoundingSphere();
+    return geometry;
+  },
+};
+
 
 /** A small seeded generator (mulberry32). */
 export function random(seed: number) {
@@ -60,8 +85,28 @@ const surfaces = new Map<string, StoneSurface>();
 type SurfaceOptions = { size?: number, metres?: number, chisel?: number, polish?: number, strata?: number };
 const surfaceKey = (seed: number, options: SurfaceOptions) => [seed, options.size ?? 1024, options.metres ?? 2.4, options.polish ?? 0, options.chisel ?? 1, options.strata ?? 1].join(':');
 const pendingSurfaces = new Map<string, Promise<StoneSurface>>();
+type SurfaceCanvases = { colour: HTMLCanvasElement, normal: HTMLCanvasElement, roughness: HTMLCanvasElement };
+const surfaceCodec: Codec<SurfaceCanvases> = {
+  async encode(value) {
+    const [colour, normal, roughness] = await Promise.all([value.colour, value.normal, value.roughness].map(canvasCodec.encode));
+    return { colour, normal, roughness };
+  },
+  async decode(stored) {
+    const value = stored as Record<keyof SurfaceCanvases, unknown>;
+    const [colour, normal, roughness] = await Promise.all([value.colour, value.normal, value.roughness].map(canvasCodec.decode));
+    return { colour: colour!, normal: normal!, roughness: roughness! };
+  },
+};
 export function stoneSurface(seed: number, options: SurfaceOptions = {}): StoneSurface {
-  return surfaces.get(surfaceKey(seed, options)) ?? runSync(surfaceWork(seed, options));
+  const key = surfaceKey(seed, options);
+  const known = surfaces.get(key);
+  if (known) return known;
+  let canvases = recall<SurfaceCanvases>(`stone:${key}`);
+  if (!canvases) {
+    canvases = runSync(surfaceWork(seed, options));
+    keep(`stone:${key}`, canvases);
+  }
+  return toSurface(key, canvases, options.metres ?? 2.4);
 }
 /** The same stone, computed a slice at a time (the page keeps drawing); shared with `stoneSurface`. */
 export function stoneSurfaceAsync(seed: number, options: SurfaceOptions = {}): Promise<StoneSurface> {
@@ -70,16 +115,16 @@ export function stoneSurfaceAsync(seed: number, options: SurfaceOptions = {}): P
   if (known) return Promise.resolve(known);
   let pending = pendingSurfaces.get(key);
   if (!pending) {
-    pending = runSliced(surfaceWork(seed, options)).finally(() => pendingSurfaces.delete(key));
+    // Computed once, then kept in the browser for the next visits (buildCache.ts).
+    pending = remember(`stone:${key}`, () => runSliced(surfaceWork(seed, options)), surfaceCodec)
+      .then(canvases => surfaces.get(key) ?? toSurface(key, canvases, options.metres ?? 2.4))
+      .finally(() => pendingSurfaces.delete(key));
     pendingSurfaces.set(key, pending);
   }
   return pending;
 }
-function* surfaceWork(seed: number, options: SurfaceOptions): Work<StoneSurface> {
-  const N = options.size ?? 1024, metres = options.metres ?? 2.4, polish = options.polish ?? 0, chisel = options.chisel ?? 1, bedding = options.strata ?? 1;
-  const key = surfaceKey(seed, options);
-  const known = surfaces.get(key);
-  if (known) return known;
+function* surfaceWork(seed: number, options: SurfaceOptions): Work<SurfaceCanvases> {
+  const N = options.size ?? 1024, polish = options.polish ?? 0, chisel = options.chisel ?? 1, bedding = options.strata ?? 1;
   const n = tileNoise(seed), rand = random(seed * 7 + 1);
   const height = new Float32Array(N * N), base = new Float32Array(N * N), hue = new Float32Array(N * N);
   for (let y = 0; y < N; y++) {
@@ -160,6 +205,11 @@ function* surfaceWork(seed: number, options: SurfaceOptions): Work<StoneSurface>
     const r = Math.max(.35, Math.min(1, .9 - polish * .25 - local * 2.5 * (1 + polish))) * 255;
     return [r, r, r];
   });
+  return { colour, normal, roughness };
+}
+
+/** The textures of a stone surface, from its canvases; shared by every scene of the visit. */
+function toSurface(key: string, { colour, normal, roughness }: SurfaceCanvases, metres: number): StoneSurface {
   const texture = (c: HTMLCanvasElement, srgb: boolean) => {
     const map = new THREE.CanvasTexture(c);
     map.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
@@ -213,8 +263,10 @@ export function grimeCanvas(width: number, height: number, seed: number, paint?:
   return runSync(grimeWork(width, height, seed, paint, perMetre));
 }
 /** The same grime, a slice at a time. */
-export function grimeCanvasAsync(width: number, height: number, seed: number, paint?: GrimePaint, perMetre = 40) {
-  return runSliced(grimeWork(width, height, seed, paint, perMetre));
+export function grimeCanvasAsync(width: number, height: number, seed: number, paint?: GrimePaint, perMetre = 40, key?: string) {
+  // With a `key` (naming what `paint` draws), computed once and kept (buildCache.ts).
+  if (!key) return runSliced(grimeWork(width, height, seed, paint, perMetre));
+  return remember(`grime:${key}:${width}:${height}:${seed}:${perMetre}`, () => runSliced(grimeWork(width, height, seed, paint, perMetre)), canvasCodec);
 }
 function* grimeWork(width: number, height: number, seed: number, paint?: GrimePaint, perMetre = 40): Work<HTMLCanvasElement> {
   const canvas = document.createElement('canvas');
@@ -364,12 +416,19 @@ function clipBelow(x0: number, x1: number, yb: number, yt: number, floorOf: (x: 
  * of the given height free across `clear` (a frieze slab goes there).
  */
 type WallOptions = {
+  /** Names what `floorOf` cuts: with it, the wall is computed once and kept (buildCache.ts). */
+  key?: string,
   width: number, height: number, z: number, seed: number, surface: StoneSurface,
   depth?: number, floorOf?: (x: number) => number, breaks?: number[], bands?: { y: number, height: number, clear: number }[],
 };
 export const blockWall = (options: WallOptions) => runSync(blockWallWork(options));
 /** The same wall, a few blocks at a time. */
-export const blockWallAsync = (options: WallOptions) => runSliced(blockWallWork(options));
+export const blockWallAsync = (options: WallOptions) => {
+  if (!options.key) return runSliced(blockWallWork(options));
+  const { width, height, z, seed, depth, breaks, bands } = options;
+  const print = JSON.stringify({ width, height, z, seed, depth, breaks, bands, metres: options.surface.metres });
+  return remember(`wall:${options.key}:${print}`, () => runSliced(blockWallWork(options)), geometryCodec).then(geometry => geometry.clone());
+};
 function* blockWallWork(options: WallOptions): Work<THREE.BufferGeometry> {
   const rand = random(options.seed);
   const { width: W, height: H, z } = options, depth = options.depth ?? .3, joint = .016;
@@ -424,9 +483,11 @@ function* blockWallWork(options: WallOptions): Work<THREE.BufferGeometry> {
  * tilted, some broken in two.
  */
 type FloorOptions = { x: [number, number], z: [number, number], seed: number, surface: StoneSurface, thickness?: number, cracked?: number };
+const floorPrint = ({ x, z, seed, thickness, cracked, surface }: FloorOptions) => JSON.stringify({ x, z, seed, thickness, cracked, metres: surface.metres });
 export const slabFloor = (options: FloorOptions) => runSync(slabFloorWork(options));
 /** The same floor, a few slabs at a time. */
-export const slabFloorAsync = (options: FloorOptions) => runSliced(slabFloorWork(options));
+export const slabFloorAsync = (options: FloorOptions) =>
+  remember(`floor:${floorPrint(options)}`, () => runSliced(slabFloorWork(options)), geometryCodec).then(geometry => geometry.clone());
 function* slabFloorWork(options: FloorOptions): Work<THREE.BufferGeometry> {
   const rand = random(options.seed);
   const thickness = options.thickness ?? .12, joint = .02;

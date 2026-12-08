@@ -17,6 +17,7 @@ const { cardSets, setsTwitchLogin } = useRuntimeConfig().public
 const { user, loggedIn, clear } = useUserSession()
 const { state, orbs, refresh } = useNavState()
 const { places, playOpen, closePlay, entryOf } = useNavPlaces()
+const preload = useScenePreload()
 
 // Each entry: its centre from the middle of the page and the arches it covers, at full width
 // (from 1440 px) and compact (1024 to 1439 px). An entry always covers whole arches.
@@ -138,7 +139,8 @@ onMounted(() => {
   // The layout is built again on each page: « Jouer » never stays open from the previous one.
   closeAll()
   canHover.value = matchMedia('(hover: hover) and (pointer: fine)').matches
-  void refresh()
+  // Once the bar knows the player, the 3D places are prepared in the background (once per visit).
+  void refresh().then(() => preload.start(player.value?.ascendancy ?? null))
   onScroll()
   window.addEventListener('scroll', onScroll, { passive: true })
   window.addEventListener('keydown', onKey)

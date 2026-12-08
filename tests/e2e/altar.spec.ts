@@ -28,7 +28,14 @@ async function offerFirstCard(page: import('@playwright/test').Page) {
 async function dragOrbOntoCard(page: import('@playwright/test').Page) {
   const orb = page.locator('.vaal-orb:not(.vaal-orb--disabled)').first()
   await expect(orb).toBeVisible({ timeout: 15_000 })
-  const from = (await orb.boundingBox())!
+  // The orbs drop into their box once the 3D Altar is built: wait until the first one lies still.
+  let from = (await orb.boundingBox())!
+  await expect.poll(async () => {
+    const now = (await orb.boundingBox())!
+    const still = Math.abs(now.x - from.x) < .5 && Math.abs(now.y - from.y) < .5
+    from = now
+    return still
+  }, { timeout: 20_000, intervals: [400] }).toBe(true)
   const to = (await page.locator('.altar-card').boundingBox())!
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
   await page.mouse.down()

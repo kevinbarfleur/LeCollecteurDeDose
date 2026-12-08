@@ -1,6 +1,21 @@
 import * as THREE from 'three';
 import { noise } from '~/utils/altar3d/stoneMaps';
 import { runSliced, runSync } from '~/utils/cooperative';
+import { decodeCanvas, encodeCanvas, fingerprint, keep, recall, remember, type Codec } from '~/utils/labyrinth3d/buildCache';
+
+/** What a carving computes (its maps and its heights), as kept by utils/labyrinth3d/buildCache.ts. */
+type Engraved = { colour: HTMLCanvasElement, normal: HTMLCanvasElement, surface: HTMLCanvasElement, glow: HTMLCanvasElement, heights: Float32Array, max: number };
+const engravedCodec: Codec<Engraved> = {
+  async encode(value) {
+    const [colour, normal, surface, glow] = await Promise.all([value.colour, value.normal, value.surface, value.glow].map(encodeCanvas));
+    return { colour, normal, surface, glow, heights: value.heights, max: value.max };
+  },
+  async decode(stored) {
+    const value = stored as { colour: Blob, normal: Blob, surface: Blob, glow: Blob, heights: Float32Array, max: number };
+    const [colour, normal, surface, glow] = await Promise.all([value.colour, value.normal, value.surface, value.glow].map(decodeCanvas));
+    return { colour: colour!, normal: normal!, surface: surface!, glow: glow!, heights: value.heights, max: value.max };
+  },
+};
 
 // The engraver of the Labyrinth: the same craft as the 3D Altar (utils/altar3d/stoneMaps.ts),
 // for any carved surface. A piece is drawn once with a few gestures — raised plates, sunk
@@ -106,9 +121,16 @@ export function createEngraver(width: number, height: number, options: { resolut
     /** Paint directly on the colour (for washes, stains, tints). */
     get colour() { return paintContext; },
     /** The maps, computed at once (holds the page while it works). */
-    build: () => runSync(build()),
+    build: () => {
+      const key = engravingKey();
+      const known = recall<Engraved>(key);
+      if (known) return finish(known);
+      const raw = runSync(compute());
+      keep(key, raw);
+      return finish(raw);
+    },
     /** The maps, computed a slice at a time: the page keeps drawing meanwhile. */
-    buildAsync: () => runSliced(build()),
+    buildAsync: async () => finish(await remember(engravingKey(), () => runSliced(compute()), engravedCodec)),
   };
 
   function luma(canvas: HTMLCanvasElement) {
@@ -141,7 +163,17 @@ export function createEngraver(width: number, height: number, options: { resolut
   }
   const hex = (value: string) => { const n = parseInt(value.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
 
-  function* build() {
+  /**
+   * The fingerprint of the carving: its size and its settings, and every pixel of what was drawn on
+   * it. The same drawing always gives the same maps: they are computed once (buildCache.ts).
+   */
+  function engravingKey() {
+    const print = fingerprint().text(JSON.stringify({ W, H, resolution, seed, palette, top: options.top ?? 8 }));
+    for (const canvas of Object.values(layers)) print.canvas(canvas);
+    return `engraving:${print.canvas(paint).value}`;
+  }
+
+  function* compute(): Generator<void, Engraved, void> {
     const px = resolution / 100; // Blur radii are tuned at 100 texels per unit.
     const top = options.top ?? 8;
     const mask = blur(layers.mask, 4 * px + .5);
@@ -248,6 +280,11 @@ export function createEngraver(width: number, height: number, options: { resolut
     surface.getContext('2d')!.putImageData(surfaceImage, 0, 0);
     glow.getContext('2d')!.putImageData(glowImage, 0, 0);
 
+    return { colour, normal, surface, glow, heights, max };
+  }
+
+  /** The textures and the helpers of a carving, from its computed maps. */
+  function finish({ colour, normal, surface, glow, heights, max }: Engraved) {
     const texture = (canvas: HTMLCanvasElement, srgb: boolean) => {
       const map = new THREE.CanvasTexture(canvas);
       map.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;

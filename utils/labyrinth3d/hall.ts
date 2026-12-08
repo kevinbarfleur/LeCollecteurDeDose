@@ -51,7 +51,7 @@ export async function masonryWall(stage: Stage, options: { width: number, height
   const surface = await stoneSurfaceAsync(...WALL);
   const friezeW = Math.min(8, W - 2), friezeH = .5;
   const bands = friezeY === undefined ? [] : [{ y: friezeY - friezeH / 2, height: friezeH, clear: friezeW / 2 + .03 }];
-  const blocks = new THREE.Mesh(await blockWallAsync({ width: W, height: H, z, seed, surface, bands }), builtStone(surface, { normal: 1.4 }));
+  const blocks = new THREE.Mesh(await blockWallAsync({ key: 'masonry-wall', width: W, height: H, z, seed, surface, bands }), builtStone(surface, { normal: 1.4 }));
   blocks.castShadow = blocks.receiveShadow = true;
   blocks.position.y = base;
   stage.scene.add(blocks);
@@ -89,7 +89,7 @@ export async function masonryWall(stage: Stage, options: { width: number, height
       for (let step = 0; step < 6 + rand() * 8; step++) { cx += (rand() - .5) * 18; cy += 4 + rand() * 12; g.lineTo(cx, cy); }
       g.stroke();
     }
-  }), [-W / 2, base, W, H], 'xy');
+  }, 40, `masonry-wall:${JSON.stringify(options)}`), [-W / 2, base, W, H], 'xy');
   // The mortar of the joints, behind the blocks.
   const mortar = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshStandardMaterial({ map: surface.map, normalMap: surface.normalMap, color: 0x5a4c44, roughness: 1 }));
   mortar.position.set(0, base + H / 2, z - .32);
@@ -144,7 +144,7 @@ export async function slabFloor(stage: Stage, options: { seed?: number, from?: n
     way.addColorStop(0, 'rgba(70, 60, 52, .35)'); way.addColorStop(1, 'rgba(128, 128, 128, 0)');
     g.fillStyle = way;
     g.fillRect(0, 0, g.canvas.width, g.canvas.height);
-  }), [-width / 2, from, width, depth], 'xz');
+  }, 40, `hall-floor:${JSON.stringify(options)}`), [-width / 2, from, width, depth], 'xz');
   return { floor, material };
 }
 
