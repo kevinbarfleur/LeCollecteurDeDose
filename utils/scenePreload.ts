@@ -7,7 +7,11 @@
 import type { AscendancyId } from '~/types/ascendancy'
 import { ascendancies } from '~/utils/ascendancies'
 
-export type PreloadProgress = { done: number, total: number, finished: boolean }
+/** `step`: the place being prepared (nav.preload.steps.<step> in the dictionary). */
+export type PreloadStep = 'pages' | 'temple' | 'labyrinth' | 'power'
+/** `ratio`: how far the preparation is, each step weighted by how long it takes. */
+export type PreloadProgress = { done: number, total: number, finished: boolean, step: PreloadStep, ratio: number }
+const WEIGHT: Record<PreloadStep, number> = { pages: 1, temple: 4, labyrinth: 4, power: 2 }
 
 type Disposable = { dispose(): void }
 const offscreen = () => document.createElement('canvas')
@@ -15,19 +19,22 @@ const offscreen = () => document.createElement('canvas')
 /** Every door of the Labyrinth sealed: the hall as a visitor sees it (the open doors only add their keystone). */
 const sealedDoors = () => ascendancies.map(info => ({ id: info.id, hue: info.hue, state: 'sealed' as const, trials: 0 }))
 
-function steps(options: { worn: AscendancyId | null, routes: (path: string) => Promise<void> }): Array<() => Promise<void>> {
+type Step = { step: PreloadStep, run: () => Promise<void> }
+function steps(options: { worn: AscendancyId | null, routes: (path: string) => Promise<void> }): Step[] {
   const build = (create: () => Promise<Disposable>) => async () => { (await create()).dispose() }
-  const list: Array<() => Promise<void>> = [
-    // The code of the pages and of the scenes, before anything is computed.
-    () => Promise.all(['/temple', '/ascendances', '/altar'].map(options.routes)).then(() => undefined),
-    () => Promise.all([import('~/utils/labyrinth3d/door'), import('~/utils/labyrinth3d/labyrinth'), import('~/utils/altar3d/seal3d')]).then(() => undefined),
-    build(async () => (await import('~/utils/labyrinth3d/door')).createDoor(offscreen(), { overlay: true })),
-    build(async () => (await import('~/utils/labyrinth3d/labyrinth')).createLabyrinth(offscreen(), { doors: sealedDoors() })),
+  const list: Step[] = [
+    // The code of the pages and of the scenes (the 3D Altar's included), before anything is computed.
+    { step: 'pages', run: () => Promise.all([
+      ...['/temple', '/ascendances', '/altar'].map(options.routes),
+      import('~/utils/labyrinth3d/door'), import('~/utils/labyrinth3d/labyrinth'), import('~/utils/altar3d/seal3d'),
+    ]).then(() => undefined) },
+    { step: 'temple', run: build(async () => (await import('~/utils/labyrinth3d/door')).createDoor(offscreen(), { overlay: true })) },
+    { step: 'labyrinth', run: build(async () => (await import('~/utils/labyrinth3d/labyrinth')).createLabyrinth(offscreen(), { doors: sealedDoors() })) },
   ]
   // The place behind the door of the ascendancy worn (the Gambler's and the Explorer's need the
   // player's own data: they are left to their page).
-  if (options.worn === 'karui_guardian') list.push(build(async () => (await import('~/utils/labyrinth3d/karui')).createKarui(offscreen())))
-  if (options.worn === 'vaal_priest') list.push(build(async () => (await import('~/utils/labyrinth3d/veneration')).createVeneration(offscreen())))
+  if (options.worn === 'karui_guardian') list.push({ step: 'power', run: build(async () => (await import('~/utils/labyrinth3d/karui')).createKarui(offscreen())) })
+  if (options.worn === 'vaal_priest') list.push({ step: 'power', run: build(async () => (await import('~/utils/labyrinth3d/veneration')).createVeneration(offscreen())) })
   return list
 }
 
@@ -37,11 +44,14 @@ let running: Promise<void> | null = null
 export function preloadScenes(options: { worn: AscendancyId | null, routes: (path: string) => Promise<void>, onProgress?: (progress: PreloadProgress) => void }) {
   running ??= (async () => {
     const list = steps(options)
-    options.onProgress?.({ done: 0, total: list.length, finished: false })
+    const total = list.reduce((sum, item) => sum + WEIGHT[item.step], 0)
+    let weight = 0
     for (let i = 0; i < list.length; i++) {
-      try { await list[i]!() } catch { /* the place will build itself when opened */ }
-      options.onProgress?.({ done: i + 1, total: list.length, finished: i + 1 === list.length })
+      options.onProgress?.({ done: i, total: list.length, finished: false, step: list[i]!.step, ratio: weight / total })
+      try { await list[i]!.run() } catch { /* the place will build itself when opened */ }
+      weight += WEIGHT[list[i]!.step]
     }
+    options.onProgress?.({ done: list.length, total: list.length, finished: true, step: list.at(-1)!.step, ratio: 1 })
   })()
   return running
 }

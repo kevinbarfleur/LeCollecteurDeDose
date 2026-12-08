@@ -18,6 +18,22 @@ const { user, loggedIn, clear } = useUserSession()
 const { state, orbs, refresh } = useNavState()
 const { places, playOpen, closePlay, entryOf } = useNavPlaces()
 const preload = useScenePreload()
+// The preparation of the 3D places, shown in the seal of the cornice (design/chargement.design,
+// proposal B): its maze fills with gold, a runic panel says what is being prepared, then both go.
+const RING = 2 * Math.PI * 22.8
+const preloadShown = ref(false)
+const preloadRatio = computed(() => preload.progress.value?.ratio ?? 0)
+const preloadStatus = computed(() => preload.progress.value
+  ? t('nav.preload.status', { step: t(`nav.preload.steps.${preload.progress.value.step}`), percent: Math.round(preloadRatio.value * 100) })
+  : '')
+let preloadTimer: ReturnType<typeof setTimeout> | undefined
+watch(() => preload.progress.value, value => {
+  clearTimeout(preloadTimer)
+  if (!value) return
+  if (!value.finished) preloadShown.value = true
+  // Finished: the ring stays full a moment, then the seal is itself again.
+  else preloadTimer = setTimeout(() => { preloadShown.value = false }, 700)
+}, { immediate: true })
 
 // Each entry: its centre from the middle of the page and the arches it covers, at full width
 // (from 1440 px) and compact (1024 to 1439 px). An entry always covers whole arches.
@@ -268,6 +284,18 @@ onBeforeUnmount(() => {
       <RunicCornice variant="eave" seed="app-header" class="nav__eave" />
       <span v-if="lit" class="nav__mark" :style="geometry(lit)"><i class="nav__rail" /><i class="nav__glow" /></span>
       <LabyrinthKeystone class="nav__keystone" />
+      <Transition name="preload">
+        <div v-if="preloadShown" class="nav__preload" role="status">
+          <svg class="nav__keystone nav__preload-ring" viewBox="0 0 120 68" aria-hidden="true">
+            <circle cx="60" cy="34" r="22.8" class="nav__preload-track" />
+            <circle cx="60" cy="34" r="22.8" transform="rotate(-90 60 34)" class="nav__preload-fill" :style="{ strokeDasharray: `${RING}`, strokeDashoffset: `${RING * (1 - preloadRatio)}` }" />
+          </svg>
+          <RunicBox padding="sm" class="nav__preload-tip" :class="{ 'is-away': scrolled }" seed="preload-tip">
+            <b>{{ t('nav.preload.title') }}</b>
+            <small>{{ preloadStatus }}</small>
+          </RunicBox>
+        </div>
+      </Transition>
     </div>
   </header>
 </template>
@@ -510,6 +538,19 @@ onBeforeUnmount(() => {
 }
 .nav--scrolled:not(.nav--play) .nav__keystone { transform: translateX(-50%) scale(0.45); }
 
+/* The preparation of the places: a ring of gold over the maze of the seal, a runic panel under it */
+.nav__preload { position: absolute; inset: 0; }
+.nav__preload-ring { pointer-events: none; }
+.nav__preload-track { fill: none; stroke: rgba(255, 215, 147, 0.18); stroke-width: 2.2; }
+.nav__preload-fill { fill: none; stroke: #ffd793; stroke-width: 2.2; stroke-linecap: round; filter: drop-shadow(0 0 3px rgba(255, 200, 120, 0.9)); transition: stroke-dashoffset 0.6s ease; }
+.nav__preload-tip { position: absolute; top: 74px; left: 50%; width: 250px; transform: translateX(-50%); text-align: center; transition: opacity 0.3s ease; }
+.nav__preload-tip :deep(.runic-box__content) { display: grid; justify-items: center; gap: 2px; padding: 2px 8px; }
+.nav__preload-tip b { color: #f0cf9a; font: 700 0.7rem "Cinzel", serif; letter-spacing: 0.14em; text-transform: uppercase; }
+.nav__preload-tip small { color: #b9aa92; font: italic 0.9rem "Crimson Text", serif; }
+.nav__preload-tip.is-away { opacity: 0; }
+.preload-enter-active, .preload-leave-active { transition: opacity 0.4s ease; }
+.preload-enter-from, .preload-leave-to { opacity: 0; }
+
 /* « Jouer » open: the page darkens from the band down, behind the cornice */
 .nav__veil {
   position: absolute;
@@ -562,6 +603,7 @@ onBeforeUnmount(() => {
   .nav__signin { width: auto; padding: 0 12px 0 10px; }
   .nav__eave { --cornice-width: 1760px; }
   .nav__keystone { width: 84px; height: 48px; }
+  .nav__preload-tip { top: 52px; width: 220px; }
   .nav__mark { display: none; }
   .account { position: fixed; top: calc(var(--app-header-height) + 10px); right: 10px; width: min(290px, calc(100vw - 20px)); }
 }

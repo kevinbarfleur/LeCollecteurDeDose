@@ -45,6 +45,16 @@
       "logout": "Se déconnecter"
     },
     "signIn": "Se connecter",
-    "signInLabel": "Se connecter avec Twitch"
+    "signInLabel": "Se connecter avec Twitch",
+    "preload": {
+      "title": "Préparation des lieux",
+      "status": "{step} · {percent} %",
+      "steps": {
+        "pages": "Les pages",
+        "temple": "La porte du Temple",
+        "labyrinth": "La salle du Labyrinthe",
+        "power": "Ton ascendance"
+      }
+    }
   }
 }

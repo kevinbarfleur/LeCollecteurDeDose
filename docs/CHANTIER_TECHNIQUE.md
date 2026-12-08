@@ -110,7 +110,7 @@ Mesuré : le mode dev n'y était pour rien (mêmes temps en production). Chaque 
 - **`utils/scenePreload.ts`** prépare les lieux une fois par visite, dès que la barre connaît le joueur : la porte du Temple, la salle du Labyrinthe, la scène de l'ascendance portée, le code de l'Autel 3D. Chaque scène est construite hors écran puis jetée ; ses pièces restent en cache. Pas dans le build des tests de bout en bout.
 - Mesures (Chrome visible) : le Temple passe de 4,6 s à 0,9 s, le Labyrinthe de 3,4 s à 1,4 s. La préparation prend environ 12 s à la toute première visite, environ 5 s ensuite, sans gel de la page.
 - Ce qui reste : la compilation des shaders (environ 0,2 s, propre à chaque moteur de rendu) et le chargement de la page. Piste : garder les scènes vivantes d'une page à l'autre.
-- L'affichage du chargement est proposé dans `design/chargement.design` (A : écran d'arrivée ; B : mini-loader dans le sceau de la corniche).
+- L'affichage du chargement : proposition B de `design/chargement.design`, validée le 8 décembre 2026. Le sceau de la corniche se remplit d'un anneau d'or et un encadré runique dit le lieu en préparation (`components/nav/AppNav.vue`, textes `nav.preload.*`), puis tout s'efface. Le site reste utilisable pendant ce temps.
 
 ## Maquettes Hideout utiles
 
