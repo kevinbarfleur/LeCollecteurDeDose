@@ -2,20 +2,20 @@
 export const templeSite = (process.env.SEASON_SITE_URL || 'https://le-collecteur-de-dose.vercel.app').replace(/\/$/, '')
 
 const verdicts = {
-  nothing: ['Le Temple a parlé : rien ne bouge. {count} carte(s) repartent telles qu’elles sont venues.',
-    'L’Autel de @{host} garde le silence. Les {count} offrande(s) restent intactes.'],
-  foil: ['Le Temple a parlé : tout monte d’un cran ! {count} carte(s) repartent plus brillantes.',
-    'La Vaal de @{host} éclaire le Temple : chaque offrande gagne en éclat.'],
-  synthesised: ['La synthèse s’empare du Temple : chaque offrande monte d’un cran. {count} carte(s) transformées en mieux.',
-    'La carte de @{host} est synthétisée, et le Temple entier suit : {count} carte(s) montent d’un cran.'],
-  lose_foil: ['Le Temple ternit : les foils posées redeviennent standard. Les autres n’avaient rien à perdre.',
-    'La Vaal de @{host} éteint l’éclat du Temple. Les foils s’en souviendront.'],
-  destroyed: ['Le Temple brûle. {count} carte(s) réduites en cendres avec celle de @{host}. Personne n’était protégé.',
-    'Cendres et silence : l’Autel de @{host} a tout pris. {count} offrande(s) perdues.'],
-  transform: ['Le Temple déforme tout : chaque offrande devient une autre carte. {count} surprise(s) à découvrir.',
-    'La corruption de @{host} remodèle le Temple : {count} carte(s) changent de visage.'],
-  duplicate: ['Le Temple multiplie ! Chaque offrande revient en double. {count} carte(s) de plus en circulation.',
-    'La Vaal de @{host} fait écho dans le Temple : chaque carte posée se dédouble.'],
+  nothing: ['Verdict du Temple : rien. {count} carte(s) repartent comme elles sont venues.',
+    'La Vaal de @{host} n’a rien fait. Les {count} carte(s) posées non plus.'],
+  foil: ['Verdict du Temple : foil ! {count} carte(s) montent d’un cran.',
+    'La carte de @{host} passe foil, et tout le Temple suit. GG.'],
+  synthesised: ['Verdict du Temple : synthèse. {count} carte(s) montent d’un cran.',
+    'La carte de @{host} est synthétisée, et le Temple suit : {count} carte(s) montent d’un cran.'],
+  lose_foil: ['Verdict du Temple : foil perdu. Les foils posées redeviennent standard, les autres ne perdent rien.',
+    'La carte de @{host} perd son foil, et tout le Temple avec. RIP les foils.'],
+  destroyed: ['Verdict du Temple : brick. {count} carte(s) détruites avec celle de @{host}.',
+    'La carte de @{host} part en fumée, et les {count} autre(s) avec. Personne n’était protégé.'],
+  transform: ['Verdict du Temple : tout se transforme. {count} carte(s) deviennent une autre carte.',
+    'La Vaal de @{host} remélange le Temple : {count} carte(s) changent.'],
+  duplicate: ['Verdict du Temple : double ! Chaque carte posée revient en deux exemplaires.',
+    'La Vaal de @{host} duplique tout le Temple. {count} carte(s) de plus.'],
 }
 
 /**
@@ -25,11 +25,11 @@ const verdicts = {
  */
 export const templeLineSlots = {
   open: { label: 'Ouverture du Temple', tokens: ['host', 'url'],
-    defaults: ['⛩️ Le Temple est ouvert ! Pose une de tes cartes sur l’Autel du streamer, ce que subira sa carte, la tienne le subira : {url}'] },
+    defaults: ['⛩️ Le Temple est ouvert ! Pose une carte : ce qui arrive à celle du streamer arrivera à la tienne. {url}'] },
   cancelled: { label: 'Session annulée', tokens: ['host'],
     defaults: ['La session du Temple est annulée : toutes les cartes sont revenues à leurs propriétaires.'], link: false },
   ...Object.fromEntries(Object.entries(verdicts).map(([outcome, defaults]) => [`verdict_${outcome}`, {
-    label: `Verdict · ${{ nothing: 'rien', foil: 'foil', synthesised: 'synthétisée', lose_foil: 'perd sa brillance', destroyed: 'détruite', transform: 'transformée', duplicate: 'dupliquée' }[outcome]}`,
+    label: `Verdict · ${{ nothing: 'rien', foil: 'foil', synthesised: 'synthétisée', lose_foil: 'foil perdu', destroyed: 'détruite', transform: 'transformée', duplicate: 'dupliquée' }[outcome]}`,
     tokens: ['host', 'count', 'url'], defaults,
   }])),
 }

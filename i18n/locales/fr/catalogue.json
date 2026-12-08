@@ -32,8 +32,8 @@
       "outOf": "sur"
     },
     "errors": {
-      "unknownSet": "Unknown card set",
-      "setUnavailable": "Card set unavailable"
+      "unknownSet": "Ce set de cartes n’existe pas.",
+      "setUnavailable": "Ce set de cartes n’est pas disponible."
     },
     "editions": {
       "label": "Édition du Registre",

@@ -47,7 +47,7 @@
           },
           "transform": {
             "label": "Carte normale · transformée",
-            "help": "Remplacée par une autre carte du set actif ou d'un set partagé."
+            "help": "Remplacée par une autre carte du set actif ou d’un set partagé."
           },
           "duplicate": {
             "label": "Carte normale · dupliquée"

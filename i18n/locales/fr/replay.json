@@ -1,21 +1,21 @@
 {
   "replay": {
     "loading": "Invocation du replay…",
-    "notFound": "Rituel introuvable",
-    "notFoundDescription": "Ce sacrifice n'a jamais eu lieu… ou il était trop honteux pour survivre.",
-    "discoverAltar": "Découvrir l'autel",
+    "notFound": "Vaal introuvable",
+    "notFoundDescription": "Cette Vaal n’existe pas, ou plus.",
+    "discoverAltar": "Découvrir l’autel",
     "usedVaalOrb": "a utilisé une Vaal Orb",
     "views": "vues",
     "rewatch": "Revoir",
-    "tryAltar": "Retenter l'autel",
+    "tryAltar": "Retenter l’autel",
     "outcomes": {
-      "nothing": "Rien ne s'est produit. Surprenant ? Non.",
+      "nothing": "Rien ne s’est produit. Surprenant ? Non.",
       "foil": "Transformation en Foil !",
       "destroyed": "La carte a été annihilée.",
       "transform": "Métamorphose réussie !",
       "duplicate": "Duplication improbable !",
       "synthesised": "SYNTHESISED ! La matrice glitch.",
-      "lose_foil": "Le foil a été absorbé par les ténèbres..."
+      "lose_foil": "Foil perdu."
     }
   }
 }

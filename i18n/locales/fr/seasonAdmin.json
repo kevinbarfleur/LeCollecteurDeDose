@@ -119,7 +119,7 @@
         "chat_vaals": "Récupération des demandes d’orbes depuis le chat.",
         "chat_events": "Sélection et déclenchement de scénarios pendant les lives.",
         "altar_open": "Autorise les corruptions qui modifient de vraies cartes.",
-        "activity_visible": "Affiche les événements et les rituels sur le site."
+        "activity_visible": "Affiche les événements et les Vaals sur le site."
       }
     },
     "bot": {
@@ -317,13 +317,13 @@
         },
         "activePlayers": {
           "title": "Joueurs actifs",
-          "detail": "Boosters ou rituels · 7 jours"
+          "detail": "Boosters ou Vaals · 7 jours"
         },
         "boosters": {
           "title": "Boosters ouverts"
         },
         "rituals": {
-          "title": "Rituels réalisés"
+          "title": "Vaals réalisées"
         },
         "lastSevenDays": "7 derniers jours"
       },

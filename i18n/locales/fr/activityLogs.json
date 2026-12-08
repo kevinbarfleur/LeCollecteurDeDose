@@ -1,7 +1,7 @@
 {
   "activityLogs": {
     "title": "Activité des joueurs",
-    "toggleLabel": "Voir l'activité",
+    "toggleLabel": "Voir l’activité",
     "tabActivity": "Activité",
     "tabHistory": "Twitch",
     "empty": "Aucune activité. Tout le monde farme.",
@@ -10,7 +10,7 @@
     "allOutcomes": "Tous les résultats",
     "connected": "Connecté en temps réel",
     "disconnected": "Déconnecté",
-    "justNow": "À l'instant",
+    "justNow": "À l’instant",
     "minutesAgo": "Il y a {n} min",
     "hoursAgo": "Il y a {n} h",
     "replay": "Voir",
@@ -29,14 +29,14 @@
     },
     "triggers": {
       "blessingRNGesus": "Blessing of RNGesus",
-      "cartographersGift": "Cartographer's Gift",
+      "cartographersGift": "Cartographer’s Gift",
       "mirrorTier": "Mirror Tier",
       "einharApproved": "Einhar Approved",
       "heistTax": "Heist Tax",
       "sirusVoice": "Sirus Voice Line",
       "alchMisclick": "Alch Misclick",
       "tradeScam": "Trade Scam",
-      "chrisVision": "Chris Wilson's Vision",
+      "chrisVision": "Chris Wilson’s Vision",
       "atlasInfluence": "Atlas Influence"
     }
   }

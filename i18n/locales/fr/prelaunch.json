@@ -13,7 +13,7 @@
     "account": "Ton identifiant Twitch {id}",
     "authFailed": "La connexion Twitch a échoué. Tu peux réessayer.",
     "errors": {
-      "closed": "Site is in prelaunch"
+      "closed": "Le site n’est pas encore ouvert."
     }
   }
 }

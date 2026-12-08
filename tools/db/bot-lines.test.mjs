@@ -37,7 +37,7 @@ test('the Temple announcements take the custom variants of the admin, and keep t
   const view = { id: 'abcdefghij', host: { login: 'streamer', outcome: 'destroyed' }, entries: [{ status: 'resolved' }, { status: 'resolved' }] }
   const custom = { verdict_destroyed: ['Tout brûle chez @{host} : {count} cartes.'] }
   assert.match(templeMessage('resolved', view, () => 0, custom), /^Tout brûle chez @streamer : 2 cartes\. · https:\/\/.+\/temple\/abcdefghij$/)
-  assert.match(templeMessage('resolved', view, () => 0), /cendres/, 'the defaults without custom variants')
+  assert.match(templeMessage('resolved', view, () => 0), /^Verdict du Temple : brick\. 2 carte\(s\) détruites/, 'the defaults without custom variants')
   assert.match(templeMessage('open', view, () => 0, { open: ['Le Temple de @{host} est ouvert'] }), /^Le Temple de @streamer est ouvert · https:/)
   assert.match(templeMessage('open', view, () => 0, { open: ['Entrez : {url} !'] }), /^Entrez : https:\/\/.+\/temple\/abcdefghij !$/)
   assert.ok(validTempleTemplate('verdict_foil', '@{host} : {count} cartes'))

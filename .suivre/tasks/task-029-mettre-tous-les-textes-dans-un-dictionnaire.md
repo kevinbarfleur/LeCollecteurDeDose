@@ -54,3 +54,20 @@ Tous les textes du site de saison passent par un dictionnaire, pour changer faci
   - T0 nommé « légendaire » ;
   - la page d'erreur, qui distingue maintenant 401 (se connecter) et 403 (accès refusé).
 - **Reste** : l'admin n'est pas passé au nouveau ton, et quelques messages techniques du serveur sont encore en anglais (`auth.errors`, `common.errors`, `catalogue.errors`).
+
+## Vérification finale (7 décembre 2026, nuit)
+
+- **Dictionnaire** :
+  - plus aucun vocabulaire de grimoire ;
+  - les 36 apostrophes droites et les 5 « ... » restants sont passés à la typographie française ;
+  - 23 messages d'erreur du serveur, qui étaient en anglais (connexion Twitch, catalogue, proxy d'images, prélancement), sont traduits ;
+  - les derniers textes de l'admin et de l'ancien site sont au nouveau ton. Il reste volontairement : la citation anglaise du jeu sur « À propos », et une note de design visible seulement dans un atelier.
+- **Code** : aucun texte en dur. Le titre et la description par défaut du site sont passés de `nuxt.config.ts` au dictionnaire (`app.vue`).
+- **Base de données** : toutes les colonnes de texte du schéma ont été scannées.
+  - Migration 020 : les 9 répliques Karui et Explorer passent au nouveau ton. Seules celles qui ont encore leur texte d'origine sont remplacées, et une réplique modifiée dans l'admin est gardée.
+  - Les lots du Gambler, les runes et les recettes étaient déjà au bon ton.
+  - Aucune réplique d'événement n'est personnalisée en base.
+- **Bot** : les 16 annonces par défaut du Temple sont réécrites. « Une orbe » est aligné dans les répliques d'événements.
+- **Site rendu** : 39 vues parcourues en visiteur, joueur et admin. Aucun vocabulaire banni, aucune clé brute, aucun « ... ». Seuls restent les noms officiels anglais des cartes (« Kalandra's Touch »).
+- **Tests** : 79 tests unitaires et 76 tests de bout en bout, tous verts.
+- **Hors dictionnaire, à décider** : les textes de l'application Windows du bot (`desktop/ui`, `desktop/src-tauri`). Ils sont déjà au ton simple, mais restent écrits en dur.

@@ -12,19 +12,19 @@
     "unknownCard": "Carte non identifiée",
     "clickToReveal": "Clique pour voir les indices",
     "errors": {
-      "cardSetsOffline": "Card sets are offline",
-      "legacyDisabled": "Legacy service disabled in card-set environment",
+      "cardSetsOffline": "Les cartes sont hors ligne pour le moment.",
+      "legacyDisabled": "Ce service de l’ancien site est désactivé.",
       "imageProxy": {
-        "missingUrl": "Missing URL",
-        "invalidUrl": "Invalid URL",
-        "invalidFormat": "Invalid URL format",
-        "protocol": "Only HTTP and HTTPS protocols are allowed",
-        "localhost": "Localhost addresses are not allowed",
-        "cloudMetadata": "Cloud metadata services are not allowed",
-        "privateIp": "Private IP addresses are not allowed",
-        "linkLocal": "Link-local addresses are not allowed",
-        "invalidIp": "Invalid IP address",
-        "failed": "Proxy error"
+        "missingUrl": "Adresse d’image manquante.",
+        "invalidUrl": "Adresse d’image invalide.",
+        "invalidFormat": "Format d’adresse invalide.",
+        "protocol": "Seules les adresses HTTP et HTTPS sont acceptées.",
+        "localhost": "Les adresses locales ne sont pas acceptées.",
+        "cloudMetadata": "Cette adresse n’est pas acceptée.",
+        "privateIp": "Les adresses IP privées ne sont pas acceptées.",
+        "linkLocal": "Les adresses link-local ne sont pas acceptées.",
+        "invalidIp": "Adresse IP invalide.",
+        "failed": "L’image n’a pas pu être chargée."
       }
     },
     "confirm": "Confirmer",

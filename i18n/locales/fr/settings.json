@@ -8,8 +8,8 @@
       "mock": "Données Mock",
       "mockHint": "Utilise les données locales de test (mockCards.ts)",
       "api": "API Externe",
-      "apiHint": "Récupère les données depuis l'API de production",
-      "warning": "Changer la source rechargera les données. L'API doit être accessible."
+      "apiHint": "Récupère les données depuis l’API de production",
+      "warning": "Changer la source rechargera les données. L’API doit être accessible."
     },
     "foilEffect": {
       "effects": {

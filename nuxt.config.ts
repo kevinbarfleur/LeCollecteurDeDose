@@ -121,11 +121,10 @@ export default defineNuxtConfig({
     head: {
       // dessin des cartes « Pleine illustration » (assets/css/cards-illustration.css)
       htmlAttrs: { 'data-cartes': 'plein' },
-      title: 'Le Collecteur de Dose',
+      // The title and the description come from the dictionary (app.vue).
       meta: [
         { charset: 'utf-8' },
         { name: 'viewport', content: 'width=device-width, initial-scale=1' },
-        { name: 'description', content: 'Collection de cartes Path of Exile pour Twitch' }
       ],
       link: [
         { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
