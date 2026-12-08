@@ -15,6 +15,12 @@ const showChronicle = cardSets
   : useAppSettings().activityLogsEnabled;
 const seasonChronicle = cardSets && setsLiveAltar ? useFetch("/api/sets/chronicle", { server: false }) : null;
 const chatEvents = cardSets && setsLiveAltar ? useFetch("/api/sets/chat-events", { server: false }) : null;
+// Both are read in the browser only: shown once the page is hydrated, so that the browser starts
+// from the same empty lists as the server (else, a hydration mismatch).
+const hydrated = ref(false);
+onMounted(() => { hydrated.value = true; });
+const chronicleLogs = computed(() => hydrated.value ? seasonChronicle?.data.value ?? [] : []);
+const chatEntries = computed(() => hydrated.value ? chatEvents?.data.value ?? [] : []);
 
 // Le Registre en chiffres, pour donner envie d'y entrer
 const TIERS = ["T0", "T1", "T2", "T3"] as const;
@@ -144,7 +150,7 @@ const steps = computed(() => [
               <h3 id="chronique-comptoir" class="vault-kicker threshold-path__kicker">{{ t("home.chronicle.title") }}</h3>
               <HomeSacrificeChronicle
                 v-if="cardSets"
-                :logs="seasonChronicle?.data.value ?? []"
+                :logs="chronicleLogs"
                 :empty-text="t('home.chronicle.seasonEmpty')"
               />
               <ClientOnly v-else>
@@ -153,9 +159,9 @@ const steps = computed(() => [
             </section>
             <section v-if="cardSets" aria-labelledby="chat-comptoir">
               <h3 id="chat-comptoir" class="vault-kicker threshold-path__kicker">{{ t("home.chatEvents.title") }}</h3>
-              <p v-if="!chatEvents?.data.value?.length" class="path-step__text">{{ t("home.chatEvents.empty") }}</p>
+              <p v-if="!chatEntries.length" class="path-step__text">{{ t("home.chatEvents.empty") }}</p>
               <ul v-else class="comptoir-events">
-                <li v-for="entry in chatEvents.data.value" :key="entry.id">{{ entry.summary }}</li>
+                <li v-for="entry in chatEntries" :key="entry.id">{{ entry.summary }}</li>
               </ul>
             </section>
           </div>
