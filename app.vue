@@ -9,6 +9,7 @@ useHead({
 
 <template>
   <div>
-    <NuxtPage />
+    <!-- The Labyrinth is kept alive: back on it, its 3D scenes are already built (pages/ascendances.vue). -->
+    <NuxtPage :keepalive="{ include: ['LabyrinthPage'], max: 1 }" />
   </div>
 </template>

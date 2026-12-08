@@ -163,6 +163,17 @@ onMounted(async () => {
 })
 watch(mode, place => { if (place === 'power') prepareHall() })
 onBeforeUnmount(() => { document.documentElement.style.overflow = ''; cancelAnimationFrame(frame) })
+// Kept alive (pages/ascendances.vue): the scenes stay built while another page shows (the stage
+// draws nothing when its canvas is out of the page), and the return is immediate.
+let away = false
+onDeactivated(() => { away = true; document.documentElement.style.overflow = ''; cancelAnimationFrame(frame); clearInterval(teaseTimer) })
+onActivated(() => {
+  if (!away) return
+  away = false
+  document.documentElement.style.overflow = 'hidden'
+  window.scrollTo(0, 0)
+  frame = requestAnimationFrame(place)
+})
 
 // ---- The hall under the hand: a door shudders when hovered, tells its story when read ----
 const focus = ref<number | null>(null)

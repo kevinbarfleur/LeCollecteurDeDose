@@ -16,6 +16,19 @@ const ALL = ['vaal_priest', 'perandus_gambler', 'kalguuran_explorer', 'karui_gua
 const doorPlaque = (page: import('@playwright/test').Page, nameKey: string) =>
   page.locator('.maze__plaque').filter({ hasText: w(nameKey) })
 
+test.describe('le Labyrinthe sans WebGL', () => {
+  test('montre les quatre portes en 2D, et la couronne se prend quand même', async ({ page }) => {
+    await resetPlayer(NEWCOMER.id, { login: NEWCOMER.login, orbs: 30, registry: .3, unlocked: ALL })
+    await signIn(page, NEWCOMER, '/ascendances?webgl=0')
+    await expect(page.locator('.lab-stage')).toHaveCount(0)
+    const door = page.locator('.door').filter({ hasText: w('ascendancy.list.karuiGuardian.name') })
+    await door.getByRole('button', { name: w('ascendancy.hall.chooseFree') }).click()
+    await page.getByRole('dialog').getByRole('button', { name: w('ascendancy.hall.take') }).click()
+    await expect(page.locator('.hall__power-title')).toContainText(w('ascendancy.list.karuiGuardian.name'), { timeout: 20_000 })
+    await expect(page.locator('.power--flat .power__dock')).toBeVisible()
+  })
+})
+
 test.describe('la porte du Labyrinthe', () => {
   test('reste fermée sous le seuil du registre', async ({ page }) => {
     await resetPlayer(NEWCOMER.id, { login: NEWCOMER.login, orbs: 30, registry: .02 })

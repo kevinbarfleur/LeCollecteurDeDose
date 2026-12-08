@@ -4,13 +4,28 @@
 // (components/ascendancy/LabyrinthView.vue). The first choice is free, a change costs orbes.
 import type { AscendancyId, AscendancyState } from '~/types/ascendancy'
 import LabyrinthView from '~/components/ascendancy/LabyrinthView.vue'
+import AscendancyHall from '~/components/ascendancy/AscendancyHall.vue'
+import AscendancyPower from '~/components/ascendancy/AscendancyPower.vue'
 
 const { t } = useI18n()
 useHead({ title: t('ascendancy.page.title') })
+// The Labyrinth stays alive between two visits (app.vue keeps it by this name): its 3D scenes are
+// not built again (see LabyrinthView).
+defineOptions({ name: 'LabyrinthPage' })
 const { cardSets, setsTwitchLogin } = useRuntimeConfig().public
 if (!cardSets || !setsTwitchLogin) throw createError({ statusCode: 404 })
 const { loggedIn } = useUserSession()
 const dev = import.meta.dev
+const route = useRoute()
+// Without WebGL (or with ?webgl=0), the hall of the four doors in 2D, and the power in the page.
+const webgl = ref<boolean | null>(null)
+onMounted(() => {
+  if (route.query.webgl === '0') { webgl.value = false; return }
+  try {
+    const canvas = document.createElement('canvas')
+    webgl.value = Boolean(canvas.getContext('webgl2') ?? canvas.getContext('webgl'))
+  } catch { webgl.value = false }
+})
 
 const state = shallowRef<AscendancyState>()
 const failure = ref('')
@@ -26,6 +41,9 @@ async function load(refill = false) {
   }
 }
 onMounted(() => load(true))
+let returning = false
+onDeactivated(() => { returning = true })
+onActivated(() => { if (returning) void load() })
 watch(loggedIn, () => load(true))
 
 // A choice or a change: one request id until it succeeds, so a retried click is paid once.
@@ -63,7 +81,12 @@ async function choose(id: AscendancyId) {
       <p v-else-if="!state && failure" class="labyrinth-page__error" role="alert">{{ failure }}</p>
       <p v-else-if="!state" class="labyrinth-page__loading" role="status">{{ t('ascendancy.page.loading') }}</p>
       <ClientOnly v-else>
-        <LabyrinthView :state="state" :choose="choose" :busy="busy" :error="failure" @changed="load" />
+        <LabyrinthView v-if="webgl" :state="state" :choose="choose" :busy="busy" :error="failure" @changed="load" />
+        <AscendancyHall v-else-if="webgl === false" class="labyrinth-page__flat" :state="state" :busy="busy" :error="failure" @choose="choose">
+          <template #power>
+            <AscendancyPower v-if="state.current" :current="state.current" :state="state" :hud="true" flat @changed="load" />
+          </template>
+        </AscendancyHall>
       </ClientOnly>
     </div>
   </NuxtLayout>
@@ -74,5 +97,6 @@ async function choose(id: AscendancyId) {
 .labyrinth-page__login :deep(.runic-box__content) { display: grid; gap: 14px; justify-items: center; text-align: center; }
 .labyrinth-page__login p { margin: 0; color: #c9baa1; font-size: 1.1rem; }
 .labyrinth-page__error { color: #e08a6c; font-style: italic; text-align: center; }
+.labyrinth-page__flat { padding-top: 12px; }
 .labyrinth-page__loading { padding: 80px 0; color: #a2937c; font-style: italic; text-align: center; }
 </style>

@@ -14,7 +14,8 @@ import { describeEffect } from '~/utils/ascendancyEffects'
 import { prizeIconUrl, prizeKind, type PrizeKind } from '~/utils/prizeIcons'
 import { cardByUid, resolveSeasonCard } from '~/utils/staticCardCatalog'
 
-const props = defineProps<{ current: AscendancyId, state: AscendancyState, /** The words over the scene, once the camera has arrived. */ hud?: boolean }>()
+const props = defineProps<{ current: AscendancyId, state: AscendancyState, /** The words over the scene, once the camera has arrived. */ hud?: boolean
+  /** Without WebGL: no scene, the registers and the dock laid out in the page (pages/ascendances.vue). */ flat?: boolean }>()
 const emit = defineEmits<{ changed: [] }>()
 
 const { t } = useI18n()
@@ -308,9 +309,9 @@ defineExpose({
 </script>
 
 <template>
-  <div class="power" :class="{ 'power--quiet': hud === false }" :style="{ '--hue': info.hue }" @pointermove="onMove" @pointerleave="onLeave" @click="onClick">
+  <div class="power" :class="{ 'power--quiet': hud === false, 'power--flat': flat }" :style="{ '--hue': info.hue }" @pointermove="!flat && onMove($event)" @pointerleave="!flat && onLeave()" @click="!flat && onClick($event)">
     <ClientOnly>
-      <LabStage v-if="scene" :key="current" ref="stage" class="power__stage" :create="scene" />
+      <LabStage v-if="scene && !flat" :key="current" ref="stage" class="power__stage" :create="scene" />
     </ClientOnly>
     <p v-if="hint.text" class="power__hint" :class="{ 'power__hint--ready': hint.ready }" :style="{ left: `${hint.x}px`, top: `${hint.y}px` }" aria-hidden="true">{{ hint.text }}</p>
 
@@ -557,6 +558,12 @@ defineExpose({
 .power__recipe :deep(.runic-button) { justify-self: start; }
 .power-side-enter-active, .power-side-leave-active { transition: opacity .35s ease, transform .35s ease; }
 .power-side-enter-from, .power-side-leave-to { opacity: 0; transform: translateX(16px); }
+/* Without WebGL: the same registers and dock, in the flow of the page. */
+.power--flat { position: relative; inset: auto; display: flex; flex-wrap: wrap; gap: 16px; overflow: visible; }
+.power--flat .power__side, .power--flat .power__dock { position: static; inset: auto; width: auto; max-height: none; padding: 0; background: none; transform: none; }
+.power--flat .power__side { flex: 1 1 300px; }
+.power--flat .power__dock { flex: 1 1 100%; order: 2; }
+.power--flat .power__side :deep(.runic-box) { max-height: 460px; }
 @media (max-width: 900px) {
   .power__side { top: auto; bottom: 200px; max-height: 42vh; width: auto; left: 12px; right: 12px; }
   .power__side--left { display: none; }
