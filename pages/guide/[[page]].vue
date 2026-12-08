@@ -9,9 +9,7 @@ import { seasonCards } from '~/utils/staticCardCatalog'
 import { sanitizeCardForCatalogue } from '~/utils/dataTransform'
 import AscendancyEmblem from '~/components/ascendancy/AscendancyEmblem.vue'
 import GameCard from '~/components/card/GameCard.vue'
-import AltarArt from '~/components/nav/art/AltarArt.vue'
-import TempleArt from '~/components/nav/art/TempleArt.vue'
-import LabyrinthArt from '~/components/nav/art/LabyrinthArt.vue'
+import PlayRetable from '~/components/nav/PlayRetable.vue'
 
 definePageMeta({
   validate: route => {
@@ -120,7 +118,11 @@ const missingExample = (() => {
   const card = seasonCards.find(entry => entry.setId === 'poe2' && entry.tier === 'T1')
   return card ? sanitizeCardForCatalogue(card, false) : null
 })()
+// The illustration of a place, as a niche of the retable of « Jouer » (PlayRetable.vue).
 const arts: Record<string, string> = { altarArt: 'altar', templeArt: 'temple', labyrinthArt: 'labyrinth' }
+const { places } = useNavPlaces()
+const { state: navState } = useNavState()
+const placeOf = (widget: string) => places.value.find(place => place.id === arts[widget])
 const commands = computed(() => Object.keys(tm('guide.commands.list') as object))
 const RULES_PDF = '/documents/TCG Collector Rules.pdf'
 </script>
@@ -290,16 +292,8 @@ const RULES_PDF = '/documents/TCG Collector Rules.pdf'
             </tbody>
           </table>
 
-          <figure v-else-if="arts[block.id]" class="guide-figure">
-            <span class="guide-figure__arch">
-              <AltarArt v-if="arts[block.id] === 'altar'" />
-              <TempleArt v-else-if="arts[block.id] === 'temple'" />
-              <LabyrinthArt v-else />
-              <svg class="guide-figure__frame" viewBox="0 0 230 300" preserveAspectRatio="none" aria-hidden="true">
-                <path d="M2 300V113C2 52 52 2 115 2s113 50 113 111v187" />
-                <path class="guide-figure__inner" d="M10 300V115C10 58 57 10 115 10s105 48 105 105v185" />
-              </svg>
-            </span>
+          <figure v-else-if="placeOf(block.id)" class="guide-figure">
+            <PlayRetable :places="[placeOf(block.id)!]" :worn="navState?.player?.ascendancy ?? null" :label="t('nav.places.label')" />
           </figure>
 
           <div v-else-if="block.id === 'finishes'" class="guide-cards">
@@ -487,12 +481,9 @@ const RULES_PDF = '/documents/TCG Collector Rules.pdf'
 .guide-tiers__count { grid-column: 2 / -1; color: #a99a84; font-size: 1rem; }
 
 /* Widget: an illustration of « Jouer », framed as in the menu, beside the text */
-.guide-figure { float: right; width: 200px; margin: 6px 0 16px 28px; shape-outside: inset(0 round 100px 100px 0 0); }
-.guide-figure__arch { position: relative; display: block; width: 200px; height: 261px; overflow: hidden; clip-path: inset(0 round 50% 50% 0 0 / 37.7% 37.7% 0 0); background: #0b0908; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.6); }
-.guide-figure__arch > :first-child { position: absolute; inset: 0; }
-.guide-figure__frame { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; }
-.guide-figure__frame path { stroke: #c9a26b; stroke-width: 3; }
-.guide-figure__frame .guide-figure__inner { stroke: rgba(240, 207, 154, 0.35); stroke-width: 1; }
+/* one niche of the retable (278 × 490), at three quarters of its size */
+.guide-figure { float: right; width: 209px; height: 368px; margin: 6px 0 16px 28px; }
+.guide-figure :deep(.retable) { transform: scale(0.75); transform-origin: 0 0; }
 .guide__h2, .guide__note { overflow: hidden; }
 
 /* Widget: real cards of the site, side by side */
