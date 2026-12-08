@@ -6,7 +6,7 @@ order: a1
 depends:
   - task-006
 created: 2026-12-07T03:40:00.000Z
-updated: 2026-12-08T21:00:00.000Z
+updated: 2026-12-08T22:30:00.000Z
 ---
 
 **Sur feu vert explicite de l'utilisateur uniquement** (action sur la production).
@@ -43,3 +43,20 @@ Points d'attention : en production n'existent ni la connexion de test `/auth/dev
 4. **No Balls** : l'activer dans l'admin le jour voulu.
 5. **Date d'ouverture** : `/bientot` annonce le **11 décembre 2026** (`utils/seasonLaunch.ts`). Pour ouvrir : `NUXT_PUBLIC_PRELAUNCH=false` sur Vercel et redéployer, après les étapes 1 à 3.
 6. Ensuite, le premier Temple en live (task-007).
+
+## Correction du 8 décembre 2026, en soirée : une seule base pour le dev et la production
+
+Vérifié avec neonctl (projet Neon `le-collecteur-de-dose`, `fragrant-leaf-39434163`) :
+- **Le site de production et le dev utilisent la même base** : la branche Neon `dev-card-sets` (serveur `ep-summer-paper-bhbdlnce`). Le site de production s'y connecte avec le rôle limité `collector_site_f309fde5`, le dev local avec le rôle propriétaire `collecteur_owner`. Le fichier `LeCollecteurDeDose-refonte/.env.collecteur-production.local` est une copie de la configuration Vercel de production : il pointe vers cette branche.
+- La branche `main` de Neon (`ep-nameless-dust-bhob05yr`) est vide : seulement le schéma `public`, aucune table du jeu.
+- **Les migrations 008 à 020 sont donc déjà en production.** Le point « Migrations 008 à 020 » plus haut est caduc.
+
+Corrigé : le rôle du site ne pouvait lire ni `collector.temples` ni `collector.player_ascendancies`. La barre perdait les orbes et les cartes du compte en production, alors que tout marchait en local avec le rôle propriétaire. Les droits ont été ajoutés à `tools/catalog/admin-schema.mjs` (PR #26) et appliqués (`npm run db:admin`). Tout ce que lit le serveur a été vérifié avec ce rôle.
+
+Fait à la demande de l'utilisateur : +500 Vaal Orbs à Yami (`les_doseurs`, `1004959089`, admin de la saison), soit 505.
+
+**À décider avant l'ouverture**, parce que les joueurs réels arriveront dans la base du dev :
+- soit séparer : préparer la branche `main` (`npm run db:sets` puis `npm run db:admin`), basculer `DATABASE_URL` sur Vercel, et recréer les rôles et les admins ;
+- soit garder une seule base, et la nettoyer : comptes `joueur_test_*` et `e2e_*`, inventaires et orbes d'essai, journaux. Dans ce cas, ne plus lancer les tests de bout en bout ni l'atelier contre elle après l'ouverture : ils effacent et recréent les comptes `9000001xx`.
+
+Toujours à faire : relancer le bot, activer No Balls dans l'admin, et `NUXT_PUBLIC_PRELAUNCH=false` le jour de l'ouverture (annoncée pour le 11 décembre).
