@@ -58,7 +58,7 @@
         "withdrawn": "Retirée",
         "expired": "Expirée, revenue au Coffre"
       },
-      "received": "{login} t’a donné {card}.",
+      "gave": "Reçue de {login}, contre ta {card}.",
       "withdraw": "Retirer",
       "withdrawTitle": "Retirer l’offre",
       "withdrawText": "{card} revient dans ton Coffre."

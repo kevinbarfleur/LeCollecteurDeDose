@@ -220,17 +220,16 @@ const withdrawOpen = computed({ get: () => !!withdrawing.value, set: value => { 
               <!-- my offers and what became of them -->
               <template v-else>
                 <p v-if="!market.mine.length" class="trades__empty trades__muted">{{ t('trades.mine.none') }}</p>
-                <ul v-else class="trades__list">
-                  <li v-for="offer in market.mine" :key="offer.id" class="trades__row" :class="`is-${offer.status}`">
-                    <div class="trades__thumb"><GameCard v-if="cardOf(offer.uid)" :card="cardOf(offer.uid)!" :owned="true" :show-flavour="false" preview-only /></div>
-                    <div class="trades__row-text">
-                      <p class="trades__who">{{ cardOf(offer.uid)?.name }}</p>
+                <!-- the same grid as the market: the card, then what became of it (once traded, the card received) -->
+                <ul v-else class="trades__grid">
+                  <li v-for="offer in market.mine" :key="offer.id" class="trades__item" :class="`is-${offer.status}`">
+                    <GameCard v-if="cardOf(offer.status === 'accepted' ? offer.partnerUid : offer.uid)" :card="cardOf(offer.status === 'accepted' ? offer.partnerUid : offer.uid)!" :owned="true" :show-flavour="false" />
+                    <div class="trades__plate">
                       <p class="trades__status">{{ t(`trades.mine.status.${offer.status}`) }}</p>
-                      <p v-if="offer.status === 'accepted'" class="trades__muted">{{ t('trades.mine.received', { login: offer.partner ?? '?', card: cardOf(offer.partnerUid)?.name ?? '?' }) }}</p>
+                      <p v-if="offer.status === 'accepted'" class="trades__muted">{{ t('trades.mine.gave', { login: offer.partner ?? '?', card: cardOf(offer.uid)?.name ?? '?' }) }}</p>
                       <p v-else-if="offer.status === 'open'" class="trades__muted">{{ t('trades.market.expires', { time: remaining(offer.expiresAt) }) }}</p>
+                      <RunicButton v-if="offer.status === 'open'" size="sm" variant="secondary" :disabled="busy" @click="withdrawing = offer">{{ t('trades.mine.withdraw') }}</RunicButton>
                     </div>
-                    <div v-if="offer.status === 'accepted' && cardOf(offer.partnerUid)" class="trades__thumb"><GameCard :card="cardOf(offer.partnerUid)!" :owned="true" :show-flavour="false" preview-only /></div>
-                    <RunicButton v-if="offer.status === 'open'" size="sm" variant="secondary" :disabled="busy" @click="withdrawing = offer">{{ t('trades.mine.withdraw') }}</RunicButton>
                   </li>
                 </ul>
               </template>
@@ -242,7 +241,7 @@ const withdrawOpen = computed({ get: () => !!withdrawing.value, set: value => { 
       <!-- put up a duplicate -->
       <RunicModal v-model="offerOpen" :title="t('trades.offer.confirmTitle')" max-width="sm">
         <div class="trades__confirm">
-          <div class="trades__thumb trades__thumb--lg"><GameCard v-if="cardOf(offering)" :card="cardOf(offering)!" :owned="true" :show-flavour="false" preview-only /></div>
+          <div class="trades__thumb"><GameCard v-if="cardOf(offering)" :card="cardOf(offering)!" :owned="true" :show-flavour="false" preview-only /></div>
           <p>{{ t('trades.offer.confirmText', { card: cardOf(offering)?.name ?? '' }) }}</p>
         </div>
         <template #footer>
@@ -297,15 +296,11 @@ const withdrawOpen = computed({ get: () => !!withdrawing.value, set: value => { 
 .trades__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 1.6rem 1.2rem; margin: 0; padding: 0; list-style: none; }
 .trades__item { display: grid; gap: .7rem; justify-items: center; }
 .trades__item > :first-child { width: 100%; max-width: 220px; }
-.trades__plate { display: grid; justify-items: center; gap: .35rem; text-align: center; }
+.trades__plate { position: relative; z-index: 2; display: grid; justify-items: center; gap: .35rem; margin-top: 1rem; text-align: center; }
 .trades__who { margin: 0; color: var(--text-strong); font: 700 .9rem "Cinzel", serif; letter-spacing: .04em; }
 .trades__status { margin: 0; color: #d39a5f; font: 700 .7rem "Cinzel", serif; letter-spacing: .16em; text-transform: uppercase; }
-.trades__list { display: grid; gap: .9rem; margin: 0; padding: 0; list-style: none; }
-.trades__row { display: flex; align-items: center; gap: 1rem; padding: .7rem 1rem; background: var(--mat-groove, rgba(0, 0, 0, .3)); border: 1px solid var(--mat-groove-border, rgba(0, 0, 0, .6)); border-radius: 3px; }
-.trades__row.is-withdrawn, .trades__row.is-expired { opacity: .6; }
-.trades__row-text { flex: 1; display: grid; gap: .2rem; }
-.trades__thumb { width: 78px; flex: none; }
-.trades__thumb--lg { width: 160px; }
+.trades__item.is-withdrawn, .trades__item.is-expired { opacity: .6; }
+.trades__thumb { width: 160px; }
 .trades__confirm { display: grid; justify-items: center; gap: 1rem; text-align: center; color: var(--text-dim); font: 1.05rem "Crimson Text", serif; }
 .trades__choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); justify-items: center; gap: 1rem; margin: 0; padding: 0; list-style: none; }
 .trades__choice { display: block; width: 210px; max-width: 100%; padding: 6px; background: none; border: 1px solid transparent; border-radius: 4px; cursor: pointer; transition: border-color .2s ease, box-shadow .2s ease; }
@@ -314,6 +309,6 @@ const withdrawOpen = computed({ get: () => !!withdrawing.value, set: value => { 
 .trades__choice :deep(*) { pointer-events: none; }
 @media (max-width: 640px) {
   .trades__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .trades__row { flex-wrap: wrap; }
+
 }
 </style>
