@@ -1,5 +1,78 @@
 {
   "trades": {
+    "title": "Le Marché",
+    "subtitle": "Tes doublons contre ceux des autres. Même rang, pas d’arnaque.",
+    "signIn": "Connecte-toi pour échanger tes doublons.",
+    "loading": "On déballe les étals…",
+    "loadError": "Le marché ne répond pas. Réessaie.",
+    "back": "Retour au Coffre",
+    "cancel": "Annuler",
+    "tabs": {
+      "market": "Le marché",
+      "offer": "Proposer",
+      "mine": "Mes offres"
+    },
+    "sheet": {
+      "title": "Ton étal",
+      "today": "Aujourd’hui",
+      "open": "Offres",
+      "registry": "Registre",
+      "locked": "Il te faut {needed} % du Registre pour échanger. Tu en as {have} %. Ouvre des boosters.",
+      "dayFull": "Limite du jour atteinte. Reviens demain."
+    },
+    "rules": {
+      "title": "Les règles",
+      "duplicate": "Seul un doublon standard s’échange : tu gardes toujours un exemplaire.",
+      "tier": "On paie avec une carte du même rang, que l’autre n’a pas déjà.",
+      "escrow": "Ta carte est mise de côté tant que l’offre est ouverte. Sans preneur en 7 jours, elle revient.",
+      "limits": "Les échanges conclus par jour sont limités. Les offres ouvertes aussi."
+    },
+    "market": {
+      "count": "{count} offre | {count} offres",
+      "onlyFitting": "Seulement ce que je peux prendre",
+      "none": "Personne ne vend rien. Propose le premier doublon.",
+      "noneFitting": "Aucune offre ne colle à tes doublons pour l’instant.",
+      "by": "Proposée par {login}",
+      "expires": "Encore {time}",
+      "take": "Échanger",
+      "noMatch": "Pas de doublon {tier}"
+    },
+    "offer": {
+      "none": "Pas un seul doublon standard. Ouvre des boosters, ça viendra.",
+      "hint": "Choisis un doublon à mettre sur l’étal. Il est mis de côté jusqu’à l’échange.",
+      "copies": "{count} exemplaire | {count} exemplaires",
+      "put": "Mettre en offre",
+      "confirmTitle": "Mettre en offre",
+      "confirmText": "Un exemplaire de {card} part sur l’étal. Tu peux le retirer tant que personne ne l’a pris."
+    },
+    "take": {
+      "title": "Choisis ta carte",
+      "text": "{login} donne {card}. Choisis le doublon que tu donnes en échange.",
+      "confirm": "Conclure l’échange"
+    },
+    "mine": {
+      "none": "Tu n’as rien proposé ces 30 derniers jours.",
+      "status": {
+        "open": "Sur l’étal",
+        "accepted": "Échangée",
+        "withdrawn": "Retirée",
+        "expired": "Expirée, revenue au Coffre"
+      },
+      "received": "{login} t’a donné {card}.",
+      "withdraw": "Retirer",
+      "withdrawTitle": "Retirer l’offre",
+      "withdrawText": "{card} revient dans ton Coffre."
+    },
+    "time": {
+      "soon": "quelques minutes",
+      "days": "{count} jour | {count} jours",
+      "hours": "{count} heure | {count} heures"
+    },
+    "done": {
+      "offered": "Ta carte est sur l’étal.",
+      "accepted": "Marché conclu : {card} est dans ton Coffre.",
+      "withdrawn": "Offre retirée, ta carte est revenue."
+    },
     "errors": {
       "notEnoughRegistry": "Il te faut une plus grande part du Registre pour échanger.",
       "tooManyOffers": "Tu as déjà le maximum d’offres ouvertes.",

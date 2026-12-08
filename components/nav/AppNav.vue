@@ -169,12 +169,28 @@ onMounted(() => {
   window.addEventListener('keydown', onKey)
   document.addEventListener('pointerdown', onPointer)
 })
-onBeforeUnmount(() => {
+function unlisten() {
   clearTimeout(openTimer)
   clearTimeout(closeTimer)
   window.removeEventListener('scroll', onScroll)
   window.removeEventListener('keydown', onKey)
   document.removeEventListener('pointerdown', onPointer)
+}
+onBeforeUnmount(unlisten)
+// A page kept alive (the Labyrinth, definePageMeta keepalive) keeps its bar: asleep while another
+// page shows, and on its return closed and up to date, as a new one would be.
+let asleep = false
+onDeactivated(() => { asleep = true; closeAll(); unlisten() })
+onActivated(() => {
+  if (!asleep) return
+  asleep = false
+  // The preparation may have ended while it slept: its ring shows only if it still runs.
+  preloadShown.value = Boolean(preload.progress.value && !preload.progress.value.finished)
+  void refresh()
+  onScroll()
+  window.addEventListener('scroll', onScroll, { passive: true })
+  window.addEventListener('keydown', onKey)
+  document.addEventListener('pointerdown', onPointer)
 })
 </script>
 
@@ -262,6 +278,7 @@ onBeforeUnmount(() => {
               </div>
               <NuxtLink to="/collection" class="account__link">{{ t('nav.account.vault') }}</NuxtLink>
               <NuxtLink v-if="places.some(place => place.id === 'labyrinth')" to="/ascendances" class="account__link">{{ t('nav.account.ascendancy') }}</NuxtLink>
+              <NuxtLink v-if="places.some(place => place.id === 'temple')" to="/trades" class="account__link">{{ t('nav.account.trades') }}</NuxtLink>
               <NuxtLink v-if="isAdmin" to="/admin" class="account__link account__link--admin">{{ t('nav.account.admin') }}</NuxtLink>
               <button type="button" class="account__link account__link--quiet" @click="logout">{{ t('nav.account.logout') }}</button>
             </div>

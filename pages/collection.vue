@@ -13,7 +13,7 @@ import NoBallsSeal from "~/components/noBalls/NoBallsSeal.vue";
 
 const { t } = useI18n();
 const route = useRoute();
-const { cardSets, setsTwitchLogin } = useRuntimeConfig().public;
+const { cardSets, setsTwitchLogin, setsLiveAltar } = useRuntimeConfig().public;
 
 useHead({ title: t("meta.collection.title") });
 
@@ -645,6 +645,9 @@ function openMissing() {
                 </RunicButton>
                 <RunicButton variant="ghost" size="sm" @click="openMissing">
                   {{ t("collection.vault.missing") }}
+                </RunicButton>
+                <RunicButton v-if="cardSets && setsLiveAltar" to="/trades" variant="secondary" size="sm">
+                  {{ t("collection.vault.trades") }}
                 </RunicButton>
               </div>
             </RunicBox>

@@ -62,7 +62,8 @@
         "minutes": "il y a {n} min",
         "hours": "il y a {n} h",
         "days": "il y a {n} j"
-      }
+      },
+      "trades": "Échanger mes doublons"
     },
     "missing": {
       "slotLabel": "Carte manquante, {tier}, {itemClass}. Voir l’indice",

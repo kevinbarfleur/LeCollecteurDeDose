@@ -42,7 +42,8 @@
       "vault": "Mon Coffre",
       "ascendancy": "Mon ascendance",
       "admin": "Administration",
-      "logout": "Se déconnecter"
+      "logout": "Se déconnecter",
+      "trades": "Le Marché"
     },
     "signIn": "Se connecter",
     "signInLabel": "Se connecter avec Twitch",
