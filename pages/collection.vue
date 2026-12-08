@@ -493,11 +493,6 @@ onMounted(() => {
   if (img && img.complete && img.naturalWidth === 0) profileAvatarFailed.value = true;
 });
 
-// Montre les cartes manquantes à leur place, et descend jusqu'à elles
-function openMissing() {
-  showMissing.value = true;
-  vaultHead.value?.scrollIntoView({ behavior: "smooth", block: "start" });
-}
 </script>
 
 <template>
@@ -642,9 +637,6 @@ function openMissing() {
               <div class="vault-sheet__actions">
                 <RunicButton v-if="!cardSets" variant="secondary" size="sm" @click="isHistoryModalOpen = true">
                   {{ t("collection.history.button") }}
-                </RunicButton>
-                <RunicButton variant="ghost" size="sm" @click="openMissing">
-                  {{ t("collection.vault.missing") }}
                 </RunicButton>
                 <RunicButton v-if="cardSets && setsLiveAltar" to="/trades" variant="secondary" size="sm">
                   {{ t("collection.vault.trades") }}
