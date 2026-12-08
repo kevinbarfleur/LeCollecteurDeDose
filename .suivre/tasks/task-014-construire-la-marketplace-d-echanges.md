@@ -7,7 +7,7 @@ depends:
   - task-010
   - task-016
 created: 2026-12-06T12:00:00.000Z
-updated: 2026-12-08T20:00:00.000Z
+updated: 2026-12-08T23:30:00.000Z
 ---
 
 Marketplace d'échanges de doublons standard. Spec : docs/ECHANGES.md.
@@ -43,3 +43,11 @@ Vérifié en dev avec joueur_test_1 et joueur_test_2 : offre, choix, échange co
 2. Montrer dans le Coffre les cartes mises de côté (`reservedNormal` de `/api/sets/catalog`).
 3. Vérifier l'épreuve de l'Explorer (3 partenaires distincts) avec de vrais échanges.
 4. Sur la base de dev, joueur_test_1 a reçu un doublon de test et a conclu un échange avec joueur_test_2.
+
+## Retours du 8 décembre 2026, en soirée
+
+- « Mes offres » reprend la grille du marché : la carte, puis son statut, sa durée et « Retirer » (la carte débordait sur son texte). Une offre conclue montre la carte reçue (« Reçue de X, contre ta Y »).
+- Coffre : le bouton « Ce qu'il te manque » est supprimé, l'interrupteur « Cartes manquantes » suffit.
+- **L'entrée du Marché depuis le Coffre**, validée par l'utilisateur dans Hideout (`design/marche-niche.design`, après une première proposition jugée trop loin de la direction artistique) : une niche du retable de « Jouer » (`components/trades/MarketNiche.vue`, `PlayRetable` avec le lieu `market`), illustration `components/nav/art/MarketArt.vue` (balance de bronze, deux cartes du site, comptoir gravé, médaillon de l'échange). Sa ligne d'état dit combien d'offres le joueur peut prendre. Atelier : `/atelier-marche` (dev seulement).
+
+Les points « Reste à faire » plus haut tiennent toujours : afficher dans le Coffre les cartes mises de côté, vérifier l'épreuve de l'Explorer avec de vrais échanges.
