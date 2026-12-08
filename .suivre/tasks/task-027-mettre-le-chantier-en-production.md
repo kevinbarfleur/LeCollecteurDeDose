@@ -1,12 +1,12 @@
 ---
 id: task-027
 title: Mettre le chantier en production
-status: todo
+status: doing
 order: a1
 depends:
   - task-006
 created: 2026-12-07T03:40:00.000Z
-updated: 2026-12-07T18:00:00.000Z
+updated: 2026-12-08T21:00:00.000Z
 ---
 
 **Sur feu vert explicite de l'utilisateur uniquement** (action sur la production).
@@ -28,3 +28,18 @@ Points d'attention : en production n'existent ni la connexion de test `/auth/dev
 - `npm run test:db` : **72 tests**, tous verts le 7 décembre au soir. La vérification des types ne montre que les erreurs anciennes, hors chantier (bot Deno, journaux, `CardEditPanel`, `LegacyDashboard`, `SeasonDashboard`, `atelier-porte`…).
 - À refaire avant la mise en production, car beaucoup a changé depuis : le build de production avec les variables de saison, `npm run e2e:temple`, et un tour complet de `/ascendances` sur le build.
 - La branche `feat/autel-3d-et-temple` est poussée sur `origin`. Toujours **sur feu vert explicite de l'utilisateur uniquement**.
+
+## Point du 8 décembre 2026, avant la pause
+
+**Fait, avec l'accord de l'utilisateur** (« pousser et merge… je te laisse décider ») :
+- 94 tests de bout en bout et 79 tests unitaires verts.
+- PR #23 fusionnée dans `main` (commit f0009a2), puis déployée par Vercel en production.
+- **Vérifié en production juste après** : `/`, `/collection`, `/trades`, `/ascendances`, `/temple`, `/altar`, `/admin`, `/guide` et `/catalogue` renvoient vers `/bientot`. `/api/sets/catalog` et `/api/sets/trades` répondent 403, `/api/sets/prelaunch` répond `{"allowed":false}`. `/bientot` s'affiche avec la connexion Twitch. Le verrou de prélancement est inchangé, il ne dépend d'aucune migration nouvelle.
+
+**Pas encore fait : sans les accès de production, je ne pouvais pas.** Tant que ces étapes manquent, les admins connectés verront des erreurs sur les pages qui lisent les nouvelles tables. Les visiteurs ne voient que `/bientot`.
+1. **Migrations 008 à 020** sur la branche Neon de production : `npm run db:admin -- --dry-run`, puis sans `--dry-run`. Il faut l'URL de la base de production (Vercel › Settings › Environment Variables, ou la console Neon).
+2. **Variables Vercel** : vérifier `NUXT_PUBLIC_SETS_LIVE_ALTAR=true` (sans elle, le Temple et le Marché répondent 404). La connexion Twitch, la session et `DATABASE_URL` sont déjà en place, puisque `/bientot` et sa connexion fonctionnent.
+3. **Relancer le bot** (application Windows), puis vérifier `/temple` et `!boosters`.
+4. **No Balls** : l'activer dans l'admin le jour voulu.
+5. **Date d'ouverture** : `/bientot` annonce le **11 décembre 2026** (`utils/seasonLaunch.ts`). Pour ouvrir : `NUXT_PUBLIC_PRELAUNCH=false` sur Vercel et redéployer, après les étapes 1 à 3.
+6. Ensuite, le premier Temple en live (task-007).
