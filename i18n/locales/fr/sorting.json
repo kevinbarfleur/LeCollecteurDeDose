@@ -1,7 +1,7 @@
 {
   "sorting": {
-    "rarityAsc": "Rareté (les plus précieuses en premier)",
-    "rarityDesc": "Rareté (les plus déprimantes en premier)",
+    "rarityAsc": "Rareté (T0 d’abord)",
+    "rarityDesc": "Rareté (T3 d’abord)",
     "nameAsc": "Nom (A → Z)",
     "nameDesc": "Nom (Z → A)"
   }

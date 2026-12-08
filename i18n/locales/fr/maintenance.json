@@ -1,7 +1,7 @@
 {
   "maintenance": {
     "title": "Maintenance",
-    "text": "Le royaume est fermé temporairement. Reviens dans quelques instants.",
+    "text": "Le site est en maintenance. Reviens dans quelques instants.",
     "back": "Revenir à l’accueil",
     "errors": {
       "gameplay": "Maintenance de la saison"

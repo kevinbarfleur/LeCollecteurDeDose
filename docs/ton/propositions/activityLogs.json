@@ -1,0 +1,11 @@
+{
+  "activityLogs.title": "Activité des joueurs",
+  "activityLogs.empty": "Aucune activité. Tout le monde farme.",
+  "activityLogs.noResults": "Aucun joueur ni aucune carte ne correspond.",
+  "activityLogs.hoursAgo": "Il y a {n} h",
+  "activityLogs.watchReplay": "Revoir la corruption",
+  "activityLogs.noTriggerHistory": "Aucun événement Twitch pour toi pour l’instant.",
+  "activityLogs.errors.loadFailed": "L’activité n’a pas pu être chargée. Réessaie dans un instant.",
+  "activityLogs.errors.realtimeLost": "Connexion en direct perdue",
+  "activityLogs.errors.connection": "Erreur de connexion. Réessaie dans un instant."
+}

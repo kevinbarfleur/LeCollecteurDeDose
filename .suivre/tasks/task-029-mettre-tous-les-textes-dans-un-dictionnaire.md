@@ -42,3 +42,15 @@ Tous les textes du site de saison passent par un dictionnaire, pour changer faci
 - Les répliques du bot (Temple, ascendances, événements) sont modifiables dans l'admin.
 - Les noms et textes des cartes viennent du catalogue.
 - L'ancien site Supabase disparaîtra à la mise en production ; les ateliers de développement non plus.
+
+## Passe de ton (7 décembre 2026, soir)
+
+- **Charte** : `docs/TON.md`, validée par l'utilisateur. Le ton est simple, sec et un peu troll, avec l'argot de joueur. Le vocabulaire de grimoire disparaît, et les noms des lieux sont gardés.
+- **362 textes réécrits** côté joueurs : pages publiques, Autel, Temple, *No Balls*, ascendances, bot. Ils ont été relus par l'utilisateur dans `docs/ton/AVANT-APRES.md`, puis appliqués avec `node tools/wording/review.mjs --apply`. Ses choix : « Mon Coffre » dans la navigation, « Participants » au Temple, le badge « Exile » gardé, « Annuler » au lieu de « Pas encore ».
+- **Corrigé au passage** :
+  - les refus de l'Autel, qui étaient en anglais ;
+  - « Synthesised » ;
+  - les descriptions du Gambler et du Temple, qui étaient incomplètes ;
+  - T0 nommé « légendaire » ;
+  - la page d'erreur, qui distingue maintenant 401 (se connecter) et 403 (accès refusé).
+- **Reste** : l'admin n'est pas passé au nouveau ton, et quelques messages techniques du serveur sont encore en anglais (`auth.errors`, `common.errors`, `catalogue.errors`).

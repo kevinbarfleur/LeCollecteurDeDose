@@ -30,6 +30,9 @@ Tous les textes que voit une personne sur le site de saison viennent d'un seul d
 
 ## Écrire un texte
 
+Le ton suit la charte `docs/TON.md` : simple, sec, un peu troll, le vocabulaire du jeu et pas celui d'un grimoire. Pour réécrire beaucoup de textes à la fois, écris des propositions dans `docs/ton/propositions/<fichier>.json`. `node tools/wording/review.mjs` les vérifie et produit l'avant/après à relire ; `--apply` les verse ensuite dans le dictionnaire.
+
+
 - **Une valeur** : `"Il te reste {count} orbes"`. Le code passe `{ count }`.
 - **Le pluriel français** : deux formes séparées par `|`. `"{count} orbe | {count} orbes"` met 0 et 1 au singulier. Avec trois formes, `"aucune orbe | une orbe | {count} orbes"` distingue zéro, un et plusieurs.
 - **Caractères réservés** : `@`, `{`, `}`, `|` et `$` ont un sens dans un message. Pour les afficher, écris `{'@'}`, `{'{'}`, etc.

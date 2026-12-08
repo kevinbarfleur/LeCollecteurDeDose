@@ -3,9 +3,9 @@
     "commands": {
       "usage": "Usage : !{command} [pseudo Twitch].",
       "unknownPlayer": "Aucun joueur trouvé pour ce pseudo.",
-      "emptyReserve": "Ta réserve contient 0 orbe de Vaal. Utilise !boosters pour commencer ta collection.",
+      "emptyReserve": "Tu n’as encore rien. Tape !boosters pour commencer ta collection.",
       "reserve": "{login} a {count} orbes de Vaal en réserve. | {login} a {count} orbe de Vaal en réserve. | {login} a {count} orbes de Vaal en réserve.",
-      "summary": "{login} · {cards} cartes, dont {foils} brillantes{packs} · {orbs} orbes de Vaal.",
+      "summary": "{login} · {cards} cartes, dont {foils} foils{packs} · {orbs} orbes de Vaal.",
       "summaryPacks": " · {count} boosters ouverts",
       "boostersOff": "La commande !boosters est désactivée.",
       "boostersUsage": "Tape !boosters pour ouvrir tous tes boosters restants.",
@@ -13,14 +13,14 @@
       "vaalsUsage": "Tape !vaals sans argument pour récupérer tes orbes du jour.",
       "pong": "Pong !",
       "ladder": "🏛️ Classement : {url}",
-      "altar": "Pour appliquer un orbe à une carte, ouvre l’Autel : {url}",
+      "altar": "Pour vaaler une carte, c’est sur l’Autel : {url}",
       "help": "!boosters · !vaals · !vaal [pseudo] · !collection [pseudo] · !stats [pseudo] · !classement · !ping"
     },
     "boosters": {
       "quotaUsed": "Tu as déjà récupéré tes 10 boosters. Prochain lot à minuit (heure de Paris).",
       "oneOpened": "1 booster ouvert : {cards}",
       "opened": "{packs} boosters ouverts, {count} cartes ajoutées{foils} !",
-      "foils": ", dont {count} brillante | , dont {count} brillantes",
+      "foils": ", dont {count} foil | , dont {count} foils",
       "rewardOpened": "📦 {packs} booster(s) du jour, {count} cartes ajoutées à ta collection !",
       "rewardQuotaUsed": "Ton quota du jour est épuisé. Tes points ont été remboursés. Prochain lot à minuit (heure de Paris)."
     },

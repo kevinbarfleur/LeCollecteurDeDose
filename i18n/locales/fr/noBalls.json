@@ -27,7 +27,7 @@
       "patience": "Maximum atteint. Les Vaal t’attendent ; ils ont tout leur temps, eux."
     },
     "seal": {
-      "label": "Vaal or No Balls : {level}, {points} sur 100. Lire le sceau",
+      "label": "Vaal or No Balls : {level}, {points} sur 100. Voir le détail",
       "waiting": "en attente",
       "paused": "En pause · Autel fermé"
     },
@@ -40,12 +40,12 @@
       "firstBooster": "Au premier booster",
       "backToAltar": "Revenir à l’Autel",
       "backToVault": "Revenir au Coffre",
-      "chooseOffering": "Choisir une offrande",
+      "chooseOffering": "Choisir une carte",
       "text": {
         "notStarted": "La jauge démarre à ton premier booster. Ensuite, elle monte de {count} points par heure, et chaque Vaal posée à l’Autel en retire {debit}. Plus elle monte, moins tes boosters donnent de foils. | La jauge démarre à ton premier booster. Ensuite, elle monte d’un point par heure, et chaque Vaal posée à l’Autel en retire {debit}. Plus elle monte, moins tes boosters donnent de foils. | La jauge démarre à ton premier booster. Ensuite, elle monte de {count} points par heure, et chaque Vaal posée à l’Autel en retire {debit}. Plus elle monte, moins tes boosters donnent de foils.",
         "paused": "L’Autel est fermé : la jauge est en pause, et aucun malus ne touche tes boosters. Elle reprend à la réouverture, là où elle s’était arrêtée.",
-        "ritual": "Le rituel a retiré {count} point. Même détruite, ton offrande compte. | Le rituel a retiré {count} points. Même détruite, ton offrande compte.",
-        "ritualNothing": "Ta jauge était déjà à zéro : le rituel n’avait rien à retirer.",
+        "ritual": "Ta Vaal a retiré {count} point. Même détruite, ta carte compte. | Ta Vaal a retiré {count} points. Même détruite, ta carte compte.",
+        "ritualNothing": "Ta jauge était déjà à zéro : ta Vaal n’avait rien à retirer.",
         "full": "{line} Une Vaal à l’Autel en retire {debit}, même si la carte est détruite.",
         "running": "La jauge monte de {count} points par heure. Risque une carte à l’Autel pour en retirer {debit}, même si elle est détruite. | La jauge monte d’un point par heure. Risque une carte à l’Autel pour en retirer {debit}, même si elle est détruite. | La jauge monte de {count} points par heure. Risque une carte à l’Autel pour en retirer {debit}, même si elle est détruite."
       }

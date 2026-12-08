@@ -1,0 +1,4 @@
+{
+  "trades.errors.notEnoughRegistry": "Il te faut une plus grande part du Registre pour échanger.",
+  "trades.errors.cardDoesNotFit": "Cette carte ne convient pas : il faut un doublon standard du même rang."
+}

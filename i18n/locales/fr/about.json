@@ -2,64 +2,64 @@
   "about": {
     "title": "Le Collecteur",
     "tagline": "de Dose",
-    "description": "Seuls les exilés les plus endurants survivent au rituel.",
+    "description": "Le jeu de cartes des lives des Doseurs.",
     "hero": {
-      "subtitle": "Une chasse éternelle aux reliques damnées"
+      "subtitle": "Le jeu de cartes des lives des Doseurs"
     },
     "rules": {
-      "title": "Les Règles Sacrées",
-      "subtitle": "Les lois qui régissent la traque aux reliques",
-      "button": "Consulter les Règles",
+      "title": "Les règles",
+      "subtitle": "Tout ce qu’il faut savoir pour jouer",
+      "button": "Lire les règles",
       "originalBooklet": "Livret d’origine (PDF)"
     },
     "socials": {
       "title": "Rejoins la Cave",
-      "subtitle": "Là où les exilés se regroupent pour pleurer leurs rolls",
+      "subtitle": "Là où on se retrouve pour pleurer nos rolls",
       "twitch": "Les Doseurs",
       "youtube": "Les Doseurs",
       "youtubePoe": "Les Doseurs POE"
     },
     "codex": {
-      "kicker": "Le Codex du Collecteur",
-      "lead": "Bienvenue, exile. Ta mission : rassembler les objets uniques disséminés aux quatre coins de Wraeclast, une relique après l'autre, booster après booster.",
-      "glory": "La gloire n'attend que ceux qui complètent l'ensemble.",
+      "kicker": "Les règles du jeu",
+      "lead": "Le but : réunir les cartes de tous les objets uniques de Wraeclast, booster après booster.",
+      "glory": "Compléter le Registre, c’est le seul objectif qui compte.",
       "tiersTitle": "Les quatre rangs",
       "tiers": {
-        "t0": "Reliques mythiques",
-        "t1": "Reliques légendaires",
-        "t2": "Reliques rares",
-        "t3": "Reliques courantes"
+        "t0": "Cartes mythiques",
+        "t1": "Cartes légendaires",
+        "t2": "Cartes rares",
+        "t3": "Cartes courantes"
       },
-      "relicCount": "{count} reliques au Registre",
-      "ritualTitle": "Le rituel",
+      "relicCount": "{count} cartes au Registre",
+      "ritualTitle": "Comment ça marche",
       "articles": {
         "boosters": {
-          "title": "Les boosters de reliques",
-          "seasonText": "Tape !boosters dans le chat des Doseurs pour ouvrir tous tes boosters disponibles. Chaque booster contient cinq reliques, dont au moins une de rang T2, T1 ou T0.",
-          "text": "Offre tes Vaal Orbs au temple de la Dose pour obtenir un booster. Chacun contient cinq reliques : une issue des rangs supérieurs (T2, T1 ou T0), garantie, et quatre autres tirées parmi tous les rangs. Laisse la chance te guider… ou te trahir."
+          "title": "Les boosters",
+          "seasonText": "Tape !boosters dans le chat des Doseurs pour ouvrir tous tes boosters disponibles. Chaque booster contient cinq cartes, dont au moins une de rang T2, T1 ou T0.",
+          "text": "Dépense tes Vaal Orbs sur le stream pour obtenir un booster. Chacun contient cinq cartes : une de rang T2, T1 ou T0, garantie, et quatre autres tirées parmi tous les rangs. La RNG fait le reste."
         },
         "duplicates": {
-          "title": "Doublons : le fardeau des exilés",
-          "text": "Tu peux tirer plusieurs fois la même relique. La première fois, elle est marquée nouvelle et rejoint ta collection ; ensuite, c'est un doublon, preuve de ta persévérance… ou de la cruauté du hasard."
+          "title": "Les doublons",
+          "text": "Tu peux tirer plusieurs fois la même carte. La première fois, elle est marquée nouvelle et rejoint ton Coffre ; ensuite, c’est un doublon. Prévois de la place."
         },
         "completion": {
-          "title": "L'ascension du collectionneur",
-          "seasonText": "Retrouve ta progression dans le Coffre. Chaque relique distincte compte une seule fois, quel que soit le nombre d’exemplaires.",
-          "text": "La complétion s'atteint en trouvant au moins une fois chaque relique unique. Les doublons n'y comptent pas. Les trois premiers exilés à compléter la collection recevront une récompense à la hauteur de leur effort."
+          "title": "Compléter le Registre",
+          "seasonText": "Retrouve ta progression dans le Coffre. Chaque carte distincte compte une seule fois, quel que soit le nombre d’exemplaires.",
+          "text": "Tu complètes la collection en trouvant au moins une fois chaque carte. Les doublons ne comptent pas. Les trois premiers à compléter la collection recevront une récompense."
         },
         "foils": {
-          "title": "Les échos scintillants",
-          "seasonText": "Certaines reliques apparaissent en version foil. Si tu possèdes les deux versions, elles restent regroupées sous la même relique dans ton Coffre.",
-          "text": "Certaines reliques apparaissent en version foil, éclatante et extrêmement rare. Elles ne comptent pas pour la complétion, mais tout exilé le sait : la brillance attire le regard… et l'envie."
+          "title": "Les foils",
+          "seasonText": "Certaines cartes existent en version foil. Si tu possèdes les deux versions, elles restent regroupées sous la même carte dans ton Coffre.",
+          "text": "Certaines cartes existent en version foil, brillante et très rare. Elles ne comptent pas pour la complétion, mais tout le monde en veut quand même."
         },
         "march": {
-          "title": "La marche vers la complétion",
+          "title": "Le rythme",
           "seasonText": "Tu peux ouvrir jusqu’à dix boosters par jour. Le quota se renouvelle à minuit, heure de Paris.",
-          "text": "Tu progresses au rythme de tes boosters, et tu peux utiliser tes Vaal Orbs toutes les 30 minutes sur le stream. Nul ne peut deviner quand une relique mythique se révélera à toi."
+          "text": "Tu avances au rythme de tes boosters, et tu peux utiliser tes Vaal Orbs toutes les 30 minutes sur le stream. Quand tombera ta prochaine T0 ? Personne ne sait."
         }
       },
       "quote": "An aspirant can be promising, but an Emperor must keep those promises.",
-      "farewell": "Bonne chance, exile. Que tes boosters regorgent de T0, que tes doublons soient peu nombreux,\net que tes reliques foil illuminent ton inventaire. Wraeclast n'attend que ta légende.",
+      "farewell": "Bonne chance, exile. Plein de T0, peu de doublons,\net des foils plein ton Coffre.",
       "cave": {
         "twitch": "Les lives où tombent les boosters",
         "youtube": "Les meilleurs moments de la chaîne",

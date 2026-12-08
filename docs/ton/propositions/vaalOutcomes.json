@@ -1,0 +1,23 @@
+{
+  "vaalOutcomes.nothing.shareTitle": "Rien du tout",
+  "vaalOutcomes.nothing.shareText": "La Vaal n’a rien fait. Même pas une brick.",
+  "vaalOutcomes.nothing.shareLinkText": "Voir la Vaal",
+  "vaalOutcomes.foil.shareTitle": "Foil !",
+  "vaalOutcomes.foil.shareText": "Ta carte est devenue foil. Sûrement un bug de la RNG.",
+  "vaalOutcomes.foil.shareLinkText": "Voir la foil",
+  "vaalOutcomes.destroyed.shareTitle": "Carte détruite",
+  "vaalOutcomes.destroyed.shareText": "Ta carte est partie en fumée. Classique.",
+  "vaalOutcomes.destroyed.shareLinkText": "Voir les dégâts",
+  "vaalOutcomes.transform.shareTitle": "Carte transformée",
+  "vaalOutcomes.transform.shareText": "Ta carte est devenue une autre carte. Cope.",
+  "vaalOutcomes.transform.shareLinkText": "Voir la nouvelle carte",
+  "vaalOutcomes.duplicate.shareTitle": "Dupliquée !",
+  "vaalOutcomes.duplicate.shareText": "RNGesus t’offre une copie. Ne t’habitue pas.",
+  "vaalOutcomes.duplicate.shareLinkText": "Voir le doublon",
+  "vaalOutcomes.synthesised.shareTitle": "Synthétisée !",
+  "vaalOutcomes.synthesised.shareText": "Ta foil est devenue synthétisée. Plus haut, ça n’existe pas.",
+  "vaalOutcomes.synthesised.shareLinkText": "Voir la carte",
+  "vaalOutcomes.lose_foil.label": "Foil perdu",
+  "vaalOutcomes.lose_foil.shareTitle": "Foil perdu",
+  "vaalOutcomes.lose_foil.shareText": "Ta foil redevient une carte standard. La RNG reprend ce qu’elle donne."
+}

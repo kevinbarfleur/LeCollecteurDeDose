@@ -3,16 +3,16 @@
     "hero": {
       "title": "Le Collecteur",
       "accent": "de Dose",
-      "description": "Récolte les reliques maudites de Wraeclast. Chaque carte porte une malédiction, chaque drop un mensonge de la RNG.",
-      "highlight": "Quel trésor… ou quelle déception t'attend ?"
+      "description": "Des cartes Path of Exile à collectionner pendant les lives des Doseurs. Tu ouvres des boosters, tu vaales tes cartes, la RNG fait le reste.",
+      "highlight": "Spoiler : surtout des doublons."
     },
     "cta": {
-      "collection": "Voir ma Collection",
+      "collection": "Voir mon Coffre",
       "catalogue": "Explorer le Registre"
     },
     "kicker": "Fansite Path of Exile · cartes à collectionner sur Twitch",
     "path": {
-      "title": "Le chemin de l'exilé",
+      "title": "Comment ça marche",
       "watch": {
         "title": "Regarde le stream",
         "text": "Les boosters tombent pendant les lives Twitch. Sois là quand la RNG frappe.",
@@ -20,14 +20,14 @@
       },
       "open": {
         "title": "Ouvre tes boosters",
-        "text": "Chaque relique rejoint ton coffre, doublons compris. Rien ne se perd, tout se collectionne.",
+        "text": "Chaque carte va dans ton Coffre, doublons compris. Rien ne se perd, tout se collectionne.",
         "seasonText": "Tape !boosters dans le chat des Doseurs pour ouvrir tous tes boosters disponibles et retrouver les cartes dans ton coffre.",
         "link": "Ouvrir le Coffre"
       },
       "corrupt": {
-        "title": "Corromps à l'Autel",
+        "title": "Corromps à l’Autel",
         "text": "Une Vaal Orb, une carte, et la RNG décide. Foil, mutation… ou poussière. Courage.",
-        "link": "Approcher l'Autel"
+        "link": "Aller à l’Autel"
       }
     },
     "chatEvents": {
@@ -35,12 +35,12 @@
       "empty": "Aucun événement de saison enregistré."
     },
     "chronicle": {
-      "title": "Chronique de l'Autel",
-      "seasonEmpty": "Aucun sacrifice enregistré pour la saison Path of Exile 2.",
+      "title": "Dernières corruptions",
+      "seasonEmpty": "Aucune corruption cette saison pour l’instant.",
       "live": "En direct",
-      "replay": "Revoir le sacrifice",
-      "empty": "L'Autel est silencieux… pour l'instant.",
-      "emptyLink": "Sois le premier à saigner",
+      "replay": "Revoir la corruption",
+      "empty": "Personne n’est encore passé à l’Autel.",
+      "emptyLink": "Aller à l’Autel",
       "ago": {
         "now": "à l'instant",
         "minutes": "il y a {n} min",
@@ -67,16 +67,16 @@
       }
     },
     "registry": {
-      "caption": "reliques",
-      "title": "{count} reliques dorment dans le Registre.",
-      "subtitle": "{count} sont de rang T0. Combien en as-tu arrachées ?",
+      "caption": "cartes",
+      "title": "{count} cartes à collectionner cette saison.",
+      "subtitle": "Dont {count} en T0. Tu en as combien ?",
       "cta": "Ouvrir le Registre"
     },
     "season": {
       "kicker": "Collection Path of Exile 2",
-      "title": "Les reliques",
+      "title": "Les cartes",
       "accent": "des Doseurs.",
-      "description": "Ouvre tes boosters sur Twitch, complète ton coffre et tente la corruption à l’Autel.",
+      "description": "Des cartes Path of Exile 2 à collectionner pendant les lives des Doseurs. Tu ouvres des boosters, tu vaales tes cartes, la RNG fait le reste.",
       "cta": {
         "collection": "Ouvrir mon Coffre",
         "catalogue": "Voir le Registre"
@@ -89,14 +89,14 @@
           "link": "Voir les Doseurs"
         },
         "vault": {
-          "title": "Retrouve tes reliques",
+          "title": "Retrouve tes cartes",
           "text": "Tes cartes et leurs variantes t’attendent dans ton Coffre.",
           "link": "Ouvrir mon Coffre"
         },
         "corrupt": {
           "title": "Tente la corruption",
           "text": "Pose une Vaal Orb sur une carte. Elle peut en ressortir transformée ou partir en cendres.",
-          "link": "Approcher l’Autel"
+          "link": "Aller à l’Autel"
         }
       }
     },

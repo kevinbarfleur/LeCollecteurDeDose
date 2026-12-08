@@ -5,10 +5,10 @@
       "total": "Total"
     },
     "tierNames": {
-      "t0": "Relique mythique",
-      "t1": "Relique légendaire",
-      "t2": "Relique rare",
-      "t3": "Relique courante"
+      "t0": "Carte mythique",
+      "t1": "Carte légendaire",
+      "t2": "Carte rare",
+      "t3": "Carte courante"
     },
     "kinds": {
       "standard": "Standard",
@@ -28,7 +28,7 @@
       "variationCount": "{count} var.",
       "variationOption": "{variation} (x{count})",
       "variations": {
-        "synthesised": "Synthesised",
+        "synthesised": "Synthétisée",
         "foil": "Foil",
         "standard": "Standard"
       }

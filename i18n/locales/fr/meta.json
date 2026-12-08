@@ -1,26 +1,26 @@
 {
   "meta": {
-    "description": "Collection de reliques corrompues de Path of Exile pour Twitch",
+    "description": "Des cartes Path of Exile à collectionner pendant les lives Twitch des Doseurs.",
     "home": {
-      "title": "Le Collecteur de Dose - Accueil"
+      "title": "Accueil · Le Collecteur de Dose"
     },
     "collection": {
-      "title": "Ma Collection Maudite - Le Collecteur de Dose"
+      "title": "Coffre · Le Collecteur de Dose"
     },
     "catalogue": {
-      "title": "Registre des Âmes Perdues - Le Collecteur de Dose"
+      "title": "Registre · Le Collecteur de Dose"
     },
     "altar": {
-      "title": "Autel de la Corruption - Le Collecteur de Dose"
+      "title": "Autel · Le Collecteur de Dose"
     },
     "about": {
-      "title": "À propos - Le Collecteur de Dose"
+      "title": "À propos · Le Collecteur de Dose"
     },
     "replay": {
-      "title": "Replay des Sacrifices - Le Collecteur de Dose"
+      "title": "Replay · Le Collecteur de Dose"
     },
     "ladder": {
-      "title": "Classement des Exilés - Le Collecteur de Dose"
+      "title": "Classement · Le Collecteur de Dose"
     }
   }
 }

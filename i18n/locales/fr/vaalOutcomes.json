@@ -4,50 +4,50 @@
     "nothing": {
       "label": "Rien",
       "emoji": "😐",
-      "shareTitle": "Rituel inutile",
-      "shareText": "La corruption a haussé les épaules. Skill issue.",
-      "shareLinkText": "Voir le néant"
+      "shareTitle": "Rien du tout",
+      "shareText": "La Vaal n’a rien fait. Même pas une brick.",
+      "shareLinkText": "Voir la Vaal"
     },
     "foil": {
       "label": "Foil",
       "emoji": "✨",
-      "shareTitle": "Éclat improbable !",
-      "shareText": "Ta carte rayonne d'un éclat anormal. Sans doute un bug de la RNG.",
-      "shareLinkText": "Contempler le miracle"
+      "shareTitle": "Foil !",
+      "shareText": "Ta carte est devenue foil. Sûrement un bug de la RNG.",
+      "shareLinkText": "Voir la foil"
     },
     "destroyed": {
       "label": "Détruite",
       "emoji": "💀",
-      "shareTitle": "Offrande consumée",
-      "shareText": "Les ténèbres ont dévoré ta carte. Classique Wraeclast.",
-      "shareLinkText": "Voir la tragédie"
+      "shareTitle": "Carte détruite",
+      "shareText": "Ta carte est partie en fumée. Classique.",
+      "shareLinkText": "Voir les dégâts"
     },
     "transform": {
       "label": "Transformée",
       "emoji": "🔄",
-      "shareTitle": "Mutation capturée",
-      "shareText": "La carte a muté en quelque chose d'inattendu. Cope.",
-      "shareLinkText": "Observer la mutation"
+      "shareTitle": "Carte transformée",
+      "shareText": "Ta carte est devenue une autre carte. Cope.",
+      "shareLinkText": "Voir la nouvelle carte"
     },
     "duplicate": {
       "label": "Dupliquée",
       "emoji": "👯",
-      "shareTitle": "Duplication impossible !",
-      "shareText": "RNGesus a décidé de t'offrir une copie. Ne t'habitue pas.",
-      "shareLinkText": "Revivre le miracle"
+      "shareTitle": "Dupliquée !",
+      "shareText": "RNGesus t’offre une copie. Ne t’habitue pas.",
+      "shareLinkText": "Voir le doublon"
     },
     "synthesised": {
       "label": "Synthétisée",
       "emoji": "⚡",
-      "shareTitle": "SYNTHESISED !",
-      "shareText": "Ta carte foil a été corrompue en quelque chose... d'autre.",
-      "shareLinkText": "Admirer la synthèse"
+      "shareTitle": "Synthétisée !",
+      "shareText": "Ta foil est devenue synthétisée. Plus haut, ça n’existe pas.",
+      "shareLinkText": "Voir la carte"
     },
     "lose_foil": {
-      "label": "Perte du Foil",
+      "label": "Foil perdu",
       "emoji": "💫",
-      "shareTitle": "Foil perdu...",
-      "shareText": "La corruption a aspiré l'éclat de ta carte. Elle redevient banale. La RNG reprend ce qu'elle donne.",
+      "shareTitle": "Foil perdu",
+      "shareText": "Ta foil redevient une carte standard. La RNG reprend ce qu’elle donne.",
       "shareLinkText": "Pleurer la perte"
     }
   }

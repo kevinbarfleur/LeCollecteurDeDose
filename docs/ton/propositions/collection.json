@@ -1,0 +1,20 @@
+{
+  "collection.title": "Mon Coffre",
+  "collection.subtitle": "Tout ce que tu as looté. Doublons compris.",
+  "collection.auth.title": "Connecte-toi pour voir ton Coffre",
+  "collection.auth.description": "Tes cartes sont liées à ton compte Twitch.",
+  "collection.auth.button": "Se connecter avec Twitch",
+  "collection.filters.showDuplicates": "Afficher les doublons",
+  "collection.filters.resultCount": "{count} cartes affichées",
+  "collection.empty": "Rien ici. Aussi vide que tes résistances. Tape !boosters pendant le live.",
+  "collection.loading": "Chargement de ton Coffre…",
+  "collection.history.title": "Historique des boosters",
+  "collection.vault.sheet": "Ton profil",
+  "collection.vault.relics": "Cartes",
+  "collection.vault.recent": "Derniers drops",
+  "collection.vault.recentEmpty": "Aucun booster ouvert. Tape !boosters pendant le live.",
+  "collection.vault.seasonLoadError": "Ton Coffre n’a pas pu être chargé. Réessaie dans un instant.",
+  "collection.vault.missing": "Ce qu’il te manque",
+  "collection.vault.tabAll": "Tout le Coffre",
+  "collection.vault.tabsLabel": "Onglets du Coffre"
+}

@@ -34,7 +34,7 @@ test.describe('la porte du Labyrinthe', () => {
     await plaque.click()
     const crown = page.getByRole('dialog')
     await expect(crown).toBeVisible({ timeout: 30_000 })
-    await expect(crown.getByText(w('ascendancy.crown.free'))).toBeVisible()
+    await expect(crown.getByText(w('ascendancy.crown.free'), { exact: true })).toBeVisible()
     const before = await orbsOf(NEWCOMER.id)
     await crown.getByRole('button', { name: w('ascendancy.crown.confirmTake') }).click()
     await expect(page.locator('.maze__crest h1')).toHaveText(w('ascendancy.list.karuiGuardian.name'), { timeout: 45_000 })

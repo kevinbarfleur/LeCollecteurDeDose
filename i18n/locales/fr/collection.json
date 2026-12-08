@@ -1,11 +1,11 @@
 {
   "collection": {
-    "title": "Ma Collection",
-    "subtitle": "Les reliques que tu as arrachées à la douleur de Wraeclast.",
+    "title": "Mon Coffre",
+    "subtitle": "Tout ce que tu as looté. Doublons compris.",
     "auth": {
-      "title": "Prouve ton existence",
-      "description": "Les ténèbres n'accordent rien à ceux qui ne s'affichent pas.",
-      "button": "Invoquer Twitch",
+      "title": "Connecte-toi pour voir ton Coffre",
+      "description": "Tes cartes sont liées à ton compte Twitch.",
+      "button": "Se connecter avec Twitch",
       "logoAlt": "Logo"
     },
     "profile": {
@@ -17,8 +17,8 @@
       "unique": "Uniques"
     },
     "filters": {
-      "showDuplicates": "Révéler les duplicatas",
-      "resultCount": "{count} reliques affichées",
+      "showDuplicates": "Afficher les doublons",
+      "resultCount": "{count} cartes affichées",
       "categories": "Catégories possédées…",
       "sort": "Trier par…",
       "variation": "Variante…",
@@ -29,8 +29,8 @@
         "synthesised": "Synthétisée"
       }
     },
-    "empty": "Ton inventaire est aussi vide que tes résistances. Retourne farmer, exile.",
-    "loading": "Chargement de ta collection maudite…",
+    "empty": "Rien ici. Aussi vide que tes résistances. Tape !boosters pendant le live.",
+    "loading": "Chargement de ton Coffre…",
     "tiers": {
       "all": "Tous",
       "t0": "T0",
@@ -39,24 +39,24 @@
       "t3": "T3"
     },
     "history": {
-      "title": "Historique des Boosters",
+      "title": "Historique des boosters",
       "button": "Historique"
     },
     "vault": {
       "title": "Le Coffre",
-      "sheet": "Fiche de l'exilé",
-      "relics": "Reliques",
+      "sheet": "Ton profil",
+      "relics": "Cartes",
       "distinct": "Distinctes",
       "duplicates": "Doublons",
       "completion": "Registre complété",
       "byTier": "Par rareté",
-      "recent": "Dernières arrachées",
-      "recentEmpty": "Aucun booster ouvert. Le stream t'attend, exile.",
-      "seasonLoadError": "Ton coffre n’a pas pu être chargé. Réessaie dans un instant.",
+      "recent": "Derniers drops",
+      "recentEmpty": "Aucun booster ouvert. Tape !boosters pendant le live.",
+      "seasonLoadError": "Ton Coffre n’a pas pu être chargé. Réessaie dans un instant.",
       "retry": "Réessayer",
-      "missing": "Ce qu'il te manque",
-      "tabAll": "Tout le coffre",
-      "tabsLabel": "Onglets du coffre",
+      "missing": "Ce qu’il te manque",
+      "tabAll": "Tout le Coffre",
+      "tabsLabel": "Onglets du Coffre",
       "ago": {
         "minutes": "il y a {n} min",
         "hours": "il y a {n} h",

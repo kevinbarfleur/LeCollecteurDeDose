@@ -1,0 +1,11 @@
+{
+  "common.loading": "Chargement…",
+  "common.search": "Rechercher…",
+  "common.noResults": "Aucun résultat",
+  "common.unknownCard": "Carte non identifiée",
+  "common.clickToReveal": "Clique pour voir les indices",
+  "common.reloadModal.title": "Quelque chose a planté",
+  "common.reloadModal.hint": "Tes cartes ne sont pas perdues. Recharge la page pour repartir.",
+  "common.reloadModal.reload": "Recharger",
+  "common.sync.syncing": "Synchronisation…"
+}

@@ -1,20 +1,20 @@
 {
   "catalogue": {
-    "title": "Le Registre des Âmes",
-    "subtitle": "Admire ces reliques… puis accepte que tu ne les posséderas probablement jamais, exile.",
+    "title": "Le Registre",
+    "subtitle": "Toutes les cartes de la saison. Tu ne les auras pas toutes, mais tu peux rêver.",
     "search": {
-      "placeholder": "Fouille les abysses…"
+      "placeholder": "Chercher une carte…"
     },
     "filters": {
-      "categories": "Catégories d'objets…",
+      "categories": "Catégories d’objets…",
       "sort": "Trier par…"
     },
-    "empty": "Aucune carte n'a daigné répondre à ton appel, pauvre exile.",
-    "loading": "Chargement du registre des âmes…",
+    "empty": "Aucune carte ne correspond.",
+    "loading": "Chargement…",
     "auth": {
-      "title": "Prouve ton existence",
-      "description": "Les ténèbres n'accordent audience qu'aux identités vérifiées.",
-      "button": "Invoquer Twitch"
+      "title": "Connecte-toi pour voir tes cartes",
+      "description": "Tu verras ce que tu as déjà et ce qu’il te manque.",
+      "button": "Se connecter avec Twitch"
     },
     "ownership": {
       "all": "Toutes",
@@ -24,9 +24,9 @@
     "vault": {
       "sheet": "Progression du Registre",
       "sheetGuest": "Le Registre",
-      "sealOwned": "reliques arrachées",
-      "sealGuest": "reliques à arracher",
-      "guest": "Connecte-toi pour voir ce que tu as déjà arraché, et tout ce qu'il te reste à souffrir.",
+      "sealOwned": "cartes trouvées",
+      "sealGuest": "cartes à trouver",
+      "guest": "Connecte-toi pour voir ce que tu as déjà, et tout ce qu’il te reste à farmer.",
       "tabAll": "Tout le Registre",
       "byTierOwned": "Collection par rareté",
       "outOf": "sur"
@@ -41,6 +41,6 @@
       "poe1": "Path of Exile 1",
       "unavailable": "Indisponible"
     },
-    "setError": "Le catalogue de ce set est indisponible."
+    "setError": "Cette édition du Registre n’a pas pu être chargée. Réessaie dans un instant."
   }
 }
