@@ -25,7 +25,9 @@ export default defineEventHandler(async event => {
     return
   }
 
-  if (path.startsWith('/_nuxt/')) return
+  // The built assets, and the texts of the dictionary (@nuxtjs/i18n loads them from /_i18n, the
+  // launch page too): public, and never behind the gate.
+  if (path.startsWith('/_nuxt/') || path.startsWith('/_i18n/')) return
   setResponseHeader(event, 'Cache-Control', 'private, no-store')
   if (publicRoutes.has(path) || await hasPrelaunchAccess(event)) return
 
