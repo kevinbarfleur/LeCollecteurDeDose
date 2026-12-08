@@ -250,7 +250,9 @@ onBeforeUnmount(() => {
     </div>
 
     <!-- « Jouer » open: the page darkens from the band down, behind the cornice -->
-    <div v-if="playOpen" class="nav__veil" aria-hidden="true" @click="closePlay" />
+    <Transition name="veil">
+      <div v-if="playOpen" class="nav__veil" aria-hidden="true" @click="closePlay" />
+    </Transition>
 
     <!-- « Jouer »: the retable, let down from behind the cornice (between the veil and the cornice) -->
     <Transition name="retable">
@@ -515,12 +517,13 @@ onBeforeUnmount(() => {
   z-index: 1;
   height: 100vh;
   background: linear-gradient(180deg, rgba(5, 4, 3, 0.9), rgba(5, 4, 3, 0.82) 45%, rgba(5, 4, 3, 0.7));
-  animation: veil-in 0.25s ease both;
 }
-@keyframes veil-in { from { opacity: 0; } }
+.veil-enter-active { transition: opacity 0.22s ease-out; }
+.veil-leave-active { transition: opacity 0.16s ease-in; }
+.veil-enter-from, .veil-leave-to { opacity: 0; }
 
-/* « Jouer »: the retable hangs from behind the cornice, its dentils under the arches; it comes
-   down as if lowered, its lower part appearing first from behind the stone */
+/* « Jouer »: the retable hangs from behind the cornice, its dentils under the arches; it appears
+   and goes with a soft fade */
 .nav__retable {
   position: absolute;
   top: calc(var(--app-header-height) + 28px);
@@ -532,10 +535,9 @@ onBeforeUnmount(() => {
 @media (min-width: 1440px) {
   .nav__retable { left: calc(50% - 154px); transform: translateX(-50%); }
 }
-.retable-enter-active { transition: clip-path 0.42s cubic-bezier(0.2, 0.8, 0.3, 1), translate 0.42s cubic-bezier(0.2, 0.8, 0.3, 1); }
-.retable-leave-active { transition: clip-path 0.2s ease-in, translate 0.2s ease-in; }
-.retable-enter-from, .retable-leave-to { clip-path: inset(0 0 100% 0); translate: 0 -24px; }
-.retable-enter-to, .retable-leave-from { clip-path: inset(0 0 -40px 0); }
+.retable-enter-active { transition: opacity 0.22s ease-out; }
+.retable-leave-active { transition: opacity 0.16s ease-in; }
+.retable-enter-from, .retable-leave-to { opacity: 0; }
 
 /* Compact desktop: the values move to the account panel */
 @media (max-width: 1279px) {
@@ -567,7 +569,6 @@ onBeforeUnmount(() => {
 
 @media (prefers-reduced-motion: reduce) {
   .nav__keystone, .nav__mark { transition: none; }
-  .nav__veil { animation: none; }
-  .retable-enter-active, .retable-leave-active { transition: none; }
+  .retable-enter-active, .retable-leave-active, .veil-enter-active, .veil-leave-active { transition: none; }
 }
 </style>
