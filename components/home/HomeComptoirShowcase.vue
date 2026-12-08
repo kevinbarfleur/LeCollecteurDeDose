@@ -56,6 +56,9 @@ const { phase, outcome, fanVisible, altarVisible, flying, active, flightStyle, f
 
 <style scoped>
 :global(body:has(.comptoir-scene[data-actif="false"]) > [data-comptoir-orbe]) { visibility: hidden; }
+/* What the demonstration sends flying over the page (the cards, the orb) passes over the rest of
+   the home page (z-index 1), never over the top bar and the overlay of its menus (z-index 50). */
+:global(body > [data-comptoir-orbe]) { z-index: 45 !important; }
 .comptoir-media { min-width: 0; }
 .comptoir-scene { position: relative; min-width: 0; container-type: inline-size; height: clamp(480px, 39vw, 595px); overflow: visible; }
 .comptoir-fan {
@@ -65,7 +68,7 @@ const { phase, outcome, fanVisible, altarVisible, flying, active, flightStyle, f
   --fan-spacing: clamp(54px, 7.3vw, 121px);
   --edge-spacing: clamp(13px, 2.3vw, 37px);
 }
-.comptoir-fan--flight { position: fixed; inset: auto; z-index: 2147483647; }
+.comptoir-fan--flight { position: fixed; inset: auto; z-index: 45; }
 .comptoir-fan__piece { position: absolute; top: 46%; left: 50%; width: 0; height: 0; }
 .comptoir-fan__tilt { width: max-content; transform: translate(-50%,-50%) rotate(var(--angle)); }
 .comptoir-fan__piece:nth-child(1) { left: calc(50% - var(--fan-spacing) - var(--edge-spacing)); top: 54%; --angle: -15deg; }

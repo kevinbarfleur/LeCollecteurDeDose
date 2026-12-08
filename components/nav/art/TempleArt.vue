@@ -144,8 +144,8 @@ const torches = [27, 203]
       </g>
       <path :d="rivets" stroke="#d6a26a" stroke-width="2.4" stroke-linecap="round" />
       <!-- the seam between the leaves; ajar on a red light when a session is open -->
-      <path v-if="props.live" :d="`M${CX - 2.5} 116L${CX + 2.5} 116L${CX + 5} 258L${CX - 5} 258Z`" :fill="url('gap')" />
-      <path v-if="props.live" :d="`M${CX - 2.5} 116L${CX + 2.5} 116L${CX + 5} 258L${CX - 5} 258Z`" fill="#ff5a28" :filter="url('glow')" opacity=".9" />
+      <path v-if="props.live" :d="`M${CX - .8} 118L${CX + .8} 118L${CX + 2.6} 258L${CX - 2.6} 258Z`" :fill="url('gap')" />
+      <path v-if="props.live" :d="`M${CX - .8} 118L${CX + .8} 118L${CX + 2.6} 258L${CX - 2.6} 258Z`" fill="#ff5a28" :filter="url('glow')" opacity=".5" />
       <path v-else :d="`M${CX} 116V258`" stroke="#050302" stroke-width="1.6" />
       <!-- the shadow of the arch on the leaves -->
       <path :d="archPath(INNER.half, INNER.rise)" fill="none" stroke="#000" stroke-opacity=".55" stroke-width="7" />
