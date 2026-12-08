@@ -7,7 +7,7 @@ depends:
   - task-010
   - task-016
 created: 2026-12-06T12:00:00.000Z
-updated: 2026-12-07T03:40:00.000Z
+updated: 2026-12-08T20:00:00.000Z
 ---
 
 Marketplace d'échanges de doublons standard. Spec : docs/ECHANGES.md.
@@ -22,3 +22,24 @@ Marketplace d'échanges de doublons standard. Spec : docs/ECHANGES.md.
 **API** : `GET /api/sets/trades` renvoie `registry`, `registryNeeded`, `tradesToday`, `dailyLimit`, `maxOpenOffers`, `offers` (offres des autres avec `matches` = mes doublons compatibles), `mine` (mes offres sur 30 jours, avec statut et partenaire), `duplicates` (mes doublons), `cards` (descripteurs). `POST` : `offer {uid, requestId}`, `withdraw {offerId}`, `accept {offerId, uid, requestId}` ; refus traduits en français.
 
 **Reste : l'interface**, sans 3D. Pages à prévoir : le marché (offres par tier, filtrage par mes doublons compatibles), proposer un doublon, accepter avec choix de ma carte, mes offres et l'historique, limites du jour. Le Coffre doit aussi montrer les cartes mises de côté (`reservedNormal` dans `/api/sets/catalog`). Contexte technique complet : docs/CHANTIER_TECHNIQUE.md. Méthode : l'interface se spécifie d'abord avec l'utilisateur dans Hideout (`design/*.design`, CLI `node C:/Users/kbarf/AppData/Local/Programs/Hideout/resources/cli.cjs`), puis s'intègre ; les animations 3D viennent à la fin (task-024).
+
+## Point du 8 décembre 2026, avant la pause
+
+**L'interface est faite** : page `/trades` (« Le Marché »), même cadre que le Coffre.
+- Fiche à gauche : échanges du jour, offres ouvertes, part du Registre, message si le Registre ou la limite du jour bloque, règles.
+- Onglet « Le marché » : les offres des autres, triées par rang, avec le filtre « Seulement ce que je peux prendre » ; « Échanger » ouvre le choix de la carte à donner, parmi mes doublons compatibles.
+- Onglet « Proposer » : mes doublons standard, « Mettre en offre » avec confirmation.
+- Onglet « Mes offres » : 30 jours d'historique (sur l'étal, échangée avec qui et contre quoi, retirée, expirée) ; « Retirer ».
+- Accès : bouton « Échanger mes doublons » dans la fiche du Coffre, lien « Le Marché » dans le menu du compte.
+- Chaque geste garde son identifiant de requête jusqu'au succès : un double clic ou une reprise n'échange jamais deux fois.
+- Textes : `i18n/locales/fr/trades.json`. Test de bout en bout : `tests/e2e/trades.spec.ts` (un échange complet entre deux comptes).
+
+Vérifié en dev avec joueur_test_1 et joueur_test_2 : offre, choix, échange conclu.
+
+**Exception à la méthode** : faute de crédits, l'interface n'est pas passée par Hideout avant l'intégration. Elle n'utilise que le design system (RunicBox, RunicTabs, GameCard, RunicModal).
+
+**Reste à faire**
+1. Revoir la page avec l'utilisateur, dans Hideout si elle ne lui plaît pas.
+2. Montrer dans le Coffre les cartes mises de côté (`reservedNormal` de `/api/sets/catalog`).
+3. Vérifier l'épreuve de l'Explorer (3 partenaires distincts) avec de vrais échanges.
+4. Sur la base de dev, joueur_test_1 a reçu un doublon de test et a conclu un échange avec joueur_test_2.

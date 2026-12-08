@@ -7,7 +7,7 @@ depends:
   - task-018
   - task-008
 created: 2026-12-06T18:00:00.000Z
-updated: 2026-12-07T21:00:00.000Z
+updated: 2026-12-08T20:00:00.000Z
 ---
 
 Vaal Priest. Spec : docs/ASCENDANCES.md.
@@ -68,3 +68,11 @@ Le choix à l'Autel est bien implémenté de bout en bout :
 - **Tests SQL** : sauvegarde, refus, rejeu sans double paiement, expiration, boucle.
 
 Il reste à jouer ce flux dans un vrai navigateur. Le streamer est en ce moment en Vaal Priest (changé par l'utilisateur) : la scène de l'autel de vénération a été vérifiée sur la vraie page `/ascendances` avec son bandeau.
+
+## Point du 8 décembre 2026, avant la pause
+
+**Validé par l'utilisateur** : l'autel de vénération.
+
+**Reste à faire**
+1. Tester le flux complet à l'Autel réel avec un compte Priest (destruction, fenêtre, rachat, carte retenue, revaal).
+2. Annoncer le bonus de +5 orbes dans la réponse de `!vaals` (`twitch-bot/chat-vaals.mjs`).

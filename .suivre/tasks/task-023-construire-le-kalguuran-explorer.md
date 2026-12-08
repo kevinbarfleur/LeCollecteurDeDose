@@ -7,7 +7,7 @@ depends:
   - task-018
   - task-014
 created: 2026-12-06T18:00:00.000Z
-updated: 2026-12-07T18:00:00.000Z
+updated: 2026-12-08T20:00:00.000Z
 ---
 
 Kalguuran Explorer : runes et livre de recettes. Spec : docs/ASCENDANCES.md (section « Kalguuran Explorer » et « Le moteur commun et son édition »).
@@ -51,3 +51,13 @@ Les lignes « Reste » plus haut sont remplacées par celles-ci.
 2. Fixer le vrai contenu (runes, recettes, paquets) avec l'utilisateur, dans l'admin.
 3. Vérifier la garde sur un vrai événement du chat, et contre les nouvelles pertes du Gambler (`destroy_card`, `dull_card`).
 4. Afficher les cartes gardées dans le Coffre (prévu, pas fait).
+
+## Point du 8 décembre 2026, avant la pause
+
+**Validé par l'utilisateur** : le livre et ses animations.
+
+**Reste à faire**
+1. Fixer le vrai contenu (runes, recettes, paquets) avec l'utilisateur, dans l'admin.
+2. Afficher les cartes gardées dans le Coffre.
+3. Vérifier la garde sur un vrai événement du chat, et contre les pertes du Gambler.
+4. L'épreuve demande 3 partenaires d'échange distincts : l'interface des échanges existe maintenant (task-014).

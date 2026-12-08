@@ -1,12 +1,12 @@
 ---
 id: task-019
 title: Construire la page des ascendances
-status: doing
+status: done
 order: b7
 depends:
   - task-018
 created: 2026-12-06T18:00:00.000Z
-updated: 2026-12-07T18:00:00.000Z
+updated: 2026-12-08T20:00:00.000Z
 ---
 
 Page des ascendances. Spec : docs/ASCENDANCES.md (indices de chaque section : docs/ASCENDANCES_ET_ECHANGES.md).
@@ -59,3 +59,13 @@ Branche `feat/autel-3d-et-temple`, poussée. Les lignes « Reste » plus haut so
 2. Vérifier l'affichage mobile et petits écrans (cadrage des quatre portes, bandeau, blason).
 3. Prévoir un repli sans WebGL (task-024).
 4. Le compte de test joueur1 (`900000001`) a été passé en Perandus Gambler sur la base de dev pendant les essais ; son Labyrinthe est scellé (seuil du registre). Le remettre à « aucune » si l'utilisateur le souhaite. Le compte streamer est en Karui Guardian, choisi par l'utilisateur : ne pas y toucher.
+
+## Point du 8 décembre 2026, avant la pause
+
+**Validé par l'utilisateur** : la traversée, les clés de voûte et les animations du Labyrinthe lui conviennent.
+
+Fait aujourd'hui :
+- **Repli sans WebGL** : sans WebGL (ou avec `/ascendances?webgl=0`), la page montre la salle 2D `AscendancyHall` (les quatre portes avec leurs emblèmes, le choix et le changement, la couronne). Le pouvoir porté s'affiche dans la page avec ses registres et son bandeau (`AscendancyPower` en mode `flat`), toutes ses actions comprises. Test : `tests/e2e/ascendancies.spec.ts`.
+- **Le Labyrinthe reste vivant** entre deux pages (`app.vue`, `<NuxtPage :keepalive>` limité à `LabyrinthPage`) : au retour, la scène est déjà construite, sans rechargement. La barre et la scène se rebranchent à chaque retour (`onActivated`). La scène ne dessine rien tant que la page est cachée. Le Temple n'est pas gardé : son état dépend du direct.
+
+Reste (suivi dans task-024) : l'affichage sur mobile et petits écrans.

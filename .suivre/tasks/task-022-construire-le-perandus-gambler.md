@@ -7,7 +7,7 @@ depends:
   - task-018
   - task-016
 created: 2026-12-06T18:00:00.000Z
-updated: 2026-12-07T18:00:00.000Z
+updated: 2026-12-08T20:00:00.000Z
 ---
 
 Perandus Gambler : machine à sous. Spec : docs/ASCENDANCES.md (section « Perandus Gambler » et « Le moteur commun et son édition »).
@@ -52,3 +52,9 @@ Les lignes « Reste » plus haut sont remplacées par celles-ci.
 1. Le retour de l'utilisateur sur la roue (icônes, survol mécanique).
 2. Jouer quelques parties sur la page réelle avec la vraie table de 13 gains : lisibilité des petites cases, fluidité.
 3. Fixer le vrai contenu de la table avec l'utilisateur, directement dans l'admin (Équilibrage › Perandus Gambler).
+
+## Point du 8 décembre 2026, avant la pause
+
+**Validé par l'utilisateur** : la roue et ses animations.
+
+**Reste à faire** : fixer le vrai contenu de la table avec l'utilisateur, dans l'admin (Équilibrage › Perandus Gambler).

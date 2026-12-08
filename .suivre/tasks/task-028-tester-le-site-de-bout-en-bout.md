@@ -4,7 +4,7 @@ title: Tester le site de bout en bout
 status: doing
 order: a2
 created: 2026-12-07T20:00:00.000Z
-updated: 2026-12-07T20:00:00.000Z
+updated: 2026-12-08T20:00:00.000Z
 ---
 
 Des tests qui jouent le site comme une personne, dans Chrome, pour qu'aucun joueur ne tombe sur une page cassée. Tout est décrit dans `docs/TESTS.md`.
@@ -44,3 +44,11 @@ Des tests qui jouent le site comme une personne, dans Chrome, pour qu'aucun joue
 - L'Explorer : ouvrir un paquet de runes et réaliser une recette.
 - Les échanges (marketplace) quand leur interface existera (task-014).
 - Faire tourner `npm test` dans GitHub Actions à chaque push. Ça ne demande aucun secret, la base PGlite est en mémoire. `npm run e2e` demande une base, il reste local.
+
+## Point du 8 décembre 2026, avant la pause
+
+Ajoutés aujourd'hui :
+- `tests/e2e/trades.spec.ts` : un échange complet (offre posée en base par un vendeur, prise par l'acheteur depuis `/trades`, inventaires vérifiés). Le vendeur est le compte `900000100`, l'acheteur le nouveau compte de test 9 (`900000109`, ajouté à `/auth/dev`).
+- `tests/e2e/ascendancies.spec.ts` : le Labyrinthe sans WebGL (salle 2D, couronne, pouvoir dans la page).
+
+**Reste à faire** : le sursis et le rachat du Priest à l'Autel réel, une recette de l'Explorer.

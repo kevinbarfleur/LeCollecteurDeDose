@@ -1,12 +1,12 @@
 ---
 id: task-017
 title: Intégrer l'interface de No Balls
-status: doing
+status: done
 order: b5
 depends:
   - task-002
 created: 2026-12-06T18:00:00.000Z
-updated: 2026-12-07T15:00:00.000Z
+updated: 2026-12-08T20:00:00.000Z
 ---
 
 Interface de *No Balls*. Spec : docs/VAAL_OR_NO_BALLS.md (parcours Coffre → Autel → résultat, textes, mobile). **Maquettes de référence (les plus abouties, à suivre en priorité)** : `design/sceau-vaal-bureau.design` et `design/sceau-vaal-mobile.design` (« Le sceau de l'exilé », images dans `design/sceau-vaal.assets`), sept écrans chacune :
@@ -52,3 +52,8 @@ Base de dev : jauge activée. `joueur_test_1` à 68 points, `joueur_test_2` à 1
 
 Corrigé au passage : l'Autel solo n'affichait plus les orbes depuis l'adaptation au Temple. La prop booléenne `season-orbs`, absente, valait `false`. Elle est remplacée par `season-hide-orbs`.
 
+## Point du 8 décembre 2026, avant la pause
+
+**Terminé.** L'interface est intégrée depuis le 7 décembre et l'utilisateur l'a validée en jeu (fiche du Coffre, popover, bandeau de l'Autel, niveau maximum). Le rythme est validé aussi (task-001).
+
+Il ne reste qu'un geste, à la mise en production : activer la jauge dans l'admin (Équilibrage › No Balls, `no_balls.enabled` = 1). En production elle est désactivée par défaut.

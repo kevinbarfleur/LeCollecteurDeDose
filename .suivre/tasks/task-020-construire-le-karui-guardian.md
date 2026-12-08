@@ -7,7 +7,7 @@ depends:
   - task-018
   - task-008
 created: 2026-12-06T18:00:00.000Z
-updated: 2026-12-07T21:00:00.000Z
+updated: 2026-12-08T20:00:00.000Z
 ---
 
 Karui Guardian. Spec : docs/ASCENDANCES.md.
@@ -62,3 +62,11 @@ Les lignes « Reste » plus haut sont remplacées par celles-ci. Les répliques 
 **Fait** : action `raised` dans `karui.ts` (tout à l'état levé d'un coup : jade, feux, fils, bouclier, barrière apaisée), appelée par `AscendancyPower.vue` quand `state.shield` est actif ; l'achat appelle toujours `raise`. Bouton « Déjà levé (retour sur la page) » dans l'atelier.
 
 **Brisure** : l'utilisateur ne l'a pas encore regardée.
+
+## Point du 8 décembre 2026, avant la pause
+
+**Validé par l'utilisateur** : les effets et animations de la scène.
+
+**Reste à faire**
+1. Jouer la brisure quand le bouclier sert vraiment, hors atelier (aujourd'hui, à l'Autel, seul `AscendancyAltarNote` le signale).
+2. Vérifier sur le vrai chat, à l'activation, qu'une menace consomme le bouclier et que le bot dit sa réplique.

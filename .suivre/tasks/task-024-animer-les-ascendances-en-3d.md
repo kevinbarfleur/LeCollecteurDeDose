@@ -9,7 +9,7 @@ depends:
   - task-022
   - task-023
 created: 2026-12-06T18:00:00.000Z
-updated: 2026-12-07T21:00:00.000Z
+updated: 2026-12-08T20:00:00.000Z
 ---
 
 Animations 3D, à faire en dernier, avec la technologie de l'Autel 3D (`utils/altar3d/seal3d.ts`, `stoneMaps.ts`, `shatter.ts`, `sacrifice.ts`, `components/altar/AltarVaalSeal3D.vue`, labo `/atelier-autel-3d`). Méthode validée sur l'Autel : textures générées par le code (jamais de photos), lumières avec une source visible, vérification image par image par capture (Chrome headless, protocole DevTools).
@@ -141,3 +141,11 @@ Demande de l'utilisateur : des gels partout entre les scènes, à l'arrivée sur
 **Reste**
 - Au tout premier passage d'un navigateur : l'environnement de reflets (PMREM, ~200 ms par scène) et le code pas encore optimisé.
 - À tester par l'utilisateur sur sa machine, et sur une machine modeste.
+
+## Point du 8 décembre 2026, avant la pause
+
+Les animations sont validées par l'utilisateur. Le repli sans WebGL et le Labyrinthe gardé vivant entre deux pages sont faits (détails dans task-019).
+
+**Reste à faire**
+1. Essayer sur une machine modeste et sur mobile (poids des scènes, cadrage des quatre portes).
+2. Le tout premier passage d'un navigateur reste plus lent (reflets PMREM, environ 200 ms par scène).
