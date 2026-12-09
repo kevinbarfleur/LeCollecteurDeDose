@@ -4,6 +4,10 @@
     "stats": {
       "total": "Total"
     },
+    "marks": {
+      "reserved": "{count} copie mise de côté, sur l’étal du Marché ou au Temple | {count} copies mises de côté, sur l’étal du Marché ou au Temple",
+      "warded": "Gardée par une rune : elle survit à sa prochaine destruction"
+    },
     "tierNames": {
       "t0": "Carte mythique",
       "t1": "Carte légendaire",

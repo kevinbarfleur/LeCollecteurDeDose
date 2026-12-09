@@ -4,6 +4,8 @@
 // day), the tabs and the chest on the right. The server decides everything (server/api/sets/trades).
 import type { Card, CardTier } from '~/types/card'
 import { resolveSeasonCard } from '~/utils/staticCardCatalog'
+// Played on a computer: on a phone or a tablet, a notice takes its place (app.vue).
+definePageMeta({ desktopOnly: true })
 
 const { t } = useI18n()
 const { cardSets, setsTwitchLogin, setsLiveAltar } = useRuntimeConfig().public
@@ -44,6 +46,9 @@ const open = computed(() => market.value?.mine.filter(offer => offer.status === 
 const unlocked = computed(() => !market.value || market.value.registry >= market.value.registryNeeded)
 const dayFull = computed(() => !!market.value && market.value.tradesToday >= market.value.dailyLimit)
 const offersFull = computed(() => !!market.value && open.value.length >= market.value.maxOpenOffers)
+
+const sheet = ref<HTMLElement | null>(null)
+useStickySheet(sheet)
 
 const tab = ref<'market' | 'offer' | 'mine'>('market')
 const tabs = computed(() => [
@@ -133,7 +138,7 @@ const withdrawOpen = computed({ get: () => !!withdrawing.value, set: value => { 
         <RunicHeader :title="t('trades.title')" :subtitle="t('trades.subtitle')" class="vault__header" />
 
         <div class="vault__layout">
-          <aside class="vault__sidebar">
+          <aside ref="sheet" class="vault__sidebar">
             <RunicBox padding="md" class="vault-sheet">
               <p class="vault-kicker">{{ t('trades.sheet.title') }}</p>
               <dl v-if="market" class="vault-ledger">

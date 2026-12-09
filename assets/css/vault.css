@@ -23,16 +23,11 @@
     grid-template-columns: 300px minmax(0, 1fr);
   }
 
+  /* The sheet keeps its full height, with no scroll of its own. When taller than the
+     window it sticks by its bottom (useStickySheet sets --vault-sidebar-top). */
   .vault__sidebar {
     position: sticky;
-    top: var(--vault-sticky-top, 110px);
-    max-height: calc(100vh - var(--vault-sticky-top, 110px) - 16px);
-    overflow-y: auto;
-    scrollbar-width: none;
-  }
-
-  .vault__sidebar::-webkit-scrollbar {
-    display: none;
+    top: var(--vault-sidebar-top, var(--vault-sticky-top, 110px));
   }
 
   /* Les onglets et les outils restent sous la main pendant qu'on fouille */

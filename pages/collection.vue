@@ -101,11 +101,14 @@ if (cardSets) {
         const card = resolveSeasonCard(row);
         if (!card) throw new Error('Unknown card in season');
         catalogue.push(card);
+        // Copies set aside come first; a ward covers one copy of its finish, the last one.
         for (let i = 0; i < row.normal; i++) {
-          owned.push({ ...card, foil: false, instanceId: `${row.uid}-normal-${i}` });
+          owned.push({ ...card, foil: false, instanceId: `${row.uid}-normal-${i}`,
+            reserved: i < (row.reservedNormal ?? 0), warded: Boolean(row.wardedNormal) && i === row.normal - 1 });
         }
         for (let i = 0; i < row.foil; i++) {
-          owned.push({ ...card, foil: true, instanceId: `${row.uid}-foil-${i}` });
+          owned.push({ ...card, foil: true, instanceId: `${row.uid}-foil-${i}`,
+            reserved: i < (row.reservedFoil ?? 0), warded: Boolean(row.wardedFoil) && i === row.foil - 1 });
         }
         for (let i = 0; i < (row.synthesised ?? 0); i++) {
           owned.push({ ...card, synthesised: true, instanceId: `${row.uid}-synthesised-${i}` });
@@ -487,6 +490,11 @@ const resultCount = computed(() =>
 const vaultHead = ref<HTMLElement | null>(null);
 const vaultHeadStuck = useStuck(vaultHead);
 
+const vaultSheet = ref<HTMLElement | null>(null);
+useStickySheet(vaultSheet);
+// The Marché is played on a computer: no way to it from a phone (composables/useHandheld.ts).
+const handheld = useHandheld();
+
 // Repli sur l'initiale si l'avatar a échoué avant l'hydratation
 const profileAvatar = ref<HTMLImageElement | null>(null);
 onMounted(() => {
@@ -540,7 +548,7 @@ onMounted(() => {
 
         <div class="vault__layout">
           <!-- Fiche de l'exilé : identité, bilan et progression, toujours sous la main -->
-          <aside class="vault__sidebar" :aria-label="t('collection.vault.sheet')">
+          <aside ref="vaultSheet" class="vault__sidebar" :aria-label="t('collection.vault.sheet')">
             <RunicBox padding="md" class="vault-sheet">
               <p class="vault-kicker">{{ t("collection.vault.sheet") }}</p>
 
@@ -641,7 +649,7 @@ onMounted(() => {
                 </RunicButton>
               </div>
               <!-- The way into the Marché: a niche of the retable of « Jouer » -->
-              <MarketNiche v-if="cardSets && setsLiveAltar" />
+              <MarketNiche v-if="cardSets && setsLiveAltar && !handheld" />
             </RunicBox>
           </aside>
 

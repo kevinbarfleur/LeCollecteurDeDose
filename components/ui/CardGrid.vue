@@ -40,6 +40,8 @@ const displayLoadingMessage = computed(
 
 const ownedCardIds = computed(() => props.ownedCardIds ? new Set(props.ownedCardIds) : undefined);
 const isCardOwned = (cardId: string) => ownedCardIds.value?.has(cardId) ?? true;
+/** The copies of a stack set aside (the stall of the Marché, the Temple), for its seal. */
+const reservedIn = (cards: Card[]) => cards.filter(card => card.reserved).length;
 
 const isGroupedMode = computed(
   () =>
@@ -193,6 +195,7 @@ const [gridRef] = useAutoAnimate({
           :variations="group.variations"
           :has-multiple-variations="group.hasMultipleVariations ?? false"
         />
+        <CardMarks v-if="!group.cards[0].isLimited" :reserved="reservedIn(group.cards)" :warded="group.cards.some(card => card.warded)" />
       </div>
     </div>
 
@@ -223,6 +226,7 @@ const [gridRef] = useAutoAnimate({
           :owned="isCardOwned(card.id)"
           @inspection-change="updateInspection(card, $event)"
         />
+        <CardMarks v-if="!card.isLimited" :reserved="card.reserved ? 1 : 0" :warded="Boolean(card.warded)" />
       </div>
     </div>
 
@@ -239,6 +243,7 @@ const [gridRef] = useAutoAnimate({
           :show-flavour="false"
           :owned="isCardOwned(card.id)"
         />
+        <CardMarks v-if="!card.isLimited" :reserved="card.reserved ? 1 : 0" :warded="Boolean(card.warded)" />
       </div>
     </div>
 
@@ -323,6 +328,10 @@ const [gridRef] = useAutoAnimate({
   --card-column-stride: calc((100% + var(--grid-gap)) / var(--grid-columns));
   position: absolute;
   inset-inline-start: calc(var(--card-column) * var(--card-column-stride));
+}
+
+.card-grid > .card-grid__item {
+  position: relative;
 }
 
 .card-window__item.card-grid__item {

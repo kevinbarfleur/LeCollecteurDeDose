@@ -43,9 +43,18 @@ export default defineEventHandler(async event => {
     WHERE c.set_id=$1 OR c.set_id IN (SELECT id FROM collector.sets WHERE shared)
     GROUP BY c.uid,d.data ORDER BY c.uid`, [setId, playerId ?? null])
   const balance = live ? await pool.query('SELECT vaal_orbs FROM collector.players WHERE twitch_id=$1', [playerId]) : undefined
+  // The cards under an Explorer's ward (a ward stays when the player changes ascendancy), for the
+  // Coffre to mark them. explorer_state is the site's way to read them.
+  const wards = live
+    ? (await pool.query<{ wards: { uid: number, foil: boolean }[] | null }>("SELECT collector.explorer_state($1)->'wards' AS wards", [playerId])).rows[0]?.wards ?? []
+    : []
+  const warded = (uid: number, foil: boolean) => wards.some(ward => ward.uid === uid && ward.foil === foil) ? 1 : 0
   return {
     setId,
     vaalOrbs: balance?.rows[0]?.vaal_orbs ?? 0,
-    cards: result.rows.map(({ uid, tier, foil, normal, reservedNormal, reservedFoil, synthesised, descriptor }) => ({ uid, tier, foil, normal, reservedNormal, reservedFoil, synthesised: synthesised ?? 0, descriptor })),
+    cards: result.rows.map(({ uid, tier, foil, normal, reservedNormal, reservedFoil, synthesised, descriptor }) => ({
+      uid, tier, foil, normal, reservedNormal, reservedFoil, wardedNormal: warded(uid, false), wardedFoil: warded(uid, true),
+      synthesised: synthesised ?? 0, descriptor,
+    })),
   }
 })

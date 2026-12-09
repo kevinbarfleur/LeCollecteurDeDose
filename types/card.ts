@@ -40,6 +40,8 @@ export interface Card {
   variation?: CardVariation  // DEPRECATED: use foil/synthesised instead - kept for backwards compatibility
   relevanceScore?: number  // Optional score from POE wiki data
   isLimited?: boolean  // true if card has limited information (no name, img, wikiUrl) - for non-owned cards in catalogue
+  reserved?: boolean  // this copy is set aside: on the stall of the Marché, or placed at the Temple
+  warded?: boolean  // this copy is under an Explorer's ward: it survives its next destruction
 }
 
 // Helper function to check if a card is foil (supports both formats)
