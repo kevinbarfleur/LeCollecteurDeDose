@@ -22,6 +22,8 @@ export type AscendancyState = {
   saveCost?: number
   /** Vaal Priest: the saved card, held for the Vaal: the only one that may be corrupted. */
   held?: { id: string, uid: number, foil: boolean, savedAt: string } | null
+  /** Karui Guardian: when the last shield broke, and on what (collector.karui_last_break). */
+  shieldBroken?: { at: string, by: string | null } | null
 }
 
 export type EffectOdds = { id: string, label: string, effect: EffectKind, amount: number, params: EffectParams, chance: number }

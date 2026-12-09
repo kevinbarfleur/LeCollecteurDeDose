@@ -92,6 +92,26 @@ test.describe('les pouvoirs', () => {
     await expect(raise).toBeHidden()
   })
 
+  test('Karui Guardian : un bouclier brisé en son absence se brise une fois sous ses yeux', async ({ page }) => {
+    await resetPlayer(GUARDIAN.id, { login: GUARDIAN.login, orbs: 30, registry: .3, ascendancy: 'karui_guardian' })
+    // The shield broke at the Altar while the player was elsewhere.
+    await query(`INSERT INTO collector.karui_shields(request_id,player_id,set_id,bought_at,consumed_at,consumed_by)
+      VALUES (gen_random_uuid(),$1,$2,now() - interval '1 day',now() - interval '1 hour','altar:e2e')`, [GUARDIAN.id, await activeSet()])
+    const { rows: [{ at }] } = await query("SELECT collector.karui_last_break($1)->>'at' AS at", [GUARDIAN.id])
+    await signIn(page, GUARDIAN, '/ascendances')
+    const raise = page.getByRole('button', { name: w('ascendancy.power.hint.raise', { cost: 10 }) })
+    await expect(raise).toBeVisible({ timeout: 45_000 })
+    // Once the camera has arrived, the shield stands, then shatters; the hand waits for it.
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('collecteur:karui-break-seen')), { timeout: 45_000 }).toBe(at)
+    await expect(raise).toBeEnabled({ timeout: 30_000 })
+    // Back on the page: nothing replays (a shattering would hold the hand), the shield can be raised.
+    await page.reload()
+    await expect(raise).toBeEnabled({ timeout: 45_000 })
+    await page.waitForTimeout(3000)
+    await expect(raise).toBeEnabled()
+    expect(await page.evaluate(() => localStorage.getItem('collecteur:karui-break-seen'))).toBe(at)
+  })
+
   test('Perandus Gambler : une partie prend la mise et dit son gain', async ({ page }) => {
     await resetPlayer(GAMBLER.id, { login: GAMBLER.login, orbs: 30, registry: .3, ascendancy: 'perandus_gambler' })
     await signIn(page, GAMBLER, '/ascendances')

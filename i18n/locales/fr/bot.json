@@ -26,6 +26,7 @@
     },
     "vaals": {
       "claimed": "reçoit {count} orbes de Vaal. Réserve : {balance}.",
+      "claimedPriest": "reçoit {count} orbes de Vaal, plus {bonus} pour le Vaal Priest. Réserve : {balance}.",
       "quotaUsed": "Ton quota d’orbes est épuisé. Prochain lot à minuit (heure de Paris)."
     },
     "noBalls": {

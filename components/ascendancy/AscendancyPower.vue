@@ -208,6 +208,18 @@ async function raise() {
   } finally { busy.value = false }
 }
 
+// A shield that broke while the player was away (at the Altar or in the chat) shatters before their
+// eyes once, when the camera has arrived. Remembered in the browser, by the moment it broke.
+const BREAK_SEEN = 'collecteur:karui-break-seen'
+watch(() => [props.hud, props.flat, props.current, props.state.shield, props.state.shieldBroken?.at, stage.value?.ready] as const,
+  async ([hud, flat, current, shield, brokeAt, ready]) => {
+    if (!hud || flat || !ready || current !== 'karui_guardian' || shield || !brokeAt) return
+    if (localStorage.getItem(BREAK_SEEN) === brokeAt) return
+    localStorage.setItem(BREAK_SEEN, brokeAt)
+    busy.value = true
+    try { await stage.value?.act('shatter') } finally { busy.value = false }
+  }, { immediate: true })
+
 // ---- Vaal Priest: no power to use here; its spiral acts at the Altar ----
 const now = ref(Date.now())
 
