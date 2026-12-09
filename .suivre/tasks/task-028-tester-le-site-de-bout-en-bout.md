@@ -4,7 +4,7 @@ title: Tester le site de bout en bout
 status: doing
 order: a2
 created: 2026-12-07T20:00:00.000Z
-updated: 2026-12-08T20:00:00.000Z
+updated: 2026-12-09T02:00:00.000Z
 ---
 
 Des tests qui jouent le site comme une personne, dans Chrome, pour qu'aucun joueur ne tombe sur une page cassée. Tout est décrit dans `docs/TESTS.md`.
@@ -52,3 +52,26 @@ Ajoutés aujourd'hui :
 - `tests/e2e/ascendancies.spec.ts` : le Labyrinthe sans WebGL (salle 2D, couronne, pouvoir dans la page).
 
 **Reste à faire** : le sursis et le rachat du Priest à l'Autel réel, une recette de l'Explorer.
+
+## Point du 8 décembre 2026, en soirée
+
+**Ajoutés** :
+- `tests/e2e/altar.spec.ts` : le Vaal Priest sauve sa carte détruite puis la revaale ; le Vaal Priest la laisse partir.
+  Le sursis est posé en base, le tirage n'est jamais forcé (la base est partagée avec le site).
+- `tests/e2e/ascendancies.spec.ts` : un bouclier Karui brisé en l'absence du joueur se brise une fois sous ses yeux.
+- `tools/db/ascendancies.test.mjs` : le bonus du Priest annoncé par le bot, `karui_last_break`.
+
+**Dernier passage** : 81 tests unitaires et 97 tests de bout en bout verts.
+
+**Reste à faire** : une recette de l'Explorer de bout en bout.
+
+## Fin de soirée du 8 décembre 2026
+
+**Ajoutés** : les sceaux du Coffre (`tests/e2e/trades.spec.ts`), et « les lieux de jeu attendent un ordinateur sur téléphone, et seulement là » (`tests/e2e/smoke.spec.ts`, sur ordinateur et sur téléphone).
+Le second a trouvé un vrai défaut, corrigé : dans `app.vue`, `useRoute()` de Nuxt ne suit pas la navigation quand `<NuxtPage>` n'est pas rendu.
+
+**Dernier passage** : 81 tests unitaires ; 100 tests de bout en bout, puis le tour des pages (56) après le dernier correctif.
+
+## Clôture du 9 décembre 2026
+
+**Reste** : une recette de l'Explorer de bout en bout, et un essai sur une vraie machine modeste (avec carte graphique intégrée).

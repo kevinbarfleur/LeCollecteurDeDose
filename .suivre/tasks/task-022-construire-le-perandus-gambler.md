@@ -1,13 +1,13 @@
 ---
 id: task-022
 title: Construire le Perandus Gambler
-status: doing
+status: done
 order: c2
 depends:
   - task-018
   - task-016
 created: 2026-12-06T18:00:00.000Z
-updated: 2026-12-08T20:00:00.000Z
+updated: 2026-12-09T02:00:00.000Z
 ---
 
 Perandus Gambler : machine à sous. Spec : docs/ASCENDANCES.md (section « Perandus Gambler » et « Le moteur commun et son édition »).
@@ -58,3 +58,7 @@ Les lignes « Reste » plus haut sont remplacées par celles-ci.
 **Validé par l'utilisateur** : la roue et ses animations.
 
 **Reste à faire** : fixer le vrai contenu de la table avec l'utilisateur, dans l'admin (Équilibrage › Perandus Gambler).
+
+## Clôture du 9 décembre 2026
+
+La roue et ses animations sont validées et en ligne. Le vrai contenu de la table continue dans task-031.

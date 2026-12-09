@@ -10,5 +10,5 @@ columns:
   - id: done
     label: Done
 sequences:
-  task: 30
+  task: 33
   doc: 10

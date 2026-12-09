@@ -1,13 +1,13 @@
 ---
 id: task-021
 title: Construire le Vaal Priest
-status: doing
+status: done
 order: b9
 depends:
   - task-018
   - task-008
 created: 2026-12-06T18:00:00.000Z
-updated: 2026-12-08T20:00:00.000Z
+updated: 2026-12-09T02:00:00.000Z
 ---
 
 Vaal Priest. Spec : docs/ASCENDANCES.md.
@@ -76,3 +76,18 @@ Il reste à jouer ce flux dans un vrai navigateur. Le streamer est en ce moment 
 **Reste à faire**
 1. Tester le flux complet à l'Autel réel avec un compte Priest (destruction, fenêtre, rachat, carte retenue, revaal).
 2. Annoncer le bonus de +5 orbes dans la réponse de `!vaals` (`twitch-bot/chat-vaals.mjs`).
+
+## Point du 8 décembre 2026, en soirée
+
+**Fait**
+- `!vaals` annonce le bonus du Priest : « reçoit 25 orbes de Vaal, plus 5 pour le Vaal Priest ».
+  Le bonus est noté sur la réclamation (`vaal_claims.bonus`, migration 021, appliquée) et lu par `twitch-bot/chat-vaals.mjs`.
+  Test : `tools/db/ascendancies.test.mjs`.
+  **Le bot doit être reconstruit et relancé** pour le dire.
+- Le flux complet à l'Autel réel est testé de bout en bout (`tests/e2e/altar.spec.ts`) : sursis, « La sauver », carte retenue seule proposée, nouvelle Vaal sur elle ; et « La laisser partir ».
+
+**Reste à faire** : rien côté site.
+
+## Clôture du 9 décembre 2026
+
+Tout est fait côté site et bot. Il reste à reconstruire et relancer le bot (task-027), puis à l'entendre en live (task-007).

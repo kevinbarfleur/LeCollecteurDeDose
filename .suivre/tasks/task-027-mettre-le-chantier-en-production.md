@@ -6,7 +6,7 @@ order: a1
 depends:
   - task-006
 created: 2026-12-07T03:40:00.000Z
-updated: 2026-12-08T22:30:00.000Z
+updated: 2026-12-09T02:00:00.000Z
 ---
 
 **Sur feu vert explicite de l'utilisateur uniquement** (action sur la production).
@@ -60,3 +60,24 @@ Fait à la demande de l'utilisateur : +500 Vaal Orbs à Yami (`les_doseurs`, `10
 - soit garder une seule base, et la nettoyer : comptes `joueur_test_*` et `e2e_*`, inventaires et orbes d'essai, journaux. Dans ce cas, ne plus lancer les tests de bout en bout ni l'atelier contre elle après l'ouverture : ils effacent et recréent les comptes `9000001xx`.
 
 Toujours à faire : relancer le bot, activer No Balls dans l'admin, et `NUXT_PUBLIC_PRELAUNCH=false` le jour de l'ouverture (annoncée pour le 11 décembre).
+
+## Point du 8 décembre 2026, en soirée
+
+**Migrations 021 et 022 appliquées** sur la base partagée, avec l'accord de l'utilisateur (`npm run db:admin`).
+Elles ne font qu'ajouter : `vaal_claims.bonus` (0 par défaut) et `collector.karui_last_break`.
+Sous PowerShell, `npm run db:admin -- --dry-run` ne transmet pas `--dry-run` : le passage à blanc a été un vrai passage.
+Pour un essai à blanc, lancer `node --env-file=.env.neon.local tools/catalog/migrate-admin.mjs --dry-run`.
+
+**À noter** : le compte streamer porte maintenant le Kalguuran Explorer, pas le Karui Guardian.
+Ce changement ne vient pas de cette session ; à vérifier avec l'utilisateur.
+
+**Toujours à faire avant l'ouverture** : décider de séparer la base ou de la nettoyer ; reconstruire et relancer le bot (nouveau `!vaals`) ; activer No Balls ; `NUXT_PUBLIC_PRELAUNCH=false` le jour de l'ouverture.
+
+## Clôture du 9 décembre 2026
+
+**Reste avant l'ouverture** (annoncée pour le 11 décembre) :
+1. Décider : séparer la base de production de celle du dev, ou nettoyer la base partagée (voir plus haut).
+2. Reconstruire et relancer le bot (nouveau `!vaals`, migration 021).
+3. Activer No Balls dans l'admin.
+4. `NUXT_PUBLIC_PRELAUNCH=false` sur Vercel le jour de l'ouverture.
+5. Vérifier l'ascendance du compte streamer (Kalguuran Explorer aujourd'hui, Karui Guardian auparavant).

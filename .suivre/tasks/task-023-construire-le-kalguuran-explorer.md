@@ -1,13 +1,13 @@
 ---
 id: task-023
 title: Construire le Kalguuran Explorer
-status: doing
+status: done
 order: c3
 depends:
   - task-018
   - task-014
 created: 2026-12-06T18:00:00.000Z
-updated: 2026-12-08T20:00:00.000Z
+updated: 2026-12-09T02:00:00.000Z
 ---
 
 Kalguuran Explorer : runes et livre de recettes. Spec : docs/ASCENDANCES.md (section « Kalguuran Explorer » et « Le moteur commun et son édition »).
@@ -61,3 +61,26 @@ Les lignes « Reste » plus haut sont remplacées par celles-ci.
 2. Afficher les cartes gardées dans le Coffre.
 3. Vérifier la garde sur un vrai événement du chat, et contre les pertes du Gambler.
 4. L'épreuve demande 3 partenaires d'échange distincts : l'interface des échanges existe maintenant (task-014).
+
+## Point du 8 décembre 2026, en soirée
+
+**Vérifié** : la garde contre les pertes du Gambler et l'épreuve des 3 partenaires d'échange étaient déjà couvertes par les tests SQL (`tools/db/gambler-explorer.test.mjs`, `tools/db/trades.test.mjs`).
+
+**Proposition dans Hideout, non intégrée** : les cartes gardées dans le Coffre (`design/coffre-marques.design`, voir task-014).
+
+**Reste à faire**
+1. Fixer le vrai contenu (runes, recettes, paquets) avec l'utilisateur, dans l'admin.
+2. Intégrer la marque des cartes gardées dans le Coffre, une fois la direction choisie.
+3. Vérifier la garde sur un vrai événement du chat.
+
+## Fin de soirée du 8 décembre 2026
+
+**Validé par l'utilisateur et intégré** : la direction A de `design/coffre-marques.design`, les sceaux.
+- Un sceau de bronze à la balance, avec leur nombre, pour les copies mises de côté (étal du Marché ou Temple) ; un sceau bleu à la rune ᛉ pour une carte gardée.
+- `components/card/CardMarks.vue`, posé par `components/ui/CardGrid.vue` sur chaque pile ou chaque copie ; les copies portent `reserved` et `warded` (`pages/collection.vue`).
+- `/api/sets/catalog` renvoie `wardedNormal` et `wardedFoil`, lus par `collector.explorer_state` (aucun changement de base).
+- Test : « le Coffre scelle la copie mise sur l'étal et la carte gardée » (`tests/e2e/trades.spec.ts`).
+
+## Clôture du 9 décembre 2026
+
+Le livre, la garde et les sceaux du Coffre sont faits. Le vrai contenu (runes, recettes, paquets) continue dans task-031 ; la garde sur un vrai événement du chat, dans task-007.

@@ -1,13 +1,13 @@
 ---
 id: task-007
-title: Essayer le Temple en live
+title: Essayer la saison en live
 status: todo
 order: a5
 depends:
   - task-006
   - task-027
 created: 2026-12-06T00:10:07.000Z
-updated: 2026-12-07T03:40:00.000Z
+updated: 2026-12-09T02:00:00.000Z
 ---
 
 Premier essai du Temple en stream, une fois en production (task-027). Mesurer : nombre de participants, lisibilité de la salle à l'écran du streamer, délai de rafraîchissement (1,5 s), annonces du bot (lien à l'ouverture, verdict, annulation : `twitch-bot/season-temple.mjs`, URL du site par `SEASON_SITE_URL`, par défaut https://le-collecteur-de-dose.vercel.app).
@@ -23,3 +23,11 @@ Points à observer : un onglet en arrière-plan se met en veille et rattrape l'�
 4. Glisser une orbe sur sa carte : le verdict se joue sur l'Autel et se propage à chaque satellite ; le bot annonce le verdict.
 5. En cas de souci avant le sacrifice : « Annuler » rend toutes les cartes, rien n'est dépensé.
 À observer : nombre de participants, lisibilité à l'écran du stream, fluidité (l'Autel est en 3D), délai de rafraîchissement (1,5 s), annonces du bot.
+
+## Clôture du 9 décembre 2026
+
+Ce ticket regroupe tout ce qui ne se vérifie que sur le vrai stream et le vrai chat :
+1. Le premier Temple en live (déroulé plus haut).
+2. Karui Guardian : une menace du chat consomme le bouclier, et le bot dit une réplique des ancêtres (task-020).
+3. Kalguuran Explorer : la garde d'une carte sur un vrai événement du chat (task-023).
+4. Vaal Priest : `!vaals` annonce le bonus du jour (task-021 ; le bot doit avoir été reconstruit, task-027).
