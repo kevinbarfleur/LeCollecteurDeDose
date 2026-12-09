@@ -1,5 +1,13 @@
 {
   "nav": {
+    "desktopOnly": {
+      "title": "Ça se joue sur ordi",
+      "subtitle": "Grand écran et souris obligatoires.",
+      "text": "L’Autel, le Temple, le Labyrinthe et le Marché demandent un vrai écran et une souris. Sur téléphone, tu peux consulter ton Coffre, le Guide et le Classement.",
+      "vault": "Mon Coffre",
+      "guide": "Le Guide",
+      "ladder": "Le Classement"
+    },
     "label": "Navigation principale",
     "home": "Accueil",
     "vault": "Mon Coffre",

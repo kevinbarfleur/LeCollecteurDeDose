@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import SeasonAltar from "~/components/altar/SeasonAltar.vue";
+// Played on a computer: on a phone or a tablet, a notice takes its place (app.vue).
+definePageMeta({ desktopOnly: true })
 
 const { t } = useI18n();
 const { cardSets } = useRuntimeConfig().public;
