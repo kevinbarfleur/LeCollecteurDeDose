@@ -1,7 +1,7 @@
 ---
 id: task-036
 title: Fiabiliser les mini-jeux et leurs tests de bout en bout
-status: doing
+status: done
 order: a0
 created: 2026-12-10T03:30:00.000Z
 updated: 2026-12-10T03:30:00.000Z
@@ -54,7 +54,6 @@ Chaque issue et chaque refus de chaque mini-jeu, à l'écran et en base : Autel 
 - Marché : tests de la mise en vente et du retrait par le joueur, et du retrait d'une offre qu'un autre vient de prendre.
 - Suite complète : 132/132 ; `npm test` 102/102.
 
-## Reste
-
-- Ouverture d'un paquet de l'Explorer : l'orbe se lâche sur le livre en 3D, pas encore testée de bout en bout (couverte en SQL).
-- Contrôle inverse des tests de panne (les faire échouer sans la correction) : non fait.
+- Explorer sans WebGL : un paquet s'achète au bouton (il était impossible à ouvrir) ; test de bout en bout avec runes imposées.
+- Contrôle inverse fait : avec l'ancien comportement de l'Autel, les trois tests de panne échouent.
+- Suite complète : 133/133.
