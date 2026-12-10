@@ -15,7 +15,7 @@
       "unique": "Cartes uniques",
       "total": "Total cartes",
       "foils": "Foils",
-      "t0": "Mythiques"
+      "t0": "T0"
     },
     "filters": {
       "label": "Filtres",
@@ -65,6 +65,12 @@
     "ordinal": {
       "first": "er",
       "other": "e"
+    },
+    "rules": {
+      "toggle": "Comment est fait le classement",
+      "measure": "Chaque onglet classe selon sa mesure : Complétion par cartes différentes du Registre, T0 par nombre de T0, Foils par nombre de foils, Total cartes par nombre de cartes.",
+      "ties": "À égalité, on départage dans cet ordre : cartes différentes, puis T0, puis T1, puis foils, puis nombre total de cartes.",
+      "equal": "Si tout est égal, les joueurs sont ex aequo : ils partagent le même rang."
     }
   }
 }

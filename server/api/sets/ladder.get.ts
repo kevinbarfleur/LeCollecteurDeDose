@@ -1,4 +1,5 @@
 import type { LadderGlobalStats, LadderPlayer } from '~/composables/useLadder'
+import { rankLadder } from '~/utils/ladderOrder'
 
 export default defineEventHandler(async event => {
   setResponseHeader(event, 'Cache-Control', 'private, no-store')
@@ -26,17 +27,20 @@ export default defineEventHandler(async event => {
     SELECT (SELECT count(*)::integer FROM cards) AS catalogue,
       COALESCE((SELECT sum(copies)::integer FROM ladder),0) AS distributed,
       (SELECT count(*)::integer FROM ladder) AS participants,
-      COALESCE((SELECT jsonb_agg(r ORDER BY owned DESC, copies DESC, twitch_id)
-        FROM (SELECT * FROM ladder ORDER BY owned DESC, copies DESC, twitch_id LIMIT 200) r),'[]') AS players
+      COALESCE((SELECT jsonb_agg(r ORDER BY owned DESC, t0 DESC, t1 DESC, foils DESC, copies DESC, twitch_id)
+        FROM (SELECT * FROM ladder ORDER BY owned DESC, t0 DESC, t1 DESC, foils DESC, copies DESC, twitch_id LIMIT 200) r),'[]') AS players
   `)
+  // The order of the Panthéon (utils/ladderOrder.ts): the cards owned, then the rarest; players equal
+  // in all of it share their rank (ex aequo), the login only keeps the list steady.
   const { catalogue, distributed, participants, players } = rows[0]!
   const globalStats: LadderGlobalStats = { totalPlayers: participants, totalCardsDistributed: distributed, totalUniqueCards: catalogue }
-  const results: LadderPlayer[] = players.map((row: { twitch_id: string; login: string; owned: number; copies: number; foils: number; t0: number; t1: number; t2: number; t3: number }, index: number) => ({
+  const results: LadderPlayer[] = players.map((row: { twitch_id: string; login: string; owned: number; copies: number; foils: number; t0: number; t1: number; t2: number; t3: number }) => ({
     userId: row.twitch_id, twitchUsername: row.login, displayName: row.login, avatarUrl: null,
     uniqueCards: row.owned, totalCards: row.copies, foilCount: row.foils,
     t0Count: row.t0, t1Count: row.t1, t2Count: row.t2, t3Count: row.t3,
-    completionPercent: Math.round(row.owned * 1000 / Math.max(1, catalogue)) / 10,
-    rank: index + 1,
+    // Rounded down, as the registry's seal and the Labyrinth's threshold count it
+    completionPercent: Math.floor(row.owned * 100 / Math.max(1, catalogue)),
+    rank: 0,
   }))
-  return { players: results, globalStats }
+  return { players: rankLadder(results, 'uniqueCards'), globalStats }
 })

@@ -160,6 +160,17 @@ const failedAvatars = ref(new Set<string>());
         <section class="ladder-roll" :aria-label="t('ladder.roll')">
           <div class="ladder-roll__head">
             <RunicTabs v-model="activeSort" :tabs="sortTabs" :label="t('ladder.sort.label')" />
+            <!-- How the order is made, for whoever wonders why an equal is before them (utils/ladderOrder.ts) -->
+            <details class="ladder-rules">
+              <summary class="ladder-rules__toggle">
+                <span class="ladder-rules__mark" aria-hidden="true">?</span>{{ t("ladder.rules.toggle") }}
+              </summary>
+              <div class="ladder-rules__panel">
+                <p>{{ t("ladder.rules.measure") }}</p>
+                <p>{{ t("ladder.rules.ties") }}</p>
+                <p>{{ t("ladder.rules.equal") }}</p>
+              </div>
+            </details>
             <div class="ladder-roll__search">
               <RunicInput v-model="search" :placeholder="t('ladder.search.placeholder')" icon="search" size="sm" clearable />
             </div>
@@ -440,6 +451,28 @@ const failedAvatars = ref(new Set<string>());
   justify-content: space-between;
   gap: 0.75rem;
 }
+
+/* How the order is made: a question mark beside the tabs, its answer unfolding under it */
+.ladder-rules { position: relative; margin: 0 auto 6px 0.25rem; }
+.ladder-rules__toggle {
+  display: inline-flex; align-items: center; gap: 0.45rem; cursor: pointer; list-style: none;
+  font: 700 0.7rem/1 "Cinzel", serif; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-mute);
+  transition: color 0.2s ease;
+}
+.ladder-rules__toggle::-webkit-details-marker { display: none; }
+.ladder-rules__toggle:hover, .ladder-rules[open] .ladder-rules__toggle, .ladder-rules__toggle:focus-visible { color: var(--bronze-glow); outline: none; }
+.ladder-rules__mark {
+  display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%;
+  border: 1px solid rgba(184, 124, 70, 0.55); color: var(--bronze-light); font-size: 0.72rem;
+}
+.ladder-rules__panel {
+  position: absolute; z-index: 20; top: calc(100% + 8px); left: 0; width: min(420px, 86vw);
+  display: grid; gap: 0.5rem; padding: 0.85rem 1rem;
+  background: #120f0d; border: 1px solid rgba(184, 124, 70, 0.35); border-radius: 4px;
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.6);
+  font: 1rem/1.45 "Crimson Text", Georgia, serif; color: var(--text-body);
+}
+.ladder-rules__panel p { margin: 0; }
 
 .ladder-roll__search {
   width: min(280px, 100%);

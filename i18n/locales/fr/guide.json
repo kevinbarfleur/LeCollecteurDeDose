@@ -267,7 +267,7 @@
       "ladder": {
         "title": "Comment on est classé",
         "lede": "Le classement compare les Coffres de la saison.",
-        "p_sort": "Par défaut, il trie par complétion : la part du Registre que tu as. Tu peux aussi trier par cartes uniques, total de cartes, foils ou mythiques.",
+        "p_sort": "Par défaut, il trie par complétion : la part du Registre que tu as. Tu peux aussi trier par cartes uniques, total de cartes, foils ou T0.",
         "p_podium": "Les trois premiers ont droit au podium. Les autres ont droit au chat.",
         "p_find": "Connecté, tu vois ta place en haut de la page.",
         "link_ladder": "Voir le classement"
