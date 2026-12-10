@@ -10,7 +10,7 @@ created: 2026-12-06T00:10:07.000Z
 updated: 2026-12-09T02:00:00.000Z
 ---
 
-Premier essai du Temple en stream, une fois en production (task-027). Mesurer : nombre de participants, lisibilité de la salle à l'écran du streamer, délai de rafraîchissement (1,5 s), annonces du bot (lien à l'ouverture, verdict, annulation : `twitch-bot/season-temple.mjs`, URL du site par `SEASON_SITE_URL`, par défaut https://le-collecteur-de-dose.vercel.app).
+Premier essai du Temple en stream, une fois en production (task-027). Mesurer : nombre de participants, lisibilité de la salle à l'écran du streamer, délai de rafraîchissement (1,5 s), annonces du bot (lien à l'ouverture, verdict, annulation : `twitch-bot/season-temple.mjs`, URL du site par `SEASON_SITE_URL`, par défaut https://collecteur.lesdoseurs.com).
 
 **Déjà validé en local par l'utilisateur le 7 décembre 2026** : salle sur le vrai Autel (même panneau d'offrande, même vol de carte, orbe glissée par le streamer une fois les portes fermées, verdict joué sur la carte de chaque joueur), plusieurs comptes dans des onglets côte à côte (`/auth/dev`). Le bot n'a été vérifié qu'avec un client d'écoute sur la base de dev, pas sur le vrai chat.
 
