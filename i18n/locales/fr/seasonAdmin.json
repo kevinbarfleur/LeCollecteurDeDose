@@ -38,7 +38,7 @@
           "description": "Chaque chiffre du jeu. Une modification vaut pour les tirages suivants, jamais pour les résultats déjà enregistrés."
         },
         "bot": {
-          "label": "Bot et commandes"
+          "label": "Bot"
         },
         "system": {
           "label": "Réglages du jeu"
@@ -663,6 +663,104 @@
       },
       "more": "et {count} de plus",
       "gonePlayer": "un joueur effacé"
+    },
+    "botJournal": {
+      "title": "Journal du bot",
+      "count": "{count} lignes · {period}",
+      "live": "En direct",
+      "paused": "En pause",
+      "pause": "Pause",
+      "resume": "Reprendre",
+      "search": "Pseudo, commande, carte, requête…",
+      "activity": "Activité par minute",
+      "hint": "Les lignes arrivent en haut. Un clic ouvre le détail ; les lignes de la même requête restent marquées.",
+      "older": "Lignes plus anciennes",
+      "timeline": "Chronologie de la requête",
+      "context": "Contexte",
+      "sameRequest": "Filtrer sur cette requête",
+      "copy": "Copier en JSON",
+      "copied": "Copié",
+      "health": {
+        "signal": "Dernier signal",
+        "since": "en ligne depuis {hours} h {minutes}",
+        "listeners": "Écoutes de la base",
+        "messages": "Messages Twitch",
+        "messagesWindow": "envoyés au chat sur les 30 dernières secondes",
+        "errors": "Erreurs sur 24 h",
+        "noErrors": "aucune",
+        "ago": "il y a {seconds} s",
+        "version": "Application {version}",
+        "agoMinutes": "il y a {minutes} min",
+        "notConnected": "pas connecté au chat",
+        "noVersion": "version inconnue",
+        "unknown": "pas encore signalées par le bot"
+      },
+      "levels": {
+        "all": "Tout",
+        "info": "Infos",
+        "warn": "Alertes",
+        "error": "Erreurs"
+      },
+      "levelTags": {
+        "info": "Info",
+        "warn": "Alerte",
+        "error": "Erreur"
+      },
+      "sources": {
+        "all": "Toutes les sources",
+        "boosters": "Boosters",
+        "vaals": "Vaals",
+        "rewards": "Récompenses",
+        "temple": "Temple",
+        "openings": "Ouvertures",
+        "events": "Événements",
+        "twitch": "Twitch",
+        "bot": "Bot",
+        "market": "Marché",
+        "ascendancies": "Ascendances",
+        "admin": "Admin",
+        "site": "Site"
+      },
+      "periods": {
+        "hour": "Dernière heure",
+        "day": "Dernières 24 h",
+        "week": "7 derniers jours"
+      },
+      "columns": {
+        "time": "Heure",
+        "level": "Niveau",
+        "source": "Source",
+        "message": "Message",
+        "duration": "Durée"
+      },
+      "where": {
+        "bot": "Bot",
+        "site": "Site"
+      },
+      "errors": {
+        "title": "Erreurs des dernières 24 h",
+        "help": "Regroupées par genre : combien de fois, et la dernière.",
+        "none": "Aucune erreur depuis hier."
+      },
+      "loading": "Chargement du journal…",
+      "unavailable": "Le journal est indisponible. Il revient au prochain rafraîchissement.",
+      "empty": "Aucune ligne pour ces filtres.",
+      "listeners": {
+        "events": "événements",
+        "temple": "Temple",
+        "settings": "réglages",
+        "openings": "ouvertures"
+      },
+      "facts": {
+        "at": "Heure",
+        "origin": "Origine",
+        "actor": "Joueur",
+        "request": "Requête",
+        "duration": "Durée",
+        "route": "Route",
+        "status": "Statut",
+        "code": "Code"
+      }
     }
   }
 }

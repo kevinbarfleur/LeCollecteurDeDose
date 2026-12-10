@@ -54,6 +54,8 @@ const { metafile } = await build({
   metafile: true,
   legalComments: 'eof',
   external: ['pg-native', 'bufferutil', 'utf-8-validate'],
+  // The bot tells the admin which version of the app it ships in (twitch-bot/ops-log.mjs)
+  define: { __COLLECTEUR_BOT_VERSION__: JSON.stringify(JSON.parse(await readFile(join(desktop, 'package.json'), 'utf8')).version) },
   banner: { js: 'import { createRequire } from "node:module"; const require = createRequire(import.meta.url);' },
 })
 const packages = new Set()
