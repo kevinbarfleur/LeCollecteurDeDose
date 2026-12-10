@@ -13,17 +13,24 @@ export function createSparks(canvas: HTMLCanvasElement) {
   let last = performance.now()
   let ratio = 1
 
+  let measured = { width: canvas.clientWidth, height: canvas.clientHeight }
+  const observer = new ResizeObserver(([entry]) => { if (entry) measured = { width: entry.contentRect.width, height: entry.contentRect.height } })
+  observer.observe(canvas)
   function resize() {
-    const box = canvas.getBoundingClientRect()
-    ratio = Math.min(window.devicePixelRatio || 1, 2)
+    const box = measured
+    ratio = Math.min(window.devicePixelRatio || 1, 1.5)
     const w = Math.round(box.width * ratio), h = Math.round(box.height * ratio)
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h }
   }
 
   function frame(now: number) {
     if (!running) return
+    requestAnimationFrame(frame)
     const dt = Math.min((now - last) / 1000, 0.05)
     last = now
+    // No spark alive: one last clear, then nothing to draw
+    if (!sparks.length) { if (!cleared) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height); cleared = true } return }
+    cleared = false
     resize()
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     ctx.clearRect(0, 0, canvas.width, canvas.height)
@@ -46,8 +53,8 @@ export function createSparks(canvas: HTMLCanvasElement) {
       ctx.fillRect(-size / 2, -size / 2, size, size)
       ctx.restore()
     }
-    requestAnimationFrame(frame)
   }
+  let cleared = true
   requestAnimationFrame(frame)
 
   /** Sparks thrown from a rectangle (stage pixels): from its edge, or from anywhere inside (`fill`). */
@@ -78,5 +85,5 @@ export function createSparks(canvas: HTMLCanvasElement) {
     }
   }
 
-  return { emit, dispose() { running = false; sparks.length = 0 } }
+  return { emit, dispose() { running = false; observer.disconnect(); sparks.length = 0 } }
 }

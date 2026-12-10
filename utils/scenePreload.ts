@@ -6,6 +6,7 @@
 // together. The work runs a slice at a time: the page keeps answering meanwhile.
 import type { AscendancyId } from '~/types/ascendancy'
 import { ascendancies } from '~/utils/ascendancies'
+import { breathe } from '~/utils/cooperative'
 
 /** `step`: the place being prepared (nav.preload.steps.<step> in the dictionary). */
 export type PreloadStep = 'pages' | 'temple' | 'labyrinth' | 'power'
@@ -48,6 +49,8 @@ export function preloadScenes(options: { worn: AscendancyId | null, routes: (pat
     let weight = 0
     for (let i = 0; i < list.length; i++) {
       options.onProgress?.({ done: i, total: list.length, finished: false, step: list[i]!.step, ratio: weight / total })
+      // A step starts only when the page lets it (an opening of boosters holds it back: utils/cooperative.ts)
+      await breathe()
       try { await list[i]!.run() } catch { /* the place will build itself when opened */ }
       weight += WEIGHT[list[i]!.step]
     }

@@ -39,16 +39,18 @@ test('le lien du bot ouvre les boosters après la connexion, puis tout le butin'
 
   const dialog = page.getByRole('dialog', { name: w('collection.opening.title') })
   await expect(dialog).toBeVisible({ timeout: 30_000 })
-  await expect(dialog.locator('.booster-opening__lane')).toHaveCount(3)
 
-  // All three open with one touch: three rows of five, every card turned over, the haul's title.
+
+  // All three open with one touch: fifteen cards strewn, every one turned over, the haul's title.
   await dialog.getByRole('button', { name: w('collection.opening.open') }).click()
-  await expect(dialog.locator('.booster-opening__lane').first().locator('.opening-card')).toHaveCount(5, { timeout: 20_000 })
   await expect(dialog.locator('.opening-card.is-revealed')).toHaveCount(15, { timeout: 30_000 })
   await expect(dialog.getByRole('heading', { name: w('collection.opening.summaryTitle') })).toBeVisible()
-  // The rare ones (T0, T1, foil) keep an aura
+  // The rare ones (T0, T1, foil) lie on top of every common one
   const rare = drawn.filter(card => card.tier === 'T0' || card.tier === 'T1' || card.foil).length
-  await expect(dialog.locator('.opening-card__aura')).toHaveCount(rare)
+  await expect(dialog.locator('.booster-opening__card:not([data-rarity="0"])')).toHaveCount(rare)
+  const layers = await dialog.locator('.booster-opening__card').evaluateAll(cards => cards.map(card => ({ rare: card.getAttribute('data-rarity') !== '0', z: Number(getComputedStyle(card).zIndex) })))
+  const commons = layers.filter(layer => !layer.rare).map(layer => layer.z)
+  for (const layer of layers.filter(layer => layer.rare)) expect(layer.z).toBeGreaterThan(Math.max(...commons))
 
   // Back to the Coffre: the link's code leaves the address, the opening is in the list.
   await dialog.getByRole('button', { name: w('collection.opening.toVault') }).click()

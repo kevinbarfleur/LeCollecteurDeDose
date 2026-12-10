@@ -9,7 +9,10 @@ import { CRIMP, drawPackFace, PACK_HEIGHT, PACK_WIDTH, type PackWords } from './
 // Opened, all strain together (a chaotic tremble that grows, a swell, light from within, edges that
 // crumble), then each gives: the rest of it is gone in a tenth of the time. The crumbling eats a
 // coarse grid of cells from the edges inward and by a slow field, with two flat bands of colour at
-// its rim. The sparks are the page's (particles.ts), thrown from `packRect(i)`.
+// its rim. The cards then materialize here too, face down, by the same crumbling run backwards with
+// bands of their tier's colour (cheaper than any filter on the page's cards), before the page shows
+// the real ones in their place. The scene draws only while something moves. The sparks are the
+// page's (particles.ts), thrown from `packRect(i)`.
 
 // wording-ignore: GLSL source, not text for people
 const VERTEX = /* glsl */ `
@@ -84,14 +87,14 @@ const FRAGMENT = /* glsl */ `
     vec3 color;
     if (gilded > 0.5) {
       vec3 goldTint = vec3(1.0, 0.8, 0.5);
-      color = base.rgb * (0.45 + 0.75 * diffuse) + goldTint * (spec * 1.4 + stripe * 0.9);
+      color = base.rgb * (0.5 + 0.6 * diffuse) + goldTint * (spec * 0.8 + stripe * 0.4);
     } else if (matt > 0.5) {
       color = base.rgb * (0.85 + 0.2 * diffuse) + spec * 0.08;
     } else {
       // Bare foil: deep, with a thin-film sheen at grazing angles and on the lattice's crests
       vec3 film = 0.5 + 0.5 * cos(6.2831 * (fresnel * 1.6 + height * 0.25 + uTime * 0.03 + vec3(0.0, 0.33, 0.67)));
-      color = base.rgb * (0.6 + 0.75 * diffuse) + vec3(1.0, 0.72, 0.55) * (spec * 0.5 + stripe * 0.4)
-        + film * vec3(1.0, 0.75, 0.6) * fresnel * 0.18 * (0.4 + height);
+      color = base.rgb * (0.62 + 0.55 * diffuse) + vec3(1.0, 0.72, 0.55) * (spec * 0.25 + stripe * 0.16)
+        + film * vec3(1.0, 0.75, 0.6) * fresnel * 0.08 * (0.4 + height);
     }
     // Straining, light swells from within, through the seal and the lattice
     color += uStrain * vec3(1.0, 0.62, 0.3) * (0.25 + 0.75 * (1.0 - height)) * (0.35 + 0.65 * uStrain);
@@ -113,7 +116,43 @@ const FRAGMENT = /* glsl */ `
   }
 `
 
-type Box = { x: number, y: number, width: number, height: number }
+// wording-ignore: GLSL source, not text for people
+const CARD_VERTEX = /* glsl */ `
+  varying vec2 vUv;
+  void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+`
+// wording-ignore: GLSL source, not text for people
+const CARD_FRAGMENT = /* glsl */ `
+  uniform sampler2D uBack;
+  uniform float uDissolve, uSeed;
+  uniform vec3 uInner, uOuter;
+  varying vec2 vUv;
+  float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+  float noise(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
+  }
+  void main() {
+    vec4 back = texture2D(uBack, vUv);
+    if (back.a < 0.02) discard;
+    vec3 color = back.rgb;
+    vec2 cell = (floor(vUv * vec2(24.0, 34.0)) + 0.5) / vec2(24.0, 34.0);
+    float d = uDissolve * uDissolve * (3.0 - 2.0 * uDissolve) * 1.02 - 0.01;
+    float field = noise(cell * 4.0 + uSeed) * 0.7 + noise(cell * 9.0 - uSeed) * 0.3;
+    float edge = max(0.0, cell.x - 0.8) + max(0.0, 0.2 - cell.x) + max(0.0, cell.y - 0.85) + max(0.0, 0.15 - cell.y);
+    float rest = field - edge * (5.0 + 5.0 * uDissolve) * uDissolve;
+    if (rest < d) discard;
+    float band = 0.5 - abs(d - 0.5);
+    if (rest < d + 0.2 * band) color = uInner;
+    else if (rest < d + 0.45 * band) color = uOuter;
+    gl_FragColor = vec4(color, back.a);
+    #include <colorspace_fragment>
+  }
+`
+
+type Box = { x: number, y: number, width: number, height: number, rotation?: number, offsetX?: number, offsetY?: number }
+export type Materializing = { x: number, y: number, width: number, height: number, rotation: number, inner: string, outer: string, delay: number }
 type Pack = {
   holder: THREE.Group
   mesh: THREE.Mesh
@@ -128,6 +167,7 @@ export type PacksScene = Awaited<ReturnType<typeof createPacksScene>>
 
 export async function createPacksScene(canvas: HTMLCanvasElement, words: PackWords, count: number, { reduced = false } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' })
+  const pixelRatio = Math.min(window.devicePixelRatio || 1, 1.5)
   renderer.setClearColor(0x000000, 0)
   renderer.outputColorSpace = THREE.SRGBColorSpace
   const scene = new THREE.Scene()
@@ -140,6 +180,30 @@ export async function createPacksScene(canvas: HTMLCanvasElement, words: PackWor
   colour.anisotropy = renderer.capabilities.getMaxAnisotropy()
   const metal = new THREE.CanvasTexture(faces.metal)
   const geometry = new THREE.PlaneGeometry(1, PACK_HEIGHT / PACK_WIDTH, 32, 48)
+  const back = await new Promise<THREE.Texture | null>(resolve => {
+    const image = new Image()
+    image.onload = () => {
+      const c = document.createElement('canvas')
+      c.width = 400; c.height = 560
+      c.getContext('2d')!.drawImage(image, 0, 0, c.width, c.height)
+      const texture = new THREE.CanvasTexture(c)
+      texture.colorSpace = THREE.SRGBColorSpace
+      resolve(texture)
+    }
+    image.onerror = () => resolve(null)
+    image.src = '/images/card-backs/back.svg'
+  })
+  const cardGeometry = new THREE.PlaneGeometry(1, 1.4)
+  const cardMaterial = new THREE.ShaderMaterial({ vertexShader: CARD_VERTEX, fragmentShader: CARD_FRAGMENT, transparent: true, depthTest: false })
+  const cards = new Set<THREE.Mesh>()
+  // Compiled now, not at the burst (a compile holds the page for a moment)
+  if (back) {
+    const warm = new THREE.Mesh(cardGeometry, cardMaterial)
+    cardMaterial.uniforms = { uBack: { value: back }, uDissolve: { value: 1 }, uSeed: { value: 0 }, uInner: { value: new THREE.Color() }, uOuter: { value: new THREE.Color() } }
+    const warmScene = new THREE.Scene()
+    warmScene.add(warm)
+    renderer.compile(warmScene, camera)
+  }
   const material = new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, side: THREE.DoubleSide })
 
   const packs: Pack[] = Array.from({ length: count }, (_, i) => {
@@ -151,6 +215,10 @@ export async function createPacksScene(canvas: HTMLCanvasElement, words: PackWor
     }
     const mesh = new THREE.Mesh(geometry, material.clone())
     ;(mesh.material as THREE.ShaderMaterial).uniforms = uniforms
+    // A heap: each pack lies on the ones that fell before it, whatever their tilt (drawn in order,
+    // without the depth test that would let a tilted pack cut through its neighbour)
+    ;(mesh.material as THREE.ShaderMaterial).depthTest = false
+    mesh.renderOrder = i
     const holder = new THREE.Group()
     holder.add(mesh)
     scene.add(holder)
@@ -163,29 +231,39 @@ export async function createPacksScene(canvas: HTMLCanvasElement, words: PackWor
   let clock = 0
   let shownWidth = 0, shownHeight = 0
 
+  // The canvas's size, followed rather than measured every frame
+  let measured = { width: 0, height: 0 }
+  const observer = new ResizeObserver(([entry]) => { if (entry) measured = { width: entry.contentRect.width, height: entry.contentRect.height } })
+  observer.observe(canvas)
+  measured = { width: canvas.clientWidth, height: canvas.clientHeight }
   function resize() {
-    const box = canvas.getBoundingClientRect()
+    const box = measured
     if (!box.width || !box.height || (box.width === shownWidth && box.height === shownHeight)) return
     shownWidth = box.width; shownHeight = box.height
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
+    renderer.setPixelRatio(pixelRatio)
     renderer.setSize(box.width, box.height, false)
     camera.aspect = box.width / box.height
     camera.position.set(0, 0, box.height / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)))
     camera.updateProjectionMatrix()
   }
 
+  let quiet = 0
   function frame(now: number) {
     if (!running) return
+    requestAnimationFrame(frame)
     const dt = Math.min((now - last) / 1000, 0.05)
     last = now
     clock += dt
+    // Nothing to draw (every pack gone, no card appearing): one last clear, then rest
+    const visible = packs.some(pack => pack.uniforms.uDissolve!.value < 0.999) || cards.size > 0
+    if (!visible) { if (quiet++ > 2) return } else quiet = 0
     resize()
     for (const pack of packs) {
       const { slot, motion, punch, holder, uniforms } = pack
       uniforms.uTime!.value = clock
       // The pack fits the height of its place, centred on it
       const size = Math.min(slot.height * 1.02 / (PACK_HEIGHT / PACK_WIDTH), slot.width * 0.9)
-      const cx = slot.x + slot.width / 2, cy = slot.y + slot.height / 2
+      const cx = slot.x + slot.width / 2 + (slot.offsetX ?? 0), cy = slot.y + slot.height / 2 + (slot.offsetY ?? 0)
       // It leans toward the pointer
       const lean = pointer.x < 0 ? { x: 0, y: 0 } : {
         x: THREE.MathUtils.clamp((pointer.x - cx) / Math.max(shownWidth * 0.35, 1), -1, 1),
@@ -204,12 +282,11 @@ export async function createPacksScene(canvas: HTMLCanvasElement, words: PackWor
       }
       const idle = reduced ? 0 : Math.sin(clock * 1.4 + pack.phase) * 0.012
       holder.position.set(cx - shownWidth / 2, shownHeight / 2 - cy + motion.drop * shownHeight, 0)
-      holder.rotation.set(lean.y * 0.3 + idle * 4, lean.x * 0.42 + motion.spin, tremble + twist + idle)
+      holder.rotation.set(lean.y * 0.3 + idle * 4, lean.x * 0.42 + motion.spin, tremble + twist + idle - THREE.MathUtils.degToRad(slot.rotation ?? 0))
       holder.scale.setScalar(size * (motion.scale + swell))
       pack.mesh.visible = uniforms.uDissolve!.value < 0.999 && size > 0
     }
     renderer.render(scene, camera)
-    requestAnimationFrame(frame)
   }
   requestAnimationFrame(frame)
 
@@ -277,9 +354,44 @@ export async function createPacksScene(canvas: HTMLCanvasElement, words: PackWor
         done()
       }, Math.random() * 90))))
     },
+    /**
+     * Cards appear face down where the page will show them, crumbling in reverse with bands of their
+     * colours; `onLanded(i)` when card i has fully appeared (the page then shows the real one).
+     */
+    materialize(items: Materializing[], onLanded: (i: number) => void) {
+      items.forEach((item, i) => {
+        if (!back) { setTimeout(() => onLanded(i), item.delay); return }
+        const uniforms = {
+          uBack: { value: back }, uDissolve: { value: 1 }, uSeed: { value: Math.random() * 20 },
+          uInner: { value: new THREE.Color(item.inner) }, uOuter: { value: new THREE.Color(item.outer) },
+        }
+        const material = cardMaterial.clone()
+        material.uniforms = uniforms
+        const mesh = new THREE.Mesh(cardGeometry, material)
+        mesh.position.set(item.x + item.width / 2 - shownWidth / 2, shownHeight / 2 - (item.y + item.height / 2), 1)
+        mesh.rotation.z = -THREE.MathUtils.degToRad(item.rotation)
+        mesh.renderOrder = 100 + i
+        mesh.scale.setScalar(item.width)
+        mesh.visible = false
+        scene.add(mesh)
+        cards.add(mesh)
+        gsap.to(uniforms.uDissolve, {
+          value: 0, duration: reduced ? 0.01 : 0.42, delay: item.delay / 1000, ease: 'power1.out',
+          onStart: () => { mesh.visible = true },
+          onComplete: () => {
+            onLanded(i)
+            // The real card is shown under it: leave the quad one frame more, then remove it
+            requestAnimationFrame(() => { scene.remove(mesh); cards.delete(mesh); material.dispose() })
+          },
+        })
+      })
+    },
     dispose() {
       running = false
+      observer.disconnect()
       kill()
+      back?.dispose(); cardGeometry.dispose(); cardMaterial.dispose()
+      for (const mesh of cards) (mesh.material as THREE.Material).dispose()
       colour.dispose(); metal.dispose(); geometry.dispose()
       for (const pack of packs) (pack.mesh.material as THREE.Material).dispose()
       renderer.dispose()

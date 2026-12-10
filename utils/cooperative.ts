@@ -27,11 +27,31 @@ function task() {
   });
 }
 
-/** Lets the page draw a frame (and answer the hand) before going on. */
-export function breathe() {
+// A moment that needs every frame (the opening of boosters) can hold this work back: the slices wait
+// until it lets go.
+let holds = 0;
+const held: Array<() => void> = [];
+/** Holds every sliced work back until the returned function is called. */
+export function holdWork() {
+  holds++;
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    if (--holds === 0) held.splice(0).forEach(resume => resume());
+  };
+}
+
+function frame() {
   // A hidden page draws no frames: the work goes on, task after task.
   if (typeof requestAnimationFrame === 'undefined' || document.hidden) return task();
   return new Promise<void>(resolve => requestAnimationFrame(() => { void task().then(resolve); }));
+}
+
+/** Lets the page draw a frame (and answer the hand) before going on. */
+export function breathe(): Promise<void> {
+  if (holds) return new Promise<void>(resume => held.push(resume)).then(frame);
+  return frame();
 }
 
 /** A slicer for long loops: call it often, it yields once the slice has run for `budget` ms. */
