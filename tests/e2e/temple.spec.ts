@@ -171,3 +171,54 @@ test('l’hôte annule sa session depuis la salle', async ({ browser, guard }) =
     await cancelTestTemples()
   }
 })
+
+// The Temple's door as the streamer meets it, with its 3D and its motion (the scenario above skips
+// them): the sealed door pushed three times opens a session and crosses into its room; going back to
+// the Temple from the room (its link, or the menu) leads to that same live session, never to the
+// sealed door that would try to open a second one.
+test('la porte ouvre une session, et revenir au Temple ramène à cette session', async ({ browser, guard }) => {
+  test.setTimeout(180_000)
+  await cancelTestTemples()
+  const { rows: live } = await query<{ id: string }>("SELECT id FROM collector.temples WHERE status IN ('open','closed')")
+  test.skip(live.length > 0, `Une session du Temple est en cours (${live.map(session => session.id).join(', ')}) : le scénario ne la touche pas.`)
+
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } })
+  const page = await context.newPage()
+  guard.watch(page)
+  try {
+    await signIn(page, ADMIN, '/temple')
+    await expect(page.getByRole('status').filter({ hasText: w('temple.door.sealedHost') })).toBeVisible({ timeout: 60_000 })
+
+    // Three pushes open the session and cross into its room.
+    const push = page.getByRole('button', { name: w('temple.door.push') })
+    for (let time = 0; time < 3; time++) {
+      await expect(push).toBeVisible({ timeout: 30_000 })
+      await push.click()
+    }
+    await page.waitForURL(/\/temple\/[a-z0-9]{10}$/, { timeout: 30_000 })
+    const id = page.url().split('/').pop()!
+    await expect(page.locator('.temple-door')).toHaveCount(0, { timeout: 60_000 })
+
+    // "Back to the sessions" from the room: the list, with this session live at its top.
+    await page.getByRole('link', { name: w('temple.backToSessions') }).first().click()
+    await expect(page).toHaveURL(/\/temple\?archives$/)
+    await expect(page.locator(`a[href="/temple/${id}"]`).first()).toBeVisible({ timeout: 15_000 })
+    await expect(page.getByText(w('temple.door.sealedHost'))).toHaveCount(0)
+
+    // The Temple in the menu (/temple, within the same page): the live session's room, not the
+    // sealed door that would try to open a second one.
+    await page.goBack()
+    await expect(page).toHaveURL(new RegExp(`/temple/${id}$`))
+    await page.getByRole('button', { name: w('nav.play') }).click()
+    await page.locator('a.retable__link[href="/temple"]').click()
+    await expect(page).toHaveURL(new RegExp(`/temple/${id}$`), { timeout: 15_000 })
+    await expect(page.getByText(w('temple.door.sealedHost'))).toHaveCount(0)
+    await expect(page.getByText(w('temple.errors.alreadyLive'))).toHaveCount(0)
+    await expect(page.locator('.temple-door')).toHaveCount(0)
+    const { rows } = await query<{ n: number }>("SELECT count(*)::int AS n FROM collector.temples WHERE status IN ('open','closed')")
+    expect(rows[0].n, 'une seule session ouverte').toBe(1)
+  } finally {
+    await context.close()
+    await cancelTestTemples()
+  }
+})

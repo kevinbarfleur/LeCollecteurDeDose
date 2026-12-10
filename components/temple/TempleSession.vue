@@ -317,7 +317,7 @@ watchEffect(() => {
         <template #after>
           <section class="temple-room__narrow temple-gallery" :aria-label="t('temple.session.gallery')">
             <TempleAssembly :entries="assembly" :status="temple.status" />
-            <NuxtLink to="/temple" class="temple-back">{{ t('temple.backToSessions') }}</NuxtLink>
+            <NuxtLink to="/temple?archives" class="temple-back">{{ t('temple.backToSessions') }}</NuxtLink>
           </section>
         </template>
       </LegacyAltar>
@@ -436,7 +436,7 @@ watchEffect(() => {
                 :mine="entry.playerId === room?.viewer" />
             </div>
             <p v-else class="temple-muted">{{ temple.status === 'open' ? t('temple.session.emptyOpen') : t('temple.session.empty') }}</p>
-            <NuxtLink to="/temple" class="temple-back">{{ t('temple.backToSessions') }}</NuxtLink>
+            <NuxtLink to="/temple?archives" class="temple-back">{{ t('temple.backToSessions') }}</NuxtLink>
           </section>
         </div>
       </template>
