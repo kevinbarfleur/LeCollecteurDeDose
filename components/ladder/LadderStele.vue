@@ -15,7 +15,10 @@ const props = defineProps<{
 
 const { t } = useI18n();
 
-const NUMERALS = { 1: "I", 2: "II", 3: "III" } as const;
+const NUMERALS: Record<number, string> = { 1: "I", 2: "II", 3: "III" };
+// The rank shown is the player's own: two ex aequo both read « I » (utils/ladderOrder.ts); the place only
+// sets where the stele stands.
+const rank = computed(() => Math.min(3, Math.max(1, props.player.rank || props.place)));
 const W = 236;
 const H = computed(() => (props.place === 1 ? 436 : props.place === 2 ? 414 : 400));
 const ARCH = 74; // hauteur de l'arc brisé
@@ -57,10 +60,10 @@ const avatarFailed = ref(false);
 
       <div class="stele__content">
         <div class="stele__rank">
-          <svg v-if="place === 1" class="stele__crown" viewBox="0 0 60 18" aria-hidden="true">
+          <svg v-if="rank === 1" class="stele__crown" viewBox="0 0 60 18" aria-hidden="true">
             <path d="M4 17 L8 5 L16 12 L22 2 L30 10 L38 2 L44 12 L52 5 L56 17 Z" />
           </svg>
-          <span class="stele__numeral">{{ NUMERALS[place] }}</span>
+          <span class="stele__numeral">{{ NUMERALS[rank] }}</span>
         </div>
 
         <div class="stele__avatar">

@@ -4,6 +4,8 @@
  * Fetches and manages ladder/leaderboard data from Supabase
  */
 
+import { rankLadder } from '~/utils/ladderOrder'
+
 export interface LadderPlayer {
   userId: string
   twitchUsername: string
@@ -200,6 +202,19 @@ export function useLadder() {
    * Sorted players computed
    */
   const sortedPlayers = computed(() => {
+    // The season's Panthéon: its own order, with its tie-breaks and its ex aequo (utils/ladderOrder.ts)
+    if (cardSets) {
+      const measures: Partial<Record<SortColumn, keyof LadderPlayer>> = {
+        rank: 'uniqueCards', completion: 'uniqueCards', uniqueCards: 'uniqueCards', totalCards: 'totalCards',
+        foilCount: 'foilCount', t0Count: 't0Count', t1Count: 't1Count', t2Count: 't2Count', t3Count: 't3Count',
+      }
+      const worstFirst = sortBy.value === 'rank' ? sortDirection.value === 'desc' : sortDirection.value === 'asc'
+      // Ranked among everyone, then filtered: a player found by the search keeps their own rank
+      const kept = new Set(filteredPlayers.value.map(player => player.userId))
+      return rankLadder(rawPlayers.value.map(player => ({ ...player })), measures[sortBy.value] ?? 'uniqueCards', worstFirst)
+        .filter(player => kept.has(player.userId))
+    }
+
     const sorted = [...filteredPlayers.value]
 
     sorted.sort((a, b) => {
