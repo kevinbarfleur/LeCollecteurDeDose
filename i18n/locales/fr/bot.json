@@ -8,12 +8,11 @@
     },
     "boosters": {
       "quotaUsed": "Tu as déjà récupéré tes 10 boosters. Prochain lot à minuit (heure de Paris).",
-      "oneOpened": "1 booster ouvert : {cards}",
-      "opened": "{packs} boosters ouverts, {count} cartes ajoutées{foils} !",
-      "foils": ", dont {count} foil | , dont {count} foils",
-      "rewardOpened": "📦 {packs} booster(s) du jour, {count} cartes ajoutées à ta collection !",
-      "rewardQuotaUsed": "Ton quota du jour est épuisé. Tes points ont été remboursés. Prochain lot à minuit (heure de Paris).",
-      "see": "Ouvre-les dans ton Coffre : {link}"
+      "ready": "Ton booster t’attend, ouvre-le ici : {link} | Tes {count} boosters t’attendent, ouvre-les ici : {link}",
+      "readyInVault": "Ton booster t’attend dans ton Coffre. | Tes {count} boosters t’attendent dans ton Coffre.",
+      "rewardReady": "📦 Ton booster du jour t’attend, ouvre-le ici : {link} | 📦 Tes {count} boosters du jour t’attendent, ouvre-les ici : {link}",
+      "rewardReadyInVault": "📦 Ton booster du jour t’attend dans ton Coffre. | 📦 Tes {count} boosters du jour t’attendent dans ton Coffre.",
+      "rewardQuotaUsed": "Ton quota du jour est épuisé. Tes points ont été remboursés. Prochain lot à minuit (heure de Paris)."
     },
     "vaals": {
       "claimed": "reçoit {count} orbes de Vaal. Réserve : {balance}.",

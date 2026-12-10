@@ -50,19 +50,19 @@ try {
   assert.deepEqual(await balance(original), { remaining: 6, copies: 20 })
   assert.deepEqual(parseSeasonCommand(' !BOOSTERS '), { name: 'boosters', args: '' })
   assert.deepEqual(parseSeasonCommand('!booster'), parseSeasonCommand('!boosters'))
-  assert.equal(await claimDailyChatBoosters(db, new Map(), { id: probe, username: formerLogin }, '!boosters'), undefined)
+  assert.equal(await claimDailyChatBoosters(db, { id: probe, username: formerLogin }, '!boosters'), undefined)
   for (const used of [0,1,9]) {
     const player = probe + '-chat-' + used
     const tags = { id: player + '-claim', 'user-id': player, username: 'test' }
     if (used) await db.query('SELECT * FROM collector.open_packs($1,$2,$3,$4)', [player+'-prior',player,'test',used])
-    const names = new Map()
     for (const ignored of ['!boosters 1','!boosters all','!booster','bonjour']) {
-      assert.equal(await claimDailyChatBoosters(db,names,tags,ignored),undefined)
+      assert.equal(await claimDailyChatBoosters(db,tags,ignored),undefined)
     }
-    const first = await claimDailyChatBoosters(db,names,tags,'!boosters')
-    assert.ok(first.includes((10-used) + (used === 9 ? ' booster ouvert' : ' boosters ouverts')))
-    assert.equal(await claimDailyChatBoosters(db,names,tags,'!boosters'),first)
-    assert.match(await claimDailyChatBoosters(db,names,{...tags,id:player+'-again'},'!boosters'),/minuit/)
+    // The bot says how many boosters wait, never what came out
+    const first = await claimDailyChatBoosters(db,tags,'!boosters')
+    assert.ok(first.includes(used === 9 ? 'Ton booster' : `Tes ${10-used} boosters`), first)
+    assert.equal(await claimDailyChatBoosters(db,tags,'!boosters'),first)
+    assert.match(await claimDailyChatBoosters(db,{...tags,id:player+'-again'},'!boosters'),/minuit/)
     const stored = await db.query('SELECT sum(quantity)::int AS n FROM collector.inventory WHERE player_id=$1',[player])
     assert.equal(stored.rows[0].n,50)
   }

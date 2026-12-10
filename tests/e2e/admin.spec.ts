@@ -51,7 +51,8 @@ test('chaque onglet de l’administration se nomme dans la navigation', async ({
 // Season 2 in the administration (task-034): the sheet of a player, the bot's new lines and the
 // overview. The player looked at never signs in: they exist in the database only.
 test.describe('la saison 2 dans l’administration', () => {
-  const SHEET = { id: '900000110', login: 'e2e_fiche' }
+  // Outside the accounts that sign in (900000101 to 110), so that no other scenario resets it meanwhile.
+  const SHEET = { id: '900000120', login: 'e2e_fiche' }
   const KIND = 'no_balls_gauge'
   let lines: string[] = []
 
@@ -98,6 +99,34 @@ test.describe('la saison 2 dans l’administration', () => {
     await expect(page.getByText(w('adminEvents.lines.saved'))).toBeVisible()
     const saved = (await query<{ line: string }>('SELECT line FROM collector.ascendancy_lines WHERE kind=$1 ORDER BY line', [KIND])).rows.map(row => row.line)
     expect(saved).toEqual(['Jauge {level}, {points} points.', 'Toujours rien, {level}.'])
+  })
+
+  test('les réactions du bot aux T0 des ouvertures se modifient depuis l’admin', async ({ page }) => {
+    await query("DELETE FROM collector.admin_event_messages WHERE scenario='openings' AND slot='jackpot'")
+    try {
+      await signIn(page, ADMIN, '/admin?tab=lines')
+      const field = page.getByRole('textbox', { name: 'Une T0', exact: true })
+      await expect(field).toBeVisible({ timeout: 30_000 })
+      const item = page.locator('.season-lines__item').filter({ has: field })
+
+      // {count} belongs to the case of several T0, not to this one.
+      await field.fill('{count} T0 !')
+      await expect(item.getByText(w('adminEvents.lines.temple.invalid'))).toBeVisible()
+      await expect(item.getByRole('button', { name: w('adminEvents.lines.save') })).toBeDisabled()
+
+      await field.fill('@{login} tient {card} !')
+      await expect(item.locator('.season-lines__preview')).toContainText('@Exile tient Mageblood !')
+      await item.getByRole('button', { name: w('adminEvents.lines.save') }).click()
+      await expect(page.getByText(w('adminEvents.lines.saved'))).toBeVisible()
+      const saved = await query<{ variants: string[] }>("SELECT variants FROM collector.admin_event_messages WHERE scenario='openings' AND slot='jackpot'")
+      expect(saved.rows[0]?.variants).toEqual(['@{login} tient {card} !'])
+
+      // Back to the defaults
+      await item.getByRole('button', { name: w('adminEvents.lines.resetDefault') }).click()
+      await expect.poll(async () => (await query("SELECT 1 FROM collector.admin_event_messages WHERE scenario='openings' AND slot='jackpot'")).rowCount).toBe(0)
+    } finally {
+      await query("DELETE FROM collector.admin_event_messages WHERE scenario='openings' AND slot='jackpot'")
+    }
   })
 
   test('la vue d’ensemble montre le Temple, le Marché, No Balls et les ascendances', async ({ page }) => {

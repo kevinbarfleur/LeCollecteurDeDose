@@ -104,6 +104,15 @@
         "variables": "Variables :",
         "invalid": "Une variante dépasse 260 caractères ou utilise une variable inconnue."
       },
+      "openings": {
+        "title": "Les ouvertures de boosters",
+        "help": "Quand un joueur découvre une T0 en ouvrant ses boosters sur le site, le bot le dit dans le chat. Une variante par ligne ; le bot en choisit une au hasard. Sans variante, il reprend les répliques par défaut.",
+        "tokens": {
+          "login": "le pseudo du joueur",
+          "card": "le nom de la T0 (la foil d’abord)",
+          "count": "le nombre de T0"
+        }
+      },
       "ascendancyHelp": "Une réplique par ligne, 12 au plus.",
       "saving": "Enregistrement…",
       "save": "Enregistrer",

@@ -19,7 +19,7 @@ async function answer(db, names, tags, { name, args }, settings) {
   if (name === 'boosters') {
     if (!settings.boosters) return prefix + wording('bot.commands.boostersOff')
     if (args && args.toLowerCase() !== 'all') return prefix + wording('bot.commands.boostersUsage')
-    return claimDailyChatBoosters(db, names, tags, '!boosters')
+    return claimDailyChatBoosters(db, tags, '!boosters')
   }
   if (name === 'vaals') {
     if (!settings.vaals) return prefix + wording('bot.commands.vaalsOff')

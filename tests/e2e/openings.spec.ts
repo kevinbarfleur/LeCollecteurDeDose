@@ -1,15 +1,17 @@
 import { randomUUID } from 'node:crypto'
 import { READER, testAccount } from './support/accounts'
-import { query, resetPlayer, wipePlayer } from './support/db'
+import { db, query, resetPlayer, wipePlayer } from './support/db'
 import { expect, signIn, test } from './support/fixtures'
 import { w } from './support/wording'
 import { openingCode } from '../../twitch-bot/opening-link.mjs'
+import { openingMessage } from '../../twitch-bot/opening-reactions.mjs'
 
 // The boosters a player opened from the chat, replayed in the Coffre through the bot's link
 // (/o/<code>, the opening's own page), as a player meets them: not signed in yet, they are asked to
 // sign in, and come back to the opening afterwards; all
 // its boosters open at once (with the 3D packs and their motion), one row of five cards per booster;
-// the Coffre lists the opening, and it replays from there. Another player cannot read it.
+// the Coffre lists the opening, and it replays from there. Another player cannot read it. Once every
+// card is turned, the bot is told of the T0 (to react in the chat), once: a replay says nothing.
 
 const OPENER = testAccount(10)
 test.describe.configure({ mode: 'serial' })
@@ -22,6 +24,9 @@ test.beforeAll(async () => {
   // The real opening of the chat command: three packs drawn by the database.
   const event = randomUUID()
   await query('SELECT * FROM collector.open_packs($1,$2,$3,3)', [event, OPENER.id, OPENER.login])
+  // A T0 foil among them, for the bot's reaction
+  await query(`UPDATE collector.draws SET uid=(SELECT uid FROM collector.cards WHERE tier='T0' AND enabled ORDER BY uid LIMIT 1), foil=true
+    WHERE event_id=$1 AND pack=1 AND slot=1`, [event])
   drawn = (await query<{ pack: number, uid: number, foil: boolean, tier: string }>(
     'SELECT d.pack, d.uid, d.foil, c.tier FROM collector.draws d JOIN collector.cards c USING(uid) WHERE d.event_id=$1 ORDER BY pack, slot', [event])).rows
   code = openingCode(event)!
@@ -45,10 +50,26 @@ test('le lien du bot ouvre les boosters après la connexion, puis tout le butin'
   await expect(dialog).toBeVisible({ timeout: 30_000 })
 
 
+  // What the bot hears (db/neon/031_opening_reveal.sql)
+  const listener = await db().connect()
+  const heard: string[] = []
+  listener.on('notification', ({ channel, payload }) => { if (channel === 'collector_opening' && payload) heard.push(payload) })
+  await listener.query('LISTEN collector_opening')
+
   // All three open with one touch: fifteen cards strewn, every one turned over, the haul's title.
   await dialog.getByRole('button', { name: w('collection.opening.open') }).click()
   await expect(dialog.locator('.opening-card.is-revealed')).toHaveCount(15, { timeout: 30_000 })
   await expect(dialog.getByRole('heading', { name: w('collection.opening.summaryTitle') })).toBeVisible()
+
+  // The player saw their T0: the bot is told, and says it in the chat
+  await expect.poll(() => heard.length, { timeout: 15_000 }).toBe(1)
+  const notice = JSON.parse(heard[0]!)
+  const t0 = drawn.filter(card => card.tier === 'T0')
+  expect(notice.login).toBe(OPENER.login)
+  expect(notice.cards).toHaveLength(t0.length)
+  expect(notice.cards[0].foil).toBe(true)
+  const line = openingMessage(notice, new Map(t0.map(card => [card.uid, 'La T0'])), () => 0)
+  expect(line).toContain(`@${OPENER.login}`)
   // The rare ones (T0, T1, foil) lie on top of every common one
   const rare = drawn.filter(card => card.tier === 'T0' || card.tier === 'T1' || card.foil).length
   await expect(dialog.locator('.booster-opening__card:not([data-rarity="0"])')).toHaveCount(rare)
@@ -71,6 +92,11 @@ test('le lien du bot ouvre les boosters après la connexion, puis tout le butin'
   await expect(dialog.locator('.opening-card.is-revealed')).toHaveCount(15)
   await page.keyboard.press('Escape')
   await expect(dialog).toHaveCount(0)
+  // The replay told the bot nothing more
+  await page.waitForTimeout(2_000)
+  expect(heard).toHaveLength(1)
+  await listener.query('UNLISTEN collector_opening')
+  listener.release()
 })
 
 test('un autre joueur ne lit pas cette ouverture', async ({ page, guard }) => {

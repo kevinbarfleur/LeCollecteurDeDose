@@ -45,6 +45,7 @@ export const EXEMPT = [
   ['twitch-bot/node_modules/', 'legacy'],
   // lines
   ['twitch-bot/season-temple.mjs', 'lines'],
+  ['twitch-bot/opening-reactions.mjs', 'lines'],
   ['twitch-bot/season-event-messages.mjs', 'lines'],
   ['twitch-bot/season-scenarios.mjs', 'lines'],
   ['twitch-bot/season-event-store.mjs', 'lines'],

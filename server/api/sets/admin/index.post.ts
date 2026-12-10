@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { scenarios } from '~/twitch-bot/season-scenarios.mjs'
 import { allowedScenarioSlot, validEventTemplate } from '~/twitch-bot/season-event-messages.mjs'
 import { templeLineSlots, validTempleTemplate } from '~/twitch-bot/season-temple.mjs'
+import { openingLineSlots, validOpeningTemplate } from '~/twitch-bot/opening-reactions.mjs'
 import { botLineKinds, validBotLine } from '~/twitch-bot/bot-lines.mjs'
 import { cardByUid } from '~/utils/staticCardCatalog'
 
@@ -125,6 +126,16 @@ export default defineEventHandler(async event => {
       payload = { scenario: 'temple', slot, variants: data.variants.map((variant: string) => variant.trim()) }
       break
     }
+    case 'opening_lines': {
+      // The bot's reactions to the T0 a player found in their boosters; no variant brings the defaults back.
+      const slot = text(data.slot, 40, true)
+      if (!Object.hasOwn(openingLineSlots, slot) || !Array.isArray(data.variants) || data.variants.length > 8
+        || data.variants.some(variant => !validOpeningTemplate(slot, variant))) {
+        throw invalid(wording('seasonAdmin.errors.invalidTempleLines'))
+      }
+      payload = { scenario: 'openings', slot, variants: data.variants.map((variant: string) => variant.trim()) }
+      break
+    }
     case 'ascendancy_lines': {
       const kind = text(data.kind, 40, true)
       if (!Object.hasOwn(botLineKinds, kind) || !Array.isArray(data.lines) || !data.lines.length || data.lines.length > 12
@@ -207,9 +218,9 @@ export default defineEventHandler(async event => {
       if (!rows.length) throw createError({ statusCode: 503, statusMessage: wording('seasonAdmin.errors.botOutdated') })
       return rows[0].result
     }
-    if (body.action === 'temple_lines') {
+    if (body.action === 'temple_lines' || body.action === 'opening_lines') {
       const { rows } = await seasonDb().query('SELECT collector.admin_set_event_messages($1,$2,$3,$4,$5) AS result',
-        [actor, body.requestId, 'temple', payload.slot, payload.variants])
+        [actor, body.requestId, payload.scenario, payload.slot, payload.variants])
       return rows[0].result
     }
     if (body.action === 'ascendancy_lines') {

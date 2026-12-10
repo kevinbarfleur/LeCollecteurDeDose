@@ -9,7 +9,8 @@ import { createSeasonAdminRuntime } from './season-admin-runtime.mjs'
 import { acquireSeasonBotInstance } from './season-bot-instance.mjs'
 import { parseSeasonCommand, runSeasonChatCommand } from './season-chat-commands.mjs'
 import { createTempleAnnouncer, templeSite } from './season-temple.mjs'
-import { openingLink } from './opening-link.mjs'
+import { boostersReady } from './chat-boosters.mjs'
+import { createOpeningAnnouncer } from './opening-reactions.mjs'
 import { wording } from './wording.mjs'
 
 const rewardId = process.env.TWITCH_DAILY_REWARD_ID
@@ -197,19 +198,20 @@ try {
   const announceTemple = createTempleAnnouncer({
     pool, say: line => client.say(channel, line), canRun: () => !stopping && client.readyState() === 'OPEN',
   })
-  if (!rehearsalAccount) await instance.listenForEvents(dispatchManualEvent, announceTemple, resyncAdmin)
+  // A player saw a T0 in their opening on the site: the chat hears of it (opening-reactions.mjs).
+  const announceOpening = createOpeningAnnouncer({
+    pool, names, say: line => client.say(channel, line), canRun: () => !stopping && client.readyState() === 'OPEN',
+  })
+  if (!rehearsalAccount) await instance.listenForEvents(dispatchManualEvent, announceTemple, resyncAdmin, announceOpening)
   if (rehearsalAccount) console.info('Private rehearsal enabled: only the configured Twitch account may claim packs or orbs')
   adminSync = syncAdmin()
   if (rewardId && !rehearsalAccount && !stopping) {
     stopRewards = startDailyRewards({
       pool, rewardId, channelId: process.env.TWITCH_CHANNEL_ID, token: process.env.TWITCH_USER_TOKEN,
       canRun: () => !stopping,
-      announce: (login, packs, event) => {
-        const link = packs ? openingLink(templeSite, event) : null
-        return client.say(channel, `@${login} ` + (packs
-          ? wording('bot.boosters.rewardOpened', { packs, count: packs * 5 }) + (link ? ' ' + wording('bot.boosters.see', { link }) : '')
-          : wording('bot.boosters.rewardQuotaUsed')))
-      },
+      announce: (login, packs, event) => client.say(channel, `@${login} ` + (packs
+        ? boostersReady(packs, event, true)
+        : wording('bot.boosters.rewardQuotaUsed'))),
     })
   }
 } catch (error) {

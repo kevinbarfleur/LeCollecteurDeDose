@@ -825,7 +825,7 @@ onMounted(() => {
         </div>
 
         <ClientOnly>
-          <BoosterOpening v-if="openingShown" :key="openingShown.code" :packs="openingShown.packs" :opened-at="openingShown.openedAt" @close="closeOpening" />
+          <BoosterOpening v-if="openingShown" :key="openingShown.code" :packs="openingShown.packs" :opened-at="openingShown.openedAt" :code="openingShown.code" @close="closeOpening" />
         </ClientOnly>
 
         <!-- Booster History Modal -->

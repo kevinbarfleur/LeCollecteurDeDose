@@ -20,7 +20,7 @@ import { cardBackUrls } from '~/utils/boosterPack/cardBack'
 // scene (scene.ts); the page behind is hidden while the opening is shown, so that only this is drawn.
 
 type Drawn = { uid: number, foil: boolean, tier: CardTier, descriptor: Card | null }
-const props = defineProps<{ packs: Drawn[][], openedAt: string }>()
+const props = defineProps<{ packs: Drawn[][], openedAt: string, code?: string }>()
 const emit = defineEmits<{ close: [] }>()
 const { t } = useI18n()
 
@@ -46,6 +46,14 @@ const charging = ref<Set<string>>(new Set())
 const shown = ref<Set<string>>(new Set())
 // The card backs, drawn once per tier (cardBack.ts)
 const backs = ref<Record<CardTier, string>>()
+// Every card turned: the site records that the player saw the opening, and the first time the bot
+// may react in the chat to a T0 (server/api/sets/openings/[code]/reveal.post.ts). A failure is silent:
+// the opening itself is not affected.
+watch(phase, value => {
+  if (value === 'revealed' && props.code) {
+    $fetch(`/api/sets/openings/${encodeURIComponent(props.code)}/reveal`, { method: 'POST' }).catch(() => {})
+  }
+})
 
 // ---- The strewn layout: a loose grid of places, each pack and its fan of cards tossed in it ----
 // The same opening always falls the same way (a generator seeded by its date).
