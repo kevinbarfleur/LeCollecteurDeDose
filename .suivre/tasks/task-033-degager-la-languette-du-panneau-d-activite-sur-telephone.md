@@ -2,7 +2,7 @@
 id: task-033
 title: Dégager la languette du panneau d'activité sur téléphone
 status: backlog
-order: c6
+order: b10
 created: 2026-12-09T02:00:00.000Z
 updated: 2026-12-09T02:00:00.000Z
 ---

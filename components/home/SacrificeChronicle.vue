@@ -23,6 +23,10 @@ const props = withDefaults(
 
 const { t, te } = useI18n();
 const season = useRuntimeConfig().public.cardSets;
+// Season 2 keeps the chronicle without its replays: nobody watched them in season 1. The button to
+// replay a Vaal (or open its Temple session) is switched off, not removed; the clean removal of the
+// replay code is task-038 (.suivre/tasks).
+const replayLinks = false;
 const { logs: liveLogs } = useActivityLogs();
 const source = computed(() => props.logs ?? liveLogs.value);
 
@@ -104,8 +108,9 @@ const entries = computed(() =>
         </p>
       </div>
 
+      <!-- The replay of a Vaal, switched off for season 2 (task-038): set replayLinks back to true to restore it -->
       <NuxtLink
-        v-if="entry.replay"
+        v-if="replayLinks && entry.replay"
         :to="entry.link ?? `/${season ? 'altar' : 'replay'}/${entry.replay}`"
         :target="external ? '_blank' : undefined"
         class="chronicle__replay"
