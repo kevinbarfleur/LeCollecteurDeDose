@@ -15,8 +15,10 @@ const botLine = (level: string, source: string, message: string, extra: { signat
 
 test.afterAll(async () => { await query('DELETE FROM collector.ops_log WHERE request_id=$1', [REQUEST]) })
 
-test('le journal du bot montre les opérations, les filtre et suit une requête', async ({ page }) => {
+test('le journal du bot montre les opérations, les filtre et suit une requête', async ({ page, guard }) => {
   test.setTimeout(120_000)
+  // The refused request below is the point: its 404 is expected
+  guard.allow(/status of 404/)
   await resetPlayer(ADMIN.id, { login: ADMIN.login, orbs: 30, registry: .3, admin: true })
   await botLine('info', 'boosters', `!boosters reçu ${REQUEST}`)
   await botLine('error', 'twitch', `réponse non envoyée ${REQUEST}`, { signature: 'Twitch · réponse · e2e', context: { code: 'e2e', command: 'boosters' } })
@@ -30,6 +32,13 @@ test('le journal du bot montre les opérations, les filtre et suit une requête'
   await expect.poll(async () => (await query<{ n: number }>(
     "SELECT count(*)::int AS n FROM collector.ops_log WHERE origin='site' AND source='openings' AND actor=$1 AND at > now() - interval '1 minute'", [ADMIN.login])).rows[0].n,
   { timeout: 15_000 }).toBeGreaterThan(0)
+  // A refused one too, once: a request that throws never reaches afterResponse (live check of December 10)
+  const refused = await page.evaluate(async () => (await fetch('/api/sets/openings/pas-un-code/reveal', { method: 'POST' })).status)
+  expect(refused).toBe(404)
+  await expect.poll(async () => (await query<{ n: number }>(
+    `SELECT count(*)::int AS n FROM collector.ops_log WHERE origin='site' AND level='warn' AND actor=$1
+      AND message LIKE 'POST /api/sets/openings/pas-un-code/reveal · 404%' AND at > now() - interval '1 minute'`, [ADMIN.login])).rows[0].n,
+  { timeout: 15_000 }).toBe(1)
 
   // The bot's lines, filtered by level
   const journal = page.locator('.bot-journal__log')
