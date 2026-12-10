@@ -12,7 +12,8 @@
       "opened": "{packs} boosters ouverts, {count} cartes ajoutées{foils} !",
       "foils": ", dont {count} foil | , dont {count} foils",
       "rewardOpened": "📦 {packs} booster(s) du jour, {count} cartes ajoutées à ta collection !",
-      "rewardQuotaUsed": "Ton quota du jour est épuisé. Tes points ont été remboursés. Prochain lot à minuit (heure de Paris)."
+      "rewardQuotaUsed": "Ton quota du jour est épuisé. Tes points ont été remboursés. Prochain lot à minuit (heure de Paris).",
+      "see": "Ouvre-les dans ton Coffre : {link}"
     },
     "vaals": {
       "claimed": "reçoit {count} orbes de Vaal. Réserve : {balance}.",

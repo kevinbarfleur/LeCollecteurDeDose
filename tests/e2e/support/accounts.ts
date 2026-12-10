@@ -1,4 +1,4 @@
-// The accounts of the tests (90000010x): each signs in on its own address, e2eN.localhost, because
+// The accounts of the tests (9000001xx): each signs in on its own address, e2eN.localhost, because
 // cookies belong to a host name. /auth/dev knows them; support/db.ts resets them.
 
 export const port = Number(process.env.E2E_PORT ?? 3100)
@@ -7,7 +7,7 @@ export type Account = { id: string, login: string, host: string, url: (path?: st
 
 export function testAccount(index: number): Account {
   const host = `e2e${index}.localhost:${port}`
-  return { id: `90000010${index}`, login: `e2e_${index}`, host, url: (path = '/') => `http://${host}${path}` }
+  return { id: `9000001${String(index).padStart(2, '0')}`, login: `e2e_${index}`, host, url: (path = '/') => `http://${host}${path}` }
 }
 
 export const anonymousUrl = (path = '/') => `http://127.0.0.1:${port}${path}`

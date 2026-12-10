@@ -1,6 +1,8 @@
 import { wording } from './wording.mjs'
 import { botLine } from './bot-lines.mjs'
 import { cleanChatMessage } from './chat-text.mjs'
+import { openingLink } from './opening-link.mjs'
+import { templeSite } from './season-temple.mjs'
 
 // A taunt can follow an opening from No Balls II: the reservation enforces its delays. Its words
 // are edited in the admin (kinds no_balls_orbs and no_balls_gauge).
@@ -9,13 +11,17 @@ export function noBallsTaunt(db, status) {
   return botLine(db, 'no_balls_gauge', { level: 'I'.repeat(status.level), points: Math.floor(status.points) }, 'bot.noBalls.gauge')
 }
 
+// The reply ends with the link to the opening in the Coffre (after the taunt, if any): that is where
+// the player sees each booster open and the cards that came out.
 async function withTaunt(db, tags, reply) {
+  const link = openingLink(templeSite, tags.id)
+  const ending = link ? ' ' + wording('bot.boosters.see', { link }) : ''
   try {
     const { rows: [{ taunt }] } = await db.query('SELECT collector.reserve_no_balls_taunt($1,$2,$3) AS taunt',
       [tags.id, tags['user-id'], tags['room-id'] ?? 'channel'])
-    return taunt ? `${reply} ${await noBallsTaunt(db, taunt)}` : reply
+    return (taunt ? `${reply} ${await noBallsTaunt(db, taunt)}` : reply) + ending
   } catch {
-    return reply
+    return reply + ending
   }
 }
 

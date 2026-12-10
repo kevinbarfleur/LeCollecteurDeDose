@@ -3,7 +3,7 @@ import { test as base, expect, type Page } from '@playwright/test'
 
 // The accounts and the guards shared by every scenario.
 //
-// Accounts: each scenario file owns one or more accounts of the tests (90000010x, e2eN.localhost),
+// Accounts: each scenario file owns one or more accounts of the tests (9000001xx, e2eN.localhost),
 // reset in the database before it runs (support/db.ts). Cookies belong to a host name, so each
 // account browses on its own address, as with /auth/dev by hand.
 //

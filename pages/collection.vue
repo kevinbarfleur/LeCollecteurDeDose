@@ -9,6 +9,7 @@ import { useCardSorting, type SortOption } from "~/composables/useCardSorting";
 import { mergeUserDataToCards, sanitizeCardForCatalogue } from "~/utils/dataTransform";
 import { allCards } from "~/data/mockCards";
 import { resolveSeasonCard } from "~/utils/staticCardCatalog";
+import BoosterOpening from "~/components/collection/BoosterOpening.vue";
 import NoBallsSeal from "~/components/noBalls/NoBallsSeal.vue";
 import MarketNiche from "~/components/trades/MarketNiche.vue";
 
@@ -59,6 +60,54 @@ watch(
   },
   { immediate: true }
 );
+
+// ---- The boosters a player opened (season 2): the bot's link (/o/<code>) lands here with
+// ?ouverture=<code>, and the opening replays at once. A player who must first sign in keeps the
+// code for the way back (the sign-in returns to /collection without it).
+type OpeningSummary = { code: string; openedAt: string; packs: number; foils: number; best: CardTier };
+type OpeningDetail = { code: string; openedAt: string; packs: { uid: number; foil: boolean; tier: CardTier; descriptor: Card | null }[][] };
+const router = useRouter();
+const openingShown = ref<OpeningDetail | null>(null);
+const openingFailure = ref("");
+const openings = ref<OpeningSummary[]>([]);
+const openingBusy = ref("");
+async function loadOpenings() {
+  if (!cardSets || !setsTwitchLogin || !loggedIn.value) return;
+  try {
+    openings.value = (await $fetch<{ openings: OpeningSummary[] }>("/api/sets/openings")).openings;
+  } catch {
+    openings.value = [];
+  }
+}
+async function showOpening(code: string) {
+  if (openingBusy.value) return;
+  openingBusy.value = code;
+  openingFailure.value = "";
+  try {
+    openingShown.value = await $fetch<OpeningDetail>(`/api/sets/openings/${encodeURIComponent(code)}`);
+  } catch (cause) {
+    openingFailure.value = (cause as { data?: { statusMessage?: string } }).data?.statusMessage ?? t("collection.opening.unavailable");
+  } finally {
+    openingBusy.value = "";
+  }
+}
+function closeOpening() {
+  openingShown.value = null;
+  if (route.query.ouverture !== undefined) void router.replace({ query: { ...route.query, ouverture: undefined } });
+}
+onMounted(() => {
+  watch([() => route.query.ouverture, loggedIn], ([code, signedIn]) => {
+    if (!cardSets || !setsTwitchLogin) return;
+    const pending = sessionStorage.getItem("collecteur:opening");
+    if (typeof code === "string" && code && !signedIn) sessionStorage.setItem("collecteur:opening", code);
+    if (!signedIn) return;
+    void loadOpenings();
+    if (typeof code === "string" && code) void showOpening(code);
+    else if (pending) void showOpening(pending);
+    sessionStorage.removeItem("collecteur:opening");
+  }, { immediate: true });
+});
+const openingDate = (iso: string) => new Date(iso).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" });
 
 const user = computed(() => ({
   name: authUser.value?.displayName || t("collection.profile.fallbackName"),
@@ -643,6 +692,25 @@ onMounted(() => {
                 <p v-else class="vault-sheet__empty">{{ t("collection.vault.recentEmpty") }}</p>
               </section>
 
+              <section v-if="cardSets && setsTwitchLogin" class="vault-sheet__section vault-openings" :aria-label="t('collection.opening.listTitle')">
+                <div class="vault-sheet__row">
+                  <h2 class="vault-kicker">{{ t("collection.opening.listTitle") }}</h2>
+                </div>
+                <p v-if="openingFailure" class="vault-openings__failure" role="alert">{{ openingFailure }}</p>
+                <ul v-if="openings.length" class="vault-openings__list">
+                  <li v-for="opening in openings.slice(0, 6)" :key="opening.code">
+                    <button type="button" class="vault-openings__item" :class="`vault-openings__item--${opening.best.toLowerCase()}`"
+                      :disabled="Boolean(openingBusy)" @click="showOpening(opening.code)">
+                      <span class="vault-openings__gem" aria-hidden="true"></span>
+                      <span class="vault-openings__what">{{ t("collection.opening.listLine", { packs: opening.packs }, opening.packs) }}</span>
+                      <span class="vault-openings__when">{{ openingDate(opening.openedAt) }}</span>
+                      <span v-if="opening.foils" class="vault-openings__foils">{{ t("collection.opening.listFoils", { count: opening.foils }, opening.foils) }}</span>
+                    </button>
+                  </li>
+                </ul>
+                <p v-else class="vault-sheet__empty">{{ t("collection.opening.listEmpty") }}</p>
+              </section>
+
               <div v-if="!cardSets" class="vault-sheet__actions">
                 <RunicButton variant="secondary" size="sm" @click="isHistoryModalOpen = true">
                   {{ t("collection.history.button") }}
@@ -754,6 +822,10 @@ onMounted(() => {
             </RunicBox>
           </section>
         </div>
+
+        <ClientOnly>
+          <BoosterOpening v-if="openingShown" :key="openingShown.code" :packs="openingShown.packs" :opened-at="openingShown.openedAt" @close="closeOpening" />
+        </ClientOnly>
 
         <!-- Booster History Modal -->
         <BoosterHistoryModal

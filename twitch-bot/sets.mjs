@@ -8,7 +8,8 @@ import { startSeasonEvents } from './season-events.mjs'
 import { createSeasonAdminRuntime } from './season-admin-runtime.mjs'
 import { acquireSeasonBotInstance } from './season-bot-instance.mjs'
 import { parseSeasonCommand, runSeasonChatCommand } from './season-chat-commands.mjs'
-import { createTempleAnnouncer } from './season-temple.mjs'
+import { createTempleAnnouncer, templeSite } from './season-temple.mjs'
+import { openingLink } from './opening-link.mjs'
 import { wording } from './wording.mjs'
 
 const rewardId = process.env.TWITCH_DAILY_REWARD_ID
@@ -203,8 +204,12 @@ try {
     stopRewards = startDailyRewards({
       pool, rewardId, channelId: process.env.TWITCH_CHANNEL_ID, token: process.env.TWITCH_USER_TOKEN,
       canRun: () => !stopping,
-      announce: (login, packs) => client.say(channel,
-        `@${login} ` + (packs ? wording('bot.boosters.rewardOpened', { packs, count: packs * 5 }) : wording('bot.boosters.rewardQuotaUsed'))),
+      announce: (login, packs, event) => {
+        const link = packs ? openingLink(templeSite, event) : null
+        return client.say(channel, `@${login} ` + (packs
+          ? wording('bot.boosters.rewardOpened', { packs, count: packs * 5 }) + (link ? ' ' + wording('bot.boosters.see', { link }) : '')
+          : wording('bot.boosters.rewardQuotaUsed')))
+      },
     })
   }
 } catch (error) {

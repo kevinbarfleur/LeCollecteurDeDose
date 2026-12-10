@@ -74,6 +74,39 @@
       "kicker": "Carte manquante",
       "noHint": "Pas d’indice pour celle-là. Bonne chance.",
       "drop": "Elle tombe des boosters, comme les autres."
+    },
+    "opening": {
+      "title": "Ouverture de tes boosters",
+      "counter": "Booster {current} sur {total}",
+      "packName": "Booster",
+      "open": "Ouvrir",
+      "hintOpen": "Touche le paquet pour l'ouvrir.",
+      "hintHurry": "Touche pour tout retourner.",
+      "hintNext": "Touche pour le booster suivant.",
+      "hintSummary": "Touche pour voir tout ce que tu as tiré.",
+      "next": "Booster suivant",
+      "toSummary": "Voir le butin",
+      "skip": "Passer",
+      "close": "Fermer",
+      "foil": "foil",
+      "summaryTitle": "Ton butin",
+      "summaryLine": "{count} cartes, {when} | {packs} boosters, {count} cartes, {when}",
+      "best": "Les pépites",
+      "noBest": "Pas de pépite cette fois. La RNG se souviendra de toi.",
+      "packLabel": "Booster {number}",
+      "toVault": "Retour au Coffre",
+      "listTitle": "Tes derniers boosters",
+      "listLine": "{packs} booster | {packs} boosters",
+      "listFoils": "dont {count} foil | dont {count} foils",
+      "listEmpty": "Tape !boosters dans le chat pendant un live : tes ouvertures s'afficheront ici.",
+      "unavailable": "Impossible d'ouvrir ces boosters pour l'instant. Réessaie dans un moment.",
+      "notFound": "Ces boosters ne sont pas les tiens, ou le lien est incomplet.",
+      "pack": {
+        "name": "LE COLLECTEUR",
+        "subtitle": "DE DOSE",
+        "kind": "BOOSTER",
+        "line": "cinq cartes du Collecteur"
+      }
     }
   }
 }
