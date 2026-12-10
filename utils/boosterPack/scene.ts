@@ -10,6 +10,7 @@ import { drawPackFace, PACK_HEIGHT, PACK_WIDTH, type PackWords } from './art'
 // its rim (white-hot, then gold) rather than a soft glow. The sparks are the page's (particles.ts),
 // thrown from `packRect()`.
 
+// wording-ignore: GLSL source, not text for people
 const VERTEX = /* glsl */ `
   uniform float uBulge;
   varying vec2 vUv;
@@ -24,6 +25,7 @@ const VERTEX = /* glsl */ `
   }
 `
 
+// wording-ignore: GLSL source, not text for people
 const FRAGMENT = /* glsl */ `
   uniform sampler2D uMap;
   uniform float uTime, uDissolve, uSeed, uStrain;
