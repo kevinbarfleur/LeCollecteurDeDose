@@ -33,9 +33,21 @@ const failure = ref('')
 const remembered = (key: string) => import.meta.client && sessionStorage.getItem(`temple:crossed:${key}`) === '1'
 const reduced = import.meta.client && matchMedia('(prefers-reduced-motion: reduce)').matches
 const live = computed(() => session.value?.status === 'open' || session.value?.status === 'closed')
+// The page stays alive from /temple/<id> back to /temple: the list it holds may be from before the
+// session opened. Coming back, it is fetched again before the door shows, and a live session (opened
+// here, in another tab, or by another streamer) leads to its own door, never to the sealed one.
+const stale = ref(false)
+watch(id, async (current, previous) => {
+  if (current || !previous) return
+  stale.value = true
+  try { await refresh() } finally { stale.value = false }
+})
+watch([() => list.value?.live?.id, id, showArchives], ([liveId, current, archives]) => {
+  if (liveId && !current && !archives && !opening.value) void router.replace(`/temple/${liveId}`)
+})
 const doorShown = computed(() => {
   if (!import.meta.client || crossed.value || reduced) return false
-  if (!id.value) return !showArchives.value && Boolean(list.value)
+  if (!id.value) return !showArchives.value && Boolean(list.value) && !stale.value && !list.value?.live
   return opening.value || (live.value && !remembered(id.value))
 })
 const doorMode = computed(() => !id.value ? 'sealed' : session.value?.status === 'closed' ? 'closed' : opening.value && !session.value ? 'sealed' : 'open')
