@@ -616,13 +616,13 @@ mod tests {
             &Url::parse("https://id.twitch.tv/oauth2/authorize").unwrap()
         ));
         assert!(!login::site_url(
-            &Url::parse("https://le-collecteur-de-dose.vercel.app.example.org").unwrap()
+            &Url::parse("https://lecollecteur.vercel.app.example.org").unwrap()
         ));
         assert!(!login::site_url(
-            &Url::parse("https://user@le-collecteur-de-dose.vercel.app").unwrap()
+            &Url::parse("https://user@lecollecteur.vercel.app").unwrap()
         ));
         assert!(!login::site_url(
-            &Url::parse("https://le-collecteur-de-dose.vercel.app:8443").unwrap()
+            &Url::parse("https://lecollecteur.vercel.app:8443").unwrap()
         ));
     }
 }

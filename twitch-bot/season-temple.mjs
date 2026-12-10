@@ -1,5 +1,5 @@
 // Chat announcements of the Temple: the link when a session opens, the verdict when it ends.
-export const templeSite = (process.env.SEASON_SITE_URL || 'https://le-collecteur-de-dose.vercel.app').replace(/\/$/, '')
+export const templeSite = (process.env.SEASON_SITE_URL || 'https://lecollecteur.vercel.app').replace(/\/$/, '')
 
 const verdicts = {
   nothing: ['Verdict du Temple : rien. {count} carte(s) repartent comme elles sont venues.',
