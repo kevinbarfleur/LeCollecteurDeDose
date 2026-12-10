@@ -4,6 +4,7 @@ import GameCard from '~/components/card/GameCard.vue'
 import OpeningCard from '~/components/collection/OpeningCard.vue'
 import type { Card, CardTier } from '~/types/card'
 import type { PackScene } from '~/utils/boosterPack/scene'
+import { createSparks, type Sparks } from '~/utils/boosterPack/particles'
 import { resolveSeasonCard } from '~/utils/staticCardCatalog'
 
 // An opening replayed in the Coffre: its boosters one after the other. A pack drops in; a touch (or
@@ -38,6 +39,10 @@ type Phase = 'arriving' | 'sealed' | 'opening' | 'revealing' | 'revealed' | 'sum
 const phase = ref<Phase>(props.packs.length ? 'arriving' : 'summary')
 const turned = ref<Set<string>>(new Set())
 const charging = ref<string>()
+// Cards of the current booster that are materializing, and those already there
+const appearing = ref<Set<string>>(new Set())
+const present = ref<Set<string>>(new Set())
+const materializing = (key: string) => reduced ? undefined : appearing.value.has(key) ? true : present.value.has(key) ? undefined : false
 const current = computed(() => boosters.value[index.value] ?? [])
 const last = computed(() => index.value >= boosters.value.length - 1)
 
@@ -49,6 +54,13 @@ let scene: PackScene | undefined
 const degraded = ref(false)
 const ready = ref(false)
 const flash = ref(false)
+const sparkCanvas = ref<HTMLCanvasElement>()
+let sparks: Sparks | undefined
+const SPARK_COLOURS = { crumbs: ['#fff6e2', '#e8a764', '#f0c27e'], burst: ['#ffffff', '#fff6e2', '#f0c27e', '#e8a764', '#c8955a'] }
+const TIER_SPARKS: Record<string, string[]> = {
+  T0: ['#fff2c4', '#e9be5c', '#f6d98a'], T1: ['#eadcff', '#b08ce6', '#cdb4f5'],
+  T2: ['#dcefff', '#78aad2', '#a9cbe6'], T3: ['#f1ece4', '#c4bcb0', '#9a9288'],
+}
 
 function pointer(event: PointerEvent) {
   const box = stage.value?.getBoundingClientRect()
@@ -63,36 +75,57 @@ async function arrive() {
   const mine = ++run
   phase.value = 'arriving'
   turned.value = new Set()
+  appearing.value = new Set()
+  present.value = new Set()
   charging.value = undefined
   if (scene) await scene.enter()
   if (mine === run && phase.value === 'arriving') phase.value = 'sealed'
 }
 
-/** The pack gives, its cards fly out and turn over. */
+/** The pack strains and gives; its cards materialize one by one, then turn over. */
 async function open() {
   if (phase.value !== 'sealed') return
   const mine = ++run
   phase.value = 'opening'
-  if (scene) await scene.charge()
-  if (!reduced) {
-    flash.value = true
-    setTimeout(() => { flash.value = false }, 90)
-  }
-  if (scene) await scene.burst(); else await wait(220)
+  if (scene) {
+    // Crumbs fall from its edges while it strains, more and more
+    let owed = 0
+    await scene.open(0.95, progress => {
+      owed += 0.25 + progress * 1.6
+      if (owed < 1 || !sparks || !scene) return
+      sparks.emit(scene.packRect(), { count: Math.floor(owed), colours: SPARK_COLOURS.crumbs, speed: 90, size: 5, lifespan: 0.45 })
+      owed -= Math.floor(owed)
+    })
+    // It gives: the burst, a flash, the whole stage jolts
+    const rect = scene.packRect()
+    sparks?.emit(rect, { count: 110, colours: SPARK_COLOURS.burst, speed: 1100, size: 11, lifespan: 0.6, fill: true })
+    if (!reduced) {
+      flash.value = true
+      setTimeout(() => { flash.value = false }, 70)
+      shake(14)
+    }
+  } else await wait(220)
   if (mine !== run) return
   phase.value = 'revealing'
   await nextTick()
-  const cards = tray.value ? [...tray.value.querySelectorAll<HTMLElement>('.booster-opening__slot')] : []
+  // The cards appear one after the other where they will lie, each with its sparks
+  const slots = tray.value ? [...tray.value.querySelectorAll<HTMLElement>('.booster-opening__slot')] : []
   const box = stage.value?.getBoundingClientRect()
-  if (cards.length && box && !reduced) {
-    const cx = box.left + box.width / 2, cy = box.top + box.height * 0.47
-    for (const [i, card] of cards.entries()) {
-      const rect = card.getBoundingClientRect()
-      gsap.fromTo(card,
-        { x: cx - (rect.left + rect.width / 2), y: cy - (rect.top + rect.height / 2), scale: 0.35, rotation: (i - 2) * 14, opacity: 0 },
-        { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1, duration: 0.62, delay: i * 0.055, ease: 'back.out(1.35)' })
+  if (!reduced) {
+    await wait(120)
+    for (const [i, pulled] of current.value.entries()) {
+      if (mine !== run) return
+      appearing.value = new Set([...appearing.value, pulled.key])
+      const slot = slots[i]
+      if (slot && box) {
+        const r = slot.getBoundingClientRect()
+        sparks?.emit({ x: r.left - box.left, y: r.top - box.top, width: r.width, height: r.height },
+          { count: 26, colours: TIER_SPARKS[pulled.card.tier] ?? TIER_SPARKS.T3!, speed: 260, size: 6, lifespan: 0.5 })
+        gsap.fromTo(slot, { scale: 0.82, rotation: (Math.random() - 0.5) * 8 }, { scale: 1, rotation: 0, duration: 0.55, ease: 'elastic.out(1, 0.45)' })
+      }
+      await wait(85)
     }
-    await wait(620 + cards.length * 55)
+    await wait(470)
   }
   // Commons turn over in a quick sweep; each rare strains first, the rarest the longest
   for (const pulled of current.value) {
@@ -104,8 +137,16 @@ async function open() {
       charging.value = undefined
     }
     turned.value = new Set([...turned.value, pulled.key])
-    if (pulled.rarity === 2 && !reduced) shake()
-    await wait(pulled.rarity ? 380 : 130)
+    if (pulled.rarity > 0 && !reduced) {
+      const slot = slots[current.value.indexOf(pulled)]
+      if (slot && box) {
+        const r = slot.getBoundingClientRect()
+        sparks?.emit({ x: r.left - box.left, y: r.top - box.top, width: r.width, height: r.height },
+          { count: pulled.rarity === 2 ? 90 : 40, colours: TIER_SPARKS[pulled.card.foil && pulled.card.tier !== 'T0' ? 'T1' : pulled.card.tier] ?? TIER_SPARKS.T3!, speed: pulled.rarity === 2 ? 700 : 420, size: pulled.rarity === 2 ? 10 : 7, lifespan: 0.7 })
+      }
+      if (pulled.rarity === 2) shake(10)
+    }
+    await wait(pulled.rarity ? 380 : 120)
   }
   if (mine === run) phase.value = 'revealed'
 }
@@ -114,6 +155,8 @@ async function open() {
 function hurry() {
   run++
   charging.value = undefined
+  appearing.value = new Set()
+  present.value = new Set(current.value.map(pulled => pulled.key))
   turned.value = new Set(current.value.map(pulled => pulled.key))
   phase.value = 'revealed'
 }
@@ -136,9 +179,17 @@ function advance() {
   else if (phase.value === 'revealed') next()
 }
 
-function shake() {
+function shake(strength = 9) {
   if (!stage.value) return
-  gsap.fromTo(stage.value, { x: 0 }, { x: 0, duration: 0.42, ease: 'none', keyframes: { x: [0, -9, 8, -6, 5, -3, 0] } })
+  const s = strength
+  gsap.fromTo(stage.value, { x: 0, y: 0 }, { x: 0, y: 0, duration: 0.38, ease: 'none', keyframes: { x: [0, -s, s * 0.85, -s * 0.6, s * 0.4, -s * 0.2, 0], y: [0, s * 0.4, -s * 0.5, s * 0.3, -s * 0.2, 0, 0] } })
+}
+
+function landed(key: string) {
+  present.value = new Set([...present.value, key])
+  const rest = new Set(appearing.value)
+  rest.delete(key)
+  appearing.value = rest
 }
 
 function onKey(event: KeyboardEvent) {
@@ -169,6 +220,7 @@ onMounted(async () => {
       degraded.value = true
     }
   } else degraded.value = true
+  if (sparkCanvas.value && !reduced) sparks = createSparks(sparkCanvas.value)
   ready.value = true
   await arrive()
 })
@@ -177,6 +229,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKey)
   document.documentElement.style.overflow = ''
   scene?.dispose()
+  sparks?.dispose()
   returnFocus?.focus?.()
 })
 
@@ -214,9 +267,11 @@ const announced = computed(() => phase.value === 'revealed'
         </div>
         <div v-if="phase === 'revealing' || phase === 'revealed'" ref="tray" class="booster-opening__tray">
           <div v-for="pulled in current" :key="pulled.key" class="booster-opening__slot">
-            <OpeningCard :card="pulled.card" :rarity="pulled.rarity" :revealed="turned.has(pulled.key)" :charging="charging === pulled.key" />
+            <OpeningCard :card="pulled.card" :rarity="pulled.rarity" :revealed="turned.has(pulled.key)" :charging="charging === pulled.key"
+              :materializing="materializing(pulled.key)" @materialized="landed(pulled.key)" />
           </div>
         </div>
+        <canvas ref="sparkCanvas" class="booster-opening__sparks" aria-hidden="true" />
         <div class="booster-opening__foot">
           <p class="booster-opening__hint">{{ hint }}</p>
           <RunicButton v-if="phase === 'sealed'" size="md" @click.stop="open">{{ t('collection.opening.open') }}</RunicButton>
@@ -283,6 +338,7 @@ const announced = computed(() => phase.value === 'revealed'
   background: radial-gradient(circle at 50% 46%, rgba(255, 240, 210, .85), rgba(255, 170, 90, .35) 28%, transparent 62%);
 }
 .booster-opening__flash.is-on { opacity: 1; transition: opacity .06s; }
+.booster-opening__sparks { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; }
 .booster-opening__canvas { position: absolute; inset: 0; width: 100%; height: 100%; transition: opacity .35s .15s; }
 .booster-opening__canvas.is-gone { opacity: 0; }
 .booster-opening__plain {
