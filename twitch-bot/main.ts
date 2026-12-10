@@ -540,7 +540,7 @@ async function handleCommand(
 
   // !ladder - Show the leaderboard link
   if (command === '!ladder' || command === '!classement') {
-    sendResponse('🏛️ Le Hall des Grandmasters révèle ses secrets : https://le-collecteur-de-dose.vercel.app/ladder')
+    sendResponse('🏛️ Le Hall des Grandmasters révèle ses secrets : https://collecteur.lesdoseurs.com/ladder')
     return
   }
 

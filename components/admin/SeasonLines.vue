@@ -41,7 +41,7 @@ const kindText = (kind: string) => {
   const entry = kindLabels[kind]
   return entry ? t(entry.textKey) : ''
 }
-const examples: Record<string, string> = { host: 'LeStreamer', count: '12', url: 'https://le-collecteur-de-dose.vercel.app/temple/k3f9x2m1qa', username: 'Exile',
+const examples: Record<string, string> = { host: 'LeStreamer', count: '12', url: 'https://collecteur.lesdoseurs.com/temple/k3f9x2m1qa', username: 'Exile',
   level: 'II', points: '64', bonus: '1', balance: '7' }
 const preview = (template: string) => template.replace(/\{([A-Za-z]+)\}/g, (match, key) => examples[key] ?? match)
 const validTemplate = (template: string, tokens: string[]) => Boolean(template.trim()) && Array.from(template).length <= 260

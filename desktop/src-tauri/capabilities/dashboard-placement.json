@@ -3,6 +3,6 @@
   "description": "Placement du panneau local sur la page d’administration",
   "webviews": ["dashboard"],
   "local": false,
-  "remote": { "urls": ["https://le-collecteur-de-dose.vercel.app"] },
+  "remote": { "urls": ["https://collecteur.lesdoseurs.com"] },
   "permissions": ["allow-place-desktop-bot"]
 }

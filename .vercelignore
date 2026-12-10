@@ -1,0 +1,17 @@
+# What `vercel deploy` never uploads: local builds and results, the desktop app's build, the design
+# boards. Without this file every local artefact is sent, and a deploy can exceed Vercel's limit of
+# 15,000 files (December 10, 2026).
+.output
+.output-e2e
+.nuxt
+.nuxt-e2e
+.data
+tests/e2e/.results
+tests/e2e/.report
+desktop/node_modules
+desktop/src-tauri/target
+desktop/src-tauri/runtime
+design
+docs/audit-admin-2026-12-10
+*.design
+*.pen
