@@ -6,7 +6,8 @@ import { w } from './support/wording'
 import { openingCode } from '../../twitch-bot/opening-link.mjs'
 
 // The boosters a player opened from the chat, replayed in the Coffre through the bot's link
-// (/o/<code>), as a player meets them: not signed in yet, they sign in and land on the opening; all
+// (/o/<code>, the opening's own page), as a player meets them: not signed in yet, they are asked to
+// sign in, and come back to the opening afterwards; all
 // its boosters open at once (with the 3D packs and their motion), one row of five cards per booster;
 // the Coffre lists the opening, and it replays from there. Another player cannot read it.
 
@@ -32,10 +33,13 @@ test('le lien du bot ouvre les boosters après la connexion, puis tout le butin'
   test.setTimeout(120_000)
   expect(drawn).toHaveLength(15)
 
-  // Not signed in: the link leads to the Coffre, which keeps the opening for after the sign-in.
+  // Not signed in: the opening's page asks for Twitch, and keeps the opening for the way back (the
+  // sign-in returns to the Coffre, which sends the player on to it).
   await page.goto(OPENER.url(`/o/${code}`))
-  await expect(page).toHaveURL(new RegExp(`/collection\\?ouverture=${code}$`))
+  await expect(page).toHaveURL(new RegExp(`/ouverture/${code}$`))
+  await expect(page.getByText(w('collection.opening.signIn'))).toBeVisible()
   await signIn(page, OPENER, '/collection')
+  await expect(page).toHaveURL(new RegExp(`/ouverture/${code}$`), { timeout: 30_000 })
 
   const dialog = page.getByRole('dialog', { name: w('collection.opening.title') })
   await expect(dialog).toBeVisible({ timeout: 30_000 })

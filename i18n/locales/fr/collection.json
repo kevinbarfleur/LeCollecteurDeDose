@@ -98,7 +98,10 @@
         "subtitle": "DE DOSE",
         "kind": "BOOSTER",
         "line": "cinq cartes du Collecteur"
-      }
+      },
+      "arriving": "Les boosters arrivent…",
+      "signIn": "Connecte-toi avec Twitch pour ouvrir tes boosters.",
+      "signInButton": "Se connecter avec Twitch"
     }
   }
 }

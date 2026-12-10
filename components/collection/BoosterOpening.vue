@@ -107,6 +107,7 @@ const canvas = ref<HTMLCanvasElement>()
 const sparkCanvas = ref<HTMLCanvasElement>()
 const backdropCanvas = ref<HTMLCanvasElement>()
 const auraCanvas = ref<HTMLCanvasElement>()
+const burstCanvas = ref<HTMLCanvasElement>()
 let scene: PacksScene | undefined
 let sparks: Sparks | undefined
 let backdrop: Backdrop | null = null
@@ -346,7 +347,7 @@ onMounted(async () => {
   resizer = new ResizeObserver(() => { layout(); void nextTick(() => { placePacks(); auras?.measure() }) })
   if (stage.value) resizer.observe(stage.value)
   if (backdropCanvas.value && !reduced) backdrop = createBackdrop(backdropCanvas.value)
-  if (auraCanvas.value && !reduced) auras = createAuras(auraCanvas.value)
+  if (auraCanvas.value && burstCanvas.value && !reduced) auras = createAuras(auraCanvas.value, burstCanvas.value)
   if (!reduced && canvas.value) {
     try {
       scene = await (await import('~/utils/boosterPack/scene')).createPacksScene(canvas.value, {
@@ -421,6 +422,7 @@ const announced = computed(() => phase.value === 'revealed'
           </div>
         </div>
         <canvas v-show="!degraded" ref="canvas" class="booster-opening__packs" aria-hidden="true" />
+        <canvas ref="burstCanvas" class="booster-opening__bursts" aria-hidden="true" />
         <canvas ref="sparkCanvas" class="booster-opening__sparks" aria-hidden="true" />
         <div class="booster-opening__flash" :class="{ 'is-on': flash }" aria-hidden="true" />
         <div v-if="phase === 'sealed' || phase === 'revealing'" class="booster-opening__foot">
@@ -470,6 +472,7 @@ html.booster-opening-open { overflow: hidden; }
   font: 700 .8rem/1 Cinzel, Georgia, serif; letter-spacing: .2em; color: #f0c27e;
 }
 .booster-opening__packs { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; }
+.booster-opening__bursts { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; }
 .booster-opening__sparks { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; }
 .booster-opening__flash {
   position: absolute; inset: -10%; pointer-events: none; opacity: 0; transition: opacity .7s ease-out; z-index: 4;

@@ -61,9 +61,10 @@ watch(
   { immediate: true }
 );
 
-// ---- The boosters a player opened (season 2): the bot's link (/o/<code>) lands here with
-// ?ouverture=<code>, and the opening replays at once. A player who must first sign in keeps the
-// code for the way back (the sign-in returns to /collection without it).
+// ---- The boosters a player opened (season 2): the bot's link (/o/<code>) leads to the opening's own
+// page (pages/ouverture/[code].vue); a player who had to sign in first comes back here (where the
+// sign-in returns) and is sent on to it, as are the older links (?ouverture=<code>). The Coffre lists
+// the latest openings and replays them here.
 type OpeningSummary = { code: string; openedAt: string; packs: number; foils: number; best: CardTier };
 type OpeningDetail = { code: string; openedAt: string; packs: { uid: number; foil: boolean; tier: CardTier; descriptor: Card | null }[][] };
 const router = useRouter();
@@ -101,10 +102,10 @@ onMounted(() => {
     const pending = sessionStorage.getItem("collecteur:opening");
     if (typeof code === "string" && code && !signedIn) sessionStorage.setItem("collecteur:opening", code);
     if (!signedIn) return;
-    void loadOpenings();
-    if (typeof code === "string" && code) void showOpening(code);
-    else if (pending) void showOpening(pending);
     sessionStorage.removeItem("collecteur:opening");
+    const target = typeof code === "string" && code ? code : pending;
+    if (target) { void navigateTo(`/ouverture/${encodeURIComponent(target)}`, { replace: true }); return; }
+    void loadOpenings();
   }, { immediate: true });
 });
 const openingDate = (iso: string) => new Date(iso).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" });

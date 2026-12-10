@@ -1,8 +1,9 @@
-// The backdrop of an opening: the site's own wall (its stone, its engraved tracery, its cracks), but
-// alive and wrong. Corruption seeps through the cracks and pulses like a heartbeat; a torch flickers
-// above, the corruption smoulders at floor level, a dark fog drifts across. Drawn at half resolution
-// and thirty frames a second (it moves slowly), from the site's textures (/textures/stone.webp,
-// /textures/craquelure.webp). Without WebGL, the page's CSS backdrop stays.
+// The backdrop of an opening: the site's own wall (its stone, its engraved tracery, its cracks) in the
+// dark, and something wrong in the air. A fog the colour of old blood drifts and coils across it, lit
+// from below by a glow that beats like a heart; a torch wavers above; a few embers climb through the
+// dark. The cracks only deepen the stone: the light is in the air, not in the wall. Drawn at half
+// resolution and thirty frames a second (it moves slowly), from the site's textures
+// (/textures/stone.webp, /textures/craquelure.webp). Without WebGL, the page's CSS backdrop stays.
 
 // wording-ignore: GLSL source, not text for people
 const VERTEX = `
@@ -25,41 +26,63 @@ const FRAGMENT = `
   }
   float fog(vec2 p) { return noise(p) * 0.55 + noise(p * 2.1 + 7.3) * 0.3 + noise(p * 4.3 - 3.1) * 0.15; }
 
+  // The fog: a slow field folded over itself, so that it coils rather than scrolls
+  float coil(vec2 p, float t) {
+    vec2 q = vec2(fog(p + vec2(0.0, t * 0.05)), fog(p + vec2(5.2, -t * 0.04) + 1.3));
+    return fog(p + 1.6 * q + vec2(t * 0.02, 0.0));
+  }
+
   void main() {
     vec2 p = (gl_FragCoord.xy - 0.5 * uResolution) / uResolution.y;   // -0.5..0.5 vertically
     float t = uTime;
 
-    // The wall: stone, very dark and warm
+    // The wall: stone, very dark and warm; its cracks only deepen it
     float grain = dot(texture2D(uStone, p * 1.4 + 0.5).rgb, vec3(0.33));
-    vec3 color = vec3(0.075, 0.058, 0.05) * (0.55 + 1.1 * grain);
+    vec3 color = vec3(0.06, 0.046, 0.04) * (0.6 + 1.0 * grain);
+    float cracks = max(texture2D(uCracks, p * 0.9 + vec2(0.31, 0.17)).a, texture2D(uCracks, p * 0.45 + vec2(0.7, 0.4)).a * 0.8);
+    color *= 1.0 - cracks * 0.55;
 
-    // The tracery engraved in it, left only in patches: lozenges and quatrefoil circles
-    vec2 q = p * 9.0;
-    vec2 cell = fract(q) - 0.5;
+    // The tracery engraved in it, left only in patches
+    vec2 cell = fract(p * 9.0) - 0.5;
     float lozenge = abs(abs(cell.x) + abs(cell.y) - 0.5);
     float circles = abs(length(abs(cell) - vec2(0.0, 0.17)) - 0.17);
     float line = 1.0 - smoothstep(0.0, 0.035, min(lozenge, circles));
     float patch = smoothstep(0.52, 0.78, fog(p * 1.6 + 11.0));
-    color += vec3(0.77, 0.53, 0.33) * line * patch * 0.07;
+    color += vec3(0.77, 0.53, 0.33) * line * patch * 0.05;
 
-    // The cracks, at two scales, and the corruption that seeps through them
-    float cracks = max(texture2D(uCracks, p * 0.9 + vec2(0.31, 0.17)).a, texture2D(uCracks, p * 0.45 + vec2(0.7, 0.4)).a * 0.8);
-    float beat = pow(0.5 + 0.5 * sin(t * 2.3), 10.0) + 0.6 * pow(0.5 + 0.5 * sin(t * 2.3 - 0.55), 14.0);
-    float reach = smoothstep(0.38, 0.8, fog(p * 1.8 + vec2(t * 0.025, -t * 0.04)));
-    float seep = cracks * reach * (0.35 + 0.8 * beat + uSurge * 1.4);
-    color = mix(color, color * 0.35, cracks * 0.6);
-    color += vec3(0.62, 0.05, 0.03) * seep + vec3(1.0, 0.42, 0.12) * seep * seep * 0.5;
-    // A dull red bleeding around the living cracks
-    color += vec3(0.24, 0.02, 0.02) * reach * (0.18 + 0.3 * beat + uSurge) * smoothstep(0.2, 0.9, fog(p * 3.5 - t * 0.02));
+    // The heart below: a glow that beats twice, then rests
+    float beat = pow(0.5 + 0.5 * sin(t * 2.2), 12.0) + 0.55 * pow(0.5 + 0.5 * sin(t * 2.2 - 0.6), 16.0);
+    float low = smoothstep(0.75, -0.55, p.y);
+    float heart = (0.55 + 0.45 * beat + uSurge) * low * low;
 
-    // A torch above, flickering; the corruption smouldering at floor level
+    // The fog of old blood, coiling, lit by the heart and darker where it thickens
+    float mist = coil(p * vec2(1.3, 1.8), t);
+    float veil = smoothstep(0.32, 0.8, mist);
+    float folds = smoothstep(0.55, 0.95, coil(p * vec2(2.6, 3.4) + 3.0, t * 1.3));
+    vec3 blood = mix(vec3(0.2, 0.022, 0.03), vec3(0.56, 0.08, 0.05), heart);
+    color = mix(color, blood, veil * (0.45 + 0.45 * heart));
+    // Brighter folds where the fog curls on itself, darker hollows between
+    color += vec3(0.42, 0.06, 0.04) * folds * veil * (0.25 + 0.6 * heart);
+    color *= 0.82 + 0.18 * smoothstep(0.2, 0.6, mist);
+    color += vec3(0.5, 0.07, 0.04) * heart * 0.3 * (0.4 + mist);
+
+    // A torch above, wavering
     float flicker = 0.82 + 0.1 * sin(t * 7.3) * sin(t * 3.1) + 0.08 * noise(vec2(t * 4.0, 0.0));
-    color += vec3(0.6, 0.33, 0.13) * 0.2 * exp(-dot(p - vec2(0.0, 0.62), p - vec2(0.0, 0.62)) * 3.2) * flicker;
-    color += vec3(0.5, 0.05, 0.03) * 0.3 * smoothstep(-0.15, -0.6, p.y) * (0.6 + 0.4 * fog(vec2(p.x * 3.0 + t * 0.1, t * 0.2)));
+    color += vec3(0.62, 0.36, 0.15) * 0.17 * exp(-dot(p - vec2(0.0, 0.62), p - vec2(0.0, 0.62)) * 3.2) * flicker * (1.0 - veil * 0.5);
 
-    // A dark fog drifting across, and the vignette
-    color *= 0.62 + 0.38 * fog(p * 1.2 + vec2(-t * 0.03, t * 0.012));
-    color *= 1.0 - smoothstep(0.35, 0.95, length(p * vec2(0.85, 1.15)));
+    // Embers climbing through the dark: points on a coarse grid, each rising and fading on its own clock
+    vec2 e = p * vec2(16.0, 9.0) + vec2(0.0, -t * 0.35);
+    vec2 id = floor(e);
+    float rnd = hash(id);
+    // Each lit cell holds one ember somewhere in it, drifting sideways as it climbs
+    vec2 spot = fract(e) - vec2(0.2 + 0.6 * fract(rnd * 13.7) + 0.12 * sin(t * 0.9 + rnd * 40.0), 0.15 + 0.7 * fract(rnd * 29.3));
+    float life = fract(rnd * 7.0 + t * 0.12);
+    float size = 0.025 + 0.045 * fract(rnd * 3.1);
+    float ember = step(0.9, rnd) * smoothstep(size, 0.0, length(spot * vec2(1.0, 1.6))) * pow(sin(life * 3.1416), 2.0);
+    color += vec3(1.0, 0.45, 0.15) * ember * 0.9;
+
+    // The dark closing in at the edges
+    color *= 1.0 - smoothstep(0.3, 0.92, length(p * vec2(0.85, 1.15)));
     gl_FragColor = vec4(color, 1.0);
   }
 `
