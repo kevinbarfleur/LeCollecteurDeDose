@@ -3,27 +3,31 @@ import pg from 'pg'
 // The development database (.env.neon.local), for the tests to put their accounts in a known state
 // and to read what a scenario wrote. Only the accounts of the tests (90000010x) are ever written.
 
-let client: pg.Client | undefined
+// A pool rather than one connection: Neon closes connections left idle (a test that waits on the
+// page for a minute), and a lone client would then crash the whole run (ECONNRESET, live test of
+// December 10, 2026). The pool drops a closed connection and opens another at the next query.
+let pool: pg.Pool | undefined
 
-export async function db() {
-  if (client) return client
+export function db() {
+  if (pool) return pool
   const connectionString = process.env.DATABASE_URL_UNPOOLED
   if (!connectionString) throw Error('DATABASE_URL_UNPOOLED manque (.env.neon.local)')
-  client = new pg.Client({ connectionString })
-  await client.connect()
-  return client
+  pool = new pg.Pool({ connectionString, max: 3, idleTimeoutMillis: 20_000 })
+  pool.on('error', error => console.warn('[e2e] connexion à la base fermée, elle sera rouverte :', error.message))
+  return pool
 }
 
 export async function query<T extends pg.QueryResultRow = pg.QueryResultRow>(text: string, values: unknown[] = []) {
-  return (await db()).query<T>(text, values)
+  return db().query<T>(text, values)
 }
 
 export async function closeDb() {
-  await client?.end()
-  client = undefined
+  await pool?.end()
+  pool = undefined
 }
 
-const TEST_ID = /^90000010\d$/
+// 900000101 to 109 sign in (server/routes/auth/dev.get.ts); the others exist in the database only.
+const TEST_ID = /^9000001\d\d$/
 
 type Reference = { table: string, column: string, key: string }
 let references: Map<string, Reference[]> | undefined
@@ -152,4 +156,17 @@ export async function cancelTestTemples() {
     "SELECT id, author FROM collector.temples WHERE status IN ('open','closed') AND author ~ '^90000010[0-9]$'")
   for (const { id, author } of rows) await query('SELECT collector.temple_cancel($1,$2)', [author, id])
   return rows.map(row => row.id)
+}
+
+/** Where the accounts of the tests stand: orbs, cards, latest Vaals, offers, Temple places. */
+export async function accountsState() {
+  const accounts = "twitch_id ~ '^9000001[0-9][0-9]$'"
+  const [players, inventory, corruptions, offers, temple] = await Promise.all([
+    query(`SELECT twitch_id, login, vaal_orbs, atlas_influence FROM collector.players WHERE ${accounts} ORDER BY twitch_id`),
+    query(`SELECT player_id, uid, foil, quantity FROM collector.inventory WHERE player_id ~ '^9000001[0-9][0-9]$' ORDER BY player_id, uid`),
+    query(`SELECT player_id, uid, foil, outcome, result_uid, created_at FROM collector.corruptions WHERE player_id ~ '^9000001[0-9][0-9]$' ORDER BY created_at DESC LIMIT 20`),
+    query(`SELECT id, player_id, uid, status FROM collector.trade_offers WHERE player_id ~ '^9000001[0-9][0-9]$' ORDER BY created_at DESC LIMIT 20`),
+    query(`SELECT temple_id, player_id, uid, foil, status, outcome FROM collector.temple_entries WHERE player_id ~ '^9000001[0-9][0-9]$' ORDER BY placed_at DESC LIMIT 20`),
+  ])
+  return { players: players.rows, inventory: inventory.rows, corruptions: corruptions.rows, offers: offers.rows, temple: temple.rows }
 }

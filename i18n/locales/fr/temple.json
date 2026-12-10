@@ -146,7 +146,13 @@
       "fates": "Résultat par carte · {count}",
       "placedCards": "Cartes posées · {count}",
       "emptyOpen": "Personne n’a encore posé de carte.",
-      "empty": "Aucune carte n’a été posée."
+      "empty": "Aucune carte n’a été posée.",
+      "collectionFailed": "Ton Coffre n’a pas pu être lu : recharge la page avant de poser une carte.",
+      "cancelDialog": {
+        "title": "Annuler la session",
+        "confirm": "Annuler la session",
+        "keep": "Continuer la session"
+      }
     },
     "assembly": {
       "title": "Participants",

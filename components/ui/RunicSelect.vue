@@ -688,8 +688,6 @@ onBeforeUnmount(() => {
   list-style: none;
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(120, 100, 76, 0.5) transparent;
 }
 
 .runic-select-panel__option {

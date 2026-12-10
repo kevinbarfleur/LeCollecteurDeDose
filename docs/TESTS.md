@@ -21,7 +21,7 @@ Ils sont écrits avec Playwright, dans `tests/e2e/`, et tournent dans le Chrome 
 | `smoke.spec.ts` | **Le tour des pages.** Chaque page de saison s'ouvre pour un visiteur, un joueur et un admin (les 12 onglets), sur ordinateur et sur téléphone. Elle ne doit pas déborder en largeur. L'administration refuse les visiteurs et les joueurs. |
 | `collection.spec.ts` | Le Coffre invite le visiteur à se connecter et montre ses cartes au joueur ; la recherche par nom marche. « Afficher les cartes manquantes » met les cartes manquantes à leur place, sans nom, avec un indice au clic. L'ancienne adresse du Registre mène au Coffre. |
 | `navigation.spec.ts` | La barre du haut : « Jouer » descend l'Autel, le Temple et le Labyrinthe, s'ouvre au survol et se referme en partant comme au changement de page ; le compte s'ouvre sur l'emblème. Le Guide : chaque page s'ouvre, la recherche trouve une page, aucune page ne donne de taux. L'ancienne adresse « À propos » mène au Guide. |
-| `altar.spec.ts` | **Un rituel réel à l'Autel** : choisir sa carte et glisser l'orbe à la souris. Une orbe est consommée et le verdict est enregistré. Un essai ne dépense rien. |
+| `altar.spec.ts` | **L'Autel.** Un rituel réel : choisir sa carte, glisser l'orbe à la souris ; une orbe est consommée, le verdict est enregistré, l'en-tête et « Dernières Vaals » suivent. **Chaque issue** jouée pour de vrai (nothing, foil, destroyed, duplicate, transform sur une carte normale ; synthesised, lose_foil, destroyed sur une foil) : le verdict affiché et le mouvement des cartes en base concordent. **Les pannes** : un refus du serveur garde les orbes et dit pourquoi, une coupure ne dépense rien, une réponse perdue après l'enregistrement affiche la vraie réserve. Le Priest sauve ou lâche sa carte. Un essai ne dépense rien. |
 | `ascendancies.spec.ts` | **Le Labyrinthe** : porte fermée sous le seuil du registre, premier choix gratuit, « Pas encore » sans effet. Les pouvoirs : bouclier Karui payé une fois et toujours levé au retour, partie du Gambler, livre de l'Explorer, changement d'ascendance à son prix. |
 | `temple.spec.ts` | **Une session du Temple à trois navigateurs.** L'admin ouvre, deux joueurs posent une carte, l'admin ferme les portes et sacrifie. Chaque carte subit le verdict, et la session apparaît dans les archives. |
 | `admin.spec.ts` | Un réglage d'équilibrage modifié, annulé puis enregistré, est relu en base puis remis à sa valeur. La navigation nomme chaque onglet. |
@@ -35,6 +35,17 @@ Chaque page de chaque test est surveillée (`tests/e2e/support/fixtures.ts`). Un
 - une clé du dictionnaire affichée à la place de son texte (`temple.door.close`).
 
 Une incohérence d'hydratation ne fait pas échouer le test. Elle a lieu quand le HTML du serveur diffère de celui du navigateur ; c'est un défaut réel (un texte ou un bouton qui change d'un coup), mais il ne bloque pas un joueur. Elle est notée comme avertissement « hydratation » sur le test, avec la page concernée, dans le rapport.
+
+### Ce qu'un test en échec joint au rapport
+
+En plus de la capture, de la vidéo et de la trace de Playwright :
+- **serveur** : les lignes que le serveur des tests a écrites pendant le test (il écrit tout dans `tests/e2e/.results/server.log`, chaque ligne datée) ;
+- **base** : l'état des comptes de test au moment de l'échec, orbes, cartes, dernières Vaals, offres, places au Temple (`accountsState()` dans `tests/e2e/support/db.ts`).
+
+### Imposer une issue, injecter une panne
+
+- **Issue imposée.** Dans le build des tests seulement (`import.meta.e2e`, retiré du site déployé) et pour les comptes de test seulement, l'en-tête `x-test-outcome` impose l'issue d'une Vaal de l'Autel (`server/api/sets/corrupt.post.ts`, réglage `collector.test_outcome` le temps de la transaction, migration 029). Le test l'ajoute à la requête avec `page.route(..., route => route.continue({ headers }))`. Une issue qui ne convient pas à la finition est ignorée.
+- **Panne injectée.** `page.route` fait répondre une erreur (`route.fulfill({ status: 409, ... })`), coupe la requête (`route.abort('failed')`), ou laisse le serveur enregistrer puis perd la réponse (`await route.fetch(); await route.abort()`). Le test autorise alors, avec `guard.allow`, l'erreur de console qu'il provoque lui-même.
 
 ### Les textes dans les tests
 

@@ -2,6 +2,8 @@
 import LegacyAltar from "~/components/altar/LegacyAltar.vue";
 import type { AnyVaalOutcome } from "~/types/vaalOutcome";
 import { seasonCards } from "~/utils/staticCardCatalog";
+// Played on a computer: on a phone or a tablet, a notice takes its place (app.vue).
+definePageMeta({ desktopOnly: true })
 
 const route = useRoute();
 const { data, error } = await useFetch(() => `/api/sets/ritual/${encodeURIComponent(String(route.params.id))}`);

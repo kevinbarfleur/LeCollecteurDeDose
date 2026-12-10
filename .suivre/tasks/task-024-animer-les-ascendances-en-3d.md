@@ -1,7 +1,7 @@
 ---
 id: task-024
 title: Animer les ascendances en 3D
-status: doing
+status: done
 order: c4
 depends:
   - task-020
@@ -9,7 +9,7 @@ depends:
   - task-022
   - task-023
 created: 2026-12-06T18:00:00.000Z
-updated: 2026-12-08T20:00:00.000Z
+updated: 2026-12-09T02:00:00.000Z
 ---
 
 Animations 3D, à faire en dernier, avec la technologie de l'Autel 3D (`utils/altar3d/seal3d.ts`, `stoneMaps.ts`, `shatter.ts`, `sacrifice.ts`, `components/altar/AltarVaalSeal3D.vue`, labo `/atelier-autel-3d`). Méthode validée sur l'Autel : textures générées par le code (jamais de photos), lumières avec une source visible, vérification image par image par capture (Chrome headless, protocole DevTools).
@@ -149,3 +149,19 @@ Les animations sont validées par l'utilisateur. Le repli sans WebGL et le Labyr
 **Reste à faire**
 1. Essayer sur une machine modeste et sur mobile (poids des scènes, cadrage des quatre portes).
 2. Le tout premier passage d'un navigateur reste plus lent (reflets PMREM, environ 200 ms par scène).
+
+## Point du 8 décembre 2026, en soirée
+
+**Audit mobile et machine modeste** (build de production, Pixel 7 émulé, processeur 4 fois plus lent, WebGL logiciel sans carte graphique) :
+- Aucune erreur, aucune requête en échec, aucun défilement horizontal, sur `/`, `/collection`, `/trades`, `/ascendances`, `/altar`, `/temple`, `/guide`, `/ladder`.
+- Pages chargées en 0,6 à 3,2 s.
+- Scènes prêtes : Labyrinthe 2,1 s, Temple 5,3 s, Autel 11,6 s.
+  Ces deux derniers chiffres sont pessimistes : sans carte graphique, la 3D tourne sur le processeur.
+- Défaut relevé, antérieur : sur téléphone, la languette du panneau d'activité, collée au bord droit, passe sur le contenu de toutes les pages.
+
+**Reste à faire** : un essai sur un vrai téléphone et une vraie machine modeste.
+
+## Clôture du 9 décembre 2026
+
+Les animations sont validées, le repli sans WebGL et le Labyrinthe gardé vivant sont faits.
+Le téléphone ne joue plus (task-030) : il ne reste qu'un essai sur une vraie machine modeste, suivi dans task-028.

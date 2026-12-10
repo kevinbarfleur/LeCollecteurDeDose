@@ -27,7 +27,7 @@ for (const key of required) if (!process.env[key]) throw Error('Missing ' + key)
 const defaults = {
   boosters: process.env.BOOSTER_CHAT_ENABLED === undefined ? !rewardId : process.env.BOOSTER_CHAT_ENABLED === 'true',
   vaals: process.env.VAAL_CHAT_ENABLED === undefined || process.env.VAAL_CHAT_ENABLED === 'true',
-  automatic: process.env.SEASON_CHAT_EVENTS_ENABLED === 'true',
+  automatic: process.env.SEASON_CHAT_EVENTS_ENABLED !== 'false',
 }
 function chatSettings(settings) {
   const maintenance = Boolean(settings?.maintenance)
@@ -138,6 +138,18 @@ async function syncAdmin() {
   }
 }
 
+// An admin switched something (migration 026): read the settings now rather than at the next
+// 30-second check, after any check already running.
+function resyncAdmin() {
+  if (stopping) return
+  clearTimeout(adminTimer)
+  adminSync = Promise.resolve(adminSync).catch(() => {}).then(() => {
+    if (stopping) return
+    clearTimeout(adminTimer)
+    return syncAdmin()
+  })
+}
+
 const activeRequests = new Set()
 function dispatchManualEvent(id) {
   if (stopping || activeRequests.has(id)) return
@@ -184,7 +196,7 @@ try {
   const announceTemple = createTempleAnnouncer({
     pool, say: line => client.say(channel, line), canRun: () => !stopping && client.readyState() === 'OPEN',
   })
-  if (!rehearsalAccount) await instance.listenForEvents(dispatchManualEvent, announceTemple)
+  if (!rehearsalAccount) await instance.listenForEvents(dispatchManualEvent, announceTemple, resyncAdmin)
   if (rehearsalAccount) console.info('Private rehearsal enabled: only the configured Twitch account may claim packs or orbs')
   adminSync = syncAdmin()
   if (rewardId && !rehearsalAccount && !stopping) {

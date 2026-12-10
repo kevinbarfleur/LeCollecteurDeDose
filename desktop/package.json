@@ -1,7 +1,7 @@
 {
   "name": "admin-collecteur-de-dose",
   "private": true,
-  "version": "0.4.6",
+  "version": "0.4.10",
   "type": "module",
   "scripts": {
     "prepare:app": "node scripts/prepare.mjs",

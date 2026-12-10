@@ -451,8 +451,7 @@
           "stake": "Le gain moyen ({gain} orbes) doit rester sous la mise ({stake} orbes)."
         },
         "saved": "Table enregistrée.",
-        "expectation": "Gain moyen {gain} / mise {stake} orbes",
-        "recovered": "· le joueur récupère {percent} % de sa mise en moyenne",
+        "recovered": "Le joueur récupère {percent} % de sa mise en moyenne.",
         "columns": {
           "text": "Libellé et réplique",
           "effect": "Effet",
@@ -472,7 +471,8 @@
         "down": "Descendre",
         "remove": "Retirer la ligne",
         "add": "Ajouter une ligne",
-        "save": "Enregistrer la table"
+        "save": "Enregistrer la table",
+        "average": "Gain moyen d’une partie, contre la mise"
       },
       "explorer": {
         "problems": {
@@ -493,7 +493,6 @@
         "runeNameAria": "Nom · rune {rune}",
         "runeHelp": "Description (facultative)",
         "runeHelpAria": "Description · rune {rune}",
-        "newId": "nouvelle",
         "addRune": "Ajouter une rune",
         "recipes": "Recettes",
         "recipeName": "Nom de la recette",
@@ -508,7 +507,9 @@
         "enabled": "active",
         "removeRecipe": "Retirer la recette",
         "addRecipe": "Ajouter une recette",
-        "save": "Enregistrer runes et recettes"
+        "save": "Enregistrer runes et recettes",
+        "effect": "Ce qu’elle fait",
+        "cost": "Ce qu’elle coûte"
       }
     }
   }

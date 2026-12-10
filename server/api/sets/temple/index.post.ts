@@ -5,7 +5,7 @@ export default defineEventHandler(async event => {
   const actor = await requireSeasonAdmin(event)
   requireSameOrigin(event)
   const body = await readBody<{ requestId?: unknown, crowd?: unknown }>(event)
-  if (typeof body?.requestId !== 'string' || !uuidPattern.test(body.requestId)) throw createError({ statusCode: 400 })
+  if (typeof body?.requestId !== 'string' || !uuidPattern.test(body.requestId)) throw createError({ statusCode: 400, statusMessage: wording('common.errors.request.invalid') })
   const { rows: [{ id }] } = await seasonDb().query<{ id: string }>('SELECT collector.temple_open($1,$2) AS id', [actor, body.requestId])
     .catch(templeError)
   // In development, test players fill the session by themselves: the streamer's side can be tried

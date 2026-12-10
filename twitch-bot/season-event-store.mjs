@@ -1,5 +1,13 @@
 import { scenarios } from './season-scenarios.mjs'
 
+/**
+ * Who an event may land on. A player touched in the last 4 hours is protected, except when an admin
+ * names them: the admin's choice wins over the protection.
+ */
+export function eligibleCandidates(candidates, historyById, target) {
+  return candidates.filter(candidate => (target && candidate.login === target) || !historyById.get(candidate.id)?.protected)
+}
+
 export function rankParticipants(players, random = Math.random) {
   return players.map(player => ({ player, tie: random() }))
     .sort((a, b) => a.player.recent - b.player.recent || b.player.spoken - a.player.spoken || a.tie - b.tie)
@@ -134,7 +142,7 @@ export async function applySeasonEvent(pool, catalog, { id, channel, scenario, s
       playerStacks.push({ ...rules.get(row.uid), ...row })
       stacks.set(row.player_id, playerStacks)
     }
-    const players = rankParticipants(candidates.filter(candidate => !historyById.get(candidate.id)?.protected).map(candidate => ({
+    const players = rankParticipants(eligibleCandidates(candidates, historyById, target).map(candidate => ({
       ...candidate,
       recent: historyById.get(candidate.id)?.recent ?? 0,
       orbs: balancesById.get(candidate.id)?.vaal_orbs ?? 0,

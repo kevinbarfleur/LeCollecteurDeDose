@@ -4,6 +4,8 @@
 // day), the tabs and the chest on the right. The server decides everything (server/api/sets/trades).
 import type { Card, CardTier } from '~/types/card'
 import { resolveSeasonCard } from '~/utils/staticCardCatalog'
+// Played on a computer: on a phone or a tablet, a notice takes its place (app.vue).
+definePageMeta({ desktopOnly: true })
 
 const { t } = useI18n()
 const { cardSets, setsTwitchLogin, setsLiveAltar } = useRuntimeConfig().public
@@ -45,6 +47,9 @@ const unlocked = computed(() => !market.value || market.value.registry >= market
 const dayFull = computed(() => !!market.value && market.value.tradesToday >= market.value.dailyLimit)
 const offersFull = computed(() => !!market.value && open.value.length >= market.value.maxOpenOffers)
 
+const sheet = ref<HTMLElement | null>(null)
+useStickySheet(sheet)
+
 const tab = ref<'market' | 'offer' | 'mine'>('market')
 const tabs = computed(() => [
   { value: 'market', label: t('trades.tabs.market'), count: market.value?.offers.length ?? '' },
@@ -56,6 +61,21 @@ const tierOrder: Record<string, number> = { T0: 0, T1: 1, T2: 2, T3: 3 }
 const offers = computed(() => (market.value?.offers ?? [])
   .filter(offer => !onlyFitting.value || offer.matches.length)
   .slice().sort((a, b) => (tierOrder[a.tier] ?? 9) - (tierOrder[b.tier] ?? 9)))
+
+// My duplicates, rarest first, and by tier when the player narrows them: 28 cards in a row is a lot.
+const offerTier = ref<'all' | CardTier>('all')
+const duplicates = computed(() => (market.value?.duplicates ?? [])
+  .filter(duplicate => offerTier.value === 'all' || duplicate.tier === offerTier.value)
+  .slice().sort((a, b) => (tierOrder[a.tier] ?? 9) - (tierOrder[b.tier] ?? 9)
+    || (cardOf.value(a.uid)?.name ?? '').localeCompare(cardOf.value(b.uid)?.name ?? '', 'fr')))
+const offerTiers = computed(() => {
+  const counts = new Map<string, number>()
+  for (const duplicate of market.value?.duplicates ?? []) counts.set(duplicate.tier, (counts.get(duplicate.tier) ?? 0) + 1)
+  return [
+    { value: 'all', label: t('trades.offer.allTiers') },
+    ...(['T0', 'T1', 'T2', 'T3'] as const).filter(tier => counts.has(tier)).map(tier => ({ value: tier, label: `${tier} (${counts.get(tier)})` })),
+  ]
+})
 
 function remaining(date: string) {
   const ms = new Date(date).getTime() - Date.now()
@@ -71,14 +91,18 @@ async function act(intent: string, body: Record<string, unknown>, done: string) 
   busy.value = true
   notice.value = null
   try {
-    await $fetch('/api/sets/trades', { method: 'POST', body: { ...body, requestId: requestId(intent) } })
+    await $fetch('/api/sets/trades', { method: 'POST', body: { ...body, requestId: requestId(intent) }, timeout: 20_000 })
     pending.delete(intent)
     notice.value = { tone: 'ok', text: done }
     await load()
     return true
   } catch (error) {
-    const failure = error as { statusCode?: number, statusMessage?: string, data?: { statusMessage?: string } }
-    notice.value = { tone: 'error', text: failure.data?.statusMessage ?? failure.statusMessage ?? t('trades.errors.refused') }
+    const failure = error as { statusCode?: number, data?: { statusMessage?: string } }
+    const refused = typeof failure.statusCode === 'number' && failure.statusCode >= 400 && failure.statusCode < 500
+    // A refusal of the server says why, in French. Anything else (5xx, timeout, network) may have
+    // happened after the trade was recorded: the market is read again, and the same gesture keeps
+    // its id, so trying again never counts twice.
+    notice.value = { tone: 'error', text: refused && failure.data?.statusMessage ? failure.data.statusMessage : t('trades.errors.lost') }
     // A refusal is final: the next attempt is a new gesture.
     if (failure.statusCode === 409) pending.delete(intent)
     await load()
@@ -103,7 +127,8 @@ function take(offer: Offer) { taking.value = offer; givenUid.value = offer.match
 async function confirmTake() {
   if (!taking.value || !givenUid.value) return
   const offer = taking.value
-  await act(`accept-${offer.id}`, { action: 'accept', offerId: offer.id, uid: givenUid.value }, t('trades.done.accepted', { card: cardOf.value(offer.uid)?.name ?? '' }))
+  // One gesture per offer and card given: taking it with another card after a lost answer is a new gesture.
+  await act(`accept-${offer.id}-${givenUid.value}`, { action: 'accept', offerId: offer.id, uid: givenUid.value }, t('trades.done.accepted', { card: cardOf.value(offer.uid)?.name ?? '' }))
   taking.value = null
 }
 // Withdraw one of mine
@@ -133,7 +158,7 @@ const withdrawOpen = computed({ get: () => !!withdrawing.value, set: value => { 
         <RunicHeader :title="t('trades.title')" :subtitle="t('trades.subtitle')" class="vault__header" />
 
         <div class="vault__layout">
-          <aside class="vault__sidebar">
+          <aside ref="sheet" class="vault__sidebar">
             <RunicBox padding="md" class="vault-sheet">
               <p class="vault-kicker">{{ t('trades.sheet.title') }}</p>
               <dl v-if="market" class="vault-ledger">
@@ -161,6 +186,11 @@ const withdrawOpen = computed({ get: () => !!withdrawing.value, set: value => { 
           <section class="vault__main">
             <div class="vault__head">
               <RunicTabs v-model="tab" :tabs="tabs" :label="t('trades.title')" />
+              <div v-if="tab === 'offer' && market?.duplicates.length" class="vault-toolbar">
+                <div class="vault-toolbar__row vault-toolbar__row--meta">
+                  <RunicRadio v-model="offerTier" :options="offerTiers" size="sm" :aria-label="t('trades.offer.tierLabel')" />
+                </div>
+              </div>
               <div v-if="tab === 'market'" class="vault-toolbar">
                 <div class="vault-toolbar__row vault-toolbar__row--meta">
                   <span class="vault-toolbar__count">{{ t('trades.market.count', { count: offers.length }, offers.length) }}</span>
@@ -185,7 +215,11 @@ const withdrawOpen = computed({ get: () => !!withdrawing.value, set: value => { 
 
               <!-- the offers of the others -->
               <template v-else-if="tab === 'market'">
-                <p v-if="!offers.length" class="trades__empty trades__muted">{{ t(onlyFitting ? 'trades.market.noneFitting' : 'trades.market.none') }}</p>
+                <div v-if="!offers.length" class="trades__empty">
+                  <p class="trades__muted">{{ t(onlyFitting ? 'trades.market.noneFitting' : 'trades.market.none') }}</p>
+                  <!-- An empty market invites the first offer, when the player has a duplicate to put up. -->
+                  <RunicButton v-if="!onlyFitting && market.duplicates.length" size="sm" variant="primary" @click="tab = 'offer'">{{ t('trades.market.putFirst') }}</RunicButton>
+                </div>
                 <ul v-else class="trades__grid">
                   <li v-for="offer in offers" :key="offer.id" class="trades__item">
                     <GameCard v-if="cardOf(offer.uid)" :card="cardOf(offer.uid)!" :owned="true" :show-flavour="false" />
@@ -206,7 +240,7 @@ const withdrawOpen = computed({ get: () => !!withdrawing.value, set: value => { 
                 <template v-else>
                   <p class="trades__hint">{{ t('trades.offer.hint') }}</p>
                   <ul class="trades__grid">
-                    <li v-for="duplicate in market.duplicates" :key="duplicate.uid" class="trades__item">
+                    <li v-for="duplicate in duplicates" :key="duplicate.uid" class="trades__item">
                       <GameCard v-if="cardOf(duplicate.uid)" :card="cardOf(duplicate.uid)!" :owned="true" :show-flavour="false" />
                       <div class="trades__plate">
                         <p class="trades__muted">{{ t('trades.offer.copies', { count: duplicate.quantity }, duplicate.quantity) }}</p>

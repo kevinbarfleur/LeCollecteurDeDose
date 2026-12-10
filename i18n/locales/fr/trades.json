@@ -35,7 +35,8 @@
       "by": "Proposée par {login}",
       "expires": "Encore {time}",
       "take": "Échanger",
-      "noMatch": "Pas de doublon {tier}"
+      "noMatch": "Pas de doublon {tier}",
+      "putFirst": "Proposer un doublon"
     },
     "offer": {
       "none": "Pas un seul doublon standard. Ouvre des boosters, ça viendra.",
@@ -43,7 +44,9 @@
       "copies": "{count} exemplaire | {count} exemplaires",
       "put": "Mettre en offre",
       "confirmTitle": "Mettre en offre",
-      "confirmText": "Un exemplaire de {card} part sur l’étal. Tu peux le retirer tant que personne ne l’a pris."
+      "confirmText": "Un exemplaire de {card} part sur l’étal. Tu peux le retirer tant que personne ne l’a pris.",
+      "allTiers": "Tous",
+      "tierLabel": "Rang des doublons"
     },
     "take": {
       "title": "Choisis ta carte",
@@ -84,7 +87,11 @@
       "authorDailyLimit": "L’auteur de l’offre a atteint sa limite d’échanges du jour.",
       "cardDoesNotFit": "Cette carte ne convient pas : il faut un doublon standard du même rang.",
       "authorHasCard": "L’auteur de l’offre possède déjà cette carte.",
-      "refused": "Échange refusé."
+      "refused": "Échange refusé.",
+      "conflict": "Cet échange est déjà en cours avec une autre carte. Recharge la page.",
+      "session": "Ta session a expiré. Recharge la page.",
+      "invalid": "Demande invalide. Recharge la page.",
+      "lost": "La réponse du Marché s'est perdue. Le Marché est relu : vérifie avant de recommencer, rien n'est compté deux fois."
     }
   }
 }

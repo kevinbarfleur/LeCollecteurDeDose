@@ -3,6 +3,7 @@ import { applySeasonEvent } from './season-event-store.mjs'
 import { randomScenario, scenarios } from './season-scenarios.mjs'
 import { eventChatLines } from './season-event-messages.mjs'
 import { wording } from './wording.mjs'
+import { cleanChatMessage } from './chat-text.mjs'
 
 const SPEAKER_TTL = 10 * 60_000
 const CHATTERS_TTL = 2 * 60_000
@@ -167,7 +168,8 @@ export async function startSeasonEvents({ client, pool, cards, channel, botLogin
     const id = tags['user-id']
     const name = tags.username?.toLowerCase()
     if (!eligibleIdentity(id, name)) return
-    const command = /^!evenement\s+([a-z_]+)(?:\s+@?([a-z0-9_]+))?$/i.exec(message.trim())
+    const text = cleanChatMessage(message)
+    const command = /^!evenement\s+([a-z_]+)(?:\s+@?([a-z0-9_]+))?$/i.exec(text)
     if (command && admins.has(id) && tags.id) {
       const [, scenario, target] = command
       if (!Object.hasOwn(scenarios, scenario.toLowerCase())) return
@@ -180,7 +182,7 @@ export async function startSeasonEvents({ client, pool, cards, channel, botLogin
       }
       return
     }
-    if (message.trimStart().startsWith('!') || !message.trim()) return
+    if (text.startsWith('!') || !text) return
     departed.delete(name)
     speakers.set(id, { at: Date.now(), login: name })
     const event = current

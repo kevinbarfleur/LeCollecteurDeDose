@@ -31,3 +31,11 @@ test('a ward saves a card that is lost for good, not one that only loses its shi
     { player, stack: stack(1, 'foil'), delta: -1 }, { player, stack: stack(1), delta: 1 }] }, player), [], 'shine')
   assert.deepEqual(lostCards({ players: [player], changes: [{ player, stack: stack(1, 'synthesised'), delta: -1 }] }, player), [])
 })
+
+test('an admin may name a protected player; nobody else reaches them', async () => {
+  const { eligibleCandidates } = await import('../../twitch-bot/season-event-store.mjs')
+  const candidates = [{ id: '1', login: 'touched' }, { id: '2', login: 'fresh' }]
+  const history = new Map([['1', { protected: true }]])
+  assert.deepEqual(eligibleCandidates(candidates, history, undefined).map(c => c.login), ['fresh'])
+  assert.deepEqual(eligibleCandidates(candidates, history, 'touched').map(c => c.login), ['touched', 'fresh'])
+})

@@ -6,6 +6,8 @@ import type { AscendancyId, AscendancyState } from '~/types/ascendancy'
 import LabyrinthView from '~/components/ascendancy/LabyrinthView.vue'
 import AscendancyHall from '~/components/ascendancy/AscendancyHall.vue'
 import AscendancyPower from '~/components/ascendancy/AscendancyPower.vue'
+// Played on a computer: on a phone or a tablet, a notice takes its place (app.vue).
+definePageMeta({ desktopOnly: true })
 
 const { t } = useI18n()
 useHead({ title: t('ascendancy.page.title') })

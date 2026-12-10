@@ -46,16 +46,18 @@ export async function acquireSeasonBotInstance(connectionString, channel, onLost
   }
 
   return {
-    async listenForEvents(onRequest, onTemple) {
+    async listenForEvents(onRequest, onTemple, onSettings) {
       client.on('notification', ({ channel, payload }) => {
         if (owned && !closing && channel === 'collector_manual_event' &&
           /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(payload)) onRequest(payload)
         if (owned && !closing && channel === 'collector_temple' && onTemple) onTemple(payload)
+        if (owned && !closing && channel === 'collector_settings' && onSettings) onSettings()
       })
       // The web server only dispatches if a compatible bot is listening in this database.
       await client.query(`BEGIN;
         LISTEN collector_manual_event;
         LISTEN collector_temple;
+        LISTEN collector_settings;
         SELECT pg_advisory_lock(hashtext('collector:manual-event-listener'));
         COMMIT`)
     },

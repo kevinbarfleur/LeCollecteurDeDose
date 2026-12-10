@@ -1,13 +1,13 @@
 ---
 id: task-020
 title: Construire le Karui Guardian
-status: doing
+status: done
 order: b8
 depends:
   - task-018
   - task-008
 created: 2026-12-06T18:00:00.000Z
-updated: 2026-12-08T20:00:00.000Z
+updated: 2026-12-09T02:00:00.000Z
 ---
 
 Karui Guardian. Spec : docs/ASCENDANCES.md.
@@ -70,3 +70,17 @@ Les lignes « Reste » plus haut sont remplacées par celles-ci. Les répliques 
 **Reste à faire**
 1. Jouer la brisure quand le bouclier sert vraiment, hors atelier (aujourd'hui, à l'Autel, seul `AscendancyAltarNote` le signale).
 2. Vérifier sur le vrai chat, à l'activation, qu'une menace consomme le bouclier et que le bot dit sa réplique.
+
+## Point du 8 décembre 2026, en soirée
+
+**Fait** : la brisure se joue quand le bouclier a vraiment servi.
+Quand un bouclier a été consommé (à l'Autel ou dans le chat) depuis le dernier passage, la scène du Karui le montre levé puis le brise, une seule fois, quand la caméra est arrivée.
+- Base : `collector.karui_last_break(player)` (migration 022, appliquée), lue par `GET /api/sets/ascendancies` (`shieldBroken`).
+- Scène : action `shatter` de `utils/labyrinth3d/karui.ts` ; déclenchement dans `AscendancyPower.vue`, mémorisé dans le navigateur (`collecteur:karui-break-seen`).
+- Test de bout en bout : « un bouclier brisé en son absence se brise une fois sous ses yeux » (`tests/e2e/ascendancies.spec.ts`) ; test SQL dans `tools/db/ascendancies.test.mjs`.
+
+**Reste à faire** : vérifier sur le vrai chat, à l'activation, qu'une menace consomme le bouclier et que le bot dit sa réplique.
+
+## Clôture du 9 décembre 2026
+
+Tout est fait côté site. La vérification sur le vrai chat continue dans task-007.

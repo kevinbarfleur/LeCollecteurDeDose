@@ -1,6 +1,7 @@
 import { scenarios } from '~/twitch-bot/season-scenarios.mjs'
 import { scenarioDetails } from '~/twitch-bot/season-event-messages.mjs'
 import { templeLineSlots } from '~/twitch-bot/season-temple.mjs'
+import { botLineKinds } from '~/twitch-bot/bot-lines.mjs'
 import { cardByUid } from '~/utils/staticCardCatalog'
 import type { Card, CardTier } from '~/types/card'
 import type { SeasonAdminSummary } from '~/types/seasonAdmin'
@@ -21,6 +22,17 @@ export default defineEventHandler(async event => {
     const worn = await Promise.all(players.map(player => db.query(
       "SELECT collector.ascendancy_state($1)->>'current' AS ascendancy", [player.twitch_id]).then(result => result.rows[0]?.ascendancy ?? null, () => null)))
     return { players: players.map((player, index) => ({ ...player, ascendancy: worn[index] })) }
+  }
+  // The full sheet of one player: ascendancy, powers, Marché, last Vaals (db/neon/023).
+  if (typeof query.sheet === 'string') {
+    if (!/^\d{1,25}$/.test(query.sheet)) throw createError({ statusCode: 400 })
+    const [{ rows }, { rows: levels }] = await Promise.all([
+      db.query('SELECT collector.admin_player_sheet($1) AS sheet', [query.sheet]),
+      // The thresholds of No Balls, to draw the player's gauge as the game counts it.
+      db.query<{ value: number }>("SELECT value::float8 AS value FROM collector.game_settings WHERE key IN ('no_balls.level1','no_balls.level2','no_balls.level3') ORDER BY key"),
+    ])
+    if (!rows[0]?.sheet) throw createError({ statusCode: 404 })
+    return { sheet: { ...rows[0].sheet, noBalls: { ...rows[0].sheet.noBalls, thresholds: levels.map(level => level.value) } } }
   }
   if (typeof query.backup === 'string') {
     if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(query.backup)) throw createError({ statusCode: 400 })
@@ -64,6 +76,20 @@ export default defineEventHandler(async event => {
     })
   }
 
+  // The Temple's last sessions and the Marché's open offers and trades (db/neon/024).
+  if (query.view === 'temples') {
+    const { rows: [{ sessions }] } = await db.query('SELECT collector.admin_temples() AS sessions')
+    return { sessions }
+  }
+  // The admin log with its logins, its targets and what changed (db/neon/025).
+  if (query.view === 'journal') {
+    const { rows: [{ entries }] } = await db.query('SELECT collector.admin_journal(160) AS entries')
+    return { entries }
+  }
+  if (query.view === 'market') {
+    const { rows: [{ market }] } = await db.query('SELECT collector.admin_market() AS market')
+    return market
+  }
   if (query.view === 'registry') return { cards: await readCards() }
   if (query.view === 'balance') return { settings: await readGameSettings(db), content: await readAscendancyContent(db) }
   if (query.view === 'events') return { scenarios: await readScenarios() }
@@ -71,14 +97,16 @@ export default defineEventHandler(async event => {
     // What the bot says: the Temple (custom variants or the defaults) and the ascendancies.
     const [{ rows: temple }, { rows: ascendancy }] = await Promise.all([
       db.query<{ slot: string, variants: string[] }>("SELECT slot,variants FROM collector.admin_event_messages WHERE scenario='temple'"),
-      db.query<{ kind: string, line: string }>("SELECT kind,line FROM collector.ascendancy_lines WHERE kind IN ('karui_shield','explorer_ward') ORDER BY kind,line"),
+      db.query<{ kind: string, line: string }>('SELECT kind,line FROM collector.ascendancy_lines WHERE kind = ANY($1) ORDER BY kind,line', [Object.keys(botLineKinds)]),
     ])
     const custom = new Map(temple.map(row => [row.slot, row.variants]))
     return {
       temple: Object.entries(templeLineSlots).map(([slot, definition]) => ({
         slot, label: definition.label, tokens: definition.tokens, defaults: definition.defaults, variants: custom.get(slot) ?? [],
       })),
-      ascendancy: ['karui_shield', 'explorer_ward'].map(kind => ({ kind, lines: ascendancy.filter(row => row.kind === kind).map(row => row.line) })),
+      ascendancy: Object.entries(botLineKinds).map(([kind, tokens]) => ({
+        kind, tokens, lines: ascendancy.filter(row => row.kind === kind).map(row => row.line),
+      })),
     }
   }
   const { rows: [{ state }] } = await db.query<{ state: SeasonAdminSummary }>('SELECT collector.admin_summary() AS state')

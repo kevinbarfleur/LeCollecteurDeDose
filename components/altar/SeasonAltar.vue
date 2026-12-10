@@ -84,6 +84,17 @@ onMounted(() => {
   }, { immediate: true });
 });
 
+// A real corruption failed on the way (5xx, timeout, network): the Vaal may have been recorded all
+// the same. The reserve is read again so that the header never shows a wrong count; the Altar keeps
+// its verdict and its reason on screen.
+async function resync() {
+  if (!twitchId.value || !live.value) return;
+  try {
+    const result = await fetchSeason<{ vaalOrbs?: number }>("/api/sets/catalog");
+    if (live.value) balance.value = result.vaalOrbs ?? 0;
+  } catch { /* the reason on the Altar already says to look before trying again */ }
+}
+
 // ---- The ascendancy worn, on the real Altar (Karui shield, Explorer ward, Priest spiral) ----
 const altar = ref<InstanceType<typeof LegacyAltar>>();
 const ascendancy = shallowRef<AscendancyState>();
@@ -129,18 +140,29 @@ async function save() {
   saving.value = true;
   spiralError.value = "";
   if (!saveRequests.has(reprieve.id)) saveRequests.set(reprieve.id, crypto.randomUUID());
+  let result: { uid: number; foil: boolean; vaalOrbs: number };
   try {
-    const result = await $fetch<{ uid: number; foil: boolean; vaalOrbs: number }>("/api/sets/ascendancies",
-      { method: "POST", body: { action: "save", reprieveId: reprieve.id, requestId: saveRequests.get(reprieve.id) } });
-    saveRequests.delete(reprieve.id);
-    ascendancy.value = { ...ascendancy.value!, reprieve: null };
-    echo.value = { outcome: "saved", redeemed: true };
-    // The card comes back from the spiral onto the Altar; it waits there for the player's orb.
-    await altar.value?.priestReturn(result.uid, result.foil, undefined, undefined, result.vaalOrbs);
-    await loadAscendancy();
+    result = await $fetch<{ uid: number; foil: boolean; vaalOrbs: number }>("/api/sets/ascendancies",
+      { method: "POST", body: { action: "save", reprieveId: reprieve.id, requestId: saveRequests.get(reprieve.id) }, timeout: 20_000 });
   } catch (cause) {
     spiralError.value = fail(cause, t("altar.season.spiralSaveFailed"));
-  } finally { saving.value = false; }
+    saving.value = false;
+    return;
+  }
+  // Paid and recorded: what follows (the card's return, a reload) can no longer say it failed.
+  saveRequests.delete(reprieve.id);
+  ascendancy.value = { ...ascendancy.value!, reprieve: null };
+  echo.value = { outcome: "saved", redeemed: true };
+  try {
+    // The card comes back from the spiral onto the Altar; it waits there for the player's orb.
+    await altar.value?.priestReturn(result.uid, result.foil, undefined, undefined, result.vaalOrbs);
+  } catch (error) {
+    console.warn("[Altar] The saved card could not come back on screen:", error);
+    retry.value++;
+  } finally {
+    saving.value = false;
+    void loadAscendancy();
+  }
 }
 async function release() {
   const reprieve = ascendancy.value?.reprieve;
@@ -148,13 +170,16 @@ async function release() {
   saving.value = true;
   spiralError.value = "";
   try {
-    await $fetch("/api/sets/ascendancies", { method: "POST", body: { action: "release", reprieveId: reprieve.id, requestId: crypto.randomUUID() } });
-    ascendancy.value = { ...ascendancy.value!, reprieve: null };
-    echo.value = { outcome: "released" };
-    await loadAscendancy();
+    await $fetch("/api/sets/ascendancies", { method: "POST", body: { action: "release", reprieveId: reprieve.id, requestId: crypto.randomUUID() }, timeout: 20_000 });
   } catch (cause) {
     spiralError.value = fail(cause, t("altar.season.spiralReleaseFailed"));
-  } finally { saving.value = false; }
+    saving.value = false;
+    return;
+  }
+  ascendancy.value = { ...ascendancy.value!, reprieve: null };
+  echo.value = { outcome: "released" };
+  saving.value = false;
+  void loadAscendancy();
 }
 const cardName = (uid: number) => cardByUid.get(uid)?.name ?? t("altar.season.someCard");
 </script>
@@ -165,7 +190,7 @@ const cardName = (uid: number) => cardByUid.get(uid)?.name ?? t("altar.season.so
     :season-loading="loading" :season-failed="failed" :season-can-force="canForce"
     :season-live="live" :season-balance="balance" :season-can-play-live="canPlayLive"
     :season-only="held"
-    @toggle-live="live = !live" @restart="revision++" @retry="retry++"
+    @toggle-live="live = !live" @restart="revision++" @retry="retry++" @resync="resync"
     @corrupted="corrupted" @offering="offering">
     <template #altar-note="{ card, live: playing, verdict, drop, orbs }">
       <NoBallsAltarNote :selected="Boolean(card)" :demo="!playing" :verdict="verdict" :drop="drop" :orbs="orbs" />

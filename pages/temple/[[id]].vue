@@ -9,7 +9,7 @@ import { templeOutcomeName, templeStatusName, templeTime } from '~/utils/templeO
 //   pushes it to open his Temple), and the past sessions under it.
 // - /temple/<id> live: the door in front of the room (pushed three times, it opens and lets the
 //   visitor cross); once crossed in this tab, the room directly. Judged: the frozen room.
-definePageMeta({ key: 'temple' })
+definePageMeta({ key: 'temple', desktopOnly: true })
 const { t } = useI18n()
 useHead({ title: t('temple.title') })
 

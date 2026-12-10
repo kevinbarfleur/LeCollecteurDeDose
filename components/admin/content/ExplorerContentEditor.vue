@@ -4,6 +4,10 @@
 import type { EffectPool, ExplorerRecipe, ExplorerRune } from '~/types/seasonAdmin'
 import { describeEffect, slugId, sortedParams } from '~/utils/ascendancyEffects'
 import EffectFields from '~/components/admin/content/EffectFields.vue'
+import EffectSign from '~/components/admin/content/EffectSign.vue'
+import AdminNumber from '~/components/admin/AdminNumber.vue'
+import AdminStud from '~/components/admin/AdminStud.vue'
+import RuneGlyph from '~/components/ascendancy/RuneGlyph.vue'
 
 const props = defineProps<{ runes: ExplorerRune[], recipes: ExplorerRecipe[], pools: EffectPool[], endpoint: string }>()
 const emit = defineEmits<{ saved: [] }>()
@@ -86,9 +90,14 @@ function addRune() {
 function addRecipe() {
   recipeRows.value.push({ key: next++, id: '', name: '', help: '', line: '', enabled: true, effect: 'ward', amount: 1, params: {}, costs: {} })
 }
-function setCost(recipe: RecipeRow, rune: RuneRow, event: Event) {
-  const value = Math.max(0, Math.min(99, Math.trunc(Number((event.target as HTMLInputElement).value) || 0)))
-  recipe.costs = { ...recipe.costs, [rune.key]: value }
+function setCost(recipe: RecipeRow, rune: RuneRow, value: number | null) {
+  recipe.costs = { ...recipe.costs, [rune.key]: Math.max(0, Math.min(99, Math.trunc(value ?? 0))) }
+}
+/** The glyph of a rune is its place in the list, as on the stones of the Labyrinth. */
+const glyphOf = (key: number) => Math.max(0, runeRows.value.findIndex(rune => rune.key === key))
+const recipeGlyph = (recipe: RecipeRow) => {
+  const rune = recipe.params.rune?.startsWith('new_') ? Number(recipe.params.rune.slice(4)) : runeRows.value.find(row => row.id === recipe.params.rune)?.key
+  return rune == null ? 0 : glyphOf(rune)
 }
 function reset() {
   load()
@@ -120,62 +129,83 @@ async function save() {
 </script>
 
 <template>
-  <RunicBox padding="sm" :wear="false" class="admin-panel explorer-editor" role="region" :aria-label="t('ascendancy.editor.explorer.title')">
+  <RunicBox padding="md" :wear="false" class="admin-panel explorer-editor" role="region" :aria-label="t('ascendancy.editor.explorer.title')">
     <header>
       <h2>{{ t('ascendancy.editor.explorer.title') }}</h2>
-      <p class="admin-muted">{{ t('ascendancy.editor.explorer.help') }}</p>
+      <p class="explorer-editor__help">{{ t('ascendancy.editor.explorer.help') }}</p>
     </header>
 
-    <h3 class="explorer-editor__title">{{ t('ascendancy.editor.explorer.runes') }}</h3>
-    <div class="rune-list">
-      <div v-for="(rune, index) in runeRows" :key="rune.key" class="rune-row" :class="{ 'rune-row--retired': !rune.enabled }">
-        <label class="rune-row__check" :title="rune.enabled ? t('ascendancy.editor.explorer.active') : t('ascendancy.editor.explorer.retired')">
-          <input v-model="rune.enabled" type="checkbox" :disabled="saving" :aria-label="t('ascendancy.editor.explorer.runeActive', { rune: index + 1 })">
+    <p class="explorer-editor__caption">{{ t('ascendancy.editor.explorer.runes') }}</p>
+    <ul class="rune-stones">
+      <li v-for="(rune, index) in runeRows" :key="rune.key" class="rune-stone" :class="{ 'is-retired': !rune.enabled }">
+        <RuneGlyph :index="index" :size="46" :dim="!rune.enabled" />
+        <div class="rune-stone__text">
+          <RunicInput :clearable="false" v-model="rune.name" size="sm" :placeholder="t('ascendancy.editor.explorer.runeName')"
+            :input-attrs="{ maxlength: 60, disabled: saving, 'aria-label': t('ascendancy.editor.explorer.runeNameAria', { rune: index + 1 }) }" />
+          <RunicInput :clearable="false" v-model="rune.help" size="sm" class="rune-stone__help" :placeholder="t('ascendancy.editor.explorer.runeHelp')"
+            :input-attrs="{ maxlength: 240, disabled: saving, 'aria-label': t('ascendancy.editor.explorer.runeHelpAria', { rune: index + 1 }) }" />
+        </div>
+        <label class="explorer-editor__switch" :aria-label="t('ascendancy.editor.explorer.runeActive', { rune: index + 1 })">
+          <RunicRadio v-model="rune.enabled" toggle :disabled="saving" />
+          {{ rune.enabled ? t('ascendancy.editor.explorer.active') : t('ascendancy.editor.explorer.retired') }}
         </label>
-        <input v-model="rune.name" class="admin-groove" maxlength="60" :placeholder="t('ascendancy.editor.explorer.runeName')" :disabled="saving" :aria-label="t('ascendancy.editor.explorer.runeNameAria', { rune: index + 1 })">
-        <input v-model="rune.help" class="admin-groove" maxlength="240" :placeholder="t('ascendancy.editor.explorer.runeHelp')" :disabled="saving" :aria-label="t('ascendancy.editor.explorer.runeHelpAria', { rune: index + 1 })">
-        <code class="admin-muted">{{ rune.id || t('ascendancy.editor.explorer.newId') }}</code>
-      </div>
-    </div>
-    <div><RunicButton size="sm" variant="secondary" rune-left="" rune-right="" :disabled="saving || runeRows.length >= 40" @click="addRune">{{ t('ascendancy.editor.explorer.addRune') }}</RunicButton></div>
+      </li>
+    </ul>
+    <div><RunicButton size="sm" variant="secondary" :disabled="saving || runeRows.length >= 40" @click="addRune">{{ t('ascendancy.editor.explorer.addRune') }}</RunicButton></div>
 
-    <h3 class="explorer-editor__title">{{ t('ascendancy.editor.explorer.recipes') }}</h3>
+    <p class="explorer-editor__caption">{{ t('ascendancy.editor.explorer.recipes') }}</p>
     <div class="recipe-list">
-      <article v-for="(recipe, index) in recipeRows" :key="recipe.key" class="recipe" :class="{ 'recipe--off': !recipe.enabled }">
-        <div class="recipe__text">
-          <input v-model="recipe.name" class="admin-groove" maxlength="60" :placeholder="t('ascendancy.editor.explorer.recipeName')" :disabled="saving" :aria-label="t('ascendancy.editor.explorer.recipeNameAria', { recipe: index + 1 })">
-          <input v-model="recipe.help" class="admin-groove" maxlength="240" :placeholder="t('ascendancy.editor.explorer.recipeHelp')" :disabled="saving" :aria-label="t('ascendancy.editor.explorer.recipeHelpAria', { recipe: index + 1 })">
-          <input v-model="recipe.line" class="admin-groove" maxlength="260" :placeholder="t('ascendancy.editor.linePlaceholder')" :disabled="saving" :aria-label="t('ascendancy.editor.explorer.recipeLineAria', { recipe: index + 1 })">
-        </div>
-        <div class="recipe__effect">
-          <EffectFields v-model="recipeRows[index]!" :runes="fieldRunes" :pools="poolOptions" :disabled="saving" :label="t('ascendancy.editor.explorer.recipeRow', { recipe: index + 1 })" />
-          <p class="admin-muted">{{ ['foil_card', 'duplicate', 'ward'].includes(recipe.effect)
-            ? t('ascendancy.editor.explorer.onCard', { effect: describeEffect(t, recipe.effect, recipe.amount, recipe.params, names) })
-            : describeEffect(t, recipe.effect, recipe.amount, recipe.params, names) }}</p>
-        </div>
-        <div class="recipe__costs" role="group" :aria-label="t('ascendancy.editor.explorer.costAria', { recipe: index + 1 })">
-          <label v-for="rune in activeRunes" :key="rune.key">
-            <span>{{ rune.name || t('ascendancy.editor.explorer.newRune') }}</span>
-            <input class="admin-groove" type="number" min="0" max="99" step="1" :value="recipe.costs[rune.key] ?? 0"
-              :disabled="saving" @input="setCost(recipe, rune, $event)">
-          </label>
-        </div>
-        <div class="recipe__actions">
-          <label><input v-model="recipe.enabled" type="checkbox" :disabled="saving"> {{ t('ascendancy.editor.explorer.enabled') }}</label>
-          <button type="button" :disabled="saving" :aria-label="t('ascendancy.editor.explorer.removeRecipe')" @click="recipeRows.splice(index, 1)">✕</button>
+      <article v-for="(recipe, index) in recipeRows" :key="recipe.key" class="recipe" :class="{ 'is-off': !recipe.enabled }">
+        <header class="recipe__head">
+          <EffectSign :effect="recipe.effect" :rune="recipeGlyph(recipe)" :size="44" />
+          <div class="recipe__text">
+            <RunicInput :clearable="false" v-model="recipe.name" size="sm" :placeholder="t('ascendancy.editor.explorer.recipeName')"
+              :input-attrs="{ maxlength: 60, disabled: saving, 'aria-label': t('ascendancy.editor.explorer.recipeNameAria', { recipe: index + 1 }) }" />
+            <RunicInput :clearable="false" v-model="recipe.help" size="sm" :placeholder="t('ascendancy.editor.explorer.recipeHelp')"
+              :input-attrs="{ maxlength: 240, disabled: saving, 'aria-label': t('ascendancy.editor.explorer.recipeHelpAria', { recipe: index + 1 }) }" />
+            <RunicInput :clearable="false" v-model="recipe.line" size="sm" class="recipe__line" :placeholder="t('ascendancy.editor.linePlaceholder')"
+              :input-attrs="{ maxlength: 260, disabled: saving, 'aria-label': t('ascendancy.editor.explorer.recipeLineAria', { recipe: index + 1 }) }" />
+          </div>
+          <div class="recipe__actions">
+            <label class="explorer-editor__switch">
+              <RunicRadio v-model="recipe.enabled" toggle :disabled="saving" />
+              {{ t('ascendancy.editor.explorer.enabled') }}
+            </label>
+            <AdminStud icon="remove" :label="t('ascendancy.editor.explorer.removeRecipe')" :disabled="saving" @click="recipeRows.splice(index, 1)" />
+          </div>
+        </header>
+        <div class="recipe__body">
+          <div class="recipe__effect">
+            <span class="explorer-editor__caption explorer-editor__caption--small">{{ t('ascendancy.editor.explorer.effect') }}</span>
+            <EffectFields v-model="recipeRows[index]!" :runes="fieldRunes" :pools="poolOptions" :disabled="saving" :label="t('ascendancy.editor.explorer.recipeRow', { recipe: index + 1 })" />
+            <p class="recipe__summary">{{ ['foil_card', 'duplicate', 'ward'].includes(recipe.effect)
+              ? t('ascendancy.editor.explorer.onCard', { effect: describeEffect(t, recipe.effect, recipe.amount, recipe.params, names) })
+              : describeEffect(t, recipe.effect, recipe.amount, recipe.params, names) }}</p>
+          </div>
+          <div class="recipe__costs" role="group" :aria-label="t('ascendancy.editor.explorer.costAria', { recipe: index + 1 })">
+            <span class="explorer-editor__caption explorer-editor__caption--small">{{ t('ascendancy.editor.explorer.cost') }}</span>
+            <div class="recipe__cost-grid">
+              <label v-for="rune in activeRunes" :key="rune.key" class="recipe__cost" :class="{ 'is-used': (recipe.costs[rune.key] ?? 0) > 0 }">
+                <RuneGlyph :index="glyphOf(rune.key)" :size="26" :dim="!(recipe.costs[rune.key] ?? 0)" />
+                <span>{{ rune.name || t('ascendancy.editor.explorer.newRune') }}</span>
+                <AdminNumber :model-value="recipe.costs[rune.key] ?? 0" size="sm" :min="0" :max="99" :disabled="saving"
+                  :input-attrs="{ 'aria-label': rune.name || t('ascendancy.editor.explorer.newRune') }" @update:model-value="setCost(recipe, rune, $event)" />
+              </label>
+            </div>
+          </div>
         </div>
       </article>
     </div>
-    <div><RunicButton size="sm" variant="secondary" rune-left="" rune-right="" :disabled="saving || recipeRows.length >= 40" @click="addRecipe">{{ t('ascendancy.editor.explorer.addRecipe') }}</RunicButton></div>
+    <div><RunicButton size="sm" variant="secondary" :disabled="saving || recipeRows.length >= 40" @click="addRecipe">{{ t('ascendancy.editor.explorer.addRecipe') }}</RunicButton></div>
 
     <div class="explorer-editor__foot">
       <div>
         <p v-for="problem in problems" :key="problem" class="explorer-editor__error" role="alert">{{ problem }}</p>
         <p v-if="failure" class="explorer-editor__error" role="alert">{{ failure }}</p>
-        <p v-else-if="feedback && !pending" role="status">{{ feedback }}</p>
+        <p v-else-if="feedback && !pending" class="explorer-editor__ok" role="status">{{ feedback }}</p>
       </div>
-      <RunicButton size="sm" variant="secondary" rune-left="" rune-right="" :disabled="saving || !pending" @click="reset">{{ t('ascendancy.editor.cancel') }}</RunicButton>
-      <RunicButton size="sm" rune-left="" rune-right="" :disabled="saving || !pending || problems.length > 0" @click="save">
+      <RunicButton size="sm" variant="secondary" :disabled="saving || !pending" @click="reset">{{ t('ascendancy.editor.cancel') }}</RunicButton>
+      <RunicButton :disabled="saving || !pending || problems.length > 0" @click="save">
         {{ saving ? t('ascendancy.editor.saving') : t('ascendancy.editor.explorer.save') }}
       </RunicButton>
     </div>
@@ -183,45 +213,58 @@ async function save() {
 </template>
 
 <style scoped>
-.explorer-editor { display: grid; gap: 12px; }
-.explorer-editor header p { font-size: .82rem; }
-.explorer-editor__title {
-  margin-top: 6px; color: #af926b; font: 500 .7rem/1.2 ui-monospace, monospace; letter-spacing: .1em; text-transform: uppercase;
+.explorer-editor { display: grid; gap: 14px; }
+.explorer-editor__help { margin-top: 4px; color: var(--text-dim); font: italic 1rem/1.38 "Crimson Text", Georgia, serif; }
+.explorer-editor__caption {
+  display: flex; align-items: center; gap: .7em; margin-top: 6px;
+  color: #b48a5c; font: 700 .6rem/1.2 "Cinzel", Georgia, serif; letter-spacing: .24em; text-transform: uppercase;
+}
+.explorer-editor__caption::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, #8a643f88, transparent); }
+.explorer-editor__caption--small { margin: 0; font-size: .54rem; }
+.explorer-editor__caption--small::after { display: none; }
+.explorer-editor__switch {
+  display: inline-flex; align-items: center; gap: .55rem; color: var(--text-body); white-space: nowrap;
+  font: 700 .6rem/1 "Cinzel", Georgia, serif; letter-spacing: .14em; text-transform: uppercase; cursor: pointer;
 }
 
-.rune-list { display: grid; gap: 6px; }
-.rune-row { display: grid; grid-template-columns: 28px minmax(140px, 1fr) minmax(160px, 2fr) 110px; gap: 8px; align-items: center; }
-.rune-row input.admin-groove { min-height: 32px; }
-.rune-row code { font-size: .74rem; overflow: hidden; text-overflow: ellipsis; }
-.rune-row--retired input.admin-groove { opacity: .5; }
-.rune-row__check { display: grid; place-items: center; }
+/* The runes: stones in a row, each with its glyph. */
+.rune-stones { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.rune-stone {
+  display: grid; grid-template-columns: 46px minmax(0, 1fr); align-items: center; gap: 8px 14px;
+  padding: 12px 14px; border: 1px solid rgba(110, 150, 190, .28); border-radius: 5px;
+  background: radial-gradient(ellipse at 0% 50%, #1b2a3a55, transparent 60%), linear-gradient(180deg, #0f0c0a99, #0b090866);
+}
+.rune-stone .explorer-editor__switch { grid-column: 2; }
+.rune-stone__text { display: grid; gap: 6px; min-width: 0; }
+.rune-stone__help :deep(.runic-input__field) { font-style: italic; color: var(--text-dim); }
+.rune-stone.is-retired { border-color: rgba(144, 111, 73, .2); background: linear-gradient(180deg, #0f0c0a99, #0b090866); }
+.rune-stone.is-retired .rune-stone__text { opacity: .55; }
 
-.recipe-list { display: grid; gap: 10px; }
-.recipe {
-  display: grid; gap: 10px 14px; padding: 10px; background: #15110e; border: 1px solid #2e261e; border-radius: 4px;
-  grid-template-columns: minmax(200px, 1.2fr) minmax(220px, 1.2fr) minmax(180px, 1fr) auto;
-}
-.recipe--off { opacity: .6; }
-.recipe__text { display: grid; gap: 4px; }
-.recipe__text input { min-height: 30px; }
-.recipe__effect p { margin-top: 4px; font-size: .76rem; }
-.recipe__costs { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; align-content: start; }
-.recipe__costs label { display: grid; gap: 2px; color: #b9ad9c; font-size: .72rem; }
-.recipe__costs input { min-height: 30px; text-align: right; font: 500 .88rem/1 ui-monospace, monospace; }
-.recipe__actions { display: grid; gap: 8px; justify-items: end; align-content: start; color: #b9ad9c; font-size: .8rem; }
-.recipe__actions button {
-  width: 28px; height: 28px; color: #c9b9a2; background: #1a1512; border: 1px solid #3a2e23; border-radius: 3px; cursor: pointer;
-}
+/* The recipes: one card each. */
+.recipe-list { display: grid; gap: 12px; }
+.recipe { display: grid; gap: 12px; padding: 14px; border: 1px solid rgba(144, 111, 73, .26); border-radius: 5px; background: linear-gradient(180deg, #0f0c0a99, #0b090866); }
+.recipe.is-off { opacity: .6; }
+.recipe__head { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 14px; align-items: start; }
+.recipe__text { display: grid; gap: 6px; min-width: 0; }
+.recipe__line :deep(.runic-input__field) { font-style: italic; color: var(--text-dim); }
+.recipe__actions { display: grid; gap: 10px; justify-items: end; }
+.recipe__body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 16px; padding-left: 58px; }
+.recipe__effect, .recipe__costs { display: grid; gap: 7px; align-content: start; min-width: 0; }
+.recipe__summary { color: var(--text-dim); font: italic .95rem/1.3 "Crimson Text", Georgia, serif; }
+.recipe__cost-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.recipe__cost { display: grid; grid-template-columns: 26px minmax(0, 1fr); align-items: center; gap: 4px 8px; color: var(--text-faint); font: 700 .66rem/1.2 "Cinzel", Georgia, serif; letter-spacing: .04em; }
+.recipe__cost.is-used { color: var(--text-strong); }
+.recipe__cost > :last-child { grid-column: 1 / -1; }
 
 .explorer-editor__foot { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; }
-.explorer-editor__foot p { font-size: .82rem; }
-.explorer-editor__error { color: #e08a6c; }
+.explorer-editor__foot p { font: italic .98rem/1.35 "Crimson Text", Georgia, serif; }
+.explorer-editor__error { color: #f0a58f; }
+.explorer-editor__ok { color: #c9dcb4; }
 
 @media (max-width: 900px) {
-  .rune-row { grid-template-columns: 28px minmax(0, 1fr); }
-  .rune-row input:nth-of-type(2), .rune-row code { grid-column: 2; }
-  .recipe { grid-template-columns: minmax(0, 1fr); }
-  .recipe__actions { justify-items: start; grid-auto-flow: column; }
+  .recipe__body { grid-template-columns: minmax(0, 1fr); padding-left: 0; }
+  .recipe__head { grid-template-columns: 44px minmax(0, 1fr); }
+  .recipe__actions { grid-column: 1 / -1; grid-auto-flow: column; justify-content: start; }
   .explorer-editor__foot { grid-template-columns: 1fr 1fr; }
   .explorer-editor__foot > div { grid-column: 1 / -1; }
 }

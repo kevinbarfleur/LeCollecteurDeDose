@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { SeasonAdminAccount } from '~/types/seasonAdmin'
+import AdminEmblem from './AdminEmblem.vue'
 
 const emit = defineEmits<{ change: [] }>()
 const { t } = useI18n()
@@ -91,7 +92,7 @@ async function changeRole(active: boolean) {
 <template>
   <div class="season-roles">
     <RunicBox padding="sm" :wear="false" class="admin-panel">
-      <h2>{{ t('seasonAdmin.roles.grant.title') }}</h2>
+      <div class="admin-panel__heading admin-panel__heading--emblem"><AdminEmblem id="admins" :size="44" /><h2>{{ t('seasonAdmin.roles.grant.title') }}</h2></div>
       <p class="admin-muted">{{ t('seasonAdmin.roles.grant.help') }}</p>
       <form class="admin-inline" @submit.prevent="lookup">
         <div class="admin-field admin-grow">
@@ -99,7 +100,7 @@ async function changeRole(active: boolean) {
           <RunicInput v-model="twitchId" size="sm" :clearable="false" :placeholder="t('seasonAdmin.roles.grant.idPlaceholder')"
             :input-attrs="{ id: 'admin-twitch-id', inputmode: 'numeric', pattern: '[0-9]{1,25}', maxlength: 25, required: true, disabled: saving || searching }" />
         </div>
-        <RunicButton size="sm" type="submit" rune-left="" rune-right="" :disabled="!idValid || saving || searching">{{ searching ? t('seasonAdmin.roles.grant.searching') : t('seasonAdmin.roles.grant.check') }}</RunicButton>
+        <RunicButton size="sm" type="submit" :disabled="!idValid || saving || searching">{{ searching ? t('seasonAdmin.roles.grant.searching') : t('seasonAdmin.roles.grant.check') }}</RunicButton>
       </form>
       <p v-if="failure && !draft" class="admin-feedback admin-feedback--error" role="alert">{{ failure }}</p>
       <p v-if="feedback" class="admin-feedback" role="status">{{ feedback }}</p>
@@ -107,17 +108,17 @@ async function changeRole(active: boolean) {
 
     <RunicBox padding="sm" :wear="false" class="admin-panel">
       <h2>{{ t('seasonAdmin.roles.list.title') }}</h2>
-      <div v-if="error" class="admin-inline"><p>{{ t('seasonAdmin.roles.list.unavailable') }}</p><RunicButton size="xs" variant="secondary" rune-left="" rune-right="" @click="refresh()">{{ t('seasonAdmin.roles.list.retry') }}</RunicButton></div>
+      <div v-if="error" class="admin-inline"><p>{{ t('seasonAdmin.roles.list.unavailable') }}</p><RunicButton size="xs" variant="secondary" @click="refresh()">{{ t('seasonAdmin.roles.list.retry') }}</RunicButton></div>
       <p v-else-if="status === 'pending' && !data" role="status">{{ t('seasonAdmin.roles.list.loading') }}</p>
       <ul v-else class="admin-log admin-log--accounts">
         <li v-for="account in data?.accounts" :key="account.twitchId">
-          <span class="admin-emblem"><RunicIcon name="shield" size="sm" /></span>
+          <span class="admin-medallion" :class="`is-${account.role}`" aria-hidden="true">{{ (account.login ?? '?').charAt(0).toUpperCase() }}</span>
           <div class="admin-account-detail">
             <strong>{{ account.login ? '@' + account.login : t('seasonAdmin.roles.twitchAccount') }}</strong>
             <small>{{ account.twitchId }}<span v-if="account.note"> · {{ account.note }}</span></small>
           </div>
           <span class="admin-state">{{ account.twitchId === data?.actor ? t('seasonAdmin.roles.list.self', { role: roleLabel(account.role) }) : roleLabel(account.role) }}</span>
-          <RunicButton v-if="canEdit(account)" size="xs" variant="secondary" rune-left="" rune-right="" :disabled="saving || searching"
+          <RunicButton v-if="canEdit(account)" size="xs" variant="secondary" :disabled="saving || searching"
             :aria-label="t('seasonAdmin.roles.list.editLabel', { account: account.login ?? account.twitchId })" @click="select(account)">{{ t('seasonAdmin.roles.list.edit') }}</RunicButton>
         </li>
       </ul>
@@ -150,18 +151,18 @@ async function changeRole(active: boolean) {
         </div>
         <footer class="admin-dialog__footer">
           <template v-if="confirmation">
-            <RunicButton size="sm" variant="secondary" rune-left="" rune-right="" :disabled="saving" @click="confirmation = null">{{ t('common.cancel') }}</RunicButton>
-            <RunicButton size="sm" :variant="confirmation === 'revoke' ? 'danger' : 'primary'" rune-left="" rune-right="" :disabled="saving"
+            <RunicButton size="sm" variant="secondary" :disabled="saving" @click="confirmation = null">{{ t('common.cancel') }}</RunicButton>
+            <RunicButton size="sm" :variant="confirmation === 'revoke' ? 'danger' : 'primary'" :disabled="saving"
               @click="changeRole(confirmation === 'grant')">{{ confirmation === 'grant' ? t('seasonAdmin.roles.dialog.grantConfirm') : t('seasonAdmin.roles.dialog.revoke') }}</RunicButton>
           </template>
           <template v-else-if="canEdit(draft)">
-            <RunicButton size="sm" variant="secondary" rune-left="" rune-right="" :disabled="saving" @click="close">{{ t('common.cancel') }}</RunicButton>
-            <RunicButton v-if="draft.role === 'admin'" size="sm" variant="danger" rune-left="" rune-right="" :disabled="saving"
+            <RunicButton size="sm" variant="secondary" :disabled="saving" @click="close">{{ t('common.cancel') }}</RunicButton>
+            <RunicButton v-if="draft.role === 'admin'" size="sm" variant="danger" :disabled="saving"
               @click="prepareRole(false)">{{ t('seasonAdmin.roles.dialog.revoke') }}</RunicButton>
-            <RunicButton size="sm" type="submit" form="admin-role-form" rune-left="" rune-right=""
+            <RunicButton size="sm" type="submit" form="admin-role-form"
               :disabled="saving || (draft.role === 'admin' && note.trim() === draft.note)">{{ draft.role === 'player' ? t('seasonAdmin.roles.dialog.grantAdmin') : t('seasonAdmin.roles.dialog.saveNote') }}</RunicButton>
           </template>
-          <RunicButton v-else size="sm" variant="secondary" rune-left="" rune-right="" @click="close">{{ t('common.close') }}</RunicButton>
+          <RunicButton v-else size="sm" variant="secondary" @click="close">{{ t('common.close') }}</RunicButton>
         </footer>
       </template>
     </dialog>

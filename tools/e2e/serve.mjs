@@ -5,7 +5,7 @@
 // The build has its own folders (.nuxt-e2e, .output-e2e) and the sign-in of the test accounts
 // (`import.meta.e2e`); it is rebuilt only when a file of the site changed since the last build.
 import { spawn, execSync } from 'node:child_process'
-import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
@@ -44,9 +44,21 @@ if (!fresh || process.argv.includes('--rebuild')) {
 }
 
 console.log(`[e2e] site des tests sur http://127.0.0.1:${port}`)
+// Its output goes to the terminal and to tests/e2e/.results/server.log, each line stamped, read
+// back by the guards of a failed test (tests/e2e/support/fixtures.ts).
+export const serverLog = 'tests/e2e/.results/server.log'
+mkdirSync('tests/e2e/.results', { recursive: true })
+writeFileSync(serverLog, '')
 const server = spawn(process.execPath, [`${output}/server/index.mjs`], {
-  stdio: 'inherit',
+  stdio: ['ignore', 'pipe', 'pipe'],
   env: { ...environment, PORT: port, HOST: '127.0.0.1', NITRO_PORT: port, NITRO_HOST: '127.0.0.1' },
 })
+for (const [stream, out] of [[server.stdout, process.stdout], [server.stderr, process.stderr]]) {
+  stream.on('data', chunk => {
+    out.write(chunk)
+    const stamp = new Date().toISOString()
+    appendFileSync(serverLog, String(chunk).split(/\r?\n/).filter(Boolean).map(line => `${stamp} ${line}\n`).join(''))
+  })
+}
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => server.kill())
 server.on('exit', code => process.exit(code ?? 0))

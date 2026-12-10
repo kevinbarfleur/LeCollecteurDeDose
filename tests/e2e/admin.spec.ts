@@ -1,5 +1,5 @@
 import { ADMIN } from './support/accounts'
-import { query } from './support/db'
+import { query, resetPlayer, wipePlayer } from './support/db'
 import { expect, signIn, test } from './support/fixtures'
 import { w } from './support/wording'
 
@@ -7,7 +7,8 @@ import { w } from './support/wording'
 // changed from the Équilibrage tab, saved, and read back from the database; the value is restored
 // whatever happens.
 
-const SETTING = 'karui.shield_cost'
+// A number no other scenario reads (they run side by side): changing it cannot disturb them.
+const SETTING = 'priest.daily_bonus'
 
 test.describe('l’équilibrage', () => {
   let original: number
@@ -22,7 +23,7 @@ test.describe('l’équilibrage', () => {
   test('un réglage modifié est enregistré, puis annulable avant d’enregistrer', async ({ page }) => {
     await signIn(page, ADMIN, '/admin?tab=balance')
     await page.getByRole('tab', { name: w('adminBalance.sections.ascendancies') }).click()
-    const field = page.getByRole('spinbutton', { name: w('adminBalance.settings.karui.shield_cost.label') })
+    const field = page.getByRole('spinbutton', { name: w('adminBalance.settings.priest.daily_bonus.label') })
     await expect(field).toHaveValue(String(original), { timeout: 30_000 })
 
     // A change can be dropped before saving.
@@ -42,7 +43,72 @@ test.describe('l’équilibrage', () => {
 
 test('chaque onglet de l’administration se nomme dans la navigation', async ({ page }) => {
   await signIn(page, ADMIN, '/admin')
-  for (const key of ['players', 'events', 'lines', 'balance', 'system', 'backups', 'admins', 'audit']) {
+  for (const key of ['players', 'temple', 'market', 'events', 'lines', 'balance', 'system', 'backups', 'admins', 'audit']) {
     await expect(page.getByRole('link', { name: w(`seasonAdmin.nav.views.${key}.label`) }).first()).toBeVisible({ timeout: 30_000 })
   }
+})
+
+// Season 2 in the administration (task-034): the sheet of a player, the bot's new lines and the
+// overview. The player looked at never signs in: they exist in the database only.
+test.describe('la saison 2 dans l’administration', () => {
+  const SHEET = { id: '900000110', login: 'e2e_fiche' }
+  const KIND = 'no_balls_gauge'
+  let lines: string[] = []
+
+  test.beforeAll(async () => {
+    lines = (await query<{ line: string }>('SELECT line FROM collector.ascendancy_lines WHERE kind=$1 ORDER BY line', [KIND])).rows.map(row => row.line)
+  })
+  test.afterAll(async () => {
+    await wipePlayer(SHEET.id)
+    await query('DELETE FROM collector.ascendancy_lines WHERE kind=$1', [KIND])
+    for (const line of lines) await query('INSERT INTO collector.ascendancy_lines(kind,line) VALUES ($1,$2)', [KIND, line])
+  })
+
+  test('la fiche d’un joueur montre ses pouvoirs, et l’admin lève puis retire un bouclier', async ({ page }) => {
+    await resetPlayer(SHEET.id, { login: SHEET.login, registry: .3, ascendancy: 'karui_guardian' })
+    await signIn(page, ADMIN, '/admin?tab=players')
+    await page.locator('#admin-player-query').fill(SHEET.login)
+    await page.getByRole('button', { name: w('seasonAdmin.players.search.submit') }).click()
+    await expect(page.getByRole('heading', { name: w('seasonAdmin.players.sheet.ascendancy.title') })).toBeVisible({ timeout: 30_000 })
+    await expect(page.getByText(w('seasonAdmin.players.sheet.ascendancy.worn'), { exact: true })).toBeVisible()
+
+    const shields = async () => (await query<{ count: number }>(
+      'SELECT count(*)::int AS count FROM collector.karui_shields WHERE player_id=$1 AND consumed_at IS NULL', [SHEET.id])).rows[0].count
+    await page.getByRole('button', { name: w('seasonAdmin.players.sheet.powers.shieldGive') }).click()
+    await expect(page.getByRole('button', { name: w('seasonAdmin.players.sheet.powers.shieldRemove') })).toBeVisible()
+    expect(await shields()).toBe(1)
+    await page.getByRole('button', { name: w('seasonAdmin.players.sheet.powers.shieldRemove') }).click()
+    await expect(page.getByRole('button', { name: w('seasonAdmin.players.sheet.powers.shieldGive') })).toBeVisible()
+    expect(await shields()).toBe(0)
+  })
+
+  test('les répliques de No Balls se modifient depuis l’admin', async ({ page }) => {
+    await signIn(page, ADMIN, '/admin?tab=lines')
+    const field = page.getByRole('textbox', { name: w('adminEvents.lines.kinds.noBallsGauge.title') })
+    await expect(field).toBeVisible({ timeout: 30_000 })
+    const panel = page.locator('.admin-panel').filter({ has: field })
+
+    // A value of another kind is refused before saving.
+    await field.fill('No Balls {username}')
+    await expect(panel.getByText(w('adminEvents.lines.temple.invalid'))).toBeVisible()
+    await expect(panel.getByRole('button', { name: w('adminEvents.lines.save') })).toBeDisabled()
+
+    await field.fill('Jauge {level}, {points} points.\nToujours rien, {level}.')
+    await panel.getByRole('button', { name: w('adminEvents.lines.save') }).click()
+    await expect(page.getByText(w('adminEvents.lines.saved'))).toBeVisible()
+    const saved = (await query<{ line: string }>('SELECT line FROM collector.ascendancy_lines WHERE kind=$1 ORDER BY line', [KIND])).rows.map(row => row.line)
+    expect(saved).toEqual(['Jauge {level}, {points} points.', 'Toujours rien, {level}.'])
+  })
+
+  test('la vue d’ensemble montre le Temple, le Marché, No Balls et les ascendances', async ({ page }) => {
+    await signIn(page, ADMIN, '/admin')
+    const pulse = page.locator('.admin-pulse')
+    await expect(pulse.getByRole('heading', { name: w('seasonAdmin.overview.pulse.title') })).toBeVisible({ timeout: 30_000 })
+    for (const key of ['temple', 'market', 'noBalls', 'ascendancies']) {
+      await expect(pulse.getByText(w(`seasonAdmin.overview.pulse.${key}`), { exact: true })).toBeVisible()
+    }
+    await pulse.getByRole('link', { name: w('seasonAdmin.overview.pulse.market') }).click()
+    await expect(page).toHaveURL(/tab=market/)
+    await expect(page.getByRole('heading', { name: w('seasonAdmin.market.offers.title') })).toBeVisible({ timeout: 30_000 })
+  })
 })

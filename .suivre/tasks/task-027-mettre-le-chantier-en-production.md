@@ -6,7 +6,7 @@ order: a1
 depends:
   - task-006
 created: 2026-12-07T03:40:00.000Z
-updated: 2026-12-08T22:30:00.000Z
+updated: 2026-12-09T20:00:00.000Z
 ---
 
 **Sur feu vert explicite de l'utilisateur uniquement** (action sur la production).
@@ -60,3 +60,43 @@ Fait à la demande de l'utilisateur : +500 Vaal Orbs à Yami (`les_doseurs`, `10
 - soit garder une seule base, et la nettoyer : comptes `joueur_test_*` et `e2e_*`, inventaires et orbes d'essai, journaux. Dans ce cas, ne plus lancer les tests de bout en bout ni l'atelier contre elle après l'ouverture : ils effacent et recréent les comptes `9000001xx`.
 
 Toujours à faire : relancer le bot, activer No Balls dans l'admin, et `NUXT_PUBLIC_PRELAUNCH=false` le jour de l'ouverture (annoncée pour le 11 décembre).
+
+## Point du 8 décembre 2026, en soirée
+
+**Migrations 021 et 022 appliquées** sur la base partagée, avec l'accord de l'utilisateur (`npm run db:admin`).
+Elles ne font qu'ajouter : `vaal_claims.bonus` (0 par défaut) et `collector.karui_last_break`.
+Sous PowerShell, `npm run db:admin -- --dry-run` ne transmet pas `--dry-run` : le passage à blanc a été un vrai passage.
+Pour un essai à blanc, lancer `node --env-file=.env.neon.local tools/catalog/migrate-admin.mjs --dry-run`.
+
+**À noter** : le compte streamer porte maintenant le Kalguuran Explorer, pas le Karui Guardian.
+Ce changement ne vient pas de cette session ; à vérifier avec l'utilisateur.
+
+**Toujours à faire avant l'ouverture** : décider de séparer la base ou de la nettoyer ; reconstruire et relancer le bot (nouveau `!vaals`) ; activer No Balls ; `NUXT_PUBLIC_PRELAUNCH=false` le jour de l'ouverture.
+
+## Clôture du 9 décembre 2026
+
+**Reste avant l'ouverture** (annoncée pour le 11 décembre) :
+1. Décider : séparer la base de production de celle du dev, ou nettoyer la base partagée (voir plus haut).
+2. Reconstruire et relancer le bot (nouveau `!vaals`, migration 021).
+3. Activer No Balls dans l'admin.
+4. `NUXT_PUBLIC_PRELAUNCH=false` sur Vercel le jour de l'ouverture.
+5. Vérifier l'ascendance du compte streamer (Kalguuran Explorer aujourd'hui, Karui Guardian auparavant).
+
+## Base de production séparée, 9 décembre 2026
+
+**Décision de l'utilisateur** : séparer la production du dev. Des tests auront lieu en prod, puis la prod sera remise à zéro au lancement.
+
+**Fait** :
+- La branche Neon `main` (serveur `ep-nameless-dust-bhob05yr`) est la base de production. `dev-card-sets` reste celle du dev et des tests de bout en bout.
+- Script : `tools/catalog/provision-production.mjs`. Il crée le rôle du site, passe toutes les migrations, recopie les droits réels du rôle du site du dev (77, identiques, vérifiés objet par objet) et la configuration de la saison (réglages, répliques, contenu du Gambler et de l'Explorer, cartes, admins sans les comptes de test). Il ne recopie aucun joueur.
+- Rôle du site en production : `collector_site_04db2b6d`. Le bot garde le rôle propriétaire, comme en dev.
+- Les adresses de connexion sont dans `.env.production-db.local` (ignoré par Git, jamais affiché).
+- Vérifié : le rôle du site se connecte à la production, lit les 938 cartes, `ascendancy_state` répond, 2 admins.
+- Trois restes d'une ancienne version existent en dev et pas en production (`skip_legacy_chat_receipt`, `chat_command_receipts.twitch_id`, `admin_settings.chat_admin_only`) : le code ne les utilise pas.
+
+**À faire par l'utilisateur** (le harness refuse qu'un agent change Vercel) :
+1. Vercel : remplacer `DATABASE_URL` (Production) par `PRODUCTION_SITE_DATABASE_URL`, puis redéployer.
+2. Le bot : dans son application, remplacer l'adresse de la base par `PRODUCTION_BOT_DATABASE_URL`, en même temps que le site.
+3. Migrations futures en production : `node --env-file=.env.production-db.local` avec `DATABASE_URL_UNPOOLED` = `PRODUCTION_DATABASE_URL_UNPOOLED`, `COLLECTEUR_SITE_ROLE` = `collector_site_04db2b6d`, `COLLECTEUR_BOT_ROLE` = `collecteur_owner`.
+
+**Remise à zéro au lancement** : vider les tables de joueurs de la branche `main` (pas la configuration). Le script refuse de réinstaller une base qui a des joueurs.

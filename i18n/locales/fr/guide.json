@@ -72,36 +72,12 @@
       "effect": "Ce qu’elle fait",
       "list": {
         "boosters": {
-          "name": "!boosters",
+          "name": "!boosters (ou !booster)",
           "effect": "Ouvre d’un coup tous tes boosters du jour. Les cartes vont dans ton Coffre."
         },
         "vaals": {
-          "name": "!vaals",
+          "name": "!vaals (ou !vaal)",
           "effect": "Récupère tes Vaal Orbs du jour."
-        },
-        "vaal": {
-          "name": "!vaal [pseudo]",
-          "effect": "Affiche ta réserve d’orbes, ou celle d’un autre joueur."
-        },
-        "collection": {
-          "name": "!collection [pseudo]",
-          "effect": "Résume un Coffre : cartes, foils, orbes."
-        },
-        "stats": {
-          "name": "!stats [pseudo]",
-          "effect": "Pareil, avec le nombre de boosters ouverts."
-        },
-        "ladder": {
-          "name": "!classement",
-          "effect": "Donne le lien du classement."
-        },
-        "altar": {
-          "name": "!vaalorb",
-          "effect": "Donne le lien de l’Autel."
-        },
-        "help": {
-          "name": "!aide",
-          "effect": "Liste les commandes."
         }
       }
     },
@@ -293,7 +269,7 @@
         "lede": "Le classement compare les Coffres de la saison.",
         "p_sort": "Par défaut, il trie par complétion : la part du Registre que tu as. Tu peux aussi trier par cartes uniques, total de cartes, foils ou mythiques.",
         "p_podium": "Les trois premiers ont droit au podium. Les autres ont droit au chat.",
-        "p_find": "Connecté, tu vois ta place en haut de la page. Dans le chat, **!classement** donne le lien.",
+        "p_find": "Connecté, tu vois ta place en haut de la page.",
         "link_ladder": "Voir le classement"
       }
     },

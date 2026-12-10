@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { before, beforeEach, afterEach, test } from 'node:test'
 import { createDatabase, seedSeason, addPlayer } from './harness.mjs'
+import { claimChatVaals } from '../../twitch-bot/chat-vaals.mjs'
+import { wording } from '../../twitch-bot/wording.mjs'
 
 let db
 before(async () => {
@@ -94,6 +96,19 @@ test('a Karui shield also answers a threat of the chat, and only a Karui can buy
   assert.equal((await db.query("SELECT collector.karui_absorb('p','event:sirus') AS l")).rows[0].l, null)
 })
 
+test('the page knows when the last Karui shield broke, and on what', async () => {
+  await addPlayer(db, 'p', { orbs: 30 })
+  await give('p', 'karui_guardian')
+  const last = () => db.query("SELECT collector.karui_last_break('p') AS b").then(r => r.rows[0].b)
+  assert.equal(await last(), null, 'never broken')
+  await db.query("SELECT collector.karui_buy_shield('p',gen_random_uuid())")
+  assert.equal(await last(), null, 'raised, not broken')
+  await db.query("SELECT collector.karui_absorb('p','event:sirus')")
+  const broken = await last()
+  assert.equal(broken.by, 'event:sirus')
+  assert.ok(broken.at)
+})
+
 test('a Priest gets more orbs at the first claim of the day', async () => {
   await addPlayer(db, 'p', { orbs: 0 })
   await give('p', 'vaal_priest')
@@ -101,6 +116,17 @@ test('a Priest gets more orbs at the first claim of the day', async () => {
   assert.equal(await orbs('p'), 10, '5 + 5 bonus')
   await db.query("SELECT * FROM collector.claim_vaals('e2','p','p',1)")
   assert.equal(await orbs('p'), 15, 'no bonus the second time')
+})
+
+test('the bot tells a Priest about the bonus of the first claim of the day, and only then', async () => {
+  await addPlayer(db, 'p', { orbs: 0 })
+  await addPlayer(db, 'k', { orbs: 0 })
+  await give('p', 'vaal_priest')
+  const ask = (id, user) => claimChatVaals(db, { id, 'user-id': user, username: user }, '!vaals')
+  assert.equal(await ask('m1', 'p'), '@p reçoit 25 orbes de Vaal, plus 5 pour le Vaal Priest. Réserve : 30.')
+  assert.equal(await ask('m2', 'p'), '@p ' + wording('bot.vaals.quotaUsed'))
+  assert.equal(await ask('m1', 'p'), '@p reçoit 25 orbes de Vaal, plus 5 pour le Vaal Priest. Réserve : 30.', 'a replayed message says the same')
+  assert.equal(await ask('m3', 'k'), '@k reçoit 25 orbes de Vaal. Réserve : 25.')
 })
 
 test('a destroyed card of a Priest can be bought back and corrupted again', async () => {

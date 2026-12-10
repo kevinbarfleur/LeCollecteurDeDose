@@ -168,7 +168,9 @@ export default defineNuxtConfig({
     '~/assets/css/synthesised.css',
     '~/assets/css/cards-illustration.css',
     '~/assets/css/card-detail.css',
-    '~/assets/css/altar.css'
+    '~/assets/css/altar.css',
+    // Last, so that its scrollbars win everywhere (see the file).
+    '~/assets/css/scrollbars.css'
   ],
 
   tailwindcss: {

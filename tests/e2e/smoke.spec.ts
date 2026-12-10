@@ -8,7 +8,7 @@ import { w } from './support/wording'
 
 const PUBLIC = ['/', '/collection', '/guide', '/ladder', '/altar', '/temple']
 const PLAYER = [...PUBLIC, '/ascendances']
-const ADMIN_TABS = ['', 'registry', 'altar', 'players', 'events', 'lines', 'balance', 'bot', 'system', 'backups', 'admins', 'audit']
+const ADMIN_TABS = ['', 'registry', 'altar', 'players', 'temple', 'market', 'events', 'lines', 'balance', 'bot', 'system', 'backups', 'admins', 'audit']
 
 async function settle(page: import('@playwright/test').Page) {
   await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => undefined)
@@ -50,6 +50,23 @@ function tour(name: string, account: Account, paths: string[]) {
 }
 
 tour('joueur', READER, PLAYER)
+
+// On a phone, the places that are played wait for a computer; the Coffre, the Guide and the Ladder
+// are read. On a computer, nothing changes.
+test('les lieux de jeu attendent un ordinateur sur téléphone, et seulement là', async ({ page }, testInfo) => {
+  const notice = page.getByText(w('nav.desktopOnly.title'))
+  await signIn(page, READER, '/altar')
+  await settle(page)
+  if (testInfo.project.name !== 'mobile') {
+    await expect(notice).toHaveCount(0)
+    return
+  }
+  await expect(notice).toBeVisible()
+  await expect(page.locator('.app-tabbar').getByText(w('nav.play'))).toHaveCount(0)
+  await page.getByRole('link', { name: w('nav.desktopOnly.vault') }).click()
+  await expect(page).toHaveURL(/\/collection/)
+  await expect(notice).toHaveCount(0)
+})
 tour('admin', ADMIN, ADMIN_TABS.map(tab => tab ? `/admin?tab=${tab}` : '/admin'))
 
 test('un joueur n’entre pas dans l’administration', async ({ page, guard }) => {

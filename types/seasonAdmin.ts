@@ -41,6 +41,15 @@ export type SeasonAdminMetrics = {
   boosters: number
   rituals: number
   days: { day: string; packs: number }[]
+  /** The new features of season 2 (db/neon/024). */
+  season?: SeasonAdminPulse
+}
+
+export type SeasonAdminPulse = {
+  temple: { live: { id: string; status: 'open' | 'closed'; openedAt: string; hostLogin: string | null; entries: number } | null; week: number }
+  ascendancies: Record<string, number>
+  market: { open: number; week: number }
+  noBalls: { enabled: boolean; players: number }
 }
 
 export type GameSettingUnit = 'percent' | 'orbs' | 'points' | 'hours' | 'minutes' | 'days' | 'count'
@@ -60,6 +69,8 @@ export type GameSetting = {
   maximum: number
   updatedAt: string | null
   updatedBy: string | null
+  /** The login of that account, when the site knows it. */
+  updatedByLogin?: string | null
 }
 
 /** The effects a pool line or a recipe can give (db/neon/015_gambler_explorer.sql). */

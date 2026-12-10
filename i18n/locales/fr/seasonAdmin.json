@@ -31,7 +31,7 @@
         },
         "lines": {
           "label": "Répliques du bot",
-          "description": "Ce que le bot dit dans le chat pour le Temple et les ascendances. Une modification vaut dès la prochaine annonce."
+          "description": "Ce que le bot dit dans le chat : le Temple, les ascendances, No Balls et le Vaal Priest. Une modification vaut dès la prochaine réplique."
         },
         "balance": {
           "label": "Équilibrage",
@@ -51,6 +51,14 @@
         },
         "audit": {
           "label": "Journal admin"
+        },
+        "temple": {
+          "label": "Temple",
+          "description": "Les sessions du Temple, la dernière en premier. Une session bloquée peut être annulée : chaque carte posée revient à son joueur."
+        },
+        "market": {
+          "label": "Marché",
+          "description": "Toutes les offres sur l’étal et les derniers échanges. Retirer une offre rend la carte à son joueur."
         }
       }
     },
@@ -93,7 +101,13 @@
       "event_messages": "Annonce Twitch modifiée",
       "admin_role": "Accès admin modifié",
       "game_settings": "Équilibrage modifié",
-      "ascendancy": "Ascendance attribuée"
+      "ascendancy": "Ascendance attribuée",
+      "player_power": "Fiche du joueur mise à jour.",
+      "temple_cancel": "Session du Temple annulée",
+      "ascendancy_lines": "Répliques du bot modifiées",
+      "temple_lines": "Répliques du Temple modifiées",
+      "effect_pool": "Table de gains modifiée",
+      "explorer_content": "Runes et recettes modifiées"
     },
     "requestStatus": {
       "queued": "En attente du résultat du bot",
@@ -234,13 +248,15 @@
         "help": "Les boosters ouverts sont déduits du quota de ce joueur.",
         "amount": "Nombre de boosters",
         "submit": "Ouvrir",
-        "exhausted": "Le quota du jour est épuisé."
+        "exhausted": "Le quota du jour est épuisé.",
+        "unit": "boosters"
       },
       "orbs": {
         "title": "Créditer des Vaal Orbs",
         "help": "Les orbes sont ajoutées directement au solde du joueur.",
         "amount": "Nombre d’orbes",
-        "submit": "Créditer"
+        "submit": "Créditer",
+        "unit": "orbes"
       },
       "account": {
         "title": "Quota, ascendance et restauration"
@@ -265,6 +281,83 @@
         "text": "Les cartes de la sauvegarde seront réintégrées au Coffre de {login}. Les cartes récentes seront conservées.",
         "backup": "Sauvegarde",
         "choose": "Choisir une sauvegarde"
+      },
+      "sheet": {
+        "loading": "Chargement de la fiche…",
+        "failed": "Fiche du joueur indisponible.",
+        "someCard": "Une carte",
+        "foilName": "{name} (foil)",
+        "ascendancy": {
+          "title": "Ascendances",
+          "registry": "Registre {share} · seuil {needed}",
+          "help": "Débloquer une ascendance la rend choisissable sans l’exploit. Celle qui est portée ne se verrouille pas.",
+          "worn": "Portée",
+          "feat": "Exploit : {value} / {target} {unit}",
+          "unlocked": "Débloquée",
+          "locked": "Verrouillée",
+          "unlock": "Débloquer",
+          "lock": "Verrouiller"
+        },
+        "powers": {
+          "title": "Pouvoirs",
+          "shield": "bouclier",
+          "shieldUp": "Levé depuis le {since}.",
+          "shieldDown": "Aucun bouclier levé.",
+          "shieldGive": "Lever un bouclier",
+          "shieldRemove": "Retirer le bouclier",
+          "reprieve": "sursis",
+          "reprieveOpen": "{card} attend dans la spirale jusqu’au {until}.",
+          "held": "{card} est retenue sur l’Autel : c’est la seule carte vaalable.",
+          "reprieveNone": "Aucune carte en sursis ni retenue.",
+          "release": "Laisser partir",
+          "holdClear": "Lever la retenue",
+          "runes": "runes",
+          "runesNone": "Aucune rune dans le livre.",
+          "runeRetired": "retirée",
+          "runeLess": "Retirer une rune {name}",
+          "runeMore": "Ajouter une rune {name}",
+          "wards": "cartes gardées",
+          "wardsNone": "Aucune carte gardée.",
+          "wardRemove": "Retirer la garde"
+        },
+        "noBalls": {
+          "title": "No Balls",
+          "disabled": "La jauge est désactivée dans l’Équilibrage.",
+          "level": "Niveau",
+          "points": "Points",
+          "multiplier": "Multiplicateur"
+        },
+        "market": {
+          "title": "Le Marché",
+          "trades": "{count} échange conclu | {count} échanges conclus",
+          "noOffer": "Aucune offre sur l’étal.",
+          "until": "jusqu’au {date}",
+          "withdraw": "Retirer l’offre",
+          "aside": "Cartes mises de côté",
+          "asideNone": "Aucune carte mise de côté."
+        },
+        "holders": {
+          "temple": "Au Temple",
+          "trade": "Sur l’étal"
+        },
+        "vaals": {
+          "title": "Dernières Vaals",
+          "none": "Aucune Vaal cette saison.",
+          "blocked": "évité : {outcome}",
+          "sources": {
+            "altar": "Autel",
+            "temple": "Temple"
+          }
+        },
+        "outcomes": {
+          "nothing": "Rien",
+          "foil": "Foil",
+          "synthesised": "Synthétisée",
+          "lose_foil": "Perd sa brillance",
+          "destroyed": "Détruite",
+          "transform": "Transformée",
+          "duplicate": "Dupliquée"
+        }
       }
     },
     "events": {
@@ -301,13 +394,8 @@
       "create": "Créer une sauvegarde",
       "download": "Télécharger le JSON",
       "empty": "Aucune sauvegarde disponible.",
-      "restore": "Restaurer chez un joueur"
-    },
-    "audit": {
-      "title": "Dernières actions enregistrées",
-      "self": "Ton compte",
-      "account": "Compte Twitch {id}",
-      "empty": "Aucune action enregistrée pour l’instant."
+      "restore": "Restaurer chez un joueur",
+      "help": "Une photo de toutes les collections. Prends-en une avant une intervention risquée : une collection peut ensuite être restaurée depuis la fiche du joueur."
     },
     "overview": {
       "stats": {
@@ -370,6 +458,25 @@
         "noBackup": "Aucune sauvegarde disponible",
         "backupDone": "Terminée",
         "backupMissing": "À créer"
+      },
+      "pulse": {
+        "title": "La saison 2",
+        "temple": "Temple",
+        "templeLive": "Ouvert à {since} · {count} carte posée | Ouvert à {since} · {count} cartes posées",
+        "templeWeek": "Aucune session en cours · {count} terminée cette semaine | Aucune session en cours · {count} terminées cette semaine",
+        "templeStatus": {
+          "open": "Portes ouvertes",
+          "closed": "Attend le sacrifice",
+          "none": "Fermé"
+        },
+        "market": "Marché",
+        "marketWeek": "{count} échange conclu cette semaine | {count} échanges conclus cette semaine",
+        "marketOpen": "{count} offre | {count} offres",
+        "noBalls": "No Balls",
+        "noBallsPlayers": "{count} joueur suivi | {count} joueurs suivis",
+        "noBallsOn": "Activé",
+        "noBallsOff": "Suspendu",
+        "ascendancies": "Ascendances portées"
       }
     },
     "roles": {
@@ -459,7 +566,102 @@
         "atlas": "Le bonus Atlas ne peut pas dépasser la chance de « rien ».",
         "conflict": "Cette requête a déjà été utilisée pour d’autres valeurs.",
         "outOfBounds": "Valeur hors des bornes autorisées."
+      },
+      "invalidPlayerPower": "Action sur le joueur invalide.",
+      "playerPower": {
+        "shieldActive": "Un bouclier est déjà levé.",
+        "worn": "Cette ascendance est portée : change-la d’abord.",
+        "unknownOffer": "Cette offre n’est plus sur l’étal.",
+        "invalidRunes": "Rune ou quantité invalide.",
+        "unknownPlayer": "Joueur introuvable."
+      },
+      "templeOver": "Cette session est déjà terminée ou annulée."
+    },
+    "temple": {
+      "loading": "Chargement des sessions du Temple…",
+      "failed": "Les sessions du Temple n’ont pas pu être chargées.",
+      "empty": "Aucune session du Temple pour l’instant.",
+      "session": "Session du {date}",
+      "host": "Sacrifice de {login} : {card}",
+      "noHost": "Pas encore de sacrifice.",
+      "open": "Voir la session",
+      "cancel": "Annuler la session",
+      "confirmCancel": "Confirmer l’annulation",
+      "cancelHelp": "Chaque carte posée revient à son joueur, et le bot annonce l’annulation dans le chat.",
+      "noEntry": "Aucune carte posée.",
+      "status": {
+        "open": "Portes ouvertes",
+        "closed": "Attend le sacrifice",
+        "resolved": "Terminée",
+        "cancelled": "Annulée"
+      },
+      "entry": {
+        "placed": "Posée",
+        "returned": "Rendue",
+        "resolved": "Terminée"
+      },
+      "entries": "{count} carte posée | {count} cartes posées",
+      "noSacrifice": "Aucun sacrifice."
+    },
+    "market": {
+      "loading": "Chargement du Marché…",
+      "failed": "Le Marché n’a pas pu être chargé.",
+      "offers": {
+        "title": "Sur l’étal",
+        "count": "{count} offre | {count} offres",
+        "help": "Retirer une offre rend la carte à son joueur. C’est inscrit au Journal admin.",
+        "empty": "Aucune offre sur l’étal."
+      },
+      "trades": {
+        "title": "Derniers échanges",
+        "empty": "Aucun échange conclu pour l’instant.",
+        "line": "{login} donne {card} à {partner} contre {partnerCard}"
       }
+    },
+    "number": {
+      "less": "Diminuer",
+      "more": "Augmenter"
+    },
+    "journal": {
+      "search": "Chercher un pseudo",
+      "loading": "Lecture du journal…",
+      "failed": "Le journal n’a pas pu être lu.",
+      "empty": "Aucune action pour ce filtre.",
+      "families": {
+        "all": "Tout",
+        "players": "Joueurs",
+        "game": "Équilibrage",
+        "live": "Live",
+        "registry": "Registre",
+        "access": "Accès"
+      },
+      "by": "par {who}",
+      "for": "pour {who}",
+      "you": "toi",
+      "unknown": "un compte inconnu",
+      "boosters": "{count} booster ouvert | {count} boosters ouverts",
+      "vaals": "{count} orbe créditée | {count} orbes créditées",
+      "noAscendancy": "Aucune ascendance",
+      "target": "Cible : {login}",
+      "on": "activé",
+      "off": "désactivé",
+      "role": {
+        "grant": "Accès accordé",
+        "revoke": "Accès retiré"
+      },
+      "powers": {
+        "unlock": "Ascendance débloquée",
+        "lock": "Ascendance verrouillée",
+        "shield_give": "Bouclier levé",
+        "shield_remove": "Bouclier retiré",
+        "reprieve_release": "Sursis levé",
+        "hold_clear": "Retenue levée",
+        "runes": "Runes",
+        "ward_remove": "Garde retirée",
+        "offer_withdraw": "Offre retirée"
+      },
+      "more": "et {count} de plus",
+      "gonePlayer": "un joueur effacé"
     }
   }
 }

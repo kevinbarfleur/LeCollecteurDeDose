@@ -20,6 +20,7 @@ const { user, loggedIn, clear } = useUserSession()
 const { state, orbs, refresh } = useNavState()
 const { places, playOpen, closePlay, entryOf } = useNavPlaces()
 const preload = useScenePreload()
+const handheld = useHandheld()
 // The preparation of the 3D places, shown in the seal of the cornice (design/chargement.design,
 // proposal B): its maze fills with gold, a runic panel says what is being prepared, then both go.
 const RING = 2 * Math.PI * 22.8
@@ -161,9 +162,14 @@ onMounted(() => {
   closeAll()
   canHover.value = matchMedia('(hover: hover) and (pointer: fine)').matches
   const idle = (run: () => void) => 'requestIdleCallback' in window ? requestIdleCallback(run, { timeout: 2000 }) : setTimeout(run, 500)
-  idle(() => { retableMounted.value = true })
-  // Once the bar knows the player, the 3D places are prepared in the background (once per visit).
-  void refresh().then(() => preload.start(player.value?.ascendancy ?? null))
+  // On a phone or a tablet, nothing is played: neither the retable nor the 3D places are prepared.
+  if (handheld.value) {
+    void refresh()
+  } else {
+    idle(() => { retableMounted.value = true })
+    // Once the bar knows the player, the 3D places are prepared in the background (once per visit).
+    void refresh().then(() => preload.start(player.value?.ascendancy ?? null))
+  }
   onScroll()
   window.addEventListener('scroll', onScroll, { passive: true })
   window.addEventListener('keydown', onKey)

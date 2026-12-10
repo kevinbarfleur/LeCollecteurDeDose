@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { ActivityLog } from '~/types/database';
 import AltarGlitch from "~/components/altar/AltarGlitch.vue";
 import AltarRunes from "~/components/altar/AltarRunes.vue";
 import AltarClosed from "~/components/altar/AltarClosed.vue";
@@ -83,6 +84,8 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{
   restart: []; retry: []; 'toggle-live': []; offering: [card: Card | null];
+  // After a failed real corruption: read the reserve again from the server, keeping the verdict shown.
+  resync: [];
   // A real corruption of the season Altar, with what the server says about the gauge and passives.
   corrupted: [result: SeasonCorruption];
 }>();
@@ -151,11 +154,16 @@ watch(() => props.seasonBalance, value => {
   if (isLiveAltar.value) vaalOrbs.value = value ?? 0;
 });
 
-// Le compteur de la barre de navigation suit la réserve de l'Autel
+// Le compteur de la barre de navigation suit la réserve de l'Autel, et la saison quand on joue pour de vrai
 const playerOrbs = usePlayerOrbs();
 watch(vaalOrbs, (value) => {
-  if (!practice) playerOrbs.value = value;
+  if (!practice || isLiveAltar.value) playerOrbs.value = value;
 });
+
+// The season's latest Vaals (the legacy live feed does not exist in season mode), read again after
+// each real corruption so that the player sees their own at once.
+const seasonChronicle = season && !adminTest ? useFetch<ActivityLog[]>('/api/sets/chronicle', { server: false }) : null;
+const chronicleLogs = computed(() => seasonChronicle ? seasonChronicle.data.value ?? [] : null);
 
 // Local session copy of the collection - persists during the session
 const localCollection = ref<Card[]>(props.adminTestCards?.flatMap(card => [
@@ -481,7 +489,8 @@ const isCardOnAltar = ref(false);
 const isAltarActive = ref(false); // Visual state - fades out smoothly
 const isAnimating = ref(false);
 const isResolvingCorruption = ref(false);
-const verdict = shallowRef<{ outcome: AnyVaalOutcome | "unconfirmed"; cardName: string; resultName?: string }>();
+// reason: why a Vaal is unconfirmed, in the words the player needs (the server's refusal, or a lost answer).
+const verdict = shallowRef<{ outcome: AnyVaalOutcome | "unconfirmed"; cardName: string; resultName?: string; reason?: string }>();
 const isTransformingCard = ref(false); // Flag to prevent fly-in animation during transform
 const isSynthesisedGlitchActive = ref(false); // Global glitch effect during synthesised outcome
 const isCardSwitching = ref(false); // Flag to prevent variation animation during card switch
@@ -2334,11 +2343,14 @@ async function applyOrbToCard(card: Card, orbIndex: number | null) {
         body: { uid: Math.floor(card.uid), foil: isCardFoil(card), requestId: crypto.randomUUID() },
         retry: 1,
         retryStatusCodes: [502, 503, 504],
+        // A request that hangs must not leave the Altar on "Vaal en cours" for ever.
+        timeout: 20_000,
       });
       vaalOrbs.value = result.vaalOrbs;
       lastNoBallsDrop.value = result.noBalls ?? null;
       emit('corrupted', result);
       await handleVaalOutcome(result.outcome, result.newCard);
+      void seasonChronicle?.refresh();
     } else if (shouldUseServerOutcome.value) {
       // PRODUCTION MODE: Use Edge Function for server-side outcome
       console.log('[Altar] Using server-side outcome calculation');
@@ -2387,12 +2399,21 @@ async function applyOrbToCard(card: Card, orbIndex: number | null) {
       await handleVaalOutcome(outcome);
     }
   } catch (error) {
-    console.error("[Altar] Corruption could not finish:", error);
-    if (isLiveAltar.value) vaalOrbs.value = 0;
+    // A refusal of the server (4xx) carries its reason, written for the player. Anything else (5xx,
+    // timeout, network) may have happened after the Vaal was recorded: the season Altar then reads
+    // the orbs and the Coffre again from the server rather than guess.
+    const failure = error as { statusCode?: number; data?: { statusMessage?: string } };
+    const refused = typeof failure.statusCode === 'number' && failure.statusCode >= 400 && failure.statusCode < 500;
+    if (refused) console.warn("[Altar] Corruption refused:", failure.statusCode, failure.data?.statusMessage);
+    else console.error("[Altar] Corruption could not finish:", error);
     if (isRecording.value) cancelRecording();
     if (isVaalProcessing.value) await cancelVaalProcessing();
-    if (draggedOrbIndex.value !== null) physicsRespawnFromTop(draggedOrbIndex.value);
-    verdict.value = { outcome: "unconfirmed", cardName: card.name };
+    verdict.value = {
+      outcome: "unconfirmed",
+      cardName: card.name,
+      reason: refused && failure.data?.statusMessage ? failure.data.statusMessage : isLiveAltar.value ? t("altar.errors.lost") : undefined,
+    };
+    if (isLiveAltar.value) emit("resync");
     isAnimating.value = false;
     isCardBeingDestroyed.value = false;
     isDraggingOrb.value = false;
@@ -2854,6 +2875,7 @@ defineExpose({ showcaseState, showcaseSelect, showcasePick, showcaseMove, showca
                   {{ verdict.cardName }}<template v-if="verdict.resultName"> → {{ verdict.resultName }}</template>
                   <template v-else-if="verdict.outcome === 'duplicate'"> · {{ t("altar.verdict.copy") }}</template>
                 </p>
+                <p v-if="verdict.reason" class="altar-verdict__reason">{{ verdict.reason }}</p>
               </div>
             </div>
             <div v-else-if="isResolvingCorruption" class="altar-verdict__seal">
@@ -3048,7 +3070,7 @@ defineExpose({ showcaseState, showcaseSelect, showcasePick, showcaseMove, showca
               <span v-if="activityLogsEnabled" class="altar-chronicle__live">{{ t("home.chronicle.live") }}</span>
             </div>
             <ClientOnly>
-              <HomeSacrificeChronicle :limit="4" compact :empty-text="season ? t('home.chronicle.seasonEmpty') : undefined" />
+              <HomeSacrificeChronicle :limit="4" compact :logs="chronicleLogs" :empty-text="season ? t('home.chronicle.seasonEmpty') : undefined" />
             </ClientOnly>
           </RunicBox>
         </div>
@@ -3696,6 +3718,13 @@ defineExpose({ showcaseState, showcaseSelect, showcasePick, showcaseMove, showca
   font-size: .96rem;
   line-height: 1.25;
   overflow-wrap: anywhere;
+}
+
+/* Why the Vaal is unconfirmed: plain words, warmer than the card's name. */
+.altar-verdict__seal .altar-verdict__reason {
+  margin-top: .3rem;
+  color: #e7b98b;
+  font-style: normal;
 }
 
 @keyframes cardHeartbeat {

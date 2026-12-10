@@ -222,28 +222,4 @@ onUnmounted(() => {
   flex: 1;
   overflow: auto;
 }
-
-/* CodeMirror overrides for scrollbar */
-.runic-json-editor__content :deep(.cm-scroller) {
-  scrollbar-width: thin;
-  scrollbar-color: rgba(100, 90, 80, 0.4) transparent;
-}
-
-.runic-json-editor__content :deep(.cm-scroller::-webkit-scrollbar) {
-  width: 8px;
-  height: 8px;
-}
-
-.runic-json-editor__content :deep(.cm-scroller::-webkit-scrollbar-track) {
-  background: transparent;
-}
-
-.runic-json-editor__content :deep(.cm-scroller::-webkit-scrollbar-thumb) {
-  background: rgba(100, 90, 80, 0.4);
-  border-radius: 4px;
-}
-
-.runic-json-editor__content :deep(.cm-scroller::-webkit-scrollbar-thumb:hover) {
-  background: rgba(100, 90, 80, 0.6);
-}
 </style>

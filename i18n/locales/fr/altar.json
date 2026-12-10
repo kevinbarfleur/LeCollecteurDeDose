@@ -135,11 +135,13 @@
       "invalidSession": "Session de l’Autel invalide. Recharge la page.",
       "invalidRequest": "Demande invalide. Recharge la page.",
       "cardHeld": "Vaale d’abord la carte que le Priest a sauvée.",
-      "unavailable": "Cette carte ou cette Vaal Orb n’est plus disponible.",
+      "unavailable": "Cette carte n'est plus disponible : elle a peut-être été échangée, posée au Temple ou déjà corrompue.",
       "conflict": "Cette demande entre en conflit avec une Vaal déjà enregistrée. Recharge la page.",
       "adminOnly": "Réservé aux admins.",
       "invalidOutcome": "Ce résultat est impossible pour cette finition.",
-      "ritualNotFound": "Vaal introuvable."
+      "ritualNotFound": "Vaal introuvable.",
+      "noOrbs": "Plus une Vaal Orb en réserve : tape !vaals dans le chat.",
+      "lost": "La réponse de l'Autel s'est perdue. Tes orbes et ton Coffre sont relus : regarde si ta carte a changé avant de recommencer."
     },
     "images": {
       "vaalOrb": "Vaal Orb",

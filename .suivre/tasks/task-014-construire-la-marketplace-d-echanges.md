@@ -1,13 +1,13 @@
 ---
 id: task-014
 title: Construire la marketplace d'échanges
-status: doing
+status: done
 order: c1
 depends:
   - task-010
   - task-016
 created: 2026-12-06T12:00:00.000Z
-updated: 2026-12-08T23:30:00.000Z
+updated: 2026-12-09T02:00:00.000Z
 ---
 
 Marketplace d'échanges de doublons standard. Spec : docs/ECHANGES.md.
@@ -51,3 +51,31 @@ Vérifié en dev avec joueur_test_1 et joueur_test_2 : offre, choix, échange co
 - **L'entrée du Marché depuis le Coffre**, validée par l'utilisateur dans Hideout (`design/marche-niche.design`, après une première proposition jugée trop loin de la direction artistique) : une niche du retable de « Jouer » (`components/trades/MarketNiche.vue`, `PlayRetable` avec le lieu `market`), illustration `components/nav/art/MarketArt.vue` (balance de bronze, deux cartes du site, comptoir gravé, médaillon de l'échange). Sa ligne d'état dit combien d'offres le joueur peut prendre. Atelier : `/atelier-marche` (dev seulement).
 
 Les points « Reste à faire » plus haut tiennent toujours : afficher dans le Coffre les cartes mises de côté, vérifier l'épreuve de l'Explorer avec de vrais échanges.
+
+## Point du 8 décembre 2026, en soirée
+
+**Coffre** : la fiche de gauche du Coffre et du Marché ne défile plus à l'intérieur.
+Elle prend toute sa hauteur ; plus haute que la fenêtre, elle colle par le bas (`composables/useStickySheet.ts`, `assets/css/vault.css`).
+
+**Proposition dans Hideout, non intégrée** : `design/coffre-marques.design` (atelier `/atelier-coffre`).
+Les copies mises de côté (étal ou Temple) et les cartes gardées par l'Explorer, sur les piles du Coffre.
+A, des sceaux accrochés à la pile (préférée) ; B, la copie sortie de la pile et la carte cernée de runes.
+
+**Reste à faire**
+1. Choisir A ou B, puis l'intégrer dans `CardStack` à partir de `reservedNormal`/`reservedFoil` (`/api/sets/catalog`) et des gardes (`/api/sets/explorer`).
+2. Revoir la page du Marché avec l'utilisateur.
+
+## Fin de soirée du 8 décembre 2026
+
+**Validé par l'utilisateur et intégré** : la direction A de `design/coffre-marques.design`, les sceaux.
+- Un sceau de bronze à la balance, avec leur nombre, pour les copies mises de côté (étal du Marché ou Temple) ; un sceau bleu à la rune ᛉ pour une carte gardée.
+- `components/card/CardMarks.vue`, posé par `components/ui/CardGrid.vue` sur chaque pile ou chaque copie ; les copies portent `reserved` et `warded` (`pages/collection.vue`).
+- `/api/sets/catalog` renvoie `wardedNormal` et `wardedFoil`, lus par `collector.explorer_state` (aucun changement de base).
+- Test : « le Coffre scelle la copie mise sur l'étal et la carte gardée » (`tests/e2e/trades.spec.ts`).
+
+**Décision de l'utilisateur** : le Marché se joue sur ordinateur, comme l'Autel, le Temple et le Labyrinthe (voir task-030). La niche du Marché n'apparaît plus dans le Coffre sur téléphone.
+
+## Clôture du 9 décembre 2026
+
+Fait : le Marché (`/trades`), sa niche dans le Coffre, « Mes offres » en cartes, les sceaux des copies mises de côté dans le Coffre.
+La revue de la page du Marché avec l'utilisateur continue dans task-032.

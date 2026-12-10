@@ -830,6 +830,8 @@ export async function createKarui(canvas: HTMLCanvasElement) {
       if (name === 'raise') return raise();
       if (name === 'raised') return standRaised();
       if (name === 'strike') return strike();
+      // A shield that broke while the player was away: it stands as they left it, then shatters.
+      if (name === 'shatter') { standRaised(); return strike(); }
       if (name === 'reset') return reset();
     },
     pointer: stage.pointer,

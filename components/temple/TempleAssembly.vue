@@ -71,7 +71,6 @@ const lead = computed(() => {
 .assembly__grid {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 14px 10px;
   max-height: min(560px, calc(100vh - 330px)); margin: 0; padding: 6px 4px 4px; overflow: auto; list-style: none;
-  scrollbar-width: thin; scrollbar-color: #5a4330 transparent;
 }
 .assembly { position: relative; }
 .assembly__tile { display: grid; gap: 4px; justify-items: center; min-width: 0; outline: none; cursor: zoom-in; }

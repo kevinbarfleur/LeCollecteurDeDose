@@ -5,11 +5,22 @@ useHead({
   title: () => t('app.name'),
   meta: [{ name: 'description', content: () => t('meta.description') }],
 })
+
+// On a phone or a tablet, a place that is played (`definePageMeta({ desktopOnly: true })`) is not
+// even mounted: a notice takes its place (composables/useHandheld.ts).
+// The router's own route: Nuxt's useRoute() follows what <NuxtPage> rendered, and it is not
+// rendered while the notice stands.
+const route = useRouter().currentRoute
+const handheld = watchHandheld()
+const desktopOnly = computed(() => Boolean(route.value.meta.desktopOnly) && handheld.value)
 </script>
 
 <template>
   <div>
+    <NuxtLayout v-if="desktopOnly">
+      <DesktopOnlyNotice />
+    </NuxtLayout>
     <!-- The Labyrinth is kept alive: back on it, its 3D scenes are already built (pages/ascendances.vue). -->
-    <NuxtPage :keepalive="{ include: ['LabyrinthPage'], max: 1 }" />
+    <NuxtPage v-else :keepalive="{ include: ['LabyrinthPage'], max: 1 }" />
   </div>
 </template>

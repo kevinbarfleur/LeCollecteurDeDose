@@ -86,6 +86,19 @@ test('withdrawing or expiring an offer gives the card back', async () => {
   assert.deepEqual(await inventory('a'), [{ uid: 4, foil: false, quantity: 2 }, { uid: 7, foil: false, quantity: 2 }])
 })
 
+test('withdrawing an offer someone took says so, withdrawing twice stays quiet', async () => {
+  await addPlayer(db, 'a', { cards: [[4, false, 2], [7, false, 2]] })
+  await addPlayer(db, 'b', { cards: [[8, false, 3]] })
+  const taken = await offer('a', 4)
+  await accept('b', taken, 8)
+  await savepoint(() => assert.rejects(db.query("SELECT collector.trade_offer_withdraw('a',$1)", [taken]),
+    error => error.code === 'P0001' && error.message === 'The offer is no longer open'))
+  const kept = await offer('a', 7)
+  await db.query("SELECT collector.trade_offer_withdraw('a',$1)", [kept])
+  await db.query("SELECT collector.trade_offer_withdraw('a',$1)", [kept])
+  assert.equal((await inventory('a')).find(row => row.uid === 7)?.quantity, 2)
+})
+
 test('three distinct partners unlock the Kalguuran Explorer', async () => {
   await db.exec("UPDATE collector.game_settings SET value=0 WHERE key='ascendancy.registry_percent'")
   await addPlayer(db, 'a', { cards: [[4, false, 4]] })
