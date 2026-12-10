@@ -12,6 +12,7 @@ import SeasonAdminOverview from './SeasonAdminOverview.vue'
 import SeasonEventQueue from './SeasonEventQueue.vue'
 import SeasonBotConnection from './SeasonBotConnection.vue'
 import SeasonDesktopBot from './SeasonDesktopBot.vue'
+import SeasonBotJournal from './bot/journal/SeasonBotJournal.vue'
 import AscendancyEmblem from '~/components/ascendancy/AscendancyEmblem.vue'
 import SeasonPlayerSheet from '~/components/admin/SeasonPlayerSheet.vue'
 import AdminEmblem from '~/components/admin/AdminEmblem.vue'
@@ -748,6 +749,7 @@ async function toggleMaintenance() {
               <SeasonBotConnection :signal="bot" :online="botOnline" :check-failed="botCheckFailed" :now="now" />
               <p class="admin-muted">{{ eventAvailability }}</p>
             </RunicBox>
+            <SeasonBotJournal :now="now" :online="botOnline" />
             <RunicBox padding="sm" :wear="false" class="admin-panel">
               <h2>{{ t('seasonAdmin.bot.commands') }}</h2>
               <div v-for="key in botSettingKeys" :key="key" class="admin-settings-row admin-settings-row--emblem">

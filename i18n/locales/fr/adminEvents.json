@@ -177,7 +177,8 @@
     },
     "desktop": {
       "unavailable": "Les commandes locales sont indisponibles.",
-      "resize": "Redimensionner le journal du bot"
+      "resize": "Redimensionner le journal du bot",
+      "elsewhere": "Lancer, arrêter et configurer le bot : dans l’application de bureau Admin Collecteur de Dose, où ses commandes s’affichent ici même."
     }
   }
 }

@@ -25,6 +25,41 @@
     },
     "events": {
       "noTarget": "{title} · Aucune cible éligible, aucun effet appliqué."
+    },
+    "log": {
+      "started": "démarrage, application {version}",
+      "connected": "connecté à #{channel}",
+      "disconnected": "déconnecté du chat : {reason}",
+      "reconnecting": "reconnexion au chat en cours",
+      "refused": "Twitch refuse un message : {code}",
+      "lockLost": "verrou du bot perdu : connexion au chat arrêtée",
+      "answered": "!{command} : {reply}",
+      "commandFailed": "!{command} a échoué : {code}",
+      "replyLost": "réponse à !{command} non envoyée : {code}",
+      "syncFailed": "synchronisation de l’administration indisponible : {code}",
+      "event": {
+        "applied": "{scenario} : appliqué",
+        "failed": "{scenario} : échec",
+        "skipped": "{scenario} : sans effet",
+        "other": "{scenario} : {status}"
+      },
+      "eventUnavailable": "déclenchement manuel indisponible : {code}",
+      "announced": "annonce : {line}",
+      "announcementLost": "annonce non envoyée : {code}",
+      "reward": "{count} booster du jour, lien envoyé | {count} boosters du jour, lien envoyé",
+      "rewardQuotaUsed": "quota du jour épuisé, points remboursés",
+      "rewardLost": "réponse à la récompense non envoyée : {code}",
+      "signatures": {
+        "lockLost": "bot · verrou perdu",
+        "disconnected": "Twitch · déconnexion",
+        "twitch": "Twitch · {code}",
+        "command": "!{command} · {code}",
+        "reply": "Twitch · réponse · {code}",
+        "sync": "bot · synchronisation · {code}",
+        "event": "événement · {code}",
+        "announcement": "Twitch · annonce · {code}",
+        "reward": "Twitch · récompense · {code}"
+      }
     }
   }
 }

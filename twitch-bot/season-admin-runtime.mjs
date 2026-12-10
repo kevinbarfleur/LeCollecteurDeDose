@@ -15,7 +15,7 @@ export function createSeasonAdminRuntime(pool) {
     return cached
   }
 
-  async function report({ connected, rehearsal, events, boosters, vaals, automatic }) {
+  async function report({ connected, rehearsal, events, boosters, vaals, automatic, version = null, connectedSince = null, listeners = null, messages30s = null }) {
     await pool.query(`
       INSERT INTO collector.admin_bot_status
         (singleton,connected,rehearsal,events_available,boosters_enabled,vaals_enabled,automatic_events_enabled)
@@ -25,6 +25,9 @@ export function createSeasonAdminRuntime(pool) {
         boosters_enabled=EXCLUDED.boosters_enabled,vaals_enabled=EXCLUDED.vaals_enabled,
         automatic_events_enabled=EXCLUDED.automatic_events_enabled
     `, [connected, rehearsal, events, boosters, vaals, automatic])
+    // What the bot runs and listens to (db/neon/032); a database before that migration has no columns for it
+    await pool.query(`UPDATE collector.admin_bot_status SET version=$1, connected_since=$2, listeners=$3, messages_30s=$4 WHERE singleton`,
+      [version, connectedSince, listeners, messages30s]).catch(error => { if (error.code !== '42703') throw error })
   }
 
   async function expireRequests() {
@@ -51,6 +54,7 @@ export function createSeasonAdminRuntime(pool) {
       const applied = await pool.query('SELECT 1 FROM collector.chat_events WHERE id=$1', [id])
       const status = applied.rowCount ? 'applied' : failure ? 'failed' : 'skipped'
       await pool.query("UPDATE collector.admin_event_requests SET status=$2, finished_at=statement_timestamp() WHERE id=$1 AND status='queued'", [request.id, status])
+      return { status, scenario: request.scenario, target: request.target_login ?? null }
     }
   }
 

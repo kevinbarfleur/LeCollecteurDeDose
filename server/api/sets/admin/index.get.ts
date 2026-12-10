@@ -41,6 +41,12 @@ export default defineEventHandler(async event => {
     if (!rows[0]?.backup) throw createError({ statusCode: 404 })
     return { backup: rows[0].backup }
   }
+  // The bot tab: its journal, and the timeline of one operation (server/utils/botJournal.ts)
+  if (query.view === 'botJournal') {
+    const text = (value: unknown) => typeof value === 'string' ? value : undefined
+    return readBotJournal(db, { period: text(query.period), level: text(query.level), source: text(query.source), search: text(query.search), before: text(query.before) })
+  }
+  if (query.view === 'botRequest') return { entries: await readBotRequest(db, typeof query.id === 'string' ? query.id : '') }
   if (query.view === 'overview') {
     const { rows: [overview] } = await db.query<{ state: SeasonAdminSummary; cardCount: number }>(`
       SELECT collector.admin_summary() AS state,

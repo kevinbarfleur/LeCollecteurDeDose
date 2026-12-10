@@ -133,7 +133,8 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <RunicBox v-if="available" padding="sm" :wear="false" class="admin-panel">
+  <p v-if="!available" class="admin-muted desktop-bot-elsewhere">{{ t('adminEvents.desktop.elsewhere') }}</p>
+  <RunicBox v-else padding="sm" :wear="false" class="admin-panel">
     <div ref="slot" class="desktop-bot-slot" :style="{ height: height + 'px' }">
       <p v-if="failed" class="admin-muted" role="status">{{ t('adminEvents.desktop.unavailable') }}</p>
     </div>

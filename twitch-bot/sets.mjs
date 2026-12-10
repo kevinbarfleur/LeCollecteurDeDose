@@ -10,6 +10,7 @@ import { acquireSeasonBotInstance } from './season-bot-instance.mjs'
 import { parseSeasonCommand, runSeasonChatCommand } from './season-chat-commands.mjs'
 import { createTempleAnnouncer, templeSite } from './season-temple.mjs'
 import { boostersReady } from './chat-boosters.mjs'
+import { botVersion, createOpsLog, errorCode } from './ops-log.mjs'
 import { createOpeningAnnouncer } from './opening-reactions.mjs'
 import { wording } from './wording.mjs'
 
@@ -50,6 +51,7 @@ const client = new tmi.Client({
 })
 const instance = await acquireSeasonBotInstance(process.env.DATABASE_URL, channel, () => {
   console.error('Verrou du bot perdu. Connexion au chat arrêtée.')
+  void ops?.error({ source: 'bot', message: wording('bot.log.lockLost'), signature: wording('bot.log.signatures.lockLost') })
   void stopSeasonBot().finally(() => process.exit(1))
 })
 const pool = new pg.Pool({
@@ -58,6 +60,13 @@ const pool = new pg.Pool({
 })
 pool.on('error', error => console.warn('Connexion Neon interrompue :', error.code ?? error.name))
 const admin = createSeasonAdminRuntime(pool)
+// Everything the bot does, for the admin's bot tab (ops-log.mjs)
+const ops = createOpsLog(pool)
+let connectedSince = null
+const listening = { events: false, temple: false, settings: false, openings: false }
+// Each message to the chat is counted, for the rate Twitch allows
+const sayToChat = client.say.bind(client)
+client.say = (...args) => { ops.sent(); return sayToChat(...args) }
 const pending = new Set()
 const reportActivity = process.env.COLLECTEUR_BOT_ACTIVITY === '1'
 let stopping = false
@@ -69,31 +78,47 @@ let stopRewards
 let current = chatSettings()
 
 client.on('join', (_channel, username, self) => {
-  if (self && !stopping) console.info(`Twitch chat connected: ${username} joined #${channel}`)
+  if (!self || stopping) return
+  console.info(`Twitch chat connected: ${username} joined #${channel}`)
+  connectedSince = new Date()
+  void ops.info({ source: 'twitch', message: wording('bot.log.connected', { channel }), context: { account: username, version: botVersion } })
 })
 client.on('disconnected', reason => {
-  if (!stopping) console.warn('Twitch chat disconnected:', reason)
+  if (stopping) return
+  console.warn('Twitch chat disconnected:', reason)
+  connectedSince = null
+  void ops.error({ source: 'twitch', message: wording('bot.log.disconnected', { reason }), signature: wording('bot.log.signatures.disconnected'), context: { reason: String(reason) } })
 })
-client.on('notice', (activeChannel, code) => {
-  if (code?.startsWith('msg_')) console.warn('Twitch chat notice:', activeChannel, code)
+client.on('reconnect', () => { if (!stopping) void ops.warn({ source: 'twitch', message: wording('bot.log.reconnecting') }) })
+client.on('notice', (activeChannel, code, text) => {
+  if (!code?.startsWith('msg_')) return
+  console.warn('Twitch chat notice:', activeChannel, code)
+  void ops.warn({ source: 'twitch', message: wording('bot.log.refused', { code }), signature: wording('bot.log.signatures.twitch', { code }), context: { code, text: String(text ?? '').slice(0, 200) } })
 })
 
 async function respond(activeChannel, tags, command) {
   if (!await instance.check() || stopping) return
+  const start = performance.now()
+  const line = { source: command.name, actor: tags.username, requestId: tags.id }
   let reply
   try {
     const settings = chatSettings(await admin.settings())
     if (!stopping) reply = await runSeasonChatCommand(pool, names, tags, command, settings)
   } catch (error) {
     console.error('Commande !' + command.name + ' :', error.code ?? error.name)
+    void ops.error({ ...line, message: wording('bot.log.commandFailed', { command: command.name, code: errorCode(error) }), durationMs: performance.now() - start,
+      signature: wording('bot.log.signatures.command', { command: command.name, code: errorCode(error) }), context: { command: command.name, args: command.args, code: errorCode(error), error: String(error.message ?? '').slice(0, 300) } })
     return
   }
   if (!reply || stopping || !await instance.check() || stopping) return
   try {
     await client.say(activeChannel, reply)
     if (reportActivity) console.info('Commande !' + command.name + ' traitée.')
+    void ops.info({ ...line, message: wording('bot.log.answered', { command: command.name + (command.args ? ' ' + command.args : ''), reply: reply.replace(/^@\S+\s*/, '').slice(0, 160) }), durationMs: performance.now() - start, context: { command: command.name, args: command.args, reply } })
   } catch (error) {
     console.warn('Réponse dans le chat indisponible :', error.code ?? error.name)
+    void ops.error({ ...line, source: 'twitch', message: wording('bot.log.replyLost', { command: command.name, code: errorCode(error) }), durationMs: performance.now() - start,
+      signature: wording('bot.log.signatures.reply', { code: errorCode(error) }), context: { command: command.name, code: errorCode(error), reply } })
   }
 }
 
@@ -131,10 +156,12 @@ async function syncAdmin() {
     }
     eventEngine?.configure({ automatic: current.automatic, paused: current.maintenance })
     const events = Boolean(connected && eventEngine && !current.maintenance)
-    await admin.report({ connected, rehearsal: Boolean(rehearsalAccount), events, ...current })
+    await admin.report({ connected, rehearsal: Boolean(rehearsalAccount), events, ...current,
+      version: botVersion, connectedSince: connected ? connectedSince : null, listeners: listening, messages30s: ops.messages30s() })
     if (settings && !rehearsalAccount) await admin.expireRequests()
   } catch (error) {
     console.warn('Synchronisation de l’administration indisponible :', error.code ?? error.name)
+    void ops.warn({ source: 'bot', message: wording('bot.log.syncFailed', { code: errorCode(error) }), signature: wording('bot.log.signatures.sync', { code: errorCode(error) }), context: { code: errorCode(error) } })
   } finally {
     if (!stopping) adminTimer = setTimeout(() => { adminSync = syncAdmin() }, 30_000)
   }
@@ -156,13 +183,23 @@ const activeRequests = new Set()
 function dispatchManualEvent(id) {
   if (stopping || activeRequests.has(id)) return
   activeRequests.add(id)
+  const start = performance.now()
   const task = admin.dispatch(id, async event => {
     const settings = await admin.settings(true)
     if (!eventEngine || !settings || settings.maintenance || stopping || client.readyState() !== 'OPEN' || !await instance.check()) {
       throw Error('Twitch events unavailable')
     }
     return eventEngine.runManualEvent(event)
-  }).catch(error => console.warn('Déclenchement manuel indisponible :', error.code ?? error.name))
+  }).then(result => {
+    if (!result) return
+    const level = result.status === 'applied' ? 'info' : result.status === 'failed' ? 'error' : 'warn'
+    void ops.log({ level, source: 'events', actor: result.target ?? null, requestId: id, durationMs: performance.now() - start,
+      message: wording(`bot.log.event.${['applied', 'failed', 'skipped'].includes(result.status) ? result.status : 'other'}`, { scenario: result.scenario, status: result.status }),
+      signature: level === 'error' ? wording('bot.log.signatures.event', { code: result.scenario }) : null, context: result })
+  }).catch(error => {
+    console.warn('Déclenchement manuel indisponible :', error.code ?? error.name)
+    void ops.error({ source: 'events', requestId: id, message: wording('bot.log.eventUnavailable', { code: errorCode(error) }), signature: wording('bot.log.signatures.event', { code: errorCode(error) }), context: { code: errorCode(error) } })
+  })
   pending.add(task)
   void task.finally(() => { activeRequests.delete(id); pending.delete(task) })
 }
@@ -193,25 +230,47 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
 
 try {
   await pool.query("DELETE FROM collector.chat_command_receipts WHERE handled_at < now() - interval '7 days'")
+  void ops.purge()
+  void ops.info({ source: 'bot', message: wording('bot.log.started', { version: botVersion }), context: { version: botVersion, channel, rehearsal: Boolean(rehearsalAccount) } })
   if (!await instance.check() || stopping) throw Error('Bot lock unavailable')
   await client.connect()
+  // Each announcement said in the chat is logged with what it said
+  const announcing = source => async line => {
+    try {
+      await client.say(channel, line)
+      void ops.info({ source, message: wording('bot.log.announced', { line: line.slice(0, 200) }), context: { line } })
+    } catch (error) {
+      void ops.error({ source, message: wording('bot.log.announcementLost', { code: errorCode(error) }), signature: wording('bot.log.signatures.announcement', { code: errorCode(error) }), context: { code: errorCode(error), line } })
+      throw error
+    }
+  }
   const announceTemple = createTempleAnnouncer({
-    pool, say: line => client.say(channel, line), canRun: () => !stopping && client.readyState() === 'OPEN',
+    pool, say: announcing('temple'), canRun: () => !stopping && client.readyState() === 'OPEN',
   })
   // A player saw a T0 in their opening on the site: the chat hears of it (opening-reactions.mjs).
   const announceOpening = createOpeningAnnouncer({
-    pool, names, say: line => client.say(channel, line), canRun: () => !stopping && client.readyState() === 'OPEN',
+    pool, names, say: announcing('openings'), canRun: () => !stopping && client.readyState() === 'OPEN',
   })
-  if (!rehearsalAccount) await instance.listenForEvents(dispatchManualEvent, announceTemple, resyncAdmin, announceOpening)
+  if (!rehearsalAccount) {
+    await instance.listenForEvents(dispatchManualEvent, announceTemple, resyncAdmin, announceOpening)
+    Object.assign(listening, { events: true, temple: true, settings: true, openings: true })
+  }
   if (rehearsalAccount) console.info('Private rehearsal enabled: only the configured Twitch account may claim packs or orbs')
   adminSync = syncAdmin()
   if (rewardId && !rehearsalAccount && !stopping) {
     stopRewards = startDailyRewards({
       pool, rewardId, channelId: process.env.TWITCH_CHANNEL_ID, token: process.env.TWITCH_USER_TOKEN,
       canRun: () => !stopping,
-      announce: (login, packs, event) => client.say(channel, `@${login} ` + (packs
-        ? boostersReady(packs, event, true)
-        : wording('bot.boosters.rewardQuotaUsed'))),
+      announce: async (login, packs, event) => {
+        const line = `@${login} ` + (packs ? boostersReady(packs, event, true) : wording('bot.boosters.rewardQuotaUsed'))
+        try {
+          await client.say(channel, line)
+          void ops.info({ source: 'rewards', actor: login, requestId: event, message: packs ? wording('bot.log.reward', { count: packs }) : wording('bot.log.rewardQuotaUsed'), context: { packs, line } })
+        } catch (error) {
+          void ops.error({ source: 'rewards', actor: login, requestId: event, message: wording('bot.log.rewardLost', { code: errorCode(error) }), signature: wording('bot.log.signatures.reward', { code: errorCode(error) }), context: { code: errorCode(error), packs } })
+          throw error
+        }
+      },
     })
   }
 } catch (error) {

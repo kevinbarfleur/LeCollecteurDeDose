@@ -97,6 +97,10 @@ try {
     let { rows } = await dev.query(`SELECT * FROM collector.${table}`)
     if (table === 'season_admin_accounts') rows = rows.filter(row => !TEST_ACCOUNT.test(row.twitch_id))
     if (!rows.length) continue
+    // Binary columns (the art of card_art) travel as Postgres hex text: JSON.stringify would turn a
+    // Buffer into {"type":"Buffer","data":[...]}, stored as is (live bug of December 10, 2026: the
+    // easter eggs' images became that text in production).
+    rows = rows.map(row => Object.fromEntries(Object.entries(row).map(([key, value]) => [key, Buffer.isBuffer(value) ? `\\x${value.toString('hex')}` : value])))
     await prod.query(`INSERT INTO collector.${table} SELECT * FROM json_populate_recordset(NULL::collector.${table}, $1)`, [JSON.stringify(rows)])
     log(`${table}: ${rows.length}`)
   }
