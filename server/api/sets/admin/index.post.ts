@@ -197,6 +197,13 @@ export default defineEventHandler(async event => {
         || JSON.stringify([data.runes, data.recipes]).length > 60_000) throw invalid(wording('seasonAdmin.errors.invalidExplorerContent'))
       payload = { runes: data.runes, recipes: data.recipes }
       break
+    case 'opening_test': {
+      // The admin hears a reaction to an opening in the chat, as if they had just found T0 cards.
+      const slot = text(data.slot, 40, true)
+      if (!Object.hasOwn(openingLineSlots, slot)) throw invalid()
+      payload = { slot }
+      break
+    }
     case 'temple_cancel': {
       // A stuck session: every card placed goes back to its owner.
       const temple = text(data.temple, 10, true)
@@ -217,6 +224,25 @@ export default defineEventHandler(async event => {
       `, [actor, body.requestId, payload])
       if (!rows.length) throw createError({ statusCode: 503, statusMessage: wording('seasonAdmin.errors.botOutdated') })
       return rows[0].result
+    }
+    if (body.action === 'opening_test') {
+      // A rehearsal: real T0 cards, the admin's own name, the line of the case asked (with the
+      // admin's variants, if saved). Sent only if a bot listens, as the events are; nothing is recorded.
+      const many = payload.slot === 'jackpot_many' ? 2 + Math.floor(Math.random() * 2) : 1
+      const { rows: picked } = await seasonDb().query<{ uid: number, name: string | null }>(`
+        SELECT c.uid, cd.data->>'name' AS name FROM collector.cards c
+        LEFT JOIN collector.card_descriptors cd ON cd.uid=c.uid
+        WHERE c.tier='T0' AND c.enabled ORDER BY random() LIMIT $1`, [many])
+      const { rows: [player] } = await seasonDb().query<{ login: string }>('SELECT login FROM collector.players WHERE twitch_id=$1', [actor])
+      const cards = picked.map((card, index) => ({
+        uid: card.uid, name: card.name ?? cardByUid.get(card.uid)?.name ?? null, foil: payload.slot !== 'jackpot' && index === 0,
+      }))
+      const notice = JSON.stringify({ test: true, login: player?.login ?? 'admin', cards })
+      const { rows } = await seasonDb().query(`
+        SELECT pg_notify('collector_opening', $1)
+        WHERE NOT pg_try_advisory_xact_lock_shared(hashtext('collector:manual-event-listener'))`, [notice])
+      if (!rows.length || !cards.length) throw createError({ statusCode: 503, statusMessage: wording('seasonAdmin.errors.botAbsent') })
+      return { sent: true }
     }
     if (body.action === 'temple_lines' || body.action === 'opening_lines') {
       const { rows } = await seasonDb().query('SELECT collector.admin_set_event_messages($1,$2,$3,$4,$5) AS result',

@@ -106,12 +106,17 @@
       },
       "openings": {
         "title": "Les ouvertures de boosters",
-        "help": "Quand un joueur découvre une T0 en ouvrant ses boosters sur le site, le bot le dit dans le chat. Une variante par ligne ; le bot en choisit une au hasard. Sans variante, il reprend les répliques par défaut.",
+        "help": "Quand un joueur découvre une T0 en ouvrant ses boosters sur le site, le bot le dit dans le chat. Une variante par ligne ; le bot en choisit une au hasard. Sans variante, il reprend les répliques par défaut. « Faire dire au bot » envoie aussitôt une réplique du cas dans le chat, à ton nom, avec de vraies T0 (enregistre d’abord tes changements).",
         "tokens": {
           "login": "le pseudo du joueur",
           "card": "le nom de la T0 (la foil d’abord)",
           "count": "le nombre de T0"
-        }
+        },
+        "test": "Faire dire au bot",
+        "testing": "Envoi…",
+        "testSent": "Envoyé : regarde le chat.",
+        "testUnsaved": "Le bot utilise les répliques enregistrées : enregistre d’abord.",
+        "testFailed": "Le bot n’a pas reçu la demande. Réessaie."
       },
       "ascendancyHelp": "Une réplique par ligne, 12 au plus.",
       "saving": "Enregistrement…",

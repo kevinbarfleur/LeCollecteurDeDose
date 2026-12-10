@@ -52,7 +52,9 @@ const kindText = (kind: string) => {
 }
 const examples: Record<string, string> = { login: 'Exile', card: 'Mageblood', host: 'LeStreamer', count: '12', url: 'https://collecteur.lesdoseurs.com/temple/k3f9x2m1qa', username: 'Exile',
   level: 'II', points: '64', bonus: '1', balance: '7' }
-const preview = (template: string) => template.replace(/\{([A-Za-z]+)\}/g, (match, key) => examples[key] ?? match)
+// {count} is a number of T0 for the openings, of cards placed for the Temple
+const sectionExamples: Record<string, Record<string, string>> = { openings: { count: '2' } }
+const preview = (template: string, section?: string) => template.replace(/\{([A-Za-z]+)\}/g, (match, key) => (section && sectionExamples[section]?.[key]) ?? examples[key] ?? match)
 const validTemplate = (template: string, tokens: string[]) => Boolean(template.trim()) && Array.from(template).length <= 260
   && !/[{}]/.test(template.replace(/\{([A-Za-z]+)\}/g, (match, key) => tokens.includes(key) ? '' : match))
 
@@ -81,6 +83,20 @@ async function save(key: string, action: Section['action'] | 'ascendancy_lines',
     await refresh()
   } catch (cause) {
     failure.value = (cause as { data?: { statusMessage?: string } }).data?.statusMessage ?? t('adminEvents.lines.saveFailed')
+  } finally {
+    busy.value = ''
+  }
+}
+// A reaction to an opening, said in the chat at once by the bot, for the admin to hear it live.
+const tested = ref('')
+async function rehearse(slot: string) {
+  busy.value = `test:${slot}`
+  feedback.value = failure.value = tested.value = ''
+  try {
+    await $fetch(props.endpoint, { method: 'POST', body: { action: 'opening_test', requestId: crypto.randomUUID(), data: { slot } } })
+    tested.value = slot
+  } catch (cause) {
+    failure.value = (cause as { data?: { statusMessage?: string } }).data?.statusMessage ?? t('adminEvents.lines.openings.testFailed')
   } finally {
     busy.value = ''
   }
@@ -114,7 +130,7 @@ function changed(key: string, saved: string[]) { return JSON.stringify(variantsO
             <p v-if="variantsOf(`${section.key}:${slot.slot}`).some(line => !validTemplate(line, slot.tokens))" class="admin-feedback admin-feedback--error">
               {{ t('adminEvents.lines.temple.invalid') }}
             </p>
-            <p class="season-lines__preview"><b>{{ t('adminEvents.lines.botName') }}</b><span>{{ preview(variantsOf(`${section.key}:${slot.slot}`)[0] ?? slot.defaults[0] ?? '') }}</span></p>
+            <p class="season-lines__preview"><b>{{ t('adminEvents.lines.botName') }}</b><span>{{ preview(variantsOf(`${section.key}:${slot.slot}`)[0] ?? slot.defaults[0] ?? '', section.key) }}</span></p>
             <div class="admin-inline">
               <RunicButton size="xs"
                 :disabled="Boolean(busy) || !changed(`${section.key}:${slot.slot}`, slot.variants) || variantsOf(`${section.key}:${slot.slot}`).length > 8
@@ -124,6 +140,12 @@ function changed(key: string, saved: string[]) { return JSON.stringify(variantsO
               </RunicButton>
               <RunicButton v-if="slot.variants.length" size="xs" variant="secondary" :disabled="Boolean(busy)"
                 @click="save(`${section.key}:${slot.slot}`, section.action, { slot: slot.slot, variants: [] })">{{ t('adminEvents.lines.resetDefault') }}</RunicButton>
+              <RunicButton v-if="section.key === 'openings'" size="xs" variant="secondary" :disabled="Boolean(busy)"
+                :title="changed(`${section.key}:${slot.slot}`, slot.variants) ? t('adminEvents.lines.openings.testUnsaved') : undefined"
+                @click="rehearse(slot.slot)">
+                {{ t(busy === `test:${slot.slot}` ? 'adminEvents.lines.openings.testing' : 'adminEvents.lines.openings.test') }}
+              </RunicButton>
+              <span v-if="tested === slot.slot" class="admin-state" role="status">{{ t('adminEvents.lines.openings.testSent') }}</span>
               <span v-if="slot.variants.length" class="admin-state">{{ t('adminEvents.lines.custom') }}</span>
             </div>
           </li>

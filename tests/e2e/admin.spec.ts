@@ -1,5 +1,6 @@
 import { ADMIN } from './support/accounts'
-import { query, resetPlayer, wipePlayer } from './support/db'
+import { db, query, resetPlayer, wipePlayer } from './support/db'
+import { openingMessage } from '../../twitch-bot/opening-reactions.mjs'
 import { expect, signIn, test } from './support/fixtures'
 import { w } from './support/wording'
 
@@ -126,6 +127,37 @@ test.describe('la saison 2 dans l’administration', () => {
       await expect.poll(async () => (await query("SELECT 1 FROM collector.admin_event_messages WHERE scenario='openings' AND slot='jackpot'")).rowCount).toBe(0)
     } finally {
       await query("DELETE FROM collector.admin_event_messages WHERE scenario='openings' AND slot='jackpot'")
+    }
+  })
+
+  test('l’admin fait dire au bot une réaction à une T0, pour l’entendre en live', async ({ page }) => {
+    // This test stands for the bot: it listens, holding the lock a running bot holds (unless a bot of
+    // the development base already holds it).
+    const bot = await db().connect()
+    const heard: string[] = []
+    bot.on('notification', ({ channel, payload }) => { if (channel === 'collector_opening' && payload) heard.push(payload) })
+    await bot.query('LISTEN collector_opening')
+    const { rows: [{ locked }] } = await bot.query("SELECT pg_try_advisory_lock(hashtext('collector:manual-event-listener')) AS locked")
+    try {
+      await signIn(page, ADMIN, '/admin?tab=lines')
+      const field = page.getByRole('textbox', { name: 'Une T0 foil', exact: true })
+      await expect(field).toBeVisible({ timeout: 30_000 })
+      const item = page.locator('.season-lines__item').filter({ has: field })
+      await item.getByRole('button', { name: w('adminEvents.lines.openings.test') }).click()
+      await expect(item.getByText(w('adminEvents.lines.openings.testSent'))).toBeVisible()
+
+      await expect.poll(() => heard.length, { timeout: 15_000 }).toBe(1)
+      const notice = JSON.parse(heard[0]!)
+      expect(notice.test).toBe(true)
+      expect(notice.cards).toHaveLength(1)
+      expect(notice.cards[0].foil).toBe(true)
+      const line = openingMessage(notice, new Map(), () => 0)
+      expect(line).toContain(`@${notice.login}`)
+      expect(line).toContain(notice.cards[0].name)
+    } finally {
+      if (locked) await bot.query("SELECT pg_advisory_unlock(hashtext('collector:manual-event-listener'))")
+      await bot.query('UNLISTEN collector_opening')
+      bot.release()
     }
   })
 

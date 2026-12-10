@@ -575,7 +575,8 @@
         "invalidRunes": "Rune ou quantité invalide.",
         "unknownPlayer": "Joueur introuvable."
       },
-      "templeOver": "Cette session est déjà terminée ou annulée."
+      "templeOver": "Cette session est déjà terminée ou annulée.",
+      "botAbsent": "Le bot n’est pas lancé : démarre l’application de bureau (version 0.4.12 ou plus récente), puis réessaie."
     },
     "temple": {
       "loading": "Chargement des sessions du Temple…",
