@@ -8,12 +8,12 @@
       "title": "Les Doseurs",
       "tagline": "Les lives, les vidéos, et le jeu de cartes de la communauté.",
       "game": {
+        "label": "Le jeu de la communauté",
         "name": "Le Collecteur de Dose",
-        "text": "Le jeu de cartes de la communauté : des boosters pendant les lives, une Vaal Orb sur tes cartes, la RNG fait le reste.",
-        "open": "Jouer"
+        "text": "Des boosters pendant les lives, une Vaal Orb sur tes cartes, la RNG fait le reste."
       },
       "links": {
-        "title": "Nous suivre",
+        "title": "Nos chaînes",
         "twitch": "Twitch",
         "twitchHandle": "les_doseurs",
         "youtube": "YouTube",
