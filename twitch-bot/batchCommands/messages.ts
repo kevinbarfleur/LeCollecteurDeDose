@@ -135,7 +135,7 @@ export const BATCH_COMMAND_MESSAGES = {
 }
 
 /** URL de base pour la collection */
-export const COLLECTION_URL = "https://lecollecteur.vercel.app/collection"
+export const COLLECTION_URL = "https://collecteur.lesdoseurs.com/collection"
 
 /** URL avec query pour ouvrir la modal historique */
 export const HISTORY_URL = `${COLLECTION_URL}?modal=history`

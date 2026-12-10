@@ -2,7 +2,7 @@ use crate::{open_external, show_window, ADMIN, DASHBOARD};
 use std::thread;
 use tauri::{AppHandle, Manager, Url};
 
-const SITE: &str = "lecollecteur.vercel.app";
+const SITE: &str = "collecteur.lesdoseurs.com";
 
 pub fn url(path: &str) -> Url {
     Url::parse(&format!("https://{SITE}{path}")).expect("fixed site URL")
@@ -135,7 +135,7 @@ mod tests {
             let accepted = format!("collecteur-admin://session{path}?ticket=ab..cd.ef.gh");
             assert_eq!(
                 callback(&accepted).unwrap().as_str(),
-                "https://lecollecteur.vercel.app/auth/desktop/finish#ticket=ab..cd.ef.gh",
+                "https://collecteur.lesdoseurs.com/auth/desktop/finish#ticket=ab..cd.ef.gh",
             );
         }
         for invalid in [
