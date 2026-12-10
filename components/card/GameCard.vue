@@ -709,6 +709,8 @@ const cardVariation = computed<CardVariation>(() =>
 
 // Hover state for cards
 const isHovering = ref(false);
+// The art through its finish's shader is drawn (FinishArt), the plain image steps aside
+const finishReady = ref(false);
 
 // Pointer tracking for foil effects
 const pointerX = ref(50);
@@ -1442,7 +1444,7 @@ defineExpose({
         <div v-if="isSynthesised" class="game-card__synthesised-overlay"></div>
 
         <!-- A finish rarer than foil -->
-        <template v-if="finish"><div v-for="layer in ['a', 'b', 'c']" :key="layer" class="game-card__finish" :class="`game-card__finish--${layer}`" :data-finish="finish" aria-hidden="true"></div></template>
+        <div v-if="finish" class="game-card__finish" :data-finish="finish" aria-hidden="true"></div>
 
         <div class="game-card__image-wrapper">
           <div
@@ -1462,8 +1464,10 @@ defineExpose({
             @error="imageStatus = 'error'"
             :alt="card.name"
             class="game-card__image"
-            :class="{ 'game-card__image--gif': isGif }"
+            :class="{ 'game-card__image--gif': isGif, 'game-card__image--finished': finish && finishReady }"
           />
+          <FinishArt v-if="finish && !showPlaceholder" :src="artwork" :finish="finish" class="game-card__image"
+            :class="{ 'game-card__image--waiting': !finishReady }" @ready="ready => finishReady = ready" />
           <img
             v-if="isSynthesised && showImage"
             :src="artwork"

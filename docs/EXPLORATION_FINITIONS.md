@@ -5,24 +5,28 @@ Rien n'est branché sur le jeu : seule la page de travail `/finitions` (dévelop
 
 ## Ce qui existe sur la branche
 
-- `assets/css/card-finishes.css` : les cinq finitions, en CSS pur, sans WebGL.
-- `GameCard` accepte une propriété `finish` (`negative`, `polychrome`, `holographic`, `corrupted`, `mirrored`).
-  Elle pose trois calques sur la carte, entre l'illustration et le nom.
-  Chaque calque se mélange avec la carte en dessous, et l'effet suit le pointeur comme le foil.
+- `utils/cardFinish/shaders.ts` : une finition = un shader qui travaille les pixels de l'illustration, surtout en teinte, saturation et luminosité, pour que l'illustration garde son modelé.
+- `utils/cardFinish/renderer.ts` : un seul contexte WebGL pour toute la page (un navigateur n'en accepte que quelques-uns) ; il dessine chaque carte visible dans son propre canvas, à chaque image.
+- `components/card/FinishArt.vue` : le canvas qui remplace l'image de la carte une fois dessiné, à la même place, et suit le pointeur.
+- `GameCard` accepte une propriété `finish` (`negative`, `polychrome`, `holographic`, `corrupted`, `mirrored`) ; `assets/css/card-finishes.css` habille le reste de la carte (plaque, liseré, nom).
+- Sans WebGL, la carte garde son image normale.
 - `pages/finitions.vue` : chaque finition en grand avec sa piste de déblocage, puis toutes côte à côte sur la même carte.
 
 ## Les cinq finitions
 
 Les trois premières reprennent l'esprit des éditions de Balatro (négative, polychrome, holographique).
+J'ai lu ses shaders (installés avec le jeu) pour en comprendre les principes : la négative y inverse la luminosité en gardant la couleur, la polychrome fait tourner la teinte selon un champ de vaguelettes, l'holographique mélange une copie bleutée balayée par ce champ et par une résille.
+Le code ici est réécrit, pas copié : celui de Balatro n'est pas libre, et ce dépôt peut devenir public.
+La négative suit la demande de Kevin : noir et blanc d'abord, puis inversée.
 Les deux autres viennent de Path of Exile.
 
 | Finition | Ce qu'on voit | Inspiration |
 |---|---|---|
-| Négative | La carte en négatif, sur fond violet nuit, une nappe d'huile qui dérive, un éclat qui la remet à l'endroit là où il passe, un liseré lavande. | L'édition négative de Balatro. |
-| Polychrome | Toutes les couleurs qui tournent lentement sur l'illustration, le fond reste sombre, une bande de lumière sous le pointeur. | L'édition polychrome de Balatro. |
-| Holographique | Lignes de balayage, couleurs dédoublées (rouge et cyan), des sursauts, des étincelles quand on la penche. | L'édition holographique de Balatro. |
-| Corrompue | Les veines rouges de la Vaal pulsent dans des fissures, l'illustration saignée tressaute de temps en temps. | La corruption de PoE (Vaal Orb). |
-| Reflet | L'illustration inversée, derrière une vitre froide, un reflet qui glisse avec le pointeur. | Le Miroir de Kalandra. |
+| Négative | L'illustration en noir et blanc puis inversée, comme de l'argent sur une plaque froide, traversée de reflets bleus et violets ; la plaque de la carte inversée elle aussi, un liseré lavande. | L'édition négative de Balatro. |
+| Polychrome | Toutes les couleurs à la fois sur l'illustration, qui dérivent lentement et suivent le pointeur ; le fond reste sombre. | L'édition polychrome de Balatro. |
+| Holographique | Une copie froide de l'illustration, balayée de couleurs et d'une fine résille, des lignes de balayage sur la plaque. | L'édition holographique de Balatro. |
+| Corrompue | L'illustration saignée vers le rouge, des veines qui pulsent dedans, des lignes qui tressautent de temps en temps. | La corruption de PoE (Vaal Orb). |
+| Reflet | L'illustration inversée et refroidie, derrière une vitre dont le reflet glisse avec le pointeur. | Le Miroir de Kalandra. |
 
 ## Pistes de déblocage
 
@@ -61,6 +65,7 @@ Quelques idées légères, à trancher :
 - **Données** : aujourd'hui l'inventaire distingue `foil` (booléen) et les cartes synthétisées (table à part).
   Une finition demande une colonne `finish` (texte, nul par défaut) dans `collector.inventory`, comprise dans la clé (`player_id`, `uid`, `foil`, `finish`).
   Toutes les fonctions SQL qui lisent ou déplacent une carte (Autel, Temple, Marché, Gambler, Explorateur, classement) devront la transporter : c'est le gros du travail, et il faudra le couvrir de tests SQL.
+- **Coût d'affichage** : chaque carte à finition est redessinée à chaque image tant qu'elle est à l'écran ; avec beaucoup de finitions dans le Coffre, il faudra ne l'animer qu'au survol et garder sinon une image figée.
 - **Affichage** : brancher `finish` partout où une carte possédée s'affiche (Coffre, détail, Marché, Temple, ouverture de boosters), et dans les filtres du Coffre.
 - **Déblocage** : une fonction SQL par piste, avec un tirage imposé dans le build des tests de bout en bout, comme pour les autres mini-jeux (`x-test-outcome`).
 - **Annonces** : une ligne du bot quand quelqu'un obtient une finition pour la première fois de la saison.

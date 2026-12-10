@@ -1,172 +1,77 @@
 /* ==========================================================================
-   Card finishes (exploration): rarer than foil, each with its own light.
-   GameCard sets `game-card--finish-<name>` on the card and lays three layers
-   `.game-card__finish--a/b/c` between the art (z 2) and the name (z 4): siblings, so
-   that each blends with the card beneath it (a pseudo-element would blend only with
-   its own layer). The pointer, as for foil, comes in
-   --pointer-x / --pointer-y (0 to 100) and --pointer-from-center (0 to 1).
-   - negative: the card in negative, an oily sheen and a glint that turns it back
-   - polychrome: every colour at once, slowly turning, a band of light under the pointer
-   - holographic: scanlines, a chromatic split, sparks
-   - corrupted: the Vaal's red veins pulsing through cracks, the art bled and jolting
-   - mirrored: the Mirror of Kalandra's copy, reversed, behind cold glass
+   Card finishes (exploration): rarer than foil. The art goes through its finish's
+   shader (components/card/FinishArt.vue, utils/cardFinish); this file dresses the
+   rest of the card to match: its plate, its edge, its name. GameCard sets
+   `game-card--finish-<name>` on the card and swaps the <img> for the shader's canvas
+   once it is drawn.
    ========================================================================== */
 
+.game-card__image--finished { position: absolute !important; opacity: 0 !important; pointer-events: none; }
+.game-card__image--waiting { display: none !important; }
+.finish-art { display: block; }
+
+/* A faint wash over the plate, in the finish's colours (the art itself is the shader's) */
 .game-card__finish {
   position: absolute;
   inset: 0;
-  z-index: 3;
+  z-index: 1;
   border-radius: var(--card-border-radius, 8px);
-  overflow: hidden;
   pointer-events: none;
 }
 
+/* ---- Négative: the whole card in negative, black and white then inverted ---- */
+.game-card--finish-negative .game-card__bg,
+.game-card--finish-negative .game-card__frame { filter: grayscale(1) invert(1) brightness(0.92) contrast(0.95) !important; }
+.game-card--finish-negative .game-card__finish {
+  background: linear-gradient(160deg, rgba(150, 165, 255, 0.16), transparent 45%, rgba(190, 150, 255, 0.14));
+  mix-blend-mode: multiply;
+}
+.game-card--finish-negative {
+  box-shadow: 0 0 0 1px rgba(205, 212, 255, 0.7), 0 0 24px -4px rgba(140, 150, 255, 0.45), 0 10px 30px -10px rgba(0, 0, 0, 0.9) !important;
+}
+.game-card--finish-negative .game-card__info { background: linear-gradient(to top, rgba(10, 8, 24, 0.92), transparent) !important; }
+.game-card--finish-negative .game-card__name-text { color: #f2f4ff; text-shadow: 0 0 10px rgba(150, 160, 255, 0.6), 0 1px 3px #000; }
+.game-card--finish-negative .game-card__class { color: #b9c0f0 !important; }
+
+/* ---- Polychrome ---- */
+.game-card--finish-polychrome .game-card__finish {
+  background: conic-gradient(from var(--finish-turn, 0deg) at 50% 40%, #ff4d6d33, #ffb84d33, #4dff8833, #4dd2ff33, #a04dff33, #ff4d6d33);
+  mix-blend-mode: color;
+  animation: finish-turn 9s linear infinite;
+}
+.game-card--finish-polychrome {
+  box-shadow: 0 0 0 1px rgba(255, 220, 240, 0.55), 0 0 26px -4px rgba(255, 140, 210, 0.4), 0 10px 30px -10px rgba(0, 0, 0, 0.9) !important;
+}
+
+/* ---- Holographique ---- */
+.game-card--finish-holographic .game-card__bg { filter: hue-rotate(185deg) saturate(1.4) brightness(1.1) !important; }
+.game-card--finish-holographic .game-card__finish {
+  background: repeating-linear-gradient(0deg, rgba(170, 230, 255, 0.07) 0 1px, transparent 1px 3px);
+}
+.game-card--finish-holographic {
+  box-shadow: 0 0 0 1px rgba(150, 230, 255, 0.6), 0 0 24px -4px rgba(80, 200, 255, 0.45), 0 10px 30px -10px rgba(0, 0, 0, 0.9) !important;
+}
+
+/* ---- Corrompue ---- */
+.game-card--finish-corrupted .game-card__bg { filter: sepia(0.5) hue-rotate(-28deg) saturate(1.8) brightness(0.8) !important; }
+.game-card--finish-corrupted .game-card__finish { background: radial-gradient(ellipse at 50% 115%, rgba(200, 10, 0, 0.35), transparent 60%); }
+.game-card--finish-corrupted {
+  box-shadow: 0 0 0 1px rgba(210, 40, 30, 0.75), 0 0 26px -4px rgba(220, 30, 20, 0.5), 0 10px 30px -10px rgba(0, 0, 0, 0.9) !important;
+}
+.game-card--finish-corrupted .game-card__name-text { color: #ffc2b8; text-shadow: 0 0 10px rgba(230, 30, 20, 0.7), 0 1px 3px #000; }
+
+/* ---- Reflet ---- */
+.game-card--finish-mirrored .game-card__bg { filter: grayscale(0.6) hue-rotate(175deg) brightness(1.15) !important; }
+.game-card--finish-mirrored .game-card__finish { box-shadow: inset 0 0 0 2px rgba(225, 240, 255, 0.3), inset 0 0 26px rgba(200, 230, 255, 0.28); }
+.game-card--finish-mirrored {
+  box-shadow: 0 0 0 1px rgba(225, 240, 255, 0.75), 0 0 24px -6px rgba(190, 225, 255, 0.5), 0 10px 30px -10px rgba(0, 0, 0, 0.9) !important;
+}
+.game-card--finish-mirrored .game-card__name-text { color: #f0f7ff; text-shadow: 0 0 10px rgba(180, 220, 255, 0.7), 0 1px 3px #000; }
 
 @property --finish-turn {
   syntax: "<angle>";
   inherits: false;
   initial-value: 0deg;
 }
-
-/* ---- Négative ---------------------------------------------------------- */
-.game-card--finish-negative .game-card__bg,
-.game-card--finish-negative .game-card__image,
-.game-card--finish-negative .game-card__frame {
-  filter: invert(1) hue-rotate(180deg) saturate(1.3) contrast(1.06) !important;
-}
-.game-card--finish-negative {
-  box-shadow:
-    0 0 0 1px rgba(214, 204, 255, 0.55),
-    0 0 26px -2px rgba(150, 118, 255, 0.45),
-    0 10px 30px -10px rgba(0, 0, 0, 0.9) !important;
-}
-.game-card--finish-negative .game-card__name-text { color: #e6defc; text-shadow: 0 0 12px rgba(160, 130, 255, 0.7), 0 1px 3px #000; }
-.game-card--finish-negative .game-card__class { color: #b5a8e6; }
-/* An oil slick drifting on the inverted art */
-.game-card__finish--a[data-finish="negative"] {
-  background: conic-gradient(from var(--finish-turn) at 30% 40%,
-    rgba(120, 60, 255, 0.5), rgba(0, 200, 220, 0.35), rgba(255, 60, 200, 0.4), rgba(80, 40, 200, 0.5), rgba(120, 60, 255, 0.5));
-  mix-blend-mode: color-dodge;
-  opacity: 0.35;
-  animation: finish-turn 9s linear infinite;
-}
-/* A white glint that, by difference, turns the card back where it passes */
-.game-card__finish--b[data-finish="negative"] {
-  background: linear-gradient(115deg,
-    transparent calc(var(--pointer-x, 30) * 1% - 9%),
-    rgba(255, 255, 255, 0.85) calc(var(--pointer-x, 30) * 1%),
-    transparent calc(var(--pointer-x, 30) * 1% + 9%));
-  mix-blend-mode: difference;
-  opacity: 0.4;
-}
-.game-card__finish--c[data-finish="negative"] {
-  background: url("/textures/glitter.webp") center / 220px;
-  mix-blend-mode: screen;
-  opacity: calc(0.12 + var(--pointer-from-center, 0.3) * 0.3);
-  filter: hue-rotate(220deg);
-}
-
-/* ---- Polychrome -------------------------------------------------------- */
-.game-card--finish-polychrome .game-card__image { filter: saturate(1.35) drop-shadow(0 4px 12px rgba(0, 0, 0, 0.6)) !important; }
-.game-card--finish-polychrome {
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35), 0 0 30px -4px rgba(255, 140, 200, 0.4), 0 10px 30px -10px rgba(0, 0, 0, 0.9) !important;
-}
-.game-card__finish--a[data-finish="polychrome"] {
-  background: conic-gradient(from var(--finish-turn),
-    #ff4d6d, #ffb84d, #f9ff4d, #4dff88, #4dd2ff, #6a4dff, #ff4dd8, #ff4d6d);
-  mix-blend-mode: color;
-  opacity: 0.42;
-  animation: finish-turn 7s linear infinite;
-}
-.game-card__finish--b[data-finish="polychrome"] {
-  background: linear-gradient(105deg,
-    transparent calc(var(--pointer-x, 40) * 1% - 30%),
-    rgba(255, 255, 255, 0.55) calc(var(--pointer-x, 40) * 1%),
-    transparent calc(var(--pointer-x, 40) * 1% + 30%));
-  mix-blend-mode: soft-light;
-}
-.game-card__finish--c[data-finish="polychrome"] {
-  background: url("/textures/foil-grain.webp") center / 160px;
-  mix-blend-mode: overlay;
-  opacity: 0.4;
-}
-
-/* ---- Holographique ----------------------------------------------------- */
-.game-card--finish-holographic .game-card__image {
-  filter: drop-shadow(-2px 0 rgba(255, 40, 120, 0.65)) drop-shadow(2px 0 rgba(0, 220, 255, 0.65)) drop-shadow(0 4px 10px rgba(0, 0, 0, 0.6)) !important;
-  animation: finish-holo-shift 3.2s steps(1) infinite;
-}
-.game-card--finish-holographic {
-  box-shadow: 0 0 0 1px rgba(120, 230, 255, 0.5), 0 0 24px -4px rgba(80, 200, 255, 0.45), 0 10px 30px -10px rgba(0, 0, 0, 0.9) !important;
-}
-.game-card__finish--a[data-finish="holographic"] {
-  background:
-    repeating-linear-gradient(0deg, rgba(180, 240, 255, 0.12) 0 1px, transparent 1px 3px),
-    linear-gradient(135deg, rgba(255, 0, 140, 0.45), rgba(0, 210, 255, 0.45) 40%, rgba(130, 255, 170, 0.4) 70%, rgba(255, 0, 140, 0.45));
-  background-size: 100% 100%, 300% 300%;
-  background-position: 0 0, calc(var(--pointer-x, 50) * 1%) calc(var(--pointer-y, 50) * 1%);
-  mix-blend-mode: color-dodge;
-  opacity: 0.5;
-  animation: finish-flicker 4.5s infinite;
-}
-.game-card__finish--b[data-finish="holographic"] {
-  background: url("/textures/glitter.webp") center / 180px;
-  mix-blend-mode: screen;
-  opacity: calc(0.1 + var(--pointer-from-center, 0.3) * 0.3);
-  filter: hue-rotate(160deg) saturate(2);
-}
-
-/* ---- Corrompue (la Vaal) ----------------------------------------------- */
-.game-card--finish-corrupted .game-card__image {
-  filter: sepia(0.25) saturate(1.5) hue-rotate(-12deg) contrast(1.12) drop-shadow(0 0 10px rgba(200, 20, 20, 0.55)) !important;
-  animation: finish-jolt 5.5s infinite;
-}
-.game-card--finish-corrupted .game-card__bg { filter: sepia(0.4) hue-rotate(-25deg) saturate(1.6) brightness(0.85) !important; }
-.game-card--finish-corrupted {
-  box-shadow: 0 0 0 1px rgba(200, 30, 30, 0.7), 0 0 28px -4px rgba(220, 30, 20, 0.55), 0 10px 30px -10px rgba(0, 0, 0, 0.9) !important;
-}
-.game-card--finish-corrupted .game-card__name-text { color: #ffb3a8; text-shadow: 0 0 10px rgba(230, 30, 20, 0.8), 0 1px 3px #000; }
-.game-card__finish--a[data-finish="corrupted"] {
-  background: radial-gradient(circle at 50% 45%, #ff3b24, #a00d0d 55%, #400404);
-  -webkit-mask: url("/textures/craquelure.webp") center / 260px;
-  mask: url("/textures/craquelure.webp") center / 260px;
-  mix-blend-mode: screen;
-  animation: finish-veins 2.6s ease-in-out infinite;
-}
-.game-card__finish--b[data-finish="corrupted"] {
-  background: radial-gradient(ellipse at 50% 120%, rgba(200, 0, 0, 0.45), transparent 60%);
-  mix-blend-mode: multiply;
-}
-
-/* ---- Reflet (Miroir de Kalandra) --------------------------------------- */
-.game-card--finish-mirrored .game-card__image { transform: scaleX(-1) !important; filter: saturate(0.75) brightness(1.08) drop-shadow(0 4px 12px rgba(0, 0, 0, 0.6)) !important; }
-.game-card--finish-mirrored .game-card__bg { filter: grayscale(0.5) hue-rotate(170deg) brightness(1.1) !important; }
-.game-card--finish-mirrored {
-  box-shadow: 0 0 0 1px rgba(220, 240, 255, 0.7), inset 0 0 18px rgba(200, 230, 255, 0.25), 0 0 26px -6px rgba(190, 225, 255, 0.5), 0 10px 30px -10px rgba(0, 0, 0, 0.9) !important;
-}
-.game-card--finish-mirrored .game-card__name-text { color: #eef6ff; text-shadow: 0 0 10px rgba(180, 220, 255, 0.75), 0 1px 3px #000; }
-.game-card__finish--a[data-finish="mirrored"] {
-  background: linear-gradient(100deg,
-    transparent calc(var(--pointer-x, 35) * 1% - 14%),
-    rgba(235, 248, 255, 0.5) calc(var(--pointer-x, 35) * 1% - 4%),
-    transparent calc(var(--pointer-x, 35) * 1%),
-    rgba(235, 248, 255, 0.28) calc(var(--pointer-x, 35) * 1% + 6%),
-    transparent calc(var(--pointer-x, 35) * 1% + 14%));
-  mix-blend-mode: screen;
-}
-.game-card__finish--b[data-finish="mirrored"] {
-  box-shadow: inset 0 0 0 2px rgba(225, 240, 255, 0.35), inset 0 0 26px rgba(200, 230, 255, 0.35);
-  background: linear-gradient(180deg, rgba(220, 240, 255, 0.12), transparent 30%, transparent 70%, rgba(220, 240, 255, 0.1));
-  border-radius: inherit;
-}
-
 @keyframes finish-turn { to { --finish-turn: 360deg; } }
-@keyframes finish-flicker { 0%, 100% { opacity: 0.5; } 47% { opacity: 0.5; } 48% { opacity: 0.2; } 50% { opacity: 0.6; } 51% { opacity: 0.35; } }
-@keyframes finish-holo-shift { 0%, 88%, 100% { translate: 0 0; } 90% { translate: -2px 0; } 93% { translate: 2px 1px; } }
-@keyframes finish-veins { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
-@keyframes finish-jolt { 0%, 90%, 100% { translate: 0 0; } 91% { translate: -3px 1px; } 92% { translate: 3px -1px; } 93% { translate: -1px 0; } }
-
-@media (prefers-reduced-motion: reduce) {
-  .game-card__finish,
-  .game-card--finish-holographic .game-card__image, .game-card--finish-corrupted .game-card__image { animation: none; }
-}
+@media (prefers-reduced-motion: reduce) { .game-card__finish { animation: none; } }
