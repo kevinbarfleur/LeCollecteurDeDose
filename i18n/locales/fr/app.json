@@ -3,6 +3,25 @@
     "name": "Le Collecteur de Dose",
     "tagline": "de Dose",
     "footer": "Vaal or no balls, exile.",
-    "brand": "Le Collecteur"
+    "brand": "Le Collecteur",
+    "doseurs": {
+      "title": "Les Doseurs",
+      "tagline": "Les lives, les vidéos, et le jeu de cartes de la communauté.",
+      "game": {
+        "name": "Le Collecteur de Dose",
+        "text": "Le jeu de cartes de la communauté : des boosters pendant les lives, une Vaal Orb sur tes cartes, la RNG fait le reste.",
+        "open": "Jouer"
+      },
+      "links": {
+        "title": "Nous suivre",
+        "twitch": "Twitch",
+        "twitchHandle": "les_doseurs",
+        "youtube": "YouTube",
+        "youtubeHandle": "{'@'}LesDoseurs",
+        "youtubePoe": "YouTube Path of Exile",
+        "youtubePoeHandle": "{'@'}LesDoseursPOE"
+      },
+      "footer": "Fansite non officiel, non affilié à Grinding Gear Games."
+    }
   }
 }
