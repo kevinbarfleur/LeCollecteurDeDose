@@ -1,7 +1,7 @@
-// The light of the rare cards, as the Altar's seal sheds it around a card that turns foil: four soft
-// pools of the tier's colour around the card that breathe, a ring of short arcs around it with four
-// glints running round, motes rising along the ring, and a flare when the card turns that settles
-// into a steady glow. One 2D canvas behind every card of the opening, drawn in additive light; it
+// The light of the rare cards, as the Altar's seal sheds it around a card that turns foil: when the
+// card turns, a shock of light runs out from it and rays break around it; then four soft pools of the
+// tier's colour breathe around it, a faint ring of short arcs with four glints running round, motes
+// rising along the ring, and for the rarest, a slow crown of rays. One 2D canvas behind every card of the opening, drawn in additive light; it
 // sleeps when no rare card is shown.
 
 export type AuraSource = { element: HTMLElement, tint: string, light: string, level: 1 | 2, since: number }
@@ -71,6 +71,38 @@ export function createAuras(canvas: HTMLCanvasElement) {
       const strength = source.level === 2 ? 1 : 0.62
       const bloom = light * (1 + arrival * 1.8) * strength
       const breathe = 0.89 + 0.11 * Math.sin(age * 1.65 + i)
+      // Rays: a burst when it turns, a slow crown that stays for the rarest
+      const rays = source.level === 2 ? 0.22 * light + arrival * 0.75 : arrival * 0.55
+      if (rays > 0.01) {
+        ctx.save()
+        ctx.translate(cx, cy)
+        ctx.rotate(age * 0.12 + i)
+        for (let k = 0; k < 14; k++) {
+          ctx.rotate(Math.PI * 2 / 14)
+          const length = ch * (1.05 + 0.25 * Math.sin(age * 1.7 + k * 2.3)) * (1 + arrival * 0.4)
+          const width = cw * (k % 2 ? 0.07 : 0.12)
+          const ray = ctx.createLinearGradient(0, 0, 0, -length)
+          ray.addColorStop(0, `rgba(${source.light}, ${rays})`)
+          ray.addColorStop(0.35, `rgba(${source.tint}, ${rays * 0.45})`)
+          ray.addColorStop(1, `rgba(${source.tint}, 0)`)
+          ctx.fillStyle = ray
+          ctx.beginPath(); ctx.moveTo(-width / 2, 0); ctx.lineTo(0, -length); ctx.lineTo(width / 2, 0); ctx.closePath(); ctx.fill()
+        }
+        ctx.restore()
+      }
+      // A shock of light running out from the card as it turns
+      if (age < 1.1) {
+        const p = age / 1.1
+        const radius = ch * (0.5 + p * 1.5)
+        const alpha = Math.pow(1 - p, 2) * (source.level === 2 ? 0.85 : 0.55)
+        const shock = ctx.createRadialGradient(cx, cy, radius * 0.78, cx, cy, radius)
+        shock.addColorStop(0, `rgba(${source.light}, 0)`)
+        shock.addColorStop(0.75, `rgba(${source.light}, ${alpha})`)
+        shock.addColorStop(1, `rgba(${source.light}, 0)`)
+        ctx.fillStyle = shock
+        ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2)
+        glow(cx, cy, '255, 250, 235', arrival * (source.level === 2 ? 0.9 : 0.6), ch * 0.9)
+      }
       // Four pools of light around the card
       glow(cx, cy - ch * 0.52, source.tint, bloom * 0.42 * breathe, ch * 0.62)
       glow(cx - cw * 0.04, cy + ch * 0.55, source.tint, bloom * 0.48, ch * 0.64)
@@ -83,7 +115,7 @@ export function createAuras(canvas: HTMLCanvasElement) {
       for (let k = 0; k < 38; k++) {
         const a0 = (k / 38) * Math.PI * 2, a1 = a0 + (Math.PI * 2 / 38) * 0.62
         const glint = Math.pow(Math.max(0, Math.sin(a0 * 4 - age * 2.4)), 3)
-        ctx.strokeStyle = `rgba(${source.light}, ${Math.min(1, bloom * (0.13 + glint * 0.58))})`
+        ctx.strokeStyle = `rgba(${source.light}, ${Math.min(1, bloom * (0.05 + glint * 0.5))})`
         ctx.beginPath()
         ctx.ellipse(cx, cy, rx, ry, 0, a0, a1)
         ctx.stroke()

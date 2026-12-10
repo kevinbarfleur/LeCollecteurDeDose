@@ -1,6 +1,8 @@
 import * as THREE from 'three'
 import gsap from 'gsap'
 import { CRIMP, drawPackFace, PACK_HEIGHT, PACK_WIDTH, type PackWords } from './art'
+import { cardBack } from './cardBack'
+import type { CardTier } from '~/types/card'
 
 // Every booster of an opening, in one WebGL scene laid over the page: each pack stands on the place
 // its cards will take (setSlots, in page pixels). A pack is a pillow of foil: oxblood with a fine
@@ -152,7 +154,7 @@ const CARD_FRAGMENT = /* glsl */ `
 `
 
 type Box = { x: number, y: number, width: number, height: number, rotation?: number, offsetX?: number, offsetY?: number }
-export type Materializing = { x: number, y: number, width: number, height: number, rotation: number, inner: string, outer: string, delay: number }
+export type Materializing = { x: number, y: number, width: number, height: number, rotation: number, tier: CardTier, inner: string, outer: string, delay: number }
 type Pack = {
   holder: THREE.Group
   mesh: THREE.Mesh
@@ -180,19 +182,15 @@ export async function createPacksScene(canvas: HTMLCanvasElement, words: PackWor
   colour.anisotropy = renderer.capabilities.getMaxAnisotropy()
   const metal = new THREE.CanvasTexture(faces.metal)
   const geometry = new THREE.PlaneGeometry(1, PACK_HEIGHT / PACK_WIDTH, 32, 48)
-  const back = await new Promise<THREE.Texture | null>(resolve => {
-    const image = new Image()
-    image.onload = () => {
-      const c = document.createElement('canvas')
-      c.width = 400; c.height = 560
-      c.getContext('2d')!.drawImage(image, 0, 0, c.width, c.height)
-      const texture = new THREE.CanvasTexture(c)
-      texture.colorSpace = THREE.SRGBColorSpace
-      resolve(texture)
-    }
-    image.onerror = () => resolve(null)
-    image.src = '/images/card-backs/back.svg'
-  })
+  // The card backs, one per tier (cardBack.ts)
+  const backs = new Map<CardTier, THREE.Texture>()
+  await Promise.all((['T0', 'T1', 'T2', 'T3'] as CardTier[]).map(async tier => {
+    const texture = new THREE.CanvasTexture(await cardBack(tier))
+    texture.colorSpace = THREE.SRGBColorSpace
+    texture.anisotropy = renderer.capabilities.getMaxAnisotropy()
+    backs.set(tier, texture)
+  }))
+  const back = backs.get('T3') ?? null
   const cardGeometry = new THREE.PlaneGeometry(1, 1.4)
   const cardMaterial = new THREE.ShaderMaterial({ vertexShader: CARD_VERTEX, fragmentShader: CARD_FRAGMENT, transparent: true, depthTest: false })
   const cards = new Set<THREE.Mesh>()
@@ -360,9 +358,10 @@ export async function createPacksScene(canvas: HTMLCanvasElement, words: PackWor
      */
     materialize(items: Materializing[], onLanded: (i: number) => void) {
       items.forEach((item, i) => {
-        if (!back) { setTimeout(() => onLanded(i), item.delay); return }
+        const texture = backs.get(item.tier) ?? back
+        if (!texture) { setTimeout(() => onLanded(i), item.delay); return }
         const uniforms = {
-          uBack: { value: back }, uDissolve: { value: 1 }, uSeed: { value: Math.random() * 20 },
+          uBack: { value: texture }, uDissolve: { value: 1 }, uSeed: { value: Math.random() * 20 },
           uInner: { value: new THREE.Color(item.inner) }, uOuter: { value: new THREE.Color(item.outer) },
         }
         const material = cardMaterial.clone()
@@ -390,7 +389,8 @@ export async function createPacksScene(canvas: HTMLCanvasElement, words: PackWor
       running = false
       observer.disconnect()
       kill()
-      back?.dispose(); cardGeometry.dispose(); cardMaterial.dispose()
+      for (const texture of backs.values()) texture.dispose()
+      cardGeometry.dispose(); cardMaterial.dispose()
       for (const mesh of cards) (mesh.material as THREE.Material).dispose()
       colour.dispose(); metal.dispose(); geometry.dispose()
       for (const pack of packs) (pack.mesh.material as THREE.Material).dispose()

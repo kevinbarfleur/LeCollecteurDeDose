@@ -8,6 +8,7 @@ import { createBackdrop, type Backdrop } from '~/utils/boosterPack/backdrop'
 import { createAuras, type AuraSource } from '~/utils/boosterPack/auras'
 import { resolveSeasonCard } from '~/utils/staticCardCatalog'
 import { holdWork } from '~/utils/cooperative'
+import { cardBackUrls } from '~/utils/boosterPack/cardBack'
 
 // An opening replayed in the Coffre, all its boosters at once, over the site's own wall gone wrong
 // (utils/boosterPack/backdrop.ts). The packs lie in a heap in the middle of the screen, each on the
@@ -43,6 +44,8 @@ const phase = ref<Phase>('arriving')
 const turned = ref<Set<string>>(new Set())
 const charging = ref<Set<string>>(new Set())
 const shown = ref<Set<string>>(new Set())
+// The card backs, drawn once per tier (cardBack.ts)
+const backs = ref<Record<CardTier, string>>()
 
 // ---- The strewn layout: a loose grid of places, each pack and its fan of cards tossed in it ----
 // The same opening always falls the same way (a generator seeded by its date).
@@ -201,7 +204,7 @@ async function open() {
   const s = scrolled(), w = cardWidth.value
   const arriving = all.value.map(pulled => {
     const place = places.value[pulled.key]!
-    return { pulled, item: { x: place.left - s.x, y: place.top - s.y, width: w, height: w * 1.4, rotation: place.turn, inner: looks(pulled).burn[0], outer: looks(pulled).burn[1], delay: reduced ? 0 : 80 + pulled.row * 70 + pulled.column * 45 } }
+    return { pulled, item: { x: place.left - s.x, y: place.top - s.y, width: w, height: w * 1.4, rotation: place.turn, tier: pulled.card.tier, inner: looks(pulled).burn[0], outer: looks(pulled).burn[1], delay: reduced ? 0 : 80 + pulled.row * 70 + pulled.column * 45 } }
   })
   await new Promise<void>(done => {
     let left = arriving.length
@@ -230,33 +233,69 @@ async function open() {
   await wait(commons.length ? (boosters.value.length + 5) * 40 + 250 : 0)
 
   // Then the rare ones, one after the other, half a second apart, from the least rare to the rarest:
-  // each strains a moment, turns over in a burst and lights up
+  // each rises and glows face down, turns over, and its face flares as a card does at the Altar
+  // when it turns foil (the rarest, as when it is synthesised), in a flash of its colour
   const chain = all.value.filter(pulled => pulled.rarity > 0)
     .sort((a, b) => a.rarity - b.rarity || rank[b.card.tier] - rank[a.card.tier] || Number(a.card.foil) - Number(b.card.foil))
-  if (chain.length) {
-    charging.value = new Set(chain.map(pulled => pulled.key))
-    await wait(380)
-  }
-  for (const [index, pulled] of chain.entries()) {
-    if (mine !== run) return
+  let at = 0
+  const reveals = chain.map((pulled, index) => {
     const last = index === chain.length - 1
+    const start = at
     // The rarest of all waits a beat longer
-    if (last && pulled.rarity === 2) await wait(320)
-    const rest = new Set(charging.value)
-    rest.delete(pulled.key)
-    charging.value = rest
-    turned.value = new Set([...turned.value, pulled.key])
-    const element = cardElement(pulled)
-    if (element) sparks?.emit(local(element), {
-      count: pulled.rarity === 2 ? 56 : 26, colours: looks(pulled).sparks as unknown as string[],
-      speed: pulled.rarity === 2 ? 620 : 380, size: pulled.rarity === 2 ? 8 : 6, lifespan: 0.7,
-    })
-    setTimeout(() => { if (mine === run) light([pulled]) }, 150)
-    backdrop?.surge(pulled.rarity === 2 ? 0.7 : 0.3)
-    if (pulled.rarity === 2) shake(last ? 12 : 7)
-    await wait(last ? 600 : 500)
-  }
+    at += last ? 0 : 500
+    return new Promise<void>(done => setTimeout(() => {
+      if (mine !== run) return done()
+      void reveal(pulled, mine, last && pulled.rarity === 2).then(done)
+    }, start + (last && pulled.rarity === 2 && index > 0 ? 300 : 0)))
+  })
+  await Promise.all(reveals)
   if (mine === run) phase.value = 'revealed'
+}
+
+/** One rare card: it rises and glows face down, turns over, and flares. */
+async function reveal(pulled: Pulled, mine: number, grand: boolean) {
+  charging.value = new Set([...charging.value, pulled.key])
+  await wait(grand ? 650 : 320)
+  if (mine !== run) return
+  const rest = new Set(charging.value)
+  rest.delete(pulled.key)
+  charging.value = rest
+  turned.value = new Set([...turned.value, pulled.key])
+  // The face shows from the middle of the turn: it flares then
+  await wait(220)
+  if (mine !== run) return
+  const element = cardElement(pulled)
+  const face = element?.querySelector<HTMLElement>('.opening-card__face--front .game-card')
+  const tint = looks(pulled).tint
+  if (face && !reduced) flare(face, tint, pulled.rarity === 2)
+  if (element) {
+    sparks?.emit(local(element), {
+      count: pulled.rarity === 2 ? 64 : 30, colours: looks(pulled).sparks as unknown as string[],
+      speed: pulled.rarity === 2 ? 680 : 420, size: pulled.rarity === 2 ? 8 : 6, lifespan: 0.75,
+    })
+  }
+  light([pulled])
+  backdrop?.surge(pulled.rarity === 2 ? 0.7 : 0.3)
+  if (pulled.rarity === 2) shake(grand ? 12 : 7)
+  await wait(500)
+}
+
+/** The flare of a card's face, as at the Altar: a glow that builds, a white flash, then it settles. */
+function flare(face: HTMLElement, tint: string, grand: boolean) {
+  const glow = `rgba(${tint}, .8)`, none = `0 0 0 rgba(${tint}, 0), 0 0 0 rgba(${tint}, 0)`
+  const timeline = gsap.timeline({ onComplete: () => { gsap.set(face, { clearProps: 'filter,boxShadow,scale' }) } })
+  if (grand) {
+    timeline
+      .fromTo(face, { filter: 'brightness(1) saturate(1)', scale: 1, boxShadow: none }, { filter: 'brightness(2) saturate(1.6)', scale: 1.08, boxShadow: `0 0 30px ${glow}, 0 0 60px ${glow}`, duration: 0.18, ease: 'power2.in' })
+      .to(face, { filter: 'brightness(4) saturate(2.2)', scale: 1.22, boxShadow: `0 0 70px ${glow}, 0 0 130px ${glow}`, duration: 0.14, ease: 'power2.out' })
+      .to(face, { filter: 'brightness(1.25) saturate(1.15)', scale: 1, boxShadow: `0 0 26px ${glow}, 0 0 54px rgba(${tint}, .35)`, duration: 0.6, ease: 'elastic.out(1, 0.5)' })
+      .to(face, { filter: 'brightness(1) saturate(1)', boxShadow: none, duration: 0.5, ease: 'power2.out' })
+  } else {
+    timeline
+      .fromTo(face, { filter: 'brightness(1) saturate(1)', scale: 1, boxShadow: none }, { filter: 'brightness(1.8) saturate(1.5)', scale: 1.05, boxShadow: `0 0 22px ${glow}, 0 0 44px ${glow}`, duration: 0.2, ease: 'power2.in' })
+      .to(face, { filter: 'brightness(3) saturate(2)', scale: 1.1, boxShadow: `0 0 40px ${glow}, 0 0 76px ${glow}`, duration: 0.1, ease: 'power2.out' })
+      .to(face, { filter: 'brightness(1) saturate(1)', scale: 1, boxShadow: none, duration: 0.45, ease: 'power2.out' })
+  }
 }
 
 /** Everything at once (« Passer », or a touch during the reveal). */
@@ -280,7 +319,8 @@ function advance() {
 }
 
 function onKey(event: KeyboardEvent) {
-  if (event.key === 'Escape') { event.preventDefault(); emit('close') }
+  // Escape closes a card's detailed view first (GameCard handles it), the opening only then
+  if (event.key === 'Escape') { if (!document.querySelector('.floating-card-wrapper')) { event.preventDefault(); emit('close') } }
   else if ((event.key === ' ' || event.key === 'Enter') && !(event.target instanceof HTMLButtonElement)) { event.preventDefault(); advance() }
 }
 
@@ -300,6 +340,7 @@ onMounted(async () => {
     const src = pulled.card.gameData?.img
     if (typeof src === 'string' && src) new Image().src = src
   }
+  void cardBackUrls().then(urls => { backs.value = urls })
   layout()
   await nextTick()
   resizer = new ResizeObserver(() => { layout(); void nextTick(() => { placePacks(); auras?.measure() }) })
@@ -373,7 +414,8 @@ const announced = computed(() => phase.value === 'revealed'
             <template v-if="phase === 'revealing' || phase === 'revealed'">
               <div v-for="pulled in all" :key="pulled.key" class="booster-opening__card" :data-key="pulled.key" :data-rarity="pulled.rarity"
                 :style="{ left: `${places[pulled.key]?.left}px`, top: `${places[pulled.key]?.top}px`, zIndex: places[pulled.key]?.z, '--turn': `${places[pulled.key]?.turn}deg` }">
-                <OpeningCard :card="pulled.card" :rarity="pulled.rarity" :revealed="turned.has(pulled.key)" :charging="charging.has(pulled.key)" :shown="shown.has(pulled.key)" />
+                <OpeningCard :card="pulled.card" :back="backs?.[pulled.card.tier]" :rarity="pulled.rarity" :revealed="turned.has(pulled.key)" :charging="charging.has(pulled.key)"
+                  :shown="shown.has(pulled.key)" :inspectable="phase === 'revealed'" />
               </div>
             </template>
           </div>
@@ -399,7 +441,8 @@ html.booster-opening-open { overflow: hidden; }
 
 <style scoped>
 .booster-opening {
-  position: fixed; inset: 0; z-index: 9000; display: flex; flex-direction: column; outline: none; overflow: hidden;
+  /* Under a card's detailed view (GameCard, z-index 999 and up), over the page (hidden while it is shown) */
+  position: fixed; inset: 0; z-index: 990; display: flex; flex-direction: column; outline: none; overflow: hidden;
   color: #ede0c4; font-family: "Crimson Text", Georgia, serif;
 }
 .booster-opening__veil { position: absolute; inset: 0; z-index: -2; background: #070404; }
