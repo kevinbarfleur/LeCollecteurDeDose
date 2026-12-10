@@ -62,6 +62,21 @@ const offers = computed(() => (market.value?.offers ?? [])
   .filter(offer => !onlyFitting.value || offer.matches.length)
   .slice().sort((a, b) => (tierOrder[a.tier] ?? 9) - (tierOrder[b.tier] ?? 9)))
 
+// My duplicates, rarest first, and by tier when the player narrows them: 28 cards in a row is a lot.
+const offerTier = ref<'all' | CardTier>('all')
+const duplicates = computed(() => (market.value?.duplicates ?? [])
+  .filter(duplicate => offerTier.value === 'all' || duplicate.tier === offerTier.value)
+  .slice().sort((a, b) => (tierOrder[a.tier] ?? 9) - (tierOrder[b.tier] ?? 9)
+    || (cardOf.value(a.uid)?.name ?? '').localeCompare(cardOf.value(b.uid)?.name ?? '', 'fr')))
+const offerTiers = computed(() => {
+  const counts = new Map<string, number>()
+  for (const duplicate of market.value?.duplicates ?? []) counts.set(duplicate.tier, (counts.get(duplicate.tier) ?? 0) + 1)
+  return [
+    { value: 'all', label: t('trades.offer.allTiers') },
+    ...(['T0', 'T1', 'T2', 'T3'] as const).filter(tier => counts.has(tier)).map(tier => ({ value: tier, label: `${tier} (${counts.get(tier)})` })),
+  ]
+})
+
 function remaining(date: string) {
   const ms = new Date(date).getTime() - Date.now()
   if (ms <= 0) return t('trades.time.soon')
@@ -171,6 +186,11 @@ const withdrawOpen = computed({ get: () => !!withdrawing.value, set: value => { 
           <section class="vault__main">
             <div class="vault__head">
               <RunicTabs v-model="tab" :tabs="tabs" :label="t('trades.title')" />
+              <div v-if="tab === 'offer' && market?.duplicates.length" class="vault-toolbar">
+                <div class="vault-toolbar__row vault-toolbar__row--meta">
+                  <RunicRadio v-model="offerTier" :options="offerTiers" size="sm" :aria-label="t('trades.offer.tierLabel')" />
+                </div>
+              </div>
               <div v-if="tab === 'market'" class="vault-toolbar">
                 <div class="vault-toolbar__row vault-toolbar__row--meta">
                   <span class="vault-toolbar__count">{{ t('trades.market.count', { count: offers.length }, offers.length) }}</span>
@@ -195,7 +215,11 @@ const withdrawOpen = computed({ get: () => !!withdrawing.value, set: value => { 
 
               <!-- the offers of the others -->
               <template v-else-if="tab === 'market'">
-                <p v-if="!offers.length" class="trades__empty trades__muted">{{ t(onlyFitting ? 'trades.market.noneFitting' : 'trades.market.none') }}</p>
+                <div v-if="!offers.length" class="trades__empty">
+                  <p class="trades__muted">{{ t(onlyFitting ? 'trades.market.noneFitting' : 'trades.market.none') }}</p>
+                  <!-- An empty market invites the first offer, when the player has a duplicate to put up. -->
+                  <RunicButton v-if="!onlyFitting && market.duplicates.length" size="sm" variant="primary" @click="tab = 'offer'">{{ t('trades.market.putFirst') }}</RunicButton>
+                </div>
                 <ul v-else class="trades__grid">
                   <li v-for="offer in offers" :key="offer.id" class="trades__item">
                     <GameCard v-if="cardOf(offer.uid)" :card="cardOf(offer.uid)!" :owned="true" :show-flavour="false" />
@@ -216,7 +240,7 @@ const withdrawOpen = computed({ get: () => !!withdrawing.value, set: value => { 
                 <template v-else>
                   <p class="trades__hint">{{ t('trades.offer.hint') }}</p>
                   <ul class="trades__grid">
-                    <li v-for="duplicate in market.duplicates" :key="duplicate.uid" class="trades__item">
+                    <li v-for="duplicate in duplicates" :key="duplicate.uid" class="trades__item">
                       <GameCard v-if="cardOf(duplicate.uid)" :card="cardOf(duplicate.uid)!" :owned="true" :show-flavour="false" />
                       <div class="trades__plate">
                         <p class="trades__muted">{{ t('trades.offer.copies', { count: duplicate.quantity }, duplicate.quantity) }}</p>
