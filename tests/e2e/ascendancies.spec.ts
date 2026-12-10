@@ -38,6 +38,19 @@ test.describe('la porte du Labyrinthe', () => {
     await expect(page.getByText(w('ascendancy.gate.title'))).toBeVisible()
     await page.getByRole('link', { name: w('ascendancy.maze.toCollection') }).click()
     await expect(page).toHaveURL(/\/collection/)
+    // The Coffre is what shows, not the Labyrinth: the page is kept alive, and its maze (teleported to
+    // the body) once stayed over the next page (live bug of December 10, 2026).
+    await expect(page.locator('.maze')).toBeHidden()
+    await expect(page.locator('.page-container')).toBeVisible()
+
+    // Back and forth through the menu, as a player goes: the Labyrinth comes back, then leaves again.
+    await page.goBack()
+    await expect(page).toHaveURL(/\/ascendances/)
+    await expect(page.getByText(w('ascendancy.gate.title'))).toBeVisible()
+    await page.locator('header a[href="/collection"]').first().click()
+    await expect(page).toHaveURL(/\/collection/)
+    await expect(page.locator('.maze')).toBeHidden()
+    await expect(page.locator('.page-container')).toBeVisible()
   })
 
   test('le premier choix est gratuit et met la couronne', async ({ page }) => {
