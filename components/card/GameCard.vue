@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Card, CardTier, CardVariation } from "~/types/card";
+import type { Card, CardFinish, CardTier, CardVariation } from "~/types/card";
 import { TIER_CONFIG, isCardSynthesised, getCardVariation } from "~/types/card";
 import { useFoilEffect } from "~/composables/useFoilEffect";
 import { DEFAULT_DETAIL_LAYOUT, isDetailLayout, type DetailLayoutChoice } from "~/composables/useDetailLayout";
@@ -30,6 +30,8 @@ const props = defineProps<{
   selectedVariation?: string;
   // Right panel offset for centering in admin view (optional)
   centerOffset?: number;
+  // A finish rarer than foil (exploration, assets/css/card-finishes.css)
+  finish?: CardFinish;
 }>();
 
 const emit = defineEmits<{
@@ -785,7 +787,7 @@ const onMouseMove = (e: MouseEvent) => {
 
 // CSS variables for foil effect
 const foilStyles = computed(() => {
-  if (!isFoil.value) return {};
+  if (!isFoil.value && !props.finish) return {};
   return {
     "--pointer-x": pointerX.value,
     "--pointer-y": pointerY.value,
@@ -967,6 +969,7 @@ const cardClasses = computed(() => [
     "game-card--foil": isFoil.value,
     "game-card--synthesised": isSynthesised.value,
   },
+  props.finish ? `game-card--finish-${props.finish}` : null,
 ]);
 
 const showOverlay = computed(() => animationState.value !== "idle");
@@ -1437,6 +1440,9 @@ defineExpose({
 
         <!-- Synthesised glitch overlay effect -->
         <div v-if="isSynthesised" class="game-card__synthesised-overlay"></div>
+
+        <!-- A finish rarer than foil -->
+        <template v-if="finish"><div v-for="layer in ['a', 'b', 'c']" :key="layer" class="game-card__finish" :class="`game-card__finish--${layer}`" :data-finish="finish" aria-hidden="true"></div></template>
 
         <div class="game-card__image-wrapper">
           <div

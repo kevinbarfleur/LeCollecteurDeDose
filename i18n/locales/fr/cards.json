@@ -37,6 +37,41 @@
         "standard": "Standard"
       }
     },
-    "limitedAlt": "Carte limitée"
+    "limitedAlt": "Carte limitée",
+    "finishes": {
+      "negative": {
+        "name": "Négative",
+        "line": "La carte en négatif, une nappe d'huile qui dérive dessus, et un éclat qui la remet à l'endroit là où il passe.",
+        "unlock": "Une Vaal Orb jetée à l'Autel sur une carte déjà foil, entre minuit et une heure, peut l'inverser au lieu de la détruire."
+      },
+      "polychrome": {
+        "name": "Polychrome",
+        "line": "Toutes les couleurs à la fois, qui tournent lentement, et une bande de lumière sous le pointeur.",
+        "unlock": "Compléter toute une catégorie du registre (toutes les bagues, tous les arcs) : la dernière carte arrive polychrome."
+      },
+      "holographic": {
+        "name": "Holographique",
+        "line": "Des lignes de balayage, les couleurs qui se dédoublent, des étincelles quand on la penche.",
+        "unlock": "Au Temple, quand toutes les cartes posées sont du même tier, le verdict « foil » rend la carte de l'hôte holographique."
+      },
+      "corrupted": {
+        "name": "Corrompue",
+        "line": "Les veines rouges de la Vaal qui pulsent dans les fissures, l'illustration saignée qui tressaute.",
+        "unlock": "Une carte qui encaisse trois Vaal Orbs d'affilée sans changer finit corrompue."
+      },
+      "mirrored": {
+        "name": "Reflet",
+        "line": "La copie du Miroir de Kalandra : l'illustration inversée, derrière une vitre froide.",
+        "unlock": "Le Gambler, sur un tirage presque impossible, rend le reflet de ta carte la plus rare au lieu de son prix."
+      }
+    },
+    "finishesShowcase": {
+      "title": "Les finitions",
+      "subtitle": "Plus rares que le foil : une lumière à elles, et un secret pour les obtenir.",
+      "unlock": "Piste de déblocage",
+      "compare": "Toutes les finitions sur la même carte",
+      "standard": "Standard",
+      "foil": "Foil"
+    }
   }
 }
