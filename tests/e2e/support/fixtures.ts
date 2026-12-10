@@ -1,4 +1,4 @@
-import { readdirSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { test as base, expect, type Page } from '@playwright/test'
 
 // The accounts and the guards shared by every scenario.
@@ -12,6 +12,7 @@ import { test as base, expect, type Page } from '@playwright/test'
 // test, with the list of what happened.
 
 import type { Account } from './accounts'
+import { accountsState } from './db'
 
 export { anonymousUrl, testAccount, type Account } from './accounts'
 
@@ -32,6 +33,7 @@ const IGNORED_CONSOLE = [
 // A page whose server HTML differs from the browser's: a real defect (a flicker, a text that
 // changes), but not one that stops a player. Noted as a warning on the test, never a failure.
 const HYDRATION = /Hydration (completed but contains mismatches|.*mismatch)/i
+const SERVER_LOG = new URL('../.results/server.log', import.meta.url)
 // A raw key of the dictionary on screen (`temple.door.title`): a namespace of the dictionary (one
 // per file of i18n/locales/fr), then at least two segments.
 const namespaces = readdirSync(new URL('../../../i18n/locales/fr/', import.meta.url)).filter(name => name.endsWith('.json')).map(name => name.slice(0, -5))
@@ -73,7 +75,17 @@ export const test = base.extend<{ guard: Guard }>({
       target.on('load', () => { void rawKey(target) })
     }
     watch(page)
+    const logStart = existsSync(SERVER_LOG) ? statSync(SERVER_LOG).size : 0
     await use({ problems, allow: pattern => allowed.push(pattern), watch })
+    if (testInfo.status !== testInfo.expectedStatus || problems.length) {
+      // What the server said during the test, and where the accounts of the tests stand now.
+      if (existsSync(SERVER_LOG)) {
+        const lines = readFileSync(SERVER_LOG).subarray(logStart).toString('utf8').split('\n')
+          .filter(line => line && !/SECURITY WARNING|libpq|sslmode|pg-connection-string|To prepare for this change|trace-warnings/.test(line))
+        await testInfo.attach('serveur', { body: lines.slice(-400).join('\n') || '(rien)', contentType: 'text/plain' })
+      }
+      await testInfo.attach('base', { body: JSON.stringify(await accountsState().catch(error => ({ error: String(error) })), null, 2), contentType: 'application/json' })
+    }
     // One last look at every page as the test left it.
     for (const target of watched) if (!target.isClosed()) await rawKey(target)
     if (hydration.size) testInfo.annotations.push({ type: 'hydratation', description: [...hydration].join(', ') })

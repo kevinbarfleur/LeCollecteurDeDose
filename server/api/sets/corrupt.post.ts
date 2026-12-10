@@ -20,12 +20,17 @@ export default defineEventHandler(async event => {
   }
 
   const db = seasonDb()
-  const result = await db.query<{ outcome: AnyVaalOutcome, result_uid: number | null, no_balls_before: string | null, no_balls_after: string | null, blocked_outcome: string | null, reprieve_id: string | null, ward_id: string | null }>(
+  type Corruption = { outcome: AnyVaalOutcome, result_uid: number | null, no_balls_before: string | null, no_balls_after: string | null, blocked_outcome: string | null, reprieve_id: string | null, ward_id: string | null }
+  // In the build of the tests, a test account may impose the roll (server/utils/testOverride.ts).
+  const result = await seasonQueryWithTestDraw<Corruption>(event, user.id, 'outcome',
     'SELECT outcome,result_uid,no_balls_before,no_balls_after,blocked_outcome,reprieve_id,ward_id FROM collector.corrupt_card($1,$2,$3,$4)',
     [user.id, body.requestId, body.uid, body.foil],
   ).catch((error: { code?: string }) => {
     if (error.code === 'P0001' && (error as { message?: string }).message === 'A card is held for the Vaal') {
       throw createError({ statusCode: 409, statusMessage: wording('altar.errors.cardHeld') })
+    }
+    if (error.code === 'P0001' && (error as { message?: string }).message === 'No Vaal Orb available') {
+      throw createError({ statusCode: 409, statusMessage: wording('altar.errors.noOrbs') })
     }
     if (error.code === 'P0001' || error.code === 'P0002') {
       throw createError({ statusCode: 409, statusMessage: wording('altar.errors.unavailable') })

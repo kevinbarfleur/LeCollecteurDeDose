@@ -64,7 +64,8 @@ Appliquer `npm run db:sets` sur la branche de vérification avant de basculer l�
 
 - `NUXT_PUBLIC_SETS_LIVE_ALTAR=true` active le rituel de saison, la Chronique, les reconstitutions et le classement. Le jeu commence en mode essai. Seul le mode réel consomme la réserve et modifie le Coffre.
 - `!vaals` sans argument réclame les 25 orbes du quota quotidien standard en une fois. Si une partie du quota a déjà été utilisée, seul le solde restant est crédité. Le quota se renouvelle à minuit, heure de Paris. La commande est activée par défaut. `VAAL_CHAT_ENABLED=false` ou l’administration permettent de la désactiver.
-- `!vaal [pseudo]` affiche le solde d’orbes. Le chat propose aussi `!collection [pseudo]`, `!stats [pseudo]`, `!classement`, `!ping`, `!aide` et un lien vers l’Autel via `!vaalorb`.
+- `!vaal` et `!booster` sont des synonymes de `!vaals` et `!boosters` : une lettre oubliée ne change jamais ce que le joueur reçoit.
+- Le chat n'a que ces deux commandes, pour ne pas l'inonder : le Coffre, les orbes, le classement et l'Autel se consultent sur le site.
 - Les lanceurs Windows et terminal de la saison réservent le même verrou PostgreSQL par chaîne avant de rejoindre Twitch. Un message Twitch reçu de nouveau conserve un seul tirage et une seule réponse.
 - `NUXT_PUBLIC_PRELAUNCH=false` ouvre le site aux visiteurs. Le changement d’accès se fait séparément de l’activation de l’Autel et du bot.
 - `SEASON_CHAT_TEST_TWITCH_ID` limite les réponses aux commandes `!boosters` et `!vaals` à un compte pendant la répétition. Le bot suspend les achats et les scénarios automatiques dans ce mode.

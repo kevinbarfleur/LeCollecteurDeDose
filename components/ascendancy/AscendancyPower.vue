@@ -28,9 +28,17 @@ const reason = (cause: unknown, fallback: string) => (cause as { data?: { status
 const pending = new Map<string, string>()
 const requestId = (intent: string) => pending.get(intent) ?? (pending.set(intent, crypto.randomUUID()), pending.get(intent)!)
 async function post<T>(intent: string, url: string, body: Record<string, unknown>) {
-  const result = await $fetch<T>(url, { method: 'POST', body: { ...body, requestId: requestId(intent) } })
+  // A request that hangs ends as a failure; the same id then replays it once, never twice.
+  const result = await $fetch<T>(url, { method: 'POST', body: { ...body, requestId: requestId(intent) }, timeout: 20_000 })
   pending.delete(intent)
   return result
+}
+/**
+ * What follows an action the server has recorded: a scene, a reload. It can fail without the
+ * action having failed, so it never reaches the player as a failure (live audit of December 10, 2026).
+ */
+async function after(work: () => unknown) {
+  try { await work() } catch (error) { console.warn('[Ascendancy] after an action:', error) }
 }
 const runeCount = (count: number) => t('ascendancy.power.runeCount', { count }, count)
 
@@ -89,14 +97,18 @@ async function spin() {
   failure.value = ''
   gamblerResult.value = null
   try {
-    const result = await post<{ prize: EffectResult, orbs: number }>('spin', '/api/sets/gambler', {})
-    await stage.value?.act('spin', result.prize.id)
+    let result: { prize: EffectResult, orbs: number }
+    try {
+      result = await post<{ prize: EffectResult, orbs: number }>('spin', '/api/sets/gambler', {})
+    } catch (cause) {
+      failure.value = reason(cause, t('ascendancy.power.failed.spin'))
+      return
+    }
+    await after(() => stage.value?.act('spin', result.prize.id))
     gamblerResult.value = result.prize
     spins.value++
-    await loadGambler()
+    await after(loadGambler)
     emit('changed')
-  } catch (cause) {
-    failure.value = reason(cause, t('ascendancy.power.failed.spin'))
   } finally { busy.value = false }
 }
 
@@ -143,16 +155,20 @@ async function pack() {
   // The book drinks the orb at once, and riffles while the server draws the runes.
   void stage.value?.act('absorb')
   try {
-    const result = await post<{ items: EffectResult[] }>('pack', '/api/sets/explorer', { action: 'pack' })
-    await stage.value?.act('pack', gainedGlyphs(result.items))
+    let result: { items: EffectResult[] }
+    try {
+      result = await post<{ items: EffectResult[] }>('pack', '/api/sets/explorer', { action: 'pack' })
+    } catch (cause) {
+      void stage.value?.act('calm')
+      failure.value = reason(cause, t('ascendancy.power.failed.pack'))
+      return
+    }
+    await after(() => stage.value?.act('pack', gainedGlyphs(result.items)))
     explorerResult.value = result.items
     explorerReveal.value = { eyebrow: t('ascendancy.book.result'), title: result.items.map(said).join(' · ') }
     spins.value++
-    await loadExplorer()
+    await after(loadExplorer)
     emit('changed')
-  } catch (cause) {
-    void stage.value?.act('calm')
-    failure.value = reason(cause, t('ascendancy.power.failed.pack'))
   } finally { busy.value = false }
 }
 async function craft(recipe: ExplorerState['recipes'][number]) {
@@ -173,21 +189,25 @@ async function craft(recipe: ExplorerState['recipes'][number]) {
   let roused = 0
   void drawn.then(() => { roused = Date.now() })
   try {
-    const result = await post<{ effect: EffectResult }>(`craft:${recipe.id}:${card?.uid ?? ''}:${card?.foil ?? ''}`, '/api/sets/explorer', { action: 'craft', recipe: recipe.id, ...(card ?? {}) })
-    await drawn
+    let result: { effect: EffectResult }
+    try {
+      result = await post<{ effect: EffectResult }>(`craft:${recipe.id}:${card?.uid ?? ''}:${card?.foil ?? ''}`, '/api/sets/explorer', { action: 'craft', recipe: recipe.id, ...(card ?? {}) })
+    } catch (cause) {
+      await after(() => drawn)
+      void stage.value?.act('calm')
+      failure.value = reason(cause, t('ascendancy.power.failed.craft'))
+      return
+    }
+    await after(() => drawn)
     // Let the book stir a moment once the runes are in, before it settles and the seal says what was written.
     await new Promise(resolve => setTimeout(resolve, Math.max(0, 1700 - (Date.now() - (roused || Date.now())))))
-    await stage.value?.act('engraved')
+    await after(() => stage.value?.act('engraved'))
     explorerResult.value = [result.effect]
     explorerReveal.value = { eyebrow: t('ascendancy.power.engraved'), title: recipe.name, gain: said(result.effect) }
     spins.value++
     delete chosen[recipe.id]
-    await Promise.all([loadExplorer(), loadCards()])
+    await after(() => Promise.all([loadExplorer(), loadCards()]))
     emit('changed')
-  } catch (cause) {
-    await drawn
-    void stage.value?.act('calm')
-    failure.value = reason(cause, t('ascendancy.power.failed.craft'))
   } finally { busy.value = false; engraving.value = false }
 }
 
@@ -200,11 +220,14 @@ async function raise() {
   busy.value = true
   failure.value = ''
   try {
-    await post('shield', '/api/sets/ascendancies', { action: 'shield' })
-    await stage.value?.act('raise')
+    try {
+      await post('shield', '/api/sets/ascendancies', { action: 'shield' })
+    } catch (cause) {
+      failure.value = reason(cause, t('ascendancy.power.failed.shield'))
+      return
+    }
+    await after(() => stage.value?.act('raise'))
     emit('changed')
-  } catch (cause) {
-    failure.value = reason(cause, t('ascendancy.power.failed.shield'))
   } finally { busy.value = false }
 }
 
@@ -385,7 +408,12 @@ defineExpose({
             <p class="power__fine">{{ explorer.wards.map(ward => ward.foil ? t('ascendancy.common.foilName', { name: cardName(ward.uid) }) : cardName(ward.uid)).join(' · ') }}</p>
           </template>
         </RunicBox>
-        <VaalOrbReservoir :count="explorer.orbs" :target="bookTarget" :disabled="busy || explorer.orbs < explorer.packCost"
+        <!-- Without WebGL there is no book to drop an orb on: the pack is bought with a button. -->
+        <RunicBox v-if="flat" padding="sm" class="power__buy">
+          <p class="power__fine">{{ t('ascendancy.book.packPrice', { cost: explorer.packCost, size: explorer.packSize }) }}</p>
+          <RunicButton size="sm" :disabled="busy || explorer.orbs < explorer.packCost" @click="pack">{{ t('ascendancy.book.buyPack') }}</RunicButton>
+        </RunicBox>
+        <VaalOrbReservoir v-else :count="explorer.orbs" :target="bookTarget" :disabled="busy || explorer.orbs < explorer.packCost"
           :subtitle="t('ascendancy.power.reservoir', { runes: runeCount(explorer.packSize), cost: explorer.packCost })" @approach="approach" @use="pack" />
       </aside>
       <Transition name="power-side">
@@ -526,7 +554,7 @@ defineExpose({
    fade under the lower edge rather than being cut. */
 .power__side :deep(.runic-box__content) {
   display: grid; align-content: start; gap: 12px; min-height: 0; min-width: 0; overflow: hidden auto; overscroll-behavior: contain;
-  margin-right: -6px; padding-right: 6px; padding-bottom: 18px; scrollbar-width: thin; scrollbar-color: #5c4630 transparent; scrollbar-gutter: stable;
+  margin-right: -6px; padding-right: 6px; padding-bottom: 18px; scrollbar-gutter: stable;
   mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent);
 }
 .power__side :deep(.runic-box__content) > * { min-width: 0; }
@@ -559,6 +587,7 @@ defineExpose({
 .power__glyph--small { width: 20px; height: 20px; margin-right: 6px; font-size: .66rem; vertical-align: middle; }
 .power__details summary { cursor: pointer; color: #b8a68e; font-style: italic; }
 .power__details .power__table { margin-top: 6px; }
+.power__buy :deep(.runic-box__content), .power__buy { display: grid; gap: 8px; justify-items: start; }
 .power__recipe { display: grid; gap: 7px; padding: 12px 0; border-top: 1px solid #2a221b; }
 .power__recipe:first-of-type { border-top: 0; padding-top: 2px; }
 .power__recipe h3 { margin: 0; color: #f1e2cc; font: 700 .95rem/1.2 "Cinzel", serif; }

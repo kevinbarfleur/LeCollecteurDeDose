@@ -103,7 +103,6 @@ button:focus-visible, input:focus-visible, select:focus-visible, #entries:focus-
   min-height: 0;
   margin-top: 10px;
   overflow: auto;
-  scrollbar-color: #78583e #1b1612;
 }
 .empty { padding: 10px 0; color: var(--muted); }
 .entry { display: grid; grid-template-columns: 61px minmax(0, 1fr); gap: 9px; padding: 7px 0; border-top: 1px solid #3e3026; }
@@ -134,4 +133,73 @@ button:focus-visible, input:focus-visible, select:focus-visible, #entries:focus-
   main { padding-inline: 3px; }
   h1 { font-size: 20px; }
   .fields { gap: 8px 7px; }
+}
+
+/* The scrollbars, as on the site (assets/css/scrollbars.css). */
+@supports selector(::-webkit-scrollbar) {
+  *, *::before, *::after { scrollbar-color: auto !important; }
+
+  ::-webkit-scrollbar {
+    width: 11px;
+    height: 11px;
+    background: transparent;
+  }
+
+  /* The groove. */
+  ::-webkit-scrollbar-track {
+    background: linear-gradient(90deg, #070606, #0e0c0a 55%, #0a0908);
+    box-shadow: inset 1px 0 0 rgba(144, 111, 73, .16), inset 0 0 6px rgba(0, 0, 0, .9);
+  }
+  ::-webkit-scrollbar-track:horizontal {
+    background: linear-gradient(180deg, #070606, #0e0c0a 55%, #0a0908);
+    box-shadow: inset 0 1px 0 rgba(144, 111, 73, .16), inset 0 0 6px rgba(0, 0, 0, .9);
+  }
+
+  /* The thumb: bronze, rounded, held off the groove's edges by a transparent border. */
+  ::-webkit-scrollbar-thumb {
+    min-height: 36px;
+    min-width: 36px;
+    border: 2px solid transparent;
+    border-radius: 7px;
+    background:
+      linear-gradient(90deg, #4a321e, #8a6440 45%, #a5794b 55%, #5a3e24) padding-box,
+      linear-gradient(90deg, #2a1d12, #c99a5c, #2a1d12) border-box;
+    box-shadow: inset 0 1px 0 rgba(255, 228, 184, .22), inset 0 -1px 0 rgba(0, 0, 0, .5);
+  }
+  ::-webkit-scrollbar-thumb:horizontal {
+    background:
+      linear-gradient(180deg, #4a321e, #8a6440 45%, #a5794b 55%, #5a3e24) padding-box,
+      linear-gradient(180deg, #2a1d12, #c99a5c, #2a1d12) border-box;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background:
+      linear-gradient(90deg, #5c3f25, #a87a4c 45%, #c8945a 55%, #6e4c2c) padding-box,
+      linear-gradient(90deg, #3a2816, #f0c27e, #3a2816) border-box;
+  }
+  ::-webkit-scrollbar-thumb:horizontal:hover {
+    background:
+      linear-gradient(180deg, #5c3f25, #a87a4c 45%, #c8945a 55%, #6e4c2c) padding-box,
+      linear-gradient(180deg, #3a2816, #f0c27e, #3a2816) border-box;
+  }
+  ::-webkit-scrollbar-thumb:active {
+    background:
+      linear-gradient(90deg, #6e4c2c, #c8945a 45%, #e3b070 55%, #7c5632) padding-box,
+      linear-gradient(90deg, #4a321e, #ffd99a, #4a321e) border-box;
+  }
+
+  ::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+  ::-webkit-scrollbar-corner { background: #0a0908; }
+
+  /* A panel's own scroll (a menu, a list, a modal) is a little slimmer than the page's. */
+  :not(html, body)::-webkit-scrollbar { width: 9px; height: 9px; }
+
+  .scrollbar-hidden { scrollbar-width: none; }
+  .scrollbar-hidden::-webkit-scrollbar { display: none; }
+}
+
+/* Firefox: the same colours through the standard properties. */
+@supports not selector(::-webkit-scrollbar) {
+  html { scrollbar-color: #8a6440 #0b0908; }
+  :not(html) { scrollbar-width: thin; }
+  .scrollbar-hidden { scrollbar-width: none; }
 }

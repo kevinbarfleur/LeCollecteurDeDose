@@ -358,7 +358,7 @@ const RULES_PDF = '/documents/TCG Collector Rules.pdf'
 }
 
 /* The sidebar */
-.guide__side { position: sticky; top: calc(var(--vault-sticky-top, 100px) + 12px); align-self: start; max-height: calc(100vh - var(--vault-sticky-top, 100px) - 24px); overflow-y: auto; scrollbar-width: thin; }
+.guide__side { position: sticky; top: calc(var(--vault-sticky-top, 100px) + 12px); align-self: start; max-height: calc(100vh - var(--vault-sticky-top, 100px) - 24px); overflow-y: auto; }
 .guide__fold { display: none; }
 .guide__nav { display: grid; gap: 4px; padding: 14px; border: 1px solid rgba(120, 90, 60, 0.3); border-radius: 4px; background: linear-gradient(180deg, rgba(26, 22, 19, 0.92), rgba(12, 10, 9, 0.92)); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35); }
 .guide__search { display: flex; align-items: center; gap: 8px; height: 38px; margin-bottom: 10px; padding: 0 12px; border: 1px solid rgba(70, 60, 50, 0.6); border-radius: 3px; background: #0b0a09; color: #7d7263; }

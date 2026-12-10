@@ -76,14 +76,18 @@ async function act(intent: string, body: Record<string, unknown>, done: string) 
   busy.value = true
   notice.value = null
   try {
-    await $fetch('/api/sets/trades', { method: 'POST', body: { ...body, requestId: requestId(intent) } })
+    await $fetch('/api/sets/trades', { method: 'POST', body: { ...body, requestId: requestId(intent) }, timeout: 20_000 })
     pending.delete(intent)
     notice.value = { tone: 'ok', text: done }
     await load()
     return true
   } catch (error) {
-    const failure = error as { statusCode?: number, statusMessage?: string, data?: { statusMessage?: string } }
-    notice.value = { tone: 'error', text: failure.data?.statusMessage ?? failure.statusMessage ?? t('trades.errors.refused') }
+    const failure = error as { statusCode?: number, data?: { statusMessage?: string } }
+    const refused = typeof failure.statusCode === 'number' && failure.statusCode >= 400 && failure.statusCode < 500
+    // A refusal of the server says why, in French. Anything else (5xx, timeout, network) may have
+    // happened after the trade was recorded: the market is read again, and the same gesture keeps
+    // its id, so trying again never counts twice.
+    notice.value = { tone: 'error', text: refused && failure.data?.statusMessage ? failure.data.statusMessage : t('trades.errors.lost') }
     // A refusal is final: the next attempt is a new gesture.
     if (failure.statusCode === 409) pending.delete(intent)
     await load()
@@ -108,7 +112,8 @@ function take(offer: Offer) { taking.value = offer; givenUid.value = offer.match
 async function confirmTake() {
   if (!taking.value || !givenUid.value) return
   const offer = taking.value
-  await act(`accept-${offer.id}`, { action: 'accept', offerId: offer.id, uid: givenUid.value }, t('trades.done.accepted', { card: cardOf.value(offer.uid)?.name ?? '' }))
+  // One gesture per offer and card given: taking it with another card after a lost answer is a new gesture.
+  await act(`accept-${offer.id}-${givenUid.value}`, { action: 'accept', offerId: offer.id, uid: givenUid.value }, t('trades.done.accepted', { card: cardOf.value(offer.uid)?.name ?? '' }))
   taking.value = null
 }
 // Withdraw one of mine

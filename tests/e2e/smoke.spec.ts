@@ -8,7 +8,7 @@ import { w } from './support/wording'
 
 const PUBLIC = ['/', '/collection', '/guide', '/ladder', '/altar', '/temple']
 const PLAYER = [...PUBLIC, '/ascendances']
-const ADMIN_TABS = ['', 'registry', 'altar', 'players', 'events', 'lines', 'balance', 'bot', 'system', 'backups', 'admins', 'audit']
+const ADMIN_TABS = ['', 'registry', 'altar', 'players', 'temple', 'market', 'events', 'lines', 'balance', 'bot', 'system', 'backups', 'admins', 'audit']
 
 async function settle(page: import('@playwright/test').Page) {
   await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => undefined)

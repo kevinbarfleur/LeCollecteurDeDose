@@ -2,10 +2,8 @@
   "adminBalance": {
     "label": "Équilibrage",
     "sectionsLabel": "Sections",
-    "upcoming": "à venir",
     "sections": {
       "altar": "Autel",
-      "temple": "Temple",
       "noBalls": "No Balls",
       "ascendancies": "Ascendances",
       "trades": "Échanges",
@@ -13,16 +11,7 @@
       "explorer": "Kalguuran Explorer"
     },
     "groups": {
-      "altarNormal": "Autel · carte normale",
-      "altarFoil": "Autel · carte foil",
-      "altarAtlas": "Atlas Influence",
-      "noBalls": "Vaal or No Balls",
-      "ascendancy": "Ascendances · déblocage et changement",
-      "karui": "Karui Guardian",
-      "priest": "Vaal Priest",
-      "trades": "Échanges",
-      "gambler": "Perandus Gambler · mise",
-      "explorer": "Kalguuran Explorer · paquets"
+      "altarAtlas": "Atlas Influence"
     },
     "units": {
       "percent": "%",
@@ -201,17 +190,11 @@
     "retry": "Réessayer",
     "loading": "Chargement des réglages…",
     "total": {
-      "complete": "Total : {total} % · le tirage est complet",
-      "missing": "Total : {total} % · il manque {gap} points",
-      "excess": "Total : {total} % · {excess} points de trop"
+      "complete": "Tirage complet · 100 %",
+      "missing": "{total} % · il manque {gap} points",
+      "excess": "{total} % · {excess} points de trop"
     },
-    "columns": {
-      "outcome": "Issue",
-      "share": "Part",
-      "value": "Valeur",
-      "default": "Par défaut"
-    },
-    "restore": "{value} {unit} · rétablir",
+    "restore": "Rétablir {value} {unit}",
     "problems": {
       "bounds": "{label} : entre {minimum} et {maximum}, deux décimales au plus.",
       "shares": "{group} : les parts doivent totaliser 100 % (actuellement {total} %).",
@@ -226,9 +209,9 @@
     "saveFailed": "L’enregistrement a échoué. Réessaie : il ne sera appliqué qu’une fois.",
     "lastChange": {
       "byYou": "Dernière modification : {date}, par ton compte.",
-      "byAccount": "Dernière modification : {date}, par le compte Twitch {account}.",
+      "byAccount": "Dernière modification : {date}, par {account}.",
       "none": "Toutes les valeurs sont celles de départ.",
-      "journal": "Chaque changement est inscrit au Journal admin."
+      "someone": "un autre admin"
     },
     "altarTest": {
       "loadFailed": "Impossible de charger le catalogue de test.",
@@ -246,6 +229,63 @@
         "foil": "Foil",
         "synthesised": "Synthétisée"
       }
+    },
+    "saveBar": "Enregistrement de l’équilibrage",
+    "featUnits": {
+      "ascendancy": {
+        "feat_priest": "corruptions",
+        "feat_gambler": "foils",
+        "feat_karui": "points",
+        "feat_explorer": "partenaires"
+      }
+    },
+    "intro": {
+      "altar": "Ce que fait une Vaal Orb posée sur une carte. Chaque tirage se partage 100 % entre ses issues ; une modification vaut pour les Vaals suivantes, jamais pour celles déjà jouées.",
+      "no_balls": "La jauge de ceux qui gardent leurs orbes. Elle monte quand l’Autel est ouvert, baisse à chaque Vaal, et rogne la chance de foil des boosters à chaque niveau.",
+      "ascendancies": "Ce qu’il faut pour entrer au Labyrinthe, ce que coûte de changer de voie, l’exploit qui débloque chaque ascendance et le prix de ses pouvoirs.",
+      "trades": "Les règles du Marché : qui peut échanger, combien de fois par jour, et combien de temps une offre reste sur l’étal.",
+      "gambler": "La machine du Perandus Gambler : la mise d’une partie, puis la table des gains qu’elle tire.",
+      "explorer": "Les runes du Kalguuran Explorer : le prix d’un paquet, les tables qu’il tire, et les recettes qu’on grave avec."
+    },
+    "rolls": {
+      "normal": {
+        "title": "Une carte normale",
+        "lead": "Ce qui arrive quand la Vaal touche une carte standard."
+      },
+      "foil": {
+        "title": "Une carte foil",
+        "lead": "Ce qui arrive quand la Vaal touche une carte déjà foil."
+      }
+    },
+    "ascendancy": {
+      "access": "Entrer et changer de voie",
+      "accessLead": "Valable pour les quatre ascendances.",
+      "lead": {
+        "vaal_priest": "Plus d’orbes chaque jour, et un sursis pour racheter une carte détruite.",
+        "perandus_gambler": "Joue ses orbes à la machine.",
+        "karui_guardian": "Un bouclier qui encaisse une destruction à la place de la carte.",
+        "kalguuran_explorer": "Grave des runes pour garder ou dupliquer une carte."
+      },
+      "feat": "L’exploit qui la débloque",
+      "featLabel": "Seuil de l’exploit",
+      "powers": "Ses pouvoirs",
+      "machine": {
+        "gambler": "La mise et la table des gains se règlent dans l’onglet du Gambler.",
+        "explorer": "Le prix des paquets, les tables et les recettes se règlent dans l’onglet de l’Explorer."
+      },
+      "open": "Ouvrir l’onglet"
+    },
+    "noBalls": {
+      "gauge": "La jauge",
+      "gaugeLead": "Quand la jauge est arrêtée, elle ne monte plus et ses malus ne s’appliquent pas.",
+      "on": "Jauge en marche",
+      "off": "Jauge arrêtée",
+      "level": "Niveau {level}",
+      "keeps": "Le joueur garde {keep} % de sa chance de foil.",
+      "threshold": "Seuil du niveau",
+      "multiplier": "Chance de foil conservée",
+      "taunts": "Les piques du bot",
+      "tauntsLead": "Une pique peut suivre !boosters quand le joueur a atteint le niveau choisi."
     }
   }
 }

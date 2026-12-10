@@ -205,20 +205,6 @@ onUnmounted(() => {
     inset 0 1px 0 rgba(80, 75, 70, 0.15), inset 0 -1px 0 rgba(0, 0, 0, 0.3);
 }
 
-/* Custom scrollbar */
-.legal-modal__content::-webkit-scrollbar {
-  width: 6px;
-}
-
-.legal-modal__content::-webkit-scrollbar-track {
-  background: rgba(0, 0, 0, 0.2);
-}
-
-.legal-modal__content::-webkit-scrollbar-thumb {
-  background: rgba(80, 70, 60, 0.4);
-  border-radius: 3px;
-}
-
 /* ==========================================
    HEADER
    ========================================== */

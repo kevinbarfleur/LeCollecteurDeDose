@@ -25,6 +25,11 @@
         "linkLocal": "Les adresses link-local ne sont pas acceptées.",
         "invalidIp": "Adresse IP invalide.",
         "failed": "L’image n’a pas pu être chargée."
+      },
+      "request": {
+        "invalid": "Demande invalide. Recharge la page.",
+        "session": "Ta session a expiré. Recharge la page pour te reconnecter.",
+        "unavailable": "Ce jeu n'est pas ouvert pour le moment."
       }
     },
     "confirm": "Confirmer",

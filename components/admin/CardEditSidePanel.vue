@@ -737,23 +737,6 @@ const removeImage = () => {
   gap: 1rem;
 }
 
-.card-edit-panel__content::-webkit-scrollbar {
-  width: 6px;
-}
-
-.card-edit-panel__content::-webkit-scrollbar-track {
-  background: rgba(0, 0, 0, 0.2);
-}
-
-.card-edit-panel__content::-webkit-scrollbar-thumb {
-  background: rgba(80, 70, 60, 0.4);
-  border-radius: 3px;
-}
-
-.card-edit-panel__content::-webkit-scrollbar-thumb:hover {
-  background: rgba(100, 90, 80, 0.5);
-}
-
 /* Section */
 .card-edit-panel__section {
   display: flex;

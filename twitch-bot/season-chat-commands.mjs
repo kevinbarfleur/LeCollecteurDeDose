@@ -1,42 +1,17 @@
 import { claimDailyChatBoosters } from './chat-boosters.mjs'
 import { claimChatVaals } from './chat-vaals.mjs'
-
-import { templeSite as site } from './season-temple.mjs'
 import { wording } from './wording.mjs'
-const publicCommands = new Set(['boosters', 'vaals', 'vaal', 'collection', 'stats', 'ping', 'ladder', 'classement', 'vaalorb', 'aide'])
+import { cleanChatMessage } from './chat-text.mjs'
+
+// The chat claims, nothing else: a player reads their Coffre, the ladder or the Altar on the site,
+// so the bot never fills the chat with information. The singular is a typo of the claim, never
+// another command: one letter must not change what a player gets.
+const commands = new Map([['boosters', 'boosters'], ['booster', 'boosters'], ['vaals', 'vaals'], ['vaal', 'vaals']])
 
 export function parseSeasonCommand(message) {
-  const match = /^!([a-z]+)(?:\s+(.+))?$/i.exec(message.trim())
-  const typed = match?.[1].toLowerCase()
-  const name = typed === 'booster' ? 'boosters' : typed
-  if (name && publicCommands.has(name)) return { name, args: match[2]?.trim() ?? '' }
-}
-
-async function playerSummary(db, tags, args, command) {
-  const lookup = args.toLowerCase().replace(/^@/, '')
-  if (args && !/^[a-z0-9_]{1,25}$/.test(lookup)) return wording('bot.commands.usage', { command })
-  const { rows: [player] } = await db.query(`
-    SELECT twitch_id,login,vaal_orbs FROM collector.players
-    WHERE CASE WHEN $1::text IS NULL THEN login=$2 ELSE twitch_id=$1 END
-    ORDER BY login_observed_at DESC,twitch_id LIMIT 1
-  `, [args ? null : tags['user-id'], lookup])
-  if (!player) return wording(args ? 'bot.commands.unknownPlayer' : 'bot.commands.emptyReserve')
-  if (command === 'vaal') {
-    return wording('bot.commands.reserve', { login: player.login, count: player.vaal_orbs })
-  }
-  const { rows: [stats] } = await db.query(`
-    WITH active AS (SELECT active_set FROM collector.season WHERE singleton), quantities AS (
-      SELECT uid,quantity,foil FROM collector.owned_cards WHERE player_id=$1
-      UNION ALL SELECT uid,quantity,false FROM collector.synthesised_inventory WHERE player_id=$1
-    )
-    SELECT COALESCE(sum(q.quantity),0)::int AS cards,
-      COALESCE(sum(q.quantity) FILTER (WHERE q.foil),0)::int AS foils,
-      (SELECT COALESCE(sum(o.packs),0)::int FROM collector.openings o JOIN active a ON a.active_set=o.set_id WHERE o.player_id=$1) AS packs
-    FROM quantities q JOIN collector.cards c USING (uid) JOIN collector.sets s ON s.id=c.set_id
-    JOIN active a ON s.shared OR c.set_id=a.active_set
-  `, [player.twitch_id])
-  const packs = command === 'stats' ? wording('bot.commands.summaryPacks', { count: stats.packs }) : ''
-  return wording('bot.commands.summary', { login: player.login, cards: stats.cards, foils: stats.foils, packs, orbs: player.vaal_orbs })
+  const match = /^!([a-z]+)(?:\s+(.+))?$/i.exec(cleanChatMessage(message))
+  const name = match && commands.get(match[1].toLowerCase())
+  if (name) return { name, args: match[2]?.trim() ?? '' }
 }
 
 async function answer(db, names, tags, { name, args }, settings) {
@@ -51,13 +26,6 @@ async function answer(db, names, tags, { name, args }, settings) {
     if (args) return prefix + wording('bot.commands.vaalsUsage')
     return claimChatVaals(db, tags, '!vaals')
   }
-  if (name === 'vaal' || name === 'collection' || name === 'stats') {
-    return prefix + await playerSummary(db, tags, args, name)
-  }
-  if (name === 'ping') return wording('bot.commands.pong')
-  if (name === 'ladder' || name === 'classement') return wording('bot.commands.ladder', { url: site + '/ladder' })
-  if (name === 'vaalorb') return prefix + wording('bot.commands.altar', { url: site + '/altar' })
-  return prefix + wording('bot.commands.help')
 }
 
 export async function runSeasonChatCommand(pool, names, tags, command, settings) {

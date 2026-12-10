@@ -5,9 +5,13 @@ type Queryable = { query: <T>(sql: string, params?: unknown[]) => Promise<{ rows
 /** Every tunable number of the game, in the order of the admin view. */
 export async function readGameSettings(db: Queryable) {
   const { rows } = await db.query<GameSetting>(`
-    SELECT key,section,label,help,unit,total_group AS "totalGroup",value::float8 AS value,default_value::float8 AS "defaultValue",
-      minimum::float8 AS minimum,maximum::float8 AS maximum,updated_at AS "updatedAt",updated_by AS "updatedBy"
-    FROM collector.game_settings ORDER BY section,position`)
+    SELECT s.key,s.section,s.label,s.help,s.unit,s.total_group AS "totalGroup",s.value::float8 AS value,s.default_value::float8 AS "defaultValue",
+      s.minimum::float8 AS minimum,s.maximum::float8 AS maximum,s.updated_at AS "updatedAt",s.updated_by AS "updatedBy",
+      COALESCE(a.login,p.login) AS "updatedByLogin"
+    FROM collector.game_settings s
+    LEFT JOIN collector.season_admin_accounts a ON a.twitch_id=s.updated_by
+    LEFT JOIN collector.players p ON p.twitch_id=s.updated_by
+    ORDER BY s.section,s.position`)
   return rows
 }
 

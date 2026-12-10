@@ -1,5 +1,7 @@
 <script setup lang="ts">
 const { t } = useI18n();
+// The title names the dialog for screen readers (and for the tests, by role).
+const titleId = useId();
 
 const props = withDefaults(
   defineProps<{
@@ -78,8 +80,12 @@ const maxWidthClasses: Record<string, string> = {
         <div
           class="runic-modal__content runic-scrollbar"
           :class="maxWidthClasses[maxWidth]"
+          role="dialog"
+          aria-modal="true"
+          :aria-labelledby="title || $slots.header ? titleId : undefined"
         >
           <div v-if="title || $slots.header" class="runic-modal__header">
+            <div :id="titleId" class="runic-modal__heading">
             <slot name="header">
               <h2 class="runic-modal__title">
                 <span v-if="icon" class="runic-modal__icon">{{ icon }}</span>
@@ -87,6 +93,7 @@ const maxWidthClasses: Record<string, string> = {
                 <span v-if="icon" class="runic-modal__icon">{{ icon }}</span>
               </h2>
             </slot>
+            </div>
             <button
               v-if="showCloseButton"
               type="button"
@@ -148,6 +155,10 @@ const maxWidthClasses: Record<string, string> = {
   border: 1px solid rgba(60, 55, 50, 0.4);
   box-shadow: 0 25px 60px rgba(0, 0, 0, 0.8), 0 10px 30px rgba(0, 0, 0, 0.6),
     inset 0 1px 0 rgba(80, 75, 70, 0.15), inset 0 -1px 0 rgba(0, 0, 0, 0.3);
+}
+
+.runic-modal__heading {
+  display: contents;
 }
 
 .runic-modal__header {
@@ -240,7 +251,11 @@ const maxWidthClasses: Record<string, string> = {
     border-radius: 12px 12px 0 0;
   }
 
-  .runic-modal__header {
+  .runic-modal__heading {
+  display: contents;
+}
+
+.runic-modal__header {
     padding: 1rem;
   }
 

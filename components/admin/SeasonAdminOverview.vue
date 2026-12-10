@@ -2,6 +2,10 @@
 import type { SeasonAdminMetrics, SeasonAdminSummary, SeasonAdminRequest, SeasonAdminBotSignal } from '~/types/seasonAdmin'
 import { seasonAdminLink } from '~/utils/seasonAdminNavigation'
 import { seasonLaunchDate, seasonLaunchLabel } from '~/utils/seasonLaunch'
+import { ascendancies } from '~/utils/ascendancies'
+import { actionEmblems } from '~/utils/adminEmblems'
+import AdminEmblem from './AdminEmblem.vue'
+import AscendancyEmblem from '~/components/ascendancy/AscendancyEmblem.vue'
 import SeasonEventQueue from './SeasonEventQueue.vue'
 import SeasonBotConnection from './SeasonBotConnection.vue'
 
@@ -34,10 +38,10 @@ const number = new Intl.NumberFormat('fr-FR')
 const dayTime = (day: string) => Date.parse(day + 'T00:00:00Z')
 const today = computed(() => shortDate.format(props.now))
 const stats = computed(() => [
-  { title: t('seasonAdmin.overview.stats.activeCards.title'), value: props.activeCards, icon: 'cards', detail: t('seasonAdmin.overview.stats.activeCards.detail') },
-  { title: t('seasonAdmin.overview.stats.activePlayers.title'), value: props.metrics?.activePlayers, icon: 'users', detail: t('seasonAdmin.overview.stats.activePlayers.detail') },
-  { title: t('seasonAdmin.overview.stats.boosters.title'), value: props.metrics?.boosters, icon: 'pack', detail: t('seasonAdmin.overview.stats.lastSevenDays') },
-  { title: t('seasonAdmin.overview.stats.rituals.title'), value: props.metrics?.rituals, icon: 'altar', detail: t('seasonAdmin.overview.stats.lastSevenDays') },
+  { title: t('seasonAdmin.overview.stats.activeCards.title'), value: props.activeCards, icon: 'cards' as const, to: seasonAdminLink('registry'), detail: t('seasonAdmin.overview.stats.activeCards.detail') },
+  { title: t('seasonAdmin.overview.stats.activePlayers.title'), value: props.metrics?.activePlayers, icon: 'players' as const, to: seasonAdminLink('players'), detail: t('seasonAdmin.overview.stats.activePlayers.detail') },
+  { title: t('seasonAdmin.overview.stats.boosters.title'), value: props.metrics?.boosters, icon: 'boosters' as const, to: null, detail: t('seasonAdmin.overview.stats.lastSevenDays') },
+  { title: t('seasonAdmin.overview.stats.rituals.title'), value: props.metrics?.rituals, icon: 'vaal' as const, to: null, detail: t('seasonAdmin.overview.stats.lastSevenDays') },
 ] as const)
 const days = computed(() => props.metrics?.days ?? [])
 const period = computed(() => {
@@ -55,15 +59,21 @@ const recent = computed(() => [
   ...props.summary.audit.map(action => ({
     id: 'audit-' + action.request_id, at: action.created_at,
     title: props.actionLabels[action.action] ?? action.action, detail: t('seasonAdmin.overview.recent.adminAction'),
-    icon: action.action === 'backup' ? 'archive' as const : 'edit' as const,
+    icon: actionEmblems[action.action] ?? 'audit',
   })),
   ...props.summary.events.map(event => ({
     id: 'event-' + event.id, at: event.applied_at,
     title: t('seasonAdmin.overview.recent.eventApplied', { scenario: props.titles.get(event.scenario) ?? event.scenario }),
     detail: event.source === 'automatic' ? t('seasonAdmin.overview.recent.automatic') : t('seasonAdmin.overview.recent.manual'),
-    icon: 'bolt' as const,
+    icon: 'events' as const,
   })),
 ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 3))
+
+const pulse = computed(() => props.metrics?.season)
+// Who wears which ascendancy this season.
+const wornBy = computed(() => ascendancies.map(info => ({
+  id: info.id, name: t(info.nameKey), count: pulse.value?.ascendancies[info.id] ?? 0,
+})))
 
 const latestBackup = computed(() => props.summary.backups[0])
 const siteState = computed(() => props.prelaunch ? 'prelaunch' : props.summary.settings.maintenance ? 'maintenance' : 'open')
@@ -91,11 +101,12 @@ const siteDescription = computed(() => t(`seasonAdmin.overview.site.${siteState.
     </RunicBox>
 
     <dl class="admin-overview__stats">
-      <div v-for="stat in stats" :key="stat.title" class="admin-stat">
+      <div v-for="stat in stats" :key="stat.title" class="admin-stat" :class="{ 'admin-stat--link': stat.to }">
         <dt>{{ stat.title }}</dt>
         <dd>{{ stat.value == null ? '—' : number.format(stat.value) }}</dd>
         <small>{{ stat.detail }}</small>
-        <span class="admin-emblem"><RunicIcon :name="stat.icon" size="sm" /></span>
+        <AdminEmblem :id="stat.icon" :size="46" class="admin-stat__emblem" />
+        <NuxtLink v-if="stat.to" :to="stat.to" class="admin-stat__link" :aria-label="stat.title" />
       </div>
     </dl>
 
@@ -142,7 +153,7 @@ const siteDescription = computed(() => t(`seasonAdmin.overview.site.${siteState.
         <div class="admin-panel__heading"><h2>{{ t('seasonAdmin.overview.recent.title') }}</h2><span class="admin-muted">{{ today }}</span></div>
         <ul v-if="recent.length" class="admin-log admin-log--recent">
           <li v-for="entry in recent" :key="entry.id">
-            <span class="admin-emblem"><RunicIcon :name="entry.icon" size="sm" /></span>
+            <AdminEmblem :id="entry.icon" :size="34" />
             <div><strong>{{ entry.title }}</strong><small>{{ entry.detail }}</small></div>
             <time :datetime="entry.at" :title="logDate.format(Date.parse(entry.at))">{{ timeOnly.format(Date.parse(entry.at)) }}</time>
           </li>
@@ -154,15 +165,58 @@ const siteDescription = computed(() => t(`seasonAdmin.overview.site.${siteState.
         <div class="admin-panel__heading"><h2>{{ t('seasonAdmin.overview.service.title') }}</h2></div>
         <ul class="admin-log admin-service">
           <li>
-            <div><strong>{{ t('seasonAdmin.overview.publicSite') }}</strong><small>{{ siteDescription }}</small></div>
+            <div class="admin-service__who"><AdminEmblem id="overview" :size="34" /><div><strong>{{ t('seasonAdmin.overview.publicSite') }}</strong><small>{{ siteDescription }}</small></div></div>
             <span class="admin-signal" :data-tone="siteState === 'open' ? 'ok' : 'waiting'">{{ siteLabel }}</span>
           </li>
           <li>
+            <AdminEmblem id="bot" :size="34" :dim="!botOnline" />
             <SeasonBotConnection :title="t('seasonAdmin.overview.service.bot')" :signal="bot" :online="botOnline" :check-failed="botCheckFailed" :now="now" />
           </li>
           <li>
-            <div><strong>{{ t('seasonAdmin.overview.service.backup') }}</strong><small>{{ latestBackup ? logDate.format(Date.parse(latestBackup.created_at)) : t('seasonAdmin.overview.service.noBackup') }}</small></div>
+            <div class="admin-service__who"><AdminEmblem id="backups" :size="34" :dim="!latestBackup" /><div><strong>{{ t('seasonAdmin.overview.service.backup') }}</strong><small>{{ latestBackup ? logDate.format(Date.parse(latestBackup.created_at)) : t('seasonAdmin.overview.service.noBackup') }}</small></div></div>
             <span class="admin-signal" :data-tone="latestBackup ? 'ok' : 'waiting'">{{ latestBackup ? t('seasonAdmin.overview.service.backupDone') : t('seasonAdmin.overview.service.backupMissing') }}</span>
+          </li>
+        </ul>
+      </RunicBox>
+
+      <!-- The features of season 2 at a glance (db/neon/024): each under its sign. -->
+      <RunicBox v-if="pulse" padding="md" :wear="false" class="admin-panel admin-pulse">
+        <div class="admin-panel__heading"><h2>{{ t('seasonAdmin.overview.pulse.title') }}</h2></div>
+        <ul class="admin-pulse__list">
+          <li>
+            <AdminEmblem id="temple" :size="52" />
+            <div>
+              <NuxtLink :to="seasonAdminLink('temple')" class="admin-pulse__name">{{ t('seasonAdmin.overview.pulse.temple') }}</NuxtLink>
+              <p>{{ pulse.temple.live
+                ? t('seasonAdmin.overview.pulse.templeLive', { since: timeOnly.format(Date.parse(pulse.temple.live.openedAt)), count: pulse.temple.live.entries }, pulse.temple.live.entries)
+                : t('seasonAdmin.overview.pulse.templeWeek', { count: pulse.temple.week }, pulse.temple.week) }}</p>
+              <span class="admin-signal" :data-tone="pulse.temple.live ? 'ok' : 'waiting'">{{ t(pulse.temple.live ? `seasonAdmin.overview.pulse.templeStatus.${pulse.temple.live.status}` : 'seasonAdmin.overview.pulse.templeStatus.none') }}</span>
+            </div>
+          </li>
+          <li>
+            <AdminEmblem id="market" :size="52" />
+            <div>
+              <NuxtLink :to="seasonAdminLink('market')" class="admin-pulse__name">{{ t('seasonAdmin.overview.pulse.market') }}</NuxtLink>
+              <p>{{ t('seasonAdmin.overview.pulse.marketWeek', { count: pulse.market.week }, pulse.market.week) }}</p>
+              <span class="admin-signal" :data-tone="pulse.market.open ? 'ok' : 'waiting'">{{ t('seasonAdmin.overview.pulse.marketOpen', { count: pulse.market.open }, pulse.market.open) }}</span>
+            </div>
+          </li>
+          <li>
+            <AdminEmblem id="vaal" :size="52" :dim="!pulse.noBalls.enabled" />
+            <div>
+              <NuxtLink :to="seasonAdminLink('balance')" class="admin-pulse__name">{{ t('seasonAdmin.overview.pulse.noBalls') }}</NuxtLink>
+              <p>{{ t('seasonAdmin.overview.pulse.noBallsPlayers', { count: pulse.noBalls.players }, pulse.noBalls.players) }}</p>
+              <span class="admin-signal" :data-tone="pulse.noBalls.enabled ? 'ok' : 'waiting'">{{ t(pulse.noBalls.enabled ? 'seasonAdmin.overview.pulse.noBallsOn' : 'seasonAdmin.overview.pulse.noBallsOff') }}</span>
+            </div>
+          </li>
+          <li class="admin-pulse__ascendancies">
+            <span class="admin-pulse__name">{{ t('seasonAdmin.overview.pulse.ascendancies') }}</span>
+            <div class="admin-pulse__worn">
+              <span v-for="entry in wornBy" :key="entry.id" :title="entry.name" :class="{ 'is-empty': !entry.count }">
+                <AscendancyEmblem :id="entry.id" :size="40" :dim="!entry.count" />
+                <b>{{ number.format(entry.count) }}</b>
+              </span>
+            </div>
           </li>
         </ul>
       </RunicBox>

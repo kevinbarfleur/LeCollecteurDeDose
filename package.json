@@ -13,7 +13,7 @@
     "bot:sets": "node --env-file-if-exists=.env --env-file-if-exists=.env.neon.local twitch-bot/sets.mjs",
     "dev:sets": "nuxt dev --dotenv .env.neon.local --host 127.0.0.1",
     "preview:sets": "npm run preview -- --dotenv .env.neon.local --port 43189",
-    "test": "npm run wording && node --test tools/db/*.test.mjs tools/wording/*.test.mjs",
+    "test": "npm run wording && node --test tools/db/*.test.mjs tools/wording/*.test.mjs tools/style/*.test.mjs tools/bot/*.test.mjs",
     "test:db": "node --test tools/db/*.test.mjs",
     "db:test-players": "node --env-file-if-exists=.env.neon.local tools/db/seed-test-players.mjs",
     "db:test-temple": "node --env-file-if-exists=.env.neon.local tools/db/seed-temple.mjs",

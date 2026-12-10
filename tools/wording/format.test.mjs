@@ -24,10 +24,12 @@ test('une clé se lit dans le dictionnaire, groupe par groupe', () => {
   assert.equal(lookup(dictionary, 'temple.nope.close'), undefined)
 })
 
-test('les réponses du bot sortent du dictionnaire, à l’identique', () => {
-  assert.equal(wording('bot.commands.reserve', { login: 'joe', count: 0 }), 'joe a 0 orbes de Vaal en réserve.')
-  assert.equal(wording('bot.commands.reserve', { login: 'joe', count: 1 }), 'joe a 1 orbe de Vaal en réserve.')
-  assert.equal(noBallsTaunt({ orbs: 3 }), 'Tes 3 orbes de Vaal attendent toujours leur moment.')
-  assert.equal(noBallsTaunt({ orbs: 0, level: 2, points: 41.7 }), 'No Balls II · 41 points. L’Autel t’attend.')
+test('les réponses du bot sortent du dictionnaire, à l’identique', async () => {
+  assert.equal(wording('bot.boosters.foils', { count: 1 }), ', dont 1 foil')
+  assert.equal(wording('bot.boosters.foils', { count: 3 }), ', dont 3 foils')
+  // Without any line written in the admin, the taunts of No Balls are the dictionary's.
+  const noLines = { query: async () => ({ rows: [] }) }
+  assert.equal(await noBallsTaunt(noLines, { orbs: 3 }), 'Tes 3 orbes de Vaal attendent toujours leur moment.')
+  assert.equal(await noBallsTaunt(noLines, { orbs: 0, level: 2, points: 41.7 }), 'No Balls II · 41 points. L’Autel t’attend.')
   assert.throws(() => wording('bot.nope'), /Missing wording/)
 })

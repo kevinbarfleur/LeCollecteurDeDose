@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { testAccount } from './support/accounts'
+import { ADMIN, testAccount } from './support/accounts'
 import { activeCards, cardName, query, resetPlayer } from './support/db'
 import { expect, signIn, test } from './support/fixtures'
 import { w } from './support/wording'
@@ -55,4 +55,72 @@ test('le Coffre scelle la copie mise sur l’étal et la carte gardée', async (
   await search.fill(wardedName)
   await expect(item(wardedName).getByRole('img', { name: w('cards.marks.warded') })).toBeVisible()
   await expect(item(wardedName).getByRole('img', { name: w('cards.marks.reserved', { count: 1 }) })).toHaveCount(0)
+})
+
+// An admin withdraws an offer from the Marché tab of the administration: the copy set aside goes
+// back to the seller, and the stall is empty again.
+test('un admin retire une offre de l’étal depuis l’administration', async ({ page }) => {
+  const cards = await activeCards()
+  const offered = cards.slice(Math.ceil(cards.length * .3))[0]!
+  await resetPlayer(SELLER.id, { login: SELLER.login, registry: .3, cards: [[offered.uid, false, 2]] })
+  const { rows: [{ id }] } = await query<{ id: string }>('SELECT collector.trade_offer_create($1,$2,$3) AS id', [SELLER.id, randomUUID(), offered.uid])
+
+  await signIn(page, ADMIN, '/admin?tab=market')
+  const row = page.locator('.admin-market__offer').filter({ hasText: SELLER.login })
+  await expect(row).toBeVisible({ timeout: 30_000 })
+  await row.getByRole('button', { name: w('seasonAdmin.players.sheet.market.withdraw') }).click()
+  await expect(page.locator('.admin-market__offer').filter({ hasText: SELLER.login })).toHaveCount(0)
+
+  const { rows: [offer] } = await query<{ status: string }>('SELECT status FROM collector.trade_offers WHERE id=$1', [id])
+  expect(offer!.status).toBe('withdrawn')
+  const { rows: [owned] } = await query<{ reserved: number }>(
+    'SELECT reserved FROM collector.owned_cards WHERE player_id=$1 AND uid=$2 AND NOT foil', [SELLER.id, offered.uid])
+  expect(owned!.reserved).toBe(0)
+})
+
+// The player's own side of the Market: put up a duplicate, then take it back; and an offer someone
+// has just taken can no longer be withdrawn, the Market says so.
+async function twoOfSameTier() {
+  const cards = await activeCards()
+  const rest = cards.slice(Math.ceil(cards.length * .3))
+  const tier = rest[0]!.tier
+  return rest.filter(card => card.tier === tier) as [typeof rest[0], typeof rest[0]]
+}
+const offerStatus = async (player: string) => (await query<{ status: string }>(
+  'SELECT status FROM collector.trade_offers WHERE player_id=$1 ORDER BY created_at DESC LIMIT 1', [player])).rows[0]?.status
+
+test('un joueur met un doublon sur l’étal, puis le retire', async ({ page }) => {
+  const [offered] = await twoOfSameTier()
+  await resetPlayer(BUYER.id, { login: BUYER.login, registry: .3, cards: [[offered!.uid, false, 2]] })
+  const name = await cardName(offered!.uid)
+  await signIn(page, BUYER, '/trades')
+  await page.getByRole('tab', { name: new RegExp(w('trades.tabs.offer')) }).click()
+  await page.locator('.trades__item').filter({ hasText: name }).getByRole('button', { name: w('trades.offer.put') }).click()
+  await page.getByRole('dialog', { name: w('trades.offer.confirmTitle') }).getByRole('button', { name: w('trades.offer.put') }).click()
+  await expect(page.locator('.trades__notice.is-ok')).toHaveText(w('trades.done.offered'), { timeout: 15_000 })
+  expect(await offerStatus(BUYER.id)).toBe('open')
+  expect(await quantityOf(BUYER.id, offered!.uid)).toBe(1)
+
+  await page.getByRole('tab', { name: new RegExp(w('trades.tabs.mine')) }).click()
+  await page.getByRole('button', { name: w('trades.mine.withdraw') }).click()
+  await page.getByRole('dialog', { name: w('trades.mine.withdrawTitle') }).getByRole('button', { name: w('trades.mine.withdraw') }).click()
+  await expect(page.locator('.trades__notice.is-ok')).toHaveText(w('trades.done.withdrawn'), { timeout: 15_000 })
+  expect(await offerStatus(BUYER.id)).toBe('withdrawn')
+  expect(await quantityOf(BUYER.id, offered!.uid)).toBe(2)
+})
+
+test('retirer une offre qu’un autre vient de prendre le dit, au lieu de « retirée »', async ({ page, guard }) => {
+  guard.allow(/status of 409/)
+  const [offered, given] = await twoOfSameTier()
+  await resetPlayer(BUYER.id, { login: BUYER.login, registry: .3, cards: [[offered!.uid, false, 2]] })
+  await resetPlayer(SELLER.id, { login: SELLER.login, registry: .3, cards: [[given!.uid, false, 2]] })
+  const { rows: [{ id }] } = await query<{ id: string }>('SELECT collector.trade_offer_create($1,$2,$3) AS id', [BUYER.id, randomUUID(), offered!.uid])
+  await signIn(page, BUYER, '/trades')
+  await page.getByRole('tab', { name: new RegExp(w('trades.tabs.mine')) }).click()
+  await page.getByRole('button', { name: w('trades.mine.withdraw') }).click()
+  // Someone takes it while the player hesitates.
+  await query('SELECT collector.trade_offer_accept($1,$2,$3,$4)', [SELLER.id, randomUUID(), id, given!.uid])
+  await page.getByRole('dialog', { name: w('trades.mine.withdrawTitle') }).getByRole('button', { name: w('trades.mine.withdraw') }).click()
+  await expect(page.locator('.trades__notice')).toHaveText(w('trades.errors.offerClosed'), { timeout: 15_000 })
+  expect(await offerStatus(BUYER.id)).toBe('accepted')
 })

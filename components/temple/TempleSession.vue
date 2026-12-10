@@ -88,25 +88,36 @@ async function loadCollection() {
       return Array.from({ length: total }, (_, copy) => ({ ...card, uid: card.uid + copy / (total + 1), foil: copy >= normal }))
     })
   } catch {
+    // Never an empty Altar without a word: the player must know their cards are missing, not gone.
     collection.value = []
+    failure.value = t('temple.session.collectionFailed')
   }
 }
 
 const busy = ref(false)
 const failure = ref('')
 const notice = ref('')
-async function act(body: Record<string, unknown>, success = '') {
+/**
+ * One action of the room. `reached`: whether the session already shows what the action wanted
+ * (doors closed, session cancelled). A repeat after a lost answer is then refused by the server
+ * although the action worked: the room reads the session again and says it worked.
+ */
+async function act(body: Record<string, unknown>, success = '', reached?: () => boolean) {
   busy.value = true
   failure.value = notice.value = ''
   try {
-    await $fetch(`/api/sets/temple/${id}`, { method: 'POST', body })
+    try {
+      await $fetch(`/api/sets/temple/${id}`, { method: 'POST', body, timeout: 20_000 })
+    } catch (cause) {
+      await refresh().catch(() => {})
+      if (reached?.()) { notice.value = success; return true }
+      failure.value = (cause as { data?: { statusMessage?: string } }).data?.statusMessage ?? t('temple.session.failed')
+      return false
+    }
+    // Recorded: a reload that fails afterwards must not turn the action into a failure.
     notice.value = success
-    await reload()
+    await reload().catch(error => console.warn('[Temple] reload after an action:', error))
     return true
-  } catch (cause) {
-    failure.value = (cause as { data?: { statusMessage?: string } }).data?.statusMessage ?? t('temple.session.failed')
-    void refresh()
-    return false
   } finally {
     busy.value = false
   }
@@ -124,10 +135,15 @@ function offer(card: Card | null) {
       target ? t('temple.session.placed') : t('temple.session.withdrawn'))
   })
 }
-const closeDoors = () => act({ action: 'close' }, t('temple.session.doorsClosed'))
+const closeDoors = () => act({ action: 'close' }, t('temple.session.doorsClosed'), () => temple.value?.status === 'closed')
+const { confirm: confirmModal } = useConfirmModal()
 async function cancel() {
-  if (!confirm(t('temple.session.confirmCancel'))) return
-  await act({ action: 'cancel' }, t('temple.session.cancelled'))
+  const confirmed = await confirmModal({
+    title: t('temple.session.cancelDialog.title'), message: t('temple.session.confirmCancel'), variant: 'danger',
+    confirmText: t('temple.session.cancelDialog.confirm'), cancelText: t('temple.session.cancelDialog.keep'),
+  })
+  if (!confirmed) return
+  await act({ action: 'cancel' }, t('temple.session.cancelled'), () => temple.value?.status === 'cancelled')
 }
 
 function newCardOf(uid: number | null | undefined): VaalOutcomeNewCard | undefined {
@@ -145,7 +161,7 @@ async function sacrifice(card: Card, forced?: AnyVaalOutcome) {
   try {
     const result = await $fetch<{ outcome: AnyVaalOutcome, resultUid: number | null, rehearsal?: boolean, temple?: Temple }>(`/api/sets/temple/${id}`, {
       method: 'POST', body: { action: 'sacrifice', uid: Math.floor(card.uid), foil: Boolean(card.foil), requestId: sacrificeRequest.id, outcome: forced },
-      retry: 1, retryStatusCodes: [502, 503, 504],
+      retry: 1, retryStatusCodes: [502, 503, 504], timeout: 20_000,
     })
     sacrificeRequest = undefined
     witnessed.value = true
@@ -153,7 +169,10 @@ async function sacrifice(card: Card, forced?: AnyVaalOutcome) {
     if (result.rehearsal && result.temple && room.value) {
       rehearsal.value = true
       room.value = { ...room.value, temple: result.temple }
-    } else await reload()
+    } else {
+      // Recorded: the verdict plays even if the room cannot be read again right now.
+      await reload().catch(error => console.warn('[Temple] reload after the sacrifice:', error))
+    }
     orbs.value = Math.max(0, orbs.value - 1)
     return { outcome: result.outcome, vaalOrbs: orbs.value, newCard: newCardOf(result.resultUid) }
   } catch (cause) {

@@ -4,6 +4,9 @@
 import type { EffectPool, EffectPoolEntry, ExplorerRune } from '~/types/seasonAdmin'
 import { countedEffects, describeEffect, effectValue, slugId, sortedParams } from '~/utils/ascendancyEffects'
 import EffectFields from '~/components/admin/content/EffectFields.vue'
+import EffectSign from '~/components/admin/content/EffectSign.vue'
+import AdminNumber from '~/components/admin/AdminNumber.vue'
+import AdminStud from '~/components/admin/AdminStud.vue'
 
 const props = defineProps<{ pool: EffectPool, pools: EffectPool[], runes: ExplorerRune[], endpoint: string }>()
 const emit = defineEmits<{ saved: [] }>()
@@ -32,6 +35,10 @@ const expectation = computed(() => total.value > 0
   : 0)
 const staked = computed(() => props.pool.stake !== null)
 const format = (value: number, digits = 2) => value.toLocaleString('fr-FR', { maximumFractionDigits: digits })
+// The colour of a line in the band of chances: what it gives, what it takes, or nothing.
+const losses = ['lose_orbs', 'destroy_duplicate', 'destroy_card', 'dull_card']
+const tone = (row: Row) => row.effect === 'nothing' ? '#8a7f70' : losses.includes(row.effect) ? '#a8452f' : row.effect === 'orbs' ? '#c98a3a' : '#4f9a8a'
+const runeIndex = (row: Row) => Math.max(0, props.runes.findIndex(rune => rune.id === row.params.rune))
 
 // One shape, keys in a fixed order: the database returns them in its own order.
 const shape = (entry: Omit<EffectPoolEntry, 'id'> & { id: string }) => ({
@@ -98,71 +105,70 @@ async function save() {
 </script>
 
 <template>
-  <RunicBox padding="sm" :wear="false" class="admin-panel pool-editor" role="region" :aria-label="pool.label">
+  <RunicBox padding="md" :wear="false" class="admin-panel pool-editor" role="region" :aria-label="pool.label">
     <header class="pool-editor__head">
       <div>
         <h2>{{ pool.label }}</h2>
-        <p v-if="pool.help" class="admin-muted">{{ pool.help }}</p>
+        <p v-if="pool.help" class="pool-editor__help">{{ pool.help }}</p>
       </div>
-      <p v-if="staked" class="pool-editor__expectation" :class="{ 'pool-editor__expectation--error': expectation >= pool.stake! }">
-        <i18n-t scope="global" keypath="ascendancy.editor.pool.expectation">
-          <template #gain><strong>{{ format(expectation) }}</strong></template>
-          <template #stake>{{ format(pool.stake!) }}</template>
-        </i18n-t>
-        <small>{{ t('ascendancy.editor.pool.recovered', { percent: format(expectation / pool.stake! * 100, 0) }) }}</small>
-      </p>
+      <!-- What the machine gives back on average, against what it costs. -->
+      <div v-if="staked" class="pool-editor__expectation" :class="{ 'is-wrong': expectation >= pool.stake! }">
+        <span class="pool-editor__caption">{{ t('ascendancy.editor.pool.average') }}</span>
+        <strong>{{ format(expectation) }} <small>/ {{ format(pool.stake!) }}</small></strong>
+        <span class="pool-editor__meter"><span :style="{ width: Math.min(100, expectation / pool.stake! * 100) + '%' }" /></span>
+        <em>{{ t('ascendancy.editor.pool.recovered', { percent: format(expectation / pool.stake! * 100, 0) }) }}</em>
+      </div>
     </header>
 
-    <div class="pool-table" role="table" :aria-label="pool.label">
-      <div class="pool-row pool-row--head" role="row">
-        <span role="columnheader">{{ t('ascendancy.editor.pool.columns.text') }}</span><span role="columnheader">{{ t('ascendancy.editor.pool.columns.effect') }}</span>
-        <span role="columnheader">{{ t('ascendancy.editor.pool.columns.weight') }}</span><span role="columnheader">{{ t('ascendancy.editor.pool.columns.chance') }}</span>
-        <span role="columnheader">{{ staked ? t('ascendancy.editor.pool.columns.value') : '' }}</span><span role="columnheader" />
-      </div>
-      <div v-for="(row, index) in rows" :key="row.key" class="pool-row" role="row">
-        <div role="cell" class="pool-row__text">
-          <input v-model="row.label" class="admin-groove" maxlength="80" :placeholder="t('ascendancy.editor.pool.labelPlaceholder')"
-            :disabled="saving" :aria-label="t('ascendancy.editor.pool.labelAria', { line: index + 1 })">
-          <input v-model="row.line" class="admin-groove pool-row__line" maxlength="260" :placeholder="t('ascendancy.editor.linePlaceholder')"
-            :disabled="saving" :aria-label="t('ascendancy.editor.pool.lineAria', { line: index + 1 })">
-        </div>
-        <div role="cell">
-          <EffectFields v-model="rows[index]!" :runes="runes" :pools="otherPools" :disabled="saving" :label="t('ascendancy.editor.pool.row', { line: index + 1 })" />
-          <p class="admin-muted pool-row__summary">{{ describeEffect(t, row.effect, row.amount, row.params, names) }}</p>
-        </div>
-        <label role="cell" class="pool-row__number">
-          <input v-model.number="row.weight" class="admin-groove" type="number" min="0" step="any" :disabled="saving"
-            :aria-label="t('ascendancy.editor.pool.weightAria', { line: index + 1 })">
-        </label>
-        <div role="cell" class="pool-row__chance">
-          <span class="pool-row__bar"><span :style="{ width: Math.min(100, chance(row)) + '%' }" /></span>
-          {{ format(chance(row), 1) }} %
-        </div>
-        <div role="cell" class="pool-row__number">
-          <template v-if="staked">
-            <span v-if="row.effect === 'nothing' || row.effect === 'orbs' || row.effect === 'lose_orbs'" class="admin-muted"
-              :title="t('ascendancy.editor.pool.counted')">{{ format(effectValue(row.effect, row.amount, 0)) }}</span>
-            <input v-else v-model.number="row.valueOrbs" class="admin-groove" type="number" step="0.5" min="-1000" max="1000"
-              :disabled="saving" :aria-label="t('ascendancy.editor.pool.valueAria', { line: index + 1 })" :title="t('ascendancy.editor.pool.valueTitle')">
-          </template>
-        </div>
-        <div role="cell" class="pool-row__actions">
-          <button type="button" :disabled="saving || index === 0" :aria-label="t('ascendancy.editor.pool.up')" @click="move(index, -1)">↑</button>
-          <button type="button" :disabled="saving || index === rows.length - 1" :aria-label="t('ascendancy.editor.pool.down')" @click="move(index, 1)">↓</button>
-          <button type="button" :disabled="saving" :aria-label="t('ascendancy.editor.pool.remove')" @click="rows.splice(index, 1)">✕</button>
-        </div>
-      </div>
+    <!-- The chances of the table, as one band. -->
+    <div v-if="total > 0" class="pool-band" aria-hidden="true">
+      <span v-for="row in rows.filter(entry => entry.weight > 0)" :key="row.key" :style="{ flexGrow: row.weight, '--tone': tone(row) }"
+        :title="`${row.label} · ${format(chance(row), 1)} %`" />
     </div>
 
+    <ol class="pool-lots">
+      <li v-for="(row, index) in rows" :key="row.key" class="pool-lot">
+        <EffectSign :effect="row.effect" :rune="runeIndex(row)" :size="40" class="pool-lot__sign" />
+        <div class="pool-lot__text">
+          <RunicInput :clearable="false" v-model="row.label" size="sm" :placeholder="t('ascendancy.editor.pool.labelPlaceholder')"
+            :input-attrs="{ maxlength: 80, disabled: saving, 'aria-label': t('ascendancy.editor.pool.labelAria', { line: index + 1 }) }" />
+          <RunicInput :clearable="false" v-model="row.line" size="sm" class="pool-lot__line" :placeholder="t('ascendancy.editor.linePlaceholder')"
+            :input-attrs="{ maxlength: 260, disabled: saving, 'aria-label': t('ascendancy.editor.pool.lineAria', { line: index + 1 }) }" />
+        </div>
+        <div class="pool-lot__effect">
+          <EffectFields v-model="rows[index]!" :runes="runes" :pools="otherPools" :disabled="saving" :label="t('ascendancy.editor.pool.row', { line: index + 1 })" />
+          <p class="pool-lot__summary">{{ describeEffect(t, row.effect, row.amount, row.params, names) }}</p>
+        </div>
+        <div class="pool-lot__odds">
+          <span class="pool-editor__caption">{{ t('ascendancy.editor.pool.columns.weight') }}</span>
+          <AdminNumber v-model="row.weight" size="sm" :min="0" :disabled="saving"
+            :input-attrs="{ 'aria-label': t('ascendancy.editor.pool.weightAria', { line: index + 1 }) }" />
+          <span class="pool-lot__chance"><b>{{ format(chance(row), 1) }} %</b></span>
+        </div>
+        <div v-if="staked" class="pool-lot__value">
+          <span class="pool-editor__caption" :title="t('ascendancy.editor.pool.valueTitle')">{{ t('ascendancy.editor.pool.columns.value') }}</span>
+          <span v-if="row.effect === 'nothing' || row.effect === 'orbs' || row.effect === 'lose_orbs'" class="pool-lot__counted"
+            :title="t('ascendancy.editor.pool.counted')">{{ format(effectValue(row.effect, row.amount, 0)) }}</span>
+          <AdminNumber v-else v-model="row.valueOrbs" size="sm" :step="0.5" :min="-1000" :max="1000" :disabled="saving"
+            :input-attrs="{ 'aria-label': t('ascendancy.editor.pool.valueAria', { line: index + 1 }) }" />
+        </div>
+        <div class="pool-lot__actions">
+          <AdminStud icon="up" :label="t('ascendancy.editor.pool.up')" :disabled="saving || index === 0" @click="move(index, -1)" />
+          <AdminStud icon="down" :label="t('ascendancy.editor.pool.down')" :disabled="saving || index === rows.length - 1" @click="move(index, 1)" />
+          <AdminStud icon="remove" :label="t('ascendancy.editor.pool.remove')" :disabled="saving" @click="rows.splice(index, 1)" />
+        </div>
+      </li>
+    </ol>
+
     <div class="pool-editor__foot">
-      <RunicButton size="sm" variant="secondary" rune-left="" rune-right="" :disabled="saving || rows.length >= 60" @click="add">{{ t('ascendancy.editor.pool.add') }}</RunicButton>
+      <RunicButton size="sm" variant="secondary" :disabled="saving || rows.length >= 60" @click="add">{{ t('ascendancy.editor.pool.add') }}</RunicButton>
       <div class="pool-editor__status">
         <p v-for="problem in problems" :key="problem" class="pool-editor__error" role="alert">{{ problem }}</p>
         <p v-if="failure" class="pool-editor__error" role="alert">{{ failure }}</p>
-        <p v-else-if="feedback && !pending" role="status">{{ feedback }}</p>
+        <p v-else-if="feedback && !pending" class="pool-editor__ok" role="status">{{ feedback }}</p>
       </div>
-      <RunicButton size="sm" variant="secondary" rune-left="" rune-right="" :disabled="saving || !pending" @click="reset">{{ t('ascendancy.editor.cancel') }}</RunicButton>
-      <RunicButton size="sm" rune-left="" rune-right="" :disabled="saving || !pending || problems.length > 0" @click="save">
+      <RunicButton size="sm" variant="secondary" :disabled="saving || !pending" @click="reset">{{ t('ascendancy.editor.cancel') }}</RunicButton>
+      <RunicButton :disabled="saving || !pending || problems.length > 0" @click="save">
         {{ saving ? t('ascendancy.editor.saving') : t('ascendancy.editor.pool.save') }}
       </RunicButton>
     </div>
@@ -170,46 +176,60 @@ async function save() {
 </template>
 
 <style scoped>
-.pool-editor { display: grid; gap: 12px; }
-.pool-editor__head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; align-items: end; }
-.pool-editor__head p { font-size: .82rem; }
-.pool-editor__expectation { color: #a9b98d; text-align: right; }
-.pool-editor__expectation strong { font: 600 1.05rem/1 ui-monospace, monospace; }
-.pool-editor__expectation small { display: block; color: #8f8576; }
-.pool-editor__expectation--error { color: #e08a6c; }
+.pool-editor { display: grid; gap: 14px; }
+.pool-editor__head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 28px; align-items: flex-start; }
+.pool-editor__help { margin-top: 4px; color: var(--text-dim); font: italic 1rem/1.38 "Crimson Text", Georgia, serif; }
+.pool-editor__caption { color: #b48a5c; font: 700 .56rem/1.2 "Cinzel", Georgia, serif; letter-spacing: .2em; text-transform: uppercase; }
 
-.pool-table { display: grid; }
-.pool-row {
-  display: grid; align-items: start; gap: 12px; padding: 8px 0; border-bottom: 1px solid #2a221b;
-  grid-template-columns: minmax(180px, 1.3fr) minmax(220px, 1.4fr) 84px 110px 84px 92px;
+.pool-editor__expectation {
+  display: grid; gap: 5px; min-width: 220px; padding: 10px 14px;
+  border: 1px solid #4f6a43; border-radius: 5px; background: #121a0e99; text-align: right;
 }
-.pool-row--head {
-  padding: 0 0 8px; border-bottom: 1px solid #4a3828; color: #af926b;
-  font: 500 .64rem/1.2 ui-monospace, monospace; letter-spacing: .1em; text-transform: uppercase;
+.pool-editor__expectation strong { color: #d7e8c3; font: 700 1.5rem/1 "Cinzel", Georgia, serif; }
+.pool-editor__expectation strong small { color: var(--text-dim); font-size: .8rem; }
+.pool-editor__expectation em { color: var(--text-dim); font: italic .95rem/1.2 "Crimson Text", Georgia, serif; }
+.pool-editor__meter { display: block; height: 5px; border-radius: 3px; background: #0b0908; box-shadow: inset 0 0 0 1px #3a2e23; overflow: hidden; }
+.pool-editor__meter span { display: block; height: 100%; background: linear-gradient(90deg, #6f9a4f, #b8d07a); }
+.pool-editor__expectation.is-wrong { border-color: #8a4433; background: #2a120d99; }
+.pool-editor__expectation.is-wrong strong { color: #f0b3a2; }
+.pool-editor__expectation.is-wrong .pool-editor__meter span { background: linear-gradient(90deg, #a8452f, #e08a6c); }
+
+.pool-band {
+  display: flex; gap: 2px; height: 14px; padding: 3px;
+  border: 1px solid var(--mat-groove-border); border-radius: 4px; background: var(--mat-groove); box-shadow: var(--mat-groove-shadow);
 }
-.pool-row__text { display: grid; gap: 4px; }
-.pool-row__text input { min-height: 32px; }
-.pool-row__line { font-size: .8rem; color: #b9ad9c; }
-.pool-row__summary { margin-top: 4px; font-size: .76rem; }
-.pool-row__number input { width: 100%; min-height: 32px; text-align: right; font: 500 .9rem/1 ui-monospace, monospace; }
-.pool-row__number span { display: block; padding-top: 8px; text-align: right; font: 500 .9rem/1 ui-monospace, monospace; }
-.pool-row__chance { display: grid; gap: 4px; padding-top: 4px; text-align: right; font: 500 .85rem/1 ui-monospace, monospace; color: #d9c7ae; }
-.pool-row__bar { display: block; height: 6px; border-radius: 3px; background: #231d17; overflow: hidden; }
-.pool-row__bar span { display: block; height: 100%; background: #d6a85a; }
-.pool-row__actions { display: flex; gap: 4px; justify-content: end; padding-top: 2px; }
-.pool-row__actions button {
-  width: 28px; height: 28px; color: #c9b9a2; background: #1a1512; border: 1px solid #3a2e23; border-radius: 3px; cursor: pointer;
+.pool-band span { min-width: 2px; border-radius: 1px; background: linear-gradient(180deg, color-mix(in srgb, var(--tone) 85%, #fff 8%), color-mix(in srgb, var(--tone) 60%, #000)); transition: flex-grow .3s ease; }
+
+.pool-lots { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.pool-lot {
+  display: grid; align-items: start; gap: 12px 16px;
+  grid-template-columns: 44px minmax(170px, 1fr) minmax(300px, 1.6fr) 132px auto 100px;
+  padding: 12px 14px; border: 1px solid rgba(144, 111, 73, .24); border-radius: 5px;
+  background: linear-gradient(180deg, #0f0c0a99, #0b090866);
 }
-.pool-row__actions button:disabled { opacity: .35; cursor: default; }
+.pool-lot__sign { padding-top: 2px; }
+.pool-lot__text, .pool-lot__effect, .pool-lot__odds, .pool-lot__value { display: grid; gap: 6px; min-width: 0; }
+.pool-lot__line :deep(.runic-input__field) { font-style: italic; color: var(--text-dim); }
+.pool-lot__summary { color: var(--text-dim); font: italic .95rem/1.3 "Crimson Text", Georgia, serif; }
+.pool-lot__chance { justify-self: end; }
+.pool-lot__chance b { color: var(--text-strong); font: 700 .95rem/1 "Cinzel", Georgia, serif; }
+.pool-lot__value { width: 120px; }
+.pool-lot__counted { padding-top: 9px; text-align: right; color: var(--text-dim); font: 700 .95rem/1 "Cinzel", Georgia, serif; }
+.pool-lot__actions { display: flex; gap: 4px; justify-content: end; padding-top: 18px; }
 
 .pool-editor__foot { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 10px; align-items: center; }
-.pool-editor__status p { font-size: .82rem; }
-.pool-editor__error { color: #e08a6c; }
+.pool-editor__status p { font: italic .98rem/1.35 "Crimson Text", Georgia, serif; }
+.pool-editor__error { color: #f0a58f; }
+.pool-editor__ok { color: #c9dcb4; }
 
-@media (max-width: 900px) {
-  .pool-row { grid-template-columns: minmax(0, 1fr) 84px; }
-  .pool-row--head { display: none; }
-  .pool-row__text, .pool-row > div:nth-child(2) { grid-column: 1 / -1; }
+@media (max-width: 1200px) {
+  .pool-lot { grid-template-columns: 44px minmax(0, 1fr) minmax(0, 1fr); }
+  .pool-lot__odds, .pool-lot__value { grid-column: auto; }
+  .pool-lot__actions { grid-column: 1 / -1; padding-top: 0; }
+}
+@media (max-width: 760px) {
+  .pool-lot { grid-template-columns: 40px minmax(0, 1fr); }
+  .pool-lot__effect, .pool-lot__odds, .pool-lot__value { grid-column: 2; }
   .pool-editor__foot { grid-template-columns: 1fr 1fr; }
   .pool-editor__status { grid-column: 1 / -1; grid-row: 1; }
 }

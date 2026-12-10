@@ -1,12 +1,15 @@
 .season-admin {
   --admin-header: 68px;
-  --admin-sidebar: 230px;
+  --admin-sidebar: 252px;
   --admin-gap: 16px;
   --admin-border: rgba(144, 111, 73, .31);
   --admin-text: var(--text-strong, #ece3d3);
   --admin-muted: #b7ad9e;
   --admin-accent: var(--bronze-glow, #e8a764);
   --admin-display: "Cinzel", Georgia, serif;
+  --admin-body: "Crimson Text", Georgia, serif;
+  --admin-gold: #d9a86a;
+  --admin-gold-dim: #a9845c;
   --admin-stone: linear-gradient(160deg, #201a14, #131211 72%);
   position: relative;
   isolation: isolate;
@@ -15,7 +18,7 @@
   min-height: 100dvh;
   background: #0b0b0d;
   color: var(--text-body);
-  font: .875rem/1.48 system-ui, sans-serif;
+  font: 1.02rem/1.45 var(--admin-body);
 }
 
 .season-admin > .app-atmosphere { z-index: -1; }
@@ -93,8 +96,8 @@
   display: block;
   margin-top: 4px;
   color: var(--admin-accent);
-  font: 600 .55rem/1.1 system-ui, sans-serif;
-  letter-spacing: .22em;
+  font: 600 .56rem/1.1 var(--admin-display);
+  letter-spacing: .24em;
   text-transform: uppercase;
 }
 
@@ -135,8 +138,7 @@
   gap: 28px;
   min-height: calc(100dvh - var(--admin-header));
   max-height: calc(100dvh - var(--admin-header));
-  overflow-y: auto;
-  scrollbar-width: thin;
+  overflow: hidden auto;
   padding: 24px 12px 24px 14px;
 }
 
@@ -149,31 +151,39 @@
 }
 
 .admin-nav__group p {
-  margin: 0 0 5px 10px;
-  color: #c3a17c;
-  font: 600 .65rem/1.45 ui-monospace, monospace;
-  letter-spacing: .11em;
+  display: flex;
+  align-items: center;
+  gap: .6em;
+  margin: 0 4px 6px 10px;
+  color: var(--admin-gold-dim);
+  font: 700 .6rem/1.45 var(--admin-display);
+  letter-spacing: .26em;
   text-transform: uppercase;
 }
 
-.admin-nav__group p::before { content: "·"; margin-right: .55em; color: var(--admin-accent); }
+.admin-nav__group p::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, #8a643f88, transparent); }
 
 .admin-nav a {
   display: grid;
-  grid-template-columns: 16px minmax(0, 1fr) auto;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 10px;
-  min-height: 40px;
-  padding: 7px 8px 7px 11px;
+  gap: 11px;
+  min-height: 42px;
+  padding: 6px 8px 6px 9px;
   border: 1px solid transparent;
   border-radius: 4px;
   color: var(--text-body);
-  font-size: .79rem;
-  font-weight: 630;
+  font: 600 .78rem/1.2 var(--admin-display);
+  letter-spacing: .03em;
   text-decoration: none;
+  transition: color .2s ease, background .2s ease, border-color .2s ease;
 }
 
-.admin-nav a svg { color: #bda88e; }
+/* The emblems sleep, half grey, and light up under the hand and on the open view. */
+.admin-nav a > .emblem { filter: grayscale(.6) brightness(.78); transition: filter .25s ease, transform .25s ease; }
+.admin-nav a:hover > .emblem,
+.admin-nav a[aria-current="page"] > .emblem { filter: none; }
+.admin-nav a:hover > .emblem { transform: scale(1.06); }
 .admin-nav a:hover { color: var(--admin-text); background: #35281d88; }
 
 .admin-nav a[aria-current="page"] {
@@ -183,7 +193,6 @@
   color: #ffdbb0;
 }
 
-.admin-nav a[aria-current="page"] svg { color: var(--admin-accent); }
 .admin-nav .admin-nav__count { padding: .05rem .3rem; }
 
 .admin-account {
@@ -203,6 +212,23 @@
   top: -11px;
   transform: translateX(-50%);
 }
+
+/* The admin's Twitch portrait, in a gilded ring. */
+.admin-avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #3a2a1c, #120e0b);
+  box-shadow: 0 0 0 1px #0a0705, 0 0 0 2px #c3904f, 0 0 0 3px #0a0705, 0 4px 12px #000a;
+  overflow: hidden;
+}
+.admin-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.admin-account__who { min-width: 0; }
+/* A long Twitch name ends in an ellipsis; the full name is in the tooltip. */
+.admin-account strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 .84rem/1.2 var(--admin-display); letter-spacing: .03em; }
 
 .admin-account small,
 .admin-log small { display: block; color: var(--admin-muted); }
@@ -270,12 +296,14 @@
 .admin-view-date,
 .admin-eyebrow,
 .admin-log--recent time {
-  font: 620 .68rem/1.4 ui-monospace, monospace;
+  font: 700 .64rem/1.4 var(--admin-display);
+  letter-spacing: .16em;
 }
 
 .admin-view-date { color: #c5a17e; text-transform: uppercase; }
 .admin-eyebrow { color: var(--admin-accent); letter-spacing: .12em; text-transform: uppercase; }
 .admin-muted, .admin-panel small { color: var(--admin-muted); }
+.admin-muted { font-style: italic; }
 .admin-panel, .admin-stat { min-width: 0; }
 
 .season-admin .admin-panel {
@@ -306,7 +334,7 @@
   letter-spacing: .018em;
 }
 
-.admin-panel h3 { font: 650 .9rem/1.35 system-ui, sans-serif; }
+.admin-panel h3 { font: 700 .84rem/1.35 var(--admin-display); letter-spacing: .035em; }
 .admin-panel__heading > div > .admin-muted { margin-top: 4px; }
 
 .admin-overview,
@@ -378,10 +406,14 @@
   background: var(--mat-ornament), var(--admin-stone);
 }
 
-.admin-stat dt { padding-right: 33px; color: var(--text-body); font-weight: 630; }
-.admin-stat dd { margin: 0; color: var(--admin-text); font-size: 1.86rem; font-weight: 700; line-height: 1.1; }
-.admin-stat small { margin-top: 4px; color: var(--admin-muted); font-size: .74rem; }
-.admin-stat > .admin-emblem { position: absolute; top: 11px; right: 12px; }
+.admin-stat dt { padding-right: 58px; color: var(--admin-gold-dim); font: 700 .62rem/1.3 var(--admin-display); letter-spacing: .18em; text-transform: uppercase; }
+.admin-stat dd { margin: 0; color: var(--admin-text); font: 700 1.9rem/1.1 var(--admin-display); }
+.admin-stat small { margin-top: 4px; color: var(--admin-muted); font-size: .92rem; font-style: italic; }
+.admin-stat > .admin-stat__emblem { position: absolute; top: 50%; right: 14px; transform: translateY(-50%); transition: transform .3s ease, filter .3s ease; }
+.admin-stat__link { position: absolute; inset: 0; z-index: 1; border-radius: inherit; }
+.admin-stat--link { transition: border-color .25s ease, box-shadow .25s ease; }
+.admin-stat--link:hover { border-color: #8a643f; box-shadow: inset 0 0 0 3px #151211, inset 0 0 0 4px #e1a35c33, 0 0 22px -8px #e1a35c; }
+.admin-stat--link:hover > .admin-stat__emblem { transform: translateY(-50%) scale(1.06); }
 
 .admin-emblem {
   display: inline-grid;
@@ -414,7 +446,7 @@
   min-height: 155px;
   margin: 6px 1px 5px;
   padding-left: 27px;
-  font-size: .72rem;
+  font: 600 .68rem/1.2 var(--admin-display);
 }
 
 .admin-chart__grid {
@@ -495,7 +527,7 @@
 }
 
 .admin-log li > div { min-width: 0; overflow-wrap: anywhere; }
-.admin-log li small { font-size: .79rem; }
+.admin-log li small { font-size: .92rem; font-style: italic; }
 .admin-log--queue li { justify-content: flex-start; }
 .admin-log--recent li { flex-wrap: nowrap; }
 .admin-log--recent li > div, .admin-log--accounts li > div { flex: 1; }
@@ -506,8 +538,9 @@
   align-items: center;
   gap: .4rem;
   color: #ecca94;
-  font-weight: 650;
-  font-size: .78rem;
+  font: 700 .62rem/1.2 var(--admin-display);
+  letter-spacing: .14em;
+  text-transform: uppercase;
 }
 
 .admin-signal::before { content: ""; width: .43rem; height: .43rem; border-radius: 50%; background: currentColor; }
@@ -537,11 +570,11 @@
 .admin-field > label,
 label.admin-field,
 .season-admin .runic-select__label {
-  color: var(--text-body);
-  font: 630 .78rem/1.4 system-ui, sans-serif;
+  color: var(--admin-gold-dim);
+  font: 700 .62rem/1.4 var(--admin-display);
+  letter-spacing: .18em;
+  text-transform: uppercase;
 }
-
-.season-admin .runic-select__label { text-transform: none; letter-spacing: normal; }
 .season-admin .runic-select { min-width: 0; }
 .season-admin :is(.admin-field .runic-input, .admin-filters .runic-select__trigger) { min-width: 0; }
 .season-admin .runic-button { vertical-align: middle; }
@@ -584,12 +617,12 @@ textarea.admin-groove { resize: vertical; }
 
 .admin-table { width: 100%; border-collapse: collapse; text-align: left; }
 .admin-table :is(th, td) { padding: .53rem .5rem; border-bottom: 1px solid var(--admin-border); }
-.admin-table th { color: var(--admin-muted); font-size: .75rem; font-weight: 625; }
+.admin-table th { color: var(--admin-gold-dim); font: 700 .6rem/1.3 var(--admin-display); letter-spacing: .18em; text-transform: uppercase; }
 .admin-table td:last-child { width: 1%; text-align: right; }
 .admin-table tr:hover td { background: #ae764a09; }
 
 .admin-card-name { display: flex; align-items: center; gap: .65rem; overflow-wrap: anywhere; }
-.admin-card-name small { display: block; font-size: .76rem; }
+.admin-card-name small { display: block; font-size: .9rem; font-style: italic; }
 
 .admin-card-name__art {
   display: grid;
@@ -611,8 +644,9 @@ textarea.admin-groove { resize: vertical; }
   border-radius: 4px;
   color: var(--admin-muted);
   background: #15120f;
-  font-weight: 650;
-  font-size: .73rem;
+  font: 700 .6rem/1.3 var(--admin-display);
+  letter-spacing: .12em;
+  text-transform: uppercase;
 }
 
 .admin-rank[data-tier="T0"],
@@ -626,7 +660,7 @@ textarea.admin-groove { resize: vertical; }
 
 .admin-pagination { justify-content: space-between; align-items: center; }
 .admin-pagination > div { display: flex; align-items: center; gap: 6px; }
-.admin-pagination > span { color: var(--admin-muted); font-size: .78rem; }
+.admin-pagination > span { color: var(--admin-muted); font-style: italic; }
 .admin-empty { display: grid; justify-items: start; gap: .5rem; padding: 12px 0; }
 
 .admin-metrics {
@@ -642,8 +676,8 @@ textarea.admin-groove { resize: vertical; }
   background: #0b090888;
 }
 
-.admin-metrics dt { color: var(--admin-muted); font-size: .77rem; }
-.admin-metrics dd { margin: 1px 0 0; color: var(--admin-text); font-size: 1.18rem; font-weight: 700; }
+.admin-metrics dt { color: var(--admin-gold-dim); font: 700 .58rem/1.3 var(--admin-display); letter-spacing: .16em; text-transform: uppercase; }
+.admin-metrics dd { margin: 3px 0 0; color: var(--admin-text); font: 700 1.3rem/1.1 var(--admin-display); }
 
 .admin-settings-row {
   display: flex;
@@ -655,13 +689,24 @@ textarea.admin-groove { resize: vertical; }
 }
 
 .admin-settings-row + .admin-settings-row { border-top: 1px solid var(--admin-border); }
-.admin-settings-row p { margin-top: 3px; color: var(--admin-muted); }
+.admin-settings-row p { margin-top: 3px; color: var(--admin-muted); font-style: italic; }
 .admin-settings-row .runic-select { width: clamp(160px, 24%, 238px); }
 
 .season-events__filters { align-items: center; }
 .season-events__filters .runic-input { flex: 1 1 190px; }
 .season-events__filters .runic-radio { flex: 0 1 auto; }
-.season-events__catalog { list-style: none; padding: 0; }
+.season-events__catalog { display: grid; grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); gap: 12px; margin: 6px 0 0; padding: 0; list-style: none; }
+/* A scenario: its bolt in the colour of what it does, what it does, and the two ways in. */
+.season-events__tile {
+  display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; grid-template-rows: auto auto; gap: 8px 14px; align-items: start;
+  padding: 14px; border: 1px solid rgba(144, 111, 73, .24); border-radius: 6px;
+  background: linear-gradient(180deg, #0f0c0a99, #0b090866);
+}
+.season-events__tile[data-tone="bonus"] { background: radial-gradient(ellipse at 0% 0%, #2a3a2655, transparent 55%), linear-gradient(180deg, #0f0c0a99, #0b090866); }
+.season-events__tile[data-tone="malus"] { background: radial-gradient(ellipse at 0% 0%, #3a1c1655, transparent 55%), linear-gradient(180deg, #0f0c0a99, #0b090866); }
+.season-events__tile[data-tone="mixed"] { background: radial-gradient(ellipse at 0% 0%, #3a2c1655, transparent 55%), linear-gradient(180deg, #0f0c0a99, #0b090866); }
+.season-events__tile .season-events__tone { justify-self: end; }
+.season-events__actions { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 
 .season-events__row {
   display: grid;
@@ -673,9 +718,9 @@ textarea.admin-groove { resize: vertical; }
   border-top: 1px solid var(--admin-border);
 }
 
-.season-events__description h3 { margin-bottom: 4px; }
-.season-events__description p { color: var(--text-body); }
-.season-events__description small { display: block; margin-top: 3px; font-size: .74rem; }
+.season-events__description h3 { margin-bottom: 2px; }
+.season-events__description p { margin-top: 5px; color: var(--text-dim); font-style: italic; }
+.season-events__description small { display: block; margin-top: 3px; color: var(--admin-gold-dim); font: 700 .56rem/1.3 var(--admin-display); letter-spacing: .16em; text-transform: uppercase; }
 .season-events__tone { justify-self: center; min-width: 3.5rem; text-align: center; }
 .season-events__custom { color: var(--admin-accent); font-size: .6em; }
 
@@ -763,21 +808,19 @@ textarea.admin-groove { resize: vertical; }
 .admin-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px; }
 .admin-span { grid-column: 1 / -1; }
 .admin-upload { align-items: center; }
-.admin-upload small { font-size: .77rem; overflow-wrap: anywhere; }
+.admin-upload small { font-size: .92rem; font-style: italic; overflow-wrap: anywhere; }
 .admin-check { display: flex; align-items: center; gap: 8px; color: var(--text-body); }
 .admin-check input { accent-color: #be8c57; }
 .admin-dialog .admin-dialog__jump { display: none; }
 
 @media (max-width: 1100px) {
-  .season-admin { --admin-sidebar: 211px; --admin-gap: 13px; }
+  .season-admin { --admin-sidebar: 232px; --admin-gap: 13px; }
   .admin-season__content { grid-template-columns: minmax(0, 1fr) 110px minmax(140px, 25%); padding-inline: 4px; }
   .admin-stat { padding-inline: 11px; }
-  .admin-stat > .admin-emblem { width: 27px; height: 27px; right: 9px; }
 }
 
 @media (max-width: 900px) {
   .admin-stat dt { padding: 0 25px 0 0; font-size: .78rem; }
-  .admin-stat > .admin-emblem { width: 23px; height: 23px; }
   .admin-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .admin-dialog__body--card { grid-template-columns: minmax(0, 1fr); }
   .admin-dialog .admin-dialog__jump { display: inline-flex; }
@@ -840,7 +883,78 @@ textarea.admin-groove { resize: vertical; }
 
 @media (max-width: 370px) {
   .admin-workspace { padding-inline: 12px; }
-  .admin-stat > .admin-emblem { width: 21px; height: 21px; }
   .admin-dialog__heading { align-items: flex-start; }
   .admin-card-name__art { width: 28px; height: 33px; flex-basis: 28px; }
 }
+
+/* The features of season 2 on the overview (SeasonAdminOverview): one band across the page, each under its sign. */
+.admin-pulse { grid-column: 1 / -1; }
+.admin-pulse__list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.3fr); gap: 18px 26px; margin: 4px 0 0; padding: 0; list-style: none; }
+.admin-pulse__list > li { display: flex; align-items: flex-start; gap: 14px; min-width: 0; padding-top: 12px; border-top: 1px solid var(--admin-border); }
+.admin-pulse__list > li > div { display: grid; gap: 4px; justify-items: start; min-width: 0; }
+.admin-pulse__list p { color: var(--admin-muted); font-style: italic; }
+.admin-pulse__name { color: var(--admin-text); font: 700 .92rem/1.2 var(--admin-display); letter-spacing: .03em; text-decoration: none; }
+a.admin-pulse__name:hover { color: #ffd9a6; }
+.admin-pulse__ascendancies { flex-direction: column; }
+.admin-pulse__list .admin-pulse__worn { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 18px; }
+.admin-pulse__worn > span { display: grid; justify-items: center; gap: 4px; }
+.admin-pulse__worn b { color: var(--admin-text); font: 700 .95rem/1 var(--admin-display); }
+.admin-pulse__worn .is-empty b { color: var(--text-faint); }
+@media (max-width: 1100px) { .admin-pulse__list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 620px) { .admin-pulse__list { grid-template-columns: minmax(0, 1fr); } }
+.admin-service li { flex-wrap: nowrap; }
+.admin-service__who { display: flex; align-items: center; gap: 12px; min-width: 0; }
+/* A setting under its sign: the emblem, what it does, its control. */
+.admin-settings-row--emblem { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 10px 16px; flex-wrap: nowrap; }
+.admin-settings-row--emblem small { display: block; margin-top: 3px; color: var(--admin-gold-dim); font: 700 .56rem/1.3 var(--admin-display); letter-spacing: .14em; text-transform: uppercase; }
+.admin-switch { display: inline-flex; align-items: center; gap: .65rem; min-width: 8.5rem; color: var(--admin-text); font: 700 .66rem/1 var(--admin-display); letter-spacing: .14em; text-transform: uppercase; cursor: pointer; }
+@media (max-width: 620px) {
+  .admin-settings-row--emblem { grid-template-columns: 40px minmax(0, 1fr); }
+  .admin-settings-row--emblem > :last-child { grid-column: 1 / -1; justify-self: start; }
+}
+
+/* An account without its portrait: its initial in a gilded ring, brighter for the owner. */
+.admin-medallion {
+  display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 50%;
+  color: #f0d2a4; font: 700 1rem/1 var(--admin-display);
+  background: radial-gradient(circle at 35% 30%, #3a2a1c, #120e0b);
+  box-shadow: 0 0 0 1px #0a0705, 0 0 0 2px #8a6a44, 0 0 0 3px #0a0705, 0 3px 10px #000a;
+}
+.admin-medallion.is-owner { color: #ffe3b0; box-shadow: 0 0 0 1px #0a0705, 0 0 0 2px #e0aa5c, 0 0 0 3px #0a0705, 0 0 14px #e0aa5c55; }
+.admin-panel__heading--emblem { justify-content: flex-start; gap: 14px; }
+.admin-log--accounts li { flex-wrap: nowrap; gap: 14px; }
+.admin-log--accounts small { font-style: normal; color: var(--text-mute); font-size: .86rem; }
+
+/* An empty place: its emblem asleep, one sentence in italics. */
+.admin-empty-state { display: grid; justify-items: center; gap: 10px; padding: 18px 0 8px; text-align: center; }
+.admin-empty-state p { max-width: 52ch; color: var(--text-dim); font: italic 1.05rem/1.4 var(--admin-body); }
+
+/* The player looked at: their ring, their name, what they hold. */
+.admin-player-card > .runic-box__content { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 16px 28px; }
+.admin-player-card__who { display: flex; align-items: center; gap: 16px; min-width: 0; }
+.admin-player-card__who h2 { font-size: clamp(1.3rem, 2.2vw, 1.8rem) !important; }
+.admin-player-card__who small { color: var(--text-mute); font-style: normal; }
+.admin-player-card__ascendancy { margin-left: 6px; }
+.admin-player-card__counts { display: flex; flex-wrap: wrap; gap: 12px; }
+.admin-medallion--large { width: 56px; height: 56px; font-size: 1.4rem; }
+.admin-give { display: flex; align-items: center; gap: 12px; }
+.admin-give > .admin-number { flex: 0 1 220px; }
+.admin-player-ascendancy { width: clamp(250px, 30%, 290px); }
+@media (max-width: 900px) { .admin-player-card > .runic-box__content { grid-template-columns: minmax(0, 1fr); } }
+
+/* The carved fields light their own groove: no second outline inside them. */
+.season-admin :is(.runic-input, .admin-number) input:focus-visible { outline: none; }
+
+/* A variable of a line ({username}): a small engraved token. */
+.season-admin code {
+  padding: .05rem .38rem; border: 1px solid rgba(144, 111, 73, .45); border-radius: 3px;
+  color: #e6bd84; background: #0b0908; font: 700 .7rem/1.4 var(--admin-display); letter-spacing: .04em; font-style: normal;
+}
+
+/* The card's art beside its upload button. */
+.admin-upload__thumb { display: grid; place-items: center; width: 52px; height: 52px; border: 1px solid #5e452e; border-radius: 4px; background: var(--mat-groove); overflow: hidden; }
+.admin-upload__thumb img { width: 92%; height: 92%; object-fit: contain; }
+.admin-field__label { color: var(--admin-gold-dim); font: 700 .62rem/1.4 var(--admin-display); letter-spacing: .18em; text-transform: uppercase; }
+
+/* A narrow window (the desktop app made small): one column of panels. */
+@media (max-width: 900px) { .admin-panels { grid-template-columns: minmax(0, 1fr); } }

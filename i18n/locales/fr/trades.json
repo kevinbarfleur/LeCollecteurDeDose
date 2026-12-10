@@ -84,7 +84,11 @@
       "authorDailyLimit": "L’auteur de l’offre a atteint sa limite d’échanges du jour.",
       "cardDoesNotFit": "Cette carte ne convient pas : il faut un doublon standard du même rang.",
       "authorHasCard": "L’auteur de l’offre possède déjà cette carte.",
-      "refused": "Échange refusé."
+      "refused": "Échange refusé.",
+      "conflict": "Cet échange est déjà en cours avec une autre carte. Recharge la page.",
+      "session": "Ta session a expiré. Recharge la page.",
+      "invalid": "Demande invalide. Recharge la page.",
+      "lost": "La réponse du Marché s'est perdue. Le Marché est relu : vérifie avant de recommencer, rien n'est compté deux fois."
     }
   }
 }

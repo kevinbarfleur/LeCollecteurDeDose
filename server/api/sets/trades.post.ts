@@ -11,14 +11,15 @@ const messages: Record<string, string> = {
   'The author reached the daily trade limit': 'authorDailyLimit',
   'This card does not fit the offer': 'cardDoesNotFit',
   'The author already has this card': 'authorHasCard',
+  'Conflicting trade request': 'conflict',
 }
 
 export default defineEventHandler(async event => {
   setResponseHeader(event, 'Cache-Control', 'private, no-store')
   const { cardSets, setsTwitchLogin, setsLiveAltar } = useRuntimeConfig(event).public
-  if (!cardSets || !setsTwitchLogin || !setsLiveAltar) throw createError({ statusCode: 404 })
+  if (!cardSets || !setsTwitchLogin || !setsLiveAltar) throw createError({ statusCode: 404, statusMessage: wording('common.errors.request.unavailable') })
   const { user } = await requireUserSession(event)
-  if (!user?.id || getHeader(event, 'origin') !== getRequestURL(event).origin) throw createError({ statusCode: 403 })
+  if (!user?.id || getHeader(event, 'origin') !== getRequestURL(event).origin) throw createError({ statusCode: 403, statusMessage: wording('trades.errors.session') })
   const body = await readBody<{ action?: unknown, uid?: unknown, offerId?: unknown, requestId?: unknown }>(event)
   const validUid = typeof body?.uid === 'number' && Number.isSafeInteger(body.uid) && body.uid > 0
   const validOffer = typeof body?.offerId === 'string' && uuidPattern.test(body.offerId)
@@ -43,5 +44,5 @@ export default defineEventHandler(async event => {
       [user.id, body.requestId, body.offerId, body.uid]).catch(refused)
     return result
   }
-  throw createError({ statusCode: 400 })
+  throw createError({ statusCode: 400, statusMessage: wording('trades.errors.invalid') })
 })

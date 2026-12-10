@@ -20,11 +20,11 @@ const messages: Record<string, string> = {
 export default defineEventHandler(async event => {
   setResponseHeader(event, 'Cache-Control', 'private, no-store')
   const { cardSets, setsTwitchLogin, setsLiveAltar } = useRuntimeConfig(event).public
-  if (!cardSets || !setsTwitchLogin || !setsLiveAltar) throw createError({ statusCode: 404 })
+  if (!cardSets || !setsTwitchLogin || !setsLiveAltar) throw createError({ statusCode: 404, statusMessage: wording('common.errors.request.unavailable') })
   const { user } = await requireUserSession(event)
-  if (!user?.id || getHeader(event, 'origin') !== getRequestURL(event).origin) throw createError({ statusCode: 403 })
+  if (!user?.id || getHeader(event, 'origin') !== getRequestURL(event).origin) throw createError({ statusCode: 403, statusMessage: wording('common.errors.request.session') })
   const body = await readBody<{ action?: unknown, ascendancy?: unknown, reprieveId?: unknown, requestId?: unknown }>(event)
-  if (typeof body?.requestId !== 'string' || !uuidPattern.test(body.requestId)) throw createError({ statusCode: 400 })
+  if (typeof body?.requestId !== 'string' || !uuidPattern.test(body.requestId)) throw createError({ statusCode: 400, statusMessage: wording('common.errors.request.invalid') })
   const db = seasonDb()
   const refused = (error: { code?: string, message?: string }) => {
     if (error.code && ['P0001', 'P0002', '22023'].includes(error.code)) {
@@ -34,7 +34,7 @@ export default defineEventHandler(async event => {
     throw error
   }
   if (body.action === 'choose') {
-    if (typeof body.ascendancy !== 'string' || !ascendancies.includes(body.ascendancy)) throw createError({ statusCode: 400 })
+    if (typeof body.ascendancy !== 'string' || !ascendancies.includes(body.ascendancy)) throw createError({ statusCode: 400, statusMessage: wording('common.errors.request.invalid') })
     const { rows: [{ state }] } = await db.query('SELECT collector.choose_ascendancy($1,$2,$3) AS state',
       [user.id, body.requestId, body.ascendancy]).catch(refused)
     return state
@@ -44,7 +44,7 @@ export default defineEventHandler(async event => {
     return state
   }
   if (body.action === 'redeem') {
-    if (typeof body.reprieveId !== 'string' || !uuidPattern.test(body.reprieveId)) throw createError({ statusCode: 400 })
+    if (typeof body.reprieveId !== 'string' || !uuidPattern.test(body.reprieveId)) throw createError({ statusCode: 400, statusMessage: wording('common.errors.request.invalid') })
     const { rows: [row] } = await db.query(
       'SELECT outcome,result_uid,blocked_outcome,reprieve_id,no_balls_before,no_balls_after FROM collector.priest_redeem($1,$2,$3)',
       [user.id, body.requestId, body.reprieveId]).catch(refused)
@@ -61,7 +61,7 @@ export default defineEventHandler(async event => {
   }
   // Vaal Priest: save a destroyed card (it comes back held for the Vaal), or let it go.
   if (body.action === 'save' || body.action === 'release') {
-    if (typeof body.reprieveId !== 'string' || !uuidPattern.test(body.reprieveId)) throw createError({ statusCode: 400 })
+    if (typeof body.reprieveId !== 'string' || !uuidPattern.test(body.reprieveId)) throw createError({ statusCode: 400, statusMessage: wording('common.errors.request.invalid') })
     if (body.action === 'release') {
       const { rows: [{ result }] } = await db.query('SELECT collector.priest_release($1,$2) AS result', [user.id, body.reprieveId]).catch(refused)
       return result
@@ -69,5 +69,5 @@ export default defineEventHandler(async event => {
     const { rows: [{ result }] } = await db.query('SELECT collector.priest_save($1,$2,$3) AS result', [user.id, body.requestId, body.reprieveId]).catch(refused)
     return { uid: result.uid, foil: result.foil, vaalOrbs: result.orbs }
   }
-  throw createError({ statusCode: 400 })
+  throw createError({ statusCode: 400, statusMessage: wording('common.errors.request.invalid') })
 })

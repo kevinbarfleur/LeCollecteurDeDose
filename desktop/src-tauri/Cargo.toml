@@ -1,6 +1,6 @@
 [package]
 name = "admin-collecteur-de-dose"
-version = "0.4.6"
+version = "0.4.9"
 description = "Administration du Collecteur de Dose et pilotage du bot Twitch"
 edition = "2021"
 rust-version = "1.92"

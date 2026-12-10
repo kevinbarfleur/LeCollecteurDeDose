@@ -1,20 +1,10 @@
 {
   "bot": {
     "commands": {
-      "usage": "Usage : !{command} [pseudo Twitch].",
-      "unknownPlayer": "Aucun joueur trouvé pour ce pseudo.",
-      "emptyReserve": "Tu n’as encore rien. Tape !boosters pour commencer ta collection.",
-      "reserve": "{login} a {count} orbes de Vaal en réserve. | {login} a {count} orbe de Vaal en réserve. | {login} a {count} orbes de Vaal en réserve.",
-      "summary": "{login} · {cards} cartes, dont {foils} foils{packs} · {orbs} orbes de Vaal.",
-      "summaryPacks": " · {count} boosters ouverts",
       "boostersOff": "La commande !boosters est désactivée.",
       "boostersUsage": "Tape !boosters pour ouvrir tous tes boosters restants.",
-      "vaalsOff": "La commande !vaals est désactivée. !vaal affiche ta réserve.",
-      "vaalsUsage": "Tape !vaals sans argument pour récupérer tes orbes du jour.",
-      "pong": "Pong !",
-      "ladder": "🏛️ Classement : {url}",
-      "altar": "Pour vaaler une carte, c’est sur l’Autel : {url}",
-      "help": "!boosters · !vaals · !vaal [pseudo] · !collection [pseudo] · !stats [pseudo] · !classement · !ping"
+      "vaalsOff": "La commande !vaals est désactivée.",
+      "vaalsUsage": "Tape !vaals sans argument pour récupérer tes orbes du jour."
     },
     "boosters": {
       "quotaUsed": "Tu as déjà récupéré tes 10 boosters. Prochain lot à minuit (heure de Paris).",

@@ -1,6 +1,7 @@
+import { randomUUID } from 'node:crypto'
 import type { Browser, Page } from '@playwright/test'
 import { ADMIN, testAccount, type Account } from './support/accounts'
-import { activeCards, cancelTestTemples, query, resetPlayer } from './support/db'
+import { activeCards, cancelTestTemples, query, resetPlayer, wipePlayer } from './support/db'
 import { expect, signIn, test } from './support/fixtures'
 import { w } from './support/wording'
 
@@ -83,16 +84,24 @@ async function playSession(browser: Browser, watch: (page: Page) => void) {
   await expect.poll(async () => (await query<{ n: number }>("SELECT count(*)::int AS n FROM collector.temple_entries WHERE temple_id=$1 AND status='placed'", [id])).rows[0].n,
     { timeout: 30_000 }).toBe(2)
 
-  // The admin closes the doors, then sacrifices their own card.
+  // The admin closes the doors, then sacrifices their own card. The build of the tests imposes the
+  // outcome (foil), so that each card's movement can be checked exactly.
+  await host.route('**/api/sets/temple/*', route => route.continue({ headers: { ...route.request().headers(), 'x-test-outcome': 'foil' } }))
   await host.getByRole('button', { name: w('temple.session.closeDoors') }).click()
   await expect.poll(status, { timeout: 30_000 }).toBe('closed')
   await offerFirstCard(host)
   await dragOrbOntoCard(host)
   await expect.poll(status, { timeout: 60_000, message: 'le sacrifice rend le verdict' }).toBe('resolved')
 
-  // Every placed card underwent the movement; each player reads it.
-  const { rows: entries } = await query<{ outcome: string | null }>('SELECT outcome FROM collector.temple_entries WHERE temple_id=$1', [id])
-  expect(entries.every(entry => entry.outcome !== null)).toBe(true)
+  // Every placed card underwent the movement: each became foil and is back in its owner's Coffre.
+  const { rows: entries } = await query<{ player_id: string, uid: number, outcome: string | null }>(
+    'SELECT player_id, uid, outcome FROM collector.temple_entries WHERE temple_id=$1', [id])
+  expect(entries.map(entry => entry.outcome)).toEqual(['foil', 'foil'])
+  for (const entry of entries) {
+    const { rows } = await query<{ foil: boolean, quantity: number }>(
+      'SELECT foil, quantity FROM collector.inventory WHERE player_id=$1 AND uid=$2', [entry.player_id, entry.uid])
+    expect(rows, `la carte de ${entry.player_id}`).toEqual([{ foil: true, quantity: 1 }])
+  }
   for (const page of players) {
     await page.reload()
     await expect(page.getByText(w('temple.session.sacrifice')).first()).toBeVisible({ timeout: 45_000 })
@@ -102,3 +111,63 @@ async function playSession(browser: Browser, watch: (page: Page) => void) {
   await expect(host.locator(`a[href="/temple/${id}"]`)).toBeVisible({ timeout: 30_000 })
   for (const page of [host, ...players]) await page.context().close()
 }
+
+// A session stuck open is cancelled from the admin: the card placed goes back to its player. The
+// player never signs in: their card is placed in the database.
+test('une session bloquée s’annule depuis l’administration', async ({ page }) => {
+  const STUCK = { id: '900000111', login: 'e2e_temple_bloque' }
+  await cancelTestTemples()
+  const [card] = await activeCards()
+  await resetPlayer(STUCK.id, { login: STUCK.login, cards: [[card!.uid, false, 1]] })
+  const { rows: [{ id }] } = await query<{ id: string }>('SELECT collector.temple_open($1,$2) AS id', [ADMIN.id, randomUUID()])
+  await query('SELECT collector.temple_place($1,$2,$3,false)', [STUCK.id, id, card!.uid])
+  const copies = async () => (await query<{ quantity: number }>(
+    'SELECT COALESCE(sum(quantity),0)::int AS quantity FROM collector.inventory WHERE player_id=$1 AND uid=$2 AND NOT foil', [STUCK.id, card!.uid])).rows[0].quantity
+  expect(await copies()).toBe(0)
+
+  try {
+    await signIn(page, ADMIN, '/admin?tab=temple')
+    const session = page.locator('.admin-temple[data-live]')
+    await expect(session.getByText(STUCK.login)).toBeVisible({ timeout: 30_000 })
+    await session.getByRole('button', { name: w('seasonAdmin.temple.cancel') }).click()
+    await expect(session.getByText(w('seasonAdmin.temple.cancelHelp'))).toBeVisible()
+    await session.getByRole('button', { name: w('seasonAdmin.temple.confirmCancel') }).click()
+    await expect(page.locator('.admin-temple[data-live]')).toHaveCount(0)
+    await expect(page.locator('.admin-temple').first().getByText(w('seasonAdmin.temple.status.cancelled'))).toBeVisible()
+
+    const { rows: [temple] } = await query<{ status: string }>('SELECT status FROM collector.temples WHERE id=$1', [id])
+    expect(temple!.status).toBe('cancelled')
+    expect(await copies()).toBe(1)
+  } finally {
+    await cancelTestTemples()
+    await wipePlayer(STUCK.id)
+  }
+})
+
+// The host cancels their session from the room: the site's own confirmation (never the browser's),
+// and every card placed goes back to its owner.
+test('l’hôte annule sa session depuis la salle', async ({ browser, guard }) => {
+  await cancelTestTemples()
+  const { rows: live } = await query<{ id: string }>("SELECT id FROM collector.temples WHERE status IN ('open','closed')")
+  test.skip(live.length > 0, 'Une session du Temple est en cours : le scénario ne la touche pas.')
+  const [card] = await activeCards()
+  const player = PLAYERS[0]!
+  await resetPlayer(player.id, { login: player.login, cards: [[card!.uid, false, 1]] })
+  try {
+    const page = await as(browser, ADMIN, '/temple', guard.watch)
+    await page.getByRole('button', { name: w('temple.list.openSession') }).click()
+    await page.waitForURL(/\/temple\/[a-z0-9]{10}$/)
+    const id = page.url().split('/').pop()!
+    await query('SELECT collector.temple_place($1,$2,$3,false)', [player.id, id, card!.uid])
+    await page.getByRole('button', { name: w('temple.session.cancel') }).click()
+    const dialog = page.getByRole('dialog', { name: w('temple.session.cancelDialog.title') })
+    await expect(dialog.getByText(w('temple.session.confirmCancel'))).toBeVisible({ timeout: 15_000 })
+    await dialog.getByRole('button', { name: w('temple.session.cancelDialog.confirm') }).click()
+    await expect.poll(async () => (await query<{ status: string }>('SELECT status FROM collector.temples WHERE id=$1', [id])).rows[0].status,
+      { timeout: 30_000 }).toBe('cancelled')
+    const { rows } = await query<{ quantity: number }>('SELECT quantity FROM collector.inventory WHERE player_id=$1 AND uid=$2 AND NOT foil', [player.id, card!.uid])
+    expect(rows[0]?.quantity).toBe(1)
+  } finally {
+    await cancelTestTemples()
+  }
+})

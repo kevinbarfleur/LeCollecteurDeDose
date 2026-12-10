@@ -1,23 +1,26 @@
 import { wording } from './wording.mjs'
+import { botLine } from './bot-lines.mjs'
+import { cleanChatMessage } from './chat-text.mjs'
 
-// A taunt can follow an opening from No Balls II: the reservation enforces its delays.
-export function noBallsTaunt(status) {
-  if (status.orbs > 0) return wording('bot.noBalls.orbsWaiting', { count: status.orbs })
-  return wording('bot.noBalls.gauge', { level: 'I'.repeat(status.level), points: Math.floor(status.points) })
+// A taunt can follow an opening from No Balls II: the reservation enforces its delays. Its words
+// are edited in the admin (kinds no_balls_orbs and no_balls_gauge).
+export function noBallsTaunt(db, status) {
+  if (status.orbs > 0) return botLine(db, 'no_balls_orbs', { count: status.orbs }, 'bot.noBalls.orbsWaiting')
+  return botLine(db, 'no_balls_gauge', { level: 'I'.repeat(status.level), points: Math.floor(status.points) }, 'bot.noBalls.gauge')
 }
 
 async function withTaunt(db, tags, reply) {
   try {
     const { rows: [{ taunt }] } = await db.query('SELECT collector.reserve_no_balls_taunt($1,$2,$3) AS taunt',
       [tags.id, tags['user-id'], tags['room-id'] ?? 'channel'])
-    return taunt ? `${reply} ${noBallsTaunt(taunt)}` : reply
+    return taunt ? `${reply} ${await noBallsTaunt(db, taunt)}` : reply
   } catch {
     return reply
   }
 }
 
 export async function claimDailyChatBoosters(db, names, tags, message) {
-  if (message.trim().toLowerCase() !== '!boosters' || !tags.id || !tags['user-id'] || !tags.username) return
+  if (cleanChatMessage(message).toLowerCase() !== '!boosters' || !tags.id || !tags['user-id'] || !tags.username) return
 
   const { rows } = await db.query('SELECT * FROM collector.open_packs($1,$2,$3,10)',
     [tags.id, tags['user-id'], tags.username])

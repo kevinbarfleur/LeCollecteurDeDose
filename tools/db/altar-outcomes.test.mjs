@@ -91,3 +91,12 @@ test('the roll keeps the Altar odds', async () => {
     assert.ok(Math.abs(counts[outcome] - odds) < .015, `${outcome}: ${counts[outcome]}`)
   }
 })
+
+test('a test can impose the roll for its transaction, only when it fits the finish', async () => {
+  await db.query("SELECT set_config('collector.test_outcome', 'transform', true)")
+  for (let i = 0; i < 20; i++) assert.equal((await db.query('SELECT collector.roll_outcome(false,false) AS o')).rows[0].o, 'transform')
+  // A normal-only outcome on a foil is ignored: the foil roll stays one of its own.
+  const foil = (await db.query('SELECT collector.roll_outcome(true,false) AS o')).rows[0].o
+  assert.ok(['synthesised', 'lose_foil', 'destroyed'].includes(foil))
+  await db.query("SELECT set_config('collector.test_outcome', '', true)")
+})

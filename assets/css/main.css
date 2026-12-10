@@ -49,22 +49,7 @@
     background-attachment: fixed;
   }
 
-  ::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
-  }
-
-  ::-webkit-scrollbar-track {
-    @apply bg-poe-bg;
-  }
-
-  ::-webkit-scrollbar-thumb {
-    @apply bg-poe-border rounded-full;
-  }
-
-  ::-webkit-scrollbar-thumb:hover {
-    @apply bg-poe-text-dim;
-  }
+  /* Scrollbars: assets/css/scrollbars.css, the only place that styles them. */
 }
 
 @layer components {
@@ -140,26 +125,4 @@
     color: #8c8274;
   }
 
-  .runic-scrollbar {
-    scrollbar-width: thin;
-    scrollbar-color: rgba(60, 55, 50, 0.4) transparent;
-  }
-
-  .runic-scrollbar::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
-  }
-
-  .runic-scrollbar::-webkit-scrollbar-track {
-    background: transparent;
-  }
-
-  .runic-scrollbar::-webkit-scrollbar-thumb {
-    background: rgba(60, 55, 50, 0.4);
-    border-radius: 3px;
-  }
-
-  .runic-scrollbar::-webkit-scrollbar-thumb:hover {
-    background: rgba(80, 75, 70, 0.5);
-  }
 }

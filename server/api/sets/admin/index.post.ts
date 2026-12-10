@@ -2,12 +2,19 @@ import { createHash } from 'node:crypto'
 import { scenarios } from '~/twitch-bot/season-scenarios.mjs'
 import { allowedScenarioSlot, validEventTemplate } from '~/twitch-bot/season-event-messages.mjs'
 import { templeLineSlots, validTempleTemplate } from '~/twitch-bot/season-temple.mjs'
+import { botLineKinds, validBotLine } from '~/twitch-bot/bot-lines.mjs'
 import { cardByUid } from '~/utils/staticCardCatalog'
 
 
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i
 const maxArt = 2 * 1024 * 1024
 const settingKeys = ['altar_open', 'activity_visible', 'maintenance', 'chat_boosters', 'chat_vaals', 'chat_events'] as const
+const playerPowers = ['unlock', 'lock', 'shield_give', 'shield_remove', 'reprieve_release', 'hold_clear', 'runes', 'ward_remove', 'offer_withdraw']
+// The refusals of the database for the admin's hand on players and sessions, by message, to their text.
+const ruleRefusals: Record<string, string> = {
+  'A shield is already active': 'playerPower.shieldActive', 'The ascendancy is worn': 'playerPower.worn', 'Unknown offer': 'playerPower.unknownOffer',
+  'Invalid runes': 'playerPower.invalidRunes', 'Player not found': 'playerPower.unknownPlayer', 'The Temple cannot be cancelled': 'templeOver',
+}
 const invalid = (statusMessage = wording('seasonAdmin.errors.invalidAction')) => createError({ statusCode: 400, statusMessage })
 
 function text(value: unknown, length: number, required = false) {
@@ -120,9 +127,8 @@ export default defineEventHandler(async event => {
     }
     case 'ascendancy_lines': {
       const kind = text(data.kind, 40, true)
-      if (!['karui_shield', 'explorer_ward'].includes(kind) || !Array.isArray(data.lines) || !data.lines.length || data.lines.length > 12
-        || data.lines.some(line => typeof line !== 'string' || !line.trim() || Array.from(line).length > 260 || /[\x00-\x1f\x7f]/.test(line)
-          || /[{}]/.test(line.replace(/\{username\}/g, '')))) {
+      if (!Object.hasOwn(botLineKinds, kind) || !Array.isArray(data.lines) || !data.lines.length || data.lines.length > 12
+        || data.lines.some(line => !validBotLine(kind, line))) {
         throw invalid(wording('seasonAdmin.errors.invalidAscendancyLines'))
       }
       payload = { kind, lines: data.lines.map((line: string) => line.trim()) }
@@ -156,6 +162,16 @@ export default defineEventHandler(async event => {
       payload = { playerId, ascendancy }
       break
     }
+    case 'player_power': {
+      // The admin's hand on the powers of a player (db/neon/023): the database checks the rest.
+      const playerId = text(data.playerId, 25, true)
+      const power = text(data.power, 20, true)
+      const details = data.details ?? {}
+      if (!/^\d+$/.test(playerId) || !playerPowers.includes(power) || typeof details !== 'object' || Array.isArray(details)
+        || JSON.stringify(details).length > 300) throw invalid(wording('seasonAdmin.errors.invalidPlayerPower'))
+      payload = { playerId, power, details }
+      break
+    }
     case 'game_settings':
       if (!validGameSettingValues(data.values)) throw invalid(wording('seasonAdmin.errors.invalidSetting'))
       payload = { values: data.values }
@@ -170,6 +186,13 @@ export default defineEventHandler(async event => {
         || JSON.stringify([data.runes, data.recipes]).length > 60_000) throw invalid(wording('seasonAdmin.errors.invalidExplorerContent'))
       payload = { runes: data.runes, recipes: data.recipes }
       break
+    case 'temple_cancel': {
+      // A stuck session: every card placed goes back to its owner.
+      const temple = text(data.temple, 10, true)
+      if (!/^[a-z0-9]{10}$/.test(temple)) throw invalid()
+      payload = { temple }
+      break
+    }
     case 'backup': break
     default: throw invalid()
   }
@@ -204,6 +227,16 @@ export default defineEventHandler(async event => {
         [actor, body.requestId, payload.playerId, payload.ascendancy])
       return rows[0].result
     }
+    if (body.action === 'player_power') {
+      const { rows } = await seasonDb().query('SELECT collector.admin_player_power($1,$2,$3,$4,$5) AS result',
+        [actor, body.requestId, payload.playerId, payload.power, payload.details])
+      return rows[0].result
+    }
+    if (body.action === 'temple_cancel') {
+      const { rows } = await seasonDb().query('SELECT collector.admin_temple_cancel($1,$2,$3) AS result',
+        [actor, body.requestId, payload.temple])
+      return rows[0].result
+    }
     if (body.action === 'effect_pool') {
       return await writeEffectPool(seasonDb(), actor, body.requestId, payload.pool as string, payload.entries as unknown[])
     }
@@ -219,7 +252,10 @@ export default defineEventHandler(async event => {
   } catch (error) {
     const { code } = error as { code?: string }
     if (code === '23505') throw createError({ statusCode: 409, statusMessage: wording('seasonAdmin.errors.duplicateId') })
-    if (code === '22023') throw createError({ statusCode: 409, statusMessage: wording('seasonAdmin.errors.refusedByRules') })
+    if (code === '22023') {
+      const reason = ruleRefusals[(error as { message?: string }).message ?? '']
+      throw createError({ statusCode: 409, statusMessage: wording(reason ? `seasonAdmin.errors.${reason}` : 'seasonAdmin.errors.refusedByRules') })
+    }
     throw error
   }
 })

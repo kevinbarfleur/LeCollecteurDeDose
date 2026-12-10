@@ -21,7 +21,7 @@ Tous les textes que voit une personne sur le site de saison viennent d'un seul d
 | `guide.json` | Le Guide, page par page (voir plus bas) |
 | `nav.json`, `common.json`, `meta.json`, `footer.json`, `legal.json`… | Socle commun : navigation, boutons partagés, titres d'onglet, pied de page |
 | `prelaunch.json`, `maintenance.json`, `errorPage.json`, `trades.json` | Page d'avant-lancement, maintenance, page d'erreur, refus des échanges |
-| `bot.json` | Réponses du bot Twitch aux commandes du chat (`!boosters`, `!vaals`, `!vaal`, `!collection`, `!stats`…) |
+| `bot.json` | Réponses du bot Twitch aux commandes du chat (`!boosters`, `!vaals`) |
 | `admin.json`, `replay.json`, `gameOffline.json` | Ancien site (Supabase), conservés jusqu'à la mise en production |
 
 ## Trouver un texte
