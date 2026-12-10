@@ -1,38 +1,45 @@
 import * as THREE from 'three'
 import gsap from 'gsap'
-import { drawPackFace, PACK_HEIGHT, PACK_WIDTH, type PackWords } from './art'
+import { CRIMP, drawPackFace, PACK_HEIGHT, PACK_WIDTH, type PackWords } from './art'
 
-// The booster in its own small WebGL scene. At rest the foil shimmers: bands of light that interfere
-// and drift over it, following the pointer as the pack leans toward it. Opened, it strains: it
-// trembles harder and harder, chaotically, swells, and its edges start to crumble; then it gives at
-// once, the rest of it gone in a tenth of the time. The crumbling is a dissolve on a coarse grid of
-// cells, eaten from the edges inward and by a slowly moving field, with two flat bands of colour at
-// its rim (white-hot, then gold) rather than a soft glow. The sparks are the page's (particles.ts),
-// thrown from `packRect()`.
+// Every booster of an opening, in one WebGL scene laid over the page: each pack stands on the place
+// its cards will take (setSlots, in page pixels). A pack is a pillow of foil: oxblood with a fine
+// embossed lattice, gilded where art.ts says so; a studio light lies across it as a bright stripe
+// that slides as it leans toward the pointer, and the bare foil turns iridescent at grazing angles.
+// Opened, all strain together (a chaotic tremble that grows, a swell, light from within, edges that
+// crumble), then each gives: the rest of it is gone in a tenth of the time. The crumbling eats a
+// coarse grid of cells from the edges inward and by a slow field, with two flat bands of colour at
+// its rim. The sparks are the page's (particles.ts), thrown from `packRect(i)`.
 
 // wording-ignore: GLSL source, not text for people
 const VERTEX = /* glsl */ `
   uniform float uBulge;
   varying vec2 vUv;
   varying vec3 vNormal;
+  varying vec3 vView;
   void main() {
     vUv = uv;
     vec3 p = position;
     vec2 c = uv * 2.0 - 1.0;
-    p.z += (1.0 - c.x * c.x) * (1.0 - pow(abs(c.y), 4.0)) * uBulge;
-    vNormal = normalize(normalMatrix * normalize(vec3(-c.x * uBulge * 1.6, -c.y * uBulge * 0.4, 1.0)));
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+    float rim = 1.0 - pow(abs(c.y), 5.0);
+    p.z += (1.0 - c.x * c.x) * rim * uBulge;
+    vec3 n = normalize(vec3(-2.0 * c.x * rim * uBulge * 1.4, 0.0, 1.0));
+    vNormal = normalize(normalMatrix * n);
+    vec4 view = modelViewMatrix * vec4(p, 1.0);
+    vView = normalize(-view.xyz);
+    gl_Position = projectionMatrix * view;
   }
 `
 
 // wording-ignore: GLSL source, not text for people
 const FRAGMENT = /* glsl */ `
-  uniform sampler2D uMap;
-  uniform float uTime, uDissolve, uSeed, uStrain;
-  uniform vec2 uPointer, uGrid;
+  uniform sampler2D uColour, uMetal;
+  uniform float uTime, uDissolve, uSeed, uStrain, uCrimp;
+  uniform vec2 uGrid;
   uniform vec3 uBurnInner, uBurnOuter;
   varying vec2 vUv;
   varying vec3 vNormal;
+  varying vec3 vView;
 
   // A slow field of overlapping ripples from three drifting centres: smooth, large blobs.
   float ripples(vec2 p, float t) {
@@ -44,26 +51,52 @@ const FRAGMENT = /* glsl */ `
   }
 
   void main() {
-    vec4 base = texture2D(uMap, vUv);
+    vec4 base = texture2D(uColour, vUv);
     if (base.a < 0.02) discard;
+    vec3 metalMap = texture2D(uMetal, vUv).rgb;
+    float gilded = metalMap.r, matt = metalMap.g;
+    bool crimp = vUv.y < uCrimp || vUv.y > 1.0 - uCrimp;
 
-    // ---- The foil's shimmer: interfering bands, stronger where the foil is bright ----
-    float t = uTime + uPointer.x * 1.4 + uPointer.y * 0.9;
-    float b1 = sin(vUv.x * 12.0 + vUv.y * 5.0 + t * 1.7 + cos(vUv.y * 4.6 - vUv.x * 3.8 + t * 0.9));
-    float b2 = sin(vUv.x * 7.5 - vUv.y * 8.5 - t * 1.2 + sin(vUv.x * 6.0 + t * 0.6));
-    float b3 = sin(vUv.x * 3.5 + vUv.y * 11.0 + t * 0.8);
-    float bands = max(0.0, b1 * 0.55 + b2 * 0.35 + b3 * 0.3);
-    float lum = dot(base.rgb, vec3(0.299, 0.587, 0.114));
-    vec3 light = normalize(vec3(-0.35 + uPointer.x * 0.8, 0.45 + uPointer.y * 0.6, 1.0));
-    float diffuse = 0.82 + 0.26 * max(dot(normalize(vNormal), light), 0.0);
-    vec3 shine = mix(vec3(1.0, 0.78, 0.48), vec3(1.0, 0.93, 0.78), b3 * 0.5 + 0.5);
-    // Thin bright crests where the bands meet, warmer and stronger on the gilding (bright texels)
-    float crest = smoothstep(0.62, 0.95, bands);
-    vec3 color = base.rgb * diffuse * (1.0 + crest * 0.35) + shine * crest * (0.05 + lum * 0.4);
-    // Straining, the light swells from within
-    color += uStrain * vec3(1.0, 0.7, 0.35) * (0.15 + 0.6 * pow(bands, 1.5)) * (0.4 + lum);
+    // ---- Relief: the wrapper's embossed lattice, the crimps' ridges ----
+    float height;
+    // Fine relief fades out when the pack is small on screen, rather than shimmer
+    if (crimp) {
+      float x = vUv.x * 120.0;
+      height = mix(0.5 + 0.5 * sin(x), 0.5, smoothstep(0.25, 0.6, fwidth(x)));
+    } else {
+      vec2 q = vUv * vec2(9.0, 14.0);
+      float lattice = min(abs(fract(q.x + q.y) - 0.5), abs(fract(q.x - q.y) - 0.5));
+      height = mix(0.35 + 0.65 * smoothstep(0.0, 0.14, lattice), 0.7, smoothstep(0.05, 0.14, fwidth(q.x))) * (1.0 - gilded) * (1.0 - matt);
+    }
+    vec3 n = normalize(vNormal + vec3(-dFdx(height), -dFdy(height), 0.0) * (crimp ? 0.6 : 0.35));
+    vec3 v = normalize(vView);
 
-    // ---- The crumbling: cells of a coarse grid, from the edges inward and by the field ----
+    // ---- Light: a soft key, a sharp highlight, a studio stripe in the reflection ----
+    vec3 key = normalize(vec3(-0.45, 0.6, 0.9));
+    float diffuse = 0.5 + 0.5 * max(dot(n, key), 0.0);
+    vec3 h = normalize(key + v);
+    float gloss = gilded > 0.5 ? 70.0 : 28.0;
+    float spec = pow(max(dot(n, h), 0.0), gloss);
+    vec3 r = reflect(-v, n);
+    float stripe = smoothstep(0.16, 0.0, abs(r.x * 0.8 + r.y * 0.55 + 0.05));
+    float fresnel = pow(1.0 - max(dot(n, v), 0.0), 2.0);
+
+    vec3 color;
+    if (gilded > 0.5) {
+      vec3 goldTint = vec3(1.0, 0.8, 0.5);
+      color = base.rgb * (0.45 + 0.75 * diffuse) + goldTint * (spec * 1.4 + stripe * 0.9);
+    } else if (matt > 0.5) {
+      color = base.rgb * (0.85 + 0.2 * diffuse) + spec * 0.08;
+    } else {
+      // Bare foil: deep, with a thin-film sheen at grazing angles and on the lattice's crests
+      vec3 film = 0.5 + 0.5 * cos(6.2831 * (fresnel * 1.6 + height * 0.25 + uTime * 0.03 + vec3(0.0, 0.33, 0.67)));
+      color = base.rgb * (0.6 + 0.75 * diffuse) + vec3(1.0, 0.72, 0.55) * (spec * 0.5 + stripe * 0.4)
+        + film * vec3(1.0, 0.75, 0.6) * fresnel * 0.18 * (0.4 + height);
+    }
+    // Straining, light swells from within, through the seal and the lattice
+    color += uStrain * vec3(1.0, 0.62, 0.3) * (0.25 + 0.75 * (1.0 - height)) * (0.35 + 0.65 * uStrain);
+
+    // ---- The crumbling ----
     if (uDissolve > 0.001) {
       vec2 cell = (floor(vUv * uGrid) + 0.5) / uGrid;
       float d = uDissolve * uDissolve * (3.0 - 2.0 * uDissolve) * 1.02 - 0.01;
@@ -80,40 +113,51 @@ const FRAGMENT = /* glsl */ `
   }
 `
 
-export type PackScene = Awaited<ReturnType<typeof createPackScene>>
+type Box = { x: number, y: number, width: number, height: number }
+type Pack = {
+  holder: THREE.Group
+  mesh: THREE.Mesh
+  uniforms: Record<string, THREE.IUniform>
+  motion: { drop: number, spin: number, scale: number, quake: number }
+  punch: { at: number, amount: number }
+  phase: number
+  slot: Box
+}
 
-export async function createPackScene(canvas: HTMLCanvasElement, words: PackWords, { reduced = false } = {}) {
+export type PacksScene = Awaited<ReturnType<typeof createPacksScene>>
+
+export async function createPacksScene(canvas: HTMLCanvasElement, words: PackWords, count: number, { reduced = false } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' })
   renderer.setClearColor(0x000000, 0)
   renderer.outputColorSpace = THREE.SRGBColorSpace
   const scene = new THREE.Scene()
-  const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 50)
-  camera.position.set(0, 0, 9)
+  // A perspective camera whose plane z = 0 is the page, one unit per CSS pixel
+  const camera = new THREE.PerspectiveCamera(24, 1, 1, 20000)
 
-  const texture = new THREE.CanvasTexture(await drawPackFace(words))
-  texture.colorSpace = THREE.SRGBColorSpace
-  texture.anisotropy = renderer.capabilities.getMaxAnisotropy()
+  const faces = await drawPackFace(words)
+  const colour = new THREE.CanvasTexture(faces.colour)
+  colour.colorSpace = THREE.SRGBColorSpace
+  colour.anisotropy = renderer.capabilities.getMaxAnisotropy()
+  const metal = new THREE.CanvasTexture(faces.metal)
+  const geometry = new THREE.PlaneGeometry(1, PACK_HEIGHT / PACK_WIDTH, 32, 48)
+  const material = new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, side: THREE.DoubleSide })
 
-  const height = 3.2, width = height * PACK_WIDTH / PACK_HEIGHT
-  const uniforms = {
-    uMap: { value: texture }, uTime: { value: 0 }, uDissolve: { value: 0 }, uStrain: { value: 0 },
-    uSeed: { value: Math.random() * 6 }, uPointer: { value: new THREE.Vector2() }, uBulge: { value: 0.12 },
-    uGrid: { value: new THREE.Vector2(58, 58 * PACK_HEIGHT / PACK_WIDTH) },
-    uBurnInner: { value: new THREE.Color('#fff6e2') }, uBurnOuter: { value: new THREE.Color('#e8a764') },
-  }
-  const pack = new THREE.Mesh(
-    new THREE.PlaneGeometry(width, height, 40, 60),
-    new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms, transparent: true, side: THREE.DoubleSide }),
-  )
-  const holder = new THREE.Group()
-  holder.add(pack)
-  scene.add(holder)
+  const packs: Pack[] = Array.from({ length: count }, (_, i) => {
+    const uniforms = {
+      uColour: { value: colour }, uMetal: { value: metal }, uTime: { value: 0 }, uDissolve: { value: 0 }, uStrain: { value: 0 },
+      uSeed: { value: Math.random() * 6 }, uBulge: { value: 0.1 }, uCrimp: { value: CRIMP / PACK_HEIGHT },
+      uGrid: { value: new THREE.Vector2(42, 42 * PACK_HEIGHT / PACK_WIDTH) },
+      uBurnInner: { value: new THREE.Color('#fff6e2') }, uBurnOuter: { value: new THREE.Color('#e8a764') },
+    }
+    const mesh = new THREE.Mesh(geometry, material.clone())
+    ;(mesh.material as THREE.ShaderMaterial).uniforms = uniforms
+    const holder = new THREE.Group()
+    holder.add(mesh)
+    scene.add(holder)
+    return { holder, mesh, uniforms, motion: { drop: 0, spin: 0, scale: 1, quake: 0 }, punch: { at: -1, amount: 0 }, phase: i * 1.7, slot: { x: 0, y: 0, width: 0, height: 0 } }
+  })
 
-  // ---- State, driven by the timelines below and read each frame ----
-  const pointer = { x: 0, y: 0, tx: 0, ty: 0 }
-  const motion = { y: 0, spin: 0, scale: 1, quake: 0 }
-  // A punch: a quick swell that rings down (the pack being struck, or giving)
-  const punch = { at: -1, amount: 0 }
+  const pointer = { x: -1, y: -1 }
   let running = true
   let last = performance.now()
   let clock = 0
@@ -126,7 +170,7 @@ export async function createPackScene(canvas: HTMLCanvasElement, words: PackWord
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
     renderer.setSize(box.width, box.height, false)
     camera.aspect = box.width / box.height
-    camera.position.z = camera.aspect < 0.75 ? 9 / Math.max(camera.aspect / 0.75, 0.55) : 9
+    camera.position.set(0, 0, box.height / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)))
     camera.updateProjectionMatrix()
   }
 
@@ -136,42 +180,53 @@ export async function createPackScene(canvas: HTMLCanvasElement, words: PackWord
     last = now
     clock += dt
     resize()
-    uniforms.uTime.value = clock
-    pointer.x += (pointer.tx - pointer.x) * Math.min(dt * 8, 1)
-    pointer.y += (pointer.ty - pointer.y) * Math.min(dt * 8, 1)
-    uniforms.uPointer.value.set(pointer.x, pointer.y)
-    // The chaotic tremble: three incommensurate frequencies, scaled by how hard it strains
-    const q = motion.quake
-    const tremble = 0.06 * (Math.sin(5 * clock) + Math.cos(0.33 + 41.2 * clock) + Math.cos(67.1 * clock)) * q
-    let swell = 0, twist = 0
-    if (punch.at >= 0) {
-      const age = clock - punch.at, span = 0.42
-      if (age > span) punch.at = -1
-      else {
-        const fall = Math.pow(1 - age / span, 3)
-        swell = punch.amount * Math.sin(50.8 * age) * fall
-        twist = punch.amount * 0.5 * Math.sin(40.8 * age) * Math.pow(1 - age / span, 2)
+    for (const pack of packs) {
+      const { slot, motion, punch, holder, uniforms } = pack
+      uniforms.uTime!.value = clock
+      // The pack fits the height of its place, centred on it
+      const size = Math.min(slot.height * 1.02 / (PACK_HEIGHT / PACK_WIDTH), slot.width * 0.9)
+      const cx = slot.x + slot.width / 2, cy = slot.y + slot.height / 2
+      // It leans toward the pointer
+      const lean = pointer.x < 0 ? { x: 0, y: 0 } : {
+        x: THREE.MathUtils.clamp((pointer.x - cx) / Math.max(shownWidth * 0.35, 1), -1, 1),
+        y: THREE.MathUtils.clamp((pointer.y - cy) / Math.max(shownHeight * 0.35, 1), -1, 1),
       }
+      const q = motion.quake
+      const tremble = 0.07 * (Math.sin(5 * clock + pack.phase) + Math.cos(0.33 + 41.2 * clock + pack.phase) + Math.cos(67.1 * clock)) * q
+      let swell = 0, twist = 0
+      if (punch.at >= 0) {
+        const age = clock - punch.at, span = 0.42
+        if (age > span) punch.at = -1
+        else {
+          swell = punch.amount * Math.sin(50.8 * age) * Math.pow(1 - age / span, 3)
+          twist = punch.amount * 0.5 * Math.sin(40.8 * age) * Math.pow(1 - age / span, 2)
+        }
+      }
+      const idle = reduced ? 0 : Math.sin(clock * 1.4 + pack.phase) * 0.012
+      holder.position.set(cx - shownWidth / 2, shownHeight / 2 - cy + motion.drop * shownHeight, 0)
+      holder.rotation.set(lean.y * 0.3 + idle * 4, lean.x * 0.42 + motion.spin, tremble + twist + idle)
+      holder.scale.setScalar(size * (motion.scale + swell))
+      pack.mesh.visible = uniforms.uDissolve!.value < 0.999 && size > 0
     }
-    const idle = reduced ? 0 : Math.sin(clock * 1.3) * 0.035
-    holder.position.set(0, motion.y + idle, 0)
-    holder.rotation.set(-pointer.y * 0.26, pointer.x * 0.34 + motion.spin, tremble + twist)
-    holder.scale.setScalar(motion.scale + swell)
-    pack.visible = uniforms.uDissolve.value < 0.999
     renderer.render(scene, camera)
     requestAnimationFrame(frame)
   }
   requestAnimationFrame(frame)
 
   const tween = (target: object, vars: gsap.TweenVars) => new Promise<void>(resolve => { gsap.to(target, { ...vars, onComplete: resolve }) })
-  const corners = [[-width / 2, -height / 2], [width / 2, -height / 2], [-width / 2, height / 2], [width / 2, height / 2]] as const
+  const corners = [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]].map(([x, y]) => [x!, y! * PACK_HEIGHT / PACK_WIDTH] as const)
   const point = new THREE.Vector3()
+  const kill = () => packs.forEach(pack => gsap.killTweensOf([pack.motion, pack.uniforms.uDissolve, pack.uniforms.uStrain]))
 
   return {
-    /** Where the pointer is over the stage, each axis in -1..1. */
-    setPointer(x: number, y: number) { pointer.tx = x; pointer.ty = y },
-    /** The pack's box on the canvas, in CSS pixels. */
-    packRect() {
+    /** The place of each pack (and of its cards), in canvas pixels. */
+    setSlots(slots: Box[]) { slots.forEach((slot, i) => { if (packs[i]) packs[i]!.slot = slot }) },
+    /** The pointer over the canvas, in its pixels (negative: away). */
+    setPointer(x: number, y: number) { pointer.x = x; pointer.y = y },
+    /** A pack's box on the canvas, in its pixels. */
+    packRect(i: number) {
+      const holder = packs[i]?.holder
+      if (!holder) return { x: 0, y: 0, width: 0, height: 0 }
       holder.updateMatrixWorld()
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
       for (const [x, y] of corners) {
@@ -181,49 +236,52 @@ export async function createPackScene(canvas: HTMLCanvasElement, words: PackWord
       }
       return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 }
     },
-    /** A fresh pack drops in, turning to face the player, and lands with a little bounce. */
+    /** The packs drop in one after the other and land with a little bounce. */
     async enter() {
-      gsap.killTweensOf([motion, uniforms.uDissolve, uniforms.uStrain])
-      uniforms.uDissolve.value = 0
-      uniforms.uStrain.value = 0
-      uniforms.uSeed.value = Math.random() * 6
-      motion.quake = 0
-      if (reduced) { Object.assign(motion, { y: 0, spin: 0, scale: 1 }); return }
-      Object.assign(motion, { y: 4.4, spin: -0.9, scale: 0.9 })
-      await tween(motion, { y: 0, spin: 0, scale: 1, duration: 0.42, ease: 'power3.out' })
-      punch.at = clock; punch.amount = 0.05
+      kill()
+      for (const pack of packs) {
+        pack.uniforms.uDissolve!.value = 0
+        pack.uniforms.uStrain!.value = 0
+        Object.assign(pack.motion, reduced ? { drop: 0, spin: 0, scale: 1, quake: 0 } : { drop: 0.9, spin: -0.7, scale: 0.9, quake: 0 })
+      }
+      if (reduced) return
+      await Promise.all(packs.map((pack, i) => tween(pack.motion, { drop: 0, spin: 0, scale: 1, duration: 0.5, delay: i * 0.05, ease: 'power3.out' })
+        .then(() => { pack.punch.at = clock; pack.punch.amount = 0.04 })))
     },
-    /** A touch on the pack: a small jolt. */
-    poke() { if (!reduced) { punch.at = clock; punch.amount = 0.06 } },
     /**
-     * The opening: it strains for `duration` (trembling, swelling, its edges crumbling, `onStrain`
-     * called each frame for the crumbs), then gives. Resolves at the moment it gives.
+     * All strain together for `duration` (`onStrain` each frame, for the crumbs), then each gives
+     * within a short spread; `onBurst(i)` when pack i gives. Resolves when the last has given.
      */
-    async open(duration = 0.95, onStrain?: (progress: number) => void) {
-      if (reduced) { uniforms.uDissolve.value = 1; return }
+    async open(duration = 0.95, onStrain?: (progress: number) => void, onBurst?: (i: number) => void) {
+      if (reduced) { packs.forEach((pack, i) => { pack.uniforms.uDissolve!.value = 1; onBurst?.(i) }); return }
       const strain = { p: 0 }
-      gsap.to(uniforms.uDissolve, { value: 0.3, duration: duration * 0.95, ease: 'sine.inOut' })
+      for (const pack of packs) gsap.to(pack.uniforms.uDissolve!, { value: 0.3, duration: duration * 0.95, ease: 'sine.inOut' })
       await tween(strain, {
         p: 1, duration, ease: 'none',
         onUpdate: () => {
-          motion.quake = strain.p
-          motion.scale = 1 + 0.15 * strain.p
-          uniforms.uStrain.value = strain.p * strain.p
+          for (const pack of packs) {
+            pack.motion.quake = strain.p
+            pack.motion.scale = 1 + 0.15 * strain.p
+            pack.uniforms.uStrain!.value = strain.p * strain.p
+          }
           onStrain?.(strain.p)
         },
       })
-      motion.quake = 0
-      uniforms.uStrain.value = 0
-      punch.at = clock; punch.amount = 0.14
-      gsap.to(uniforms.uDissolve, { value: 1, duration: duration * 0.11, ease: 'none' })
-      gsap.to(motion, { scale: 1.2, duration: 0.25, ease: 'power2.out' })
+      await Promise.all(packs.map((pack, i) => new Promise<void>(done => setTimeout(() => {
+        pack.motion.quake = 0
+        pack.uniforms.uStrain!.value = 0
+        onBurst?.(i)
+        pack.punch.at = clock; pack.punch.amount = 0.14
+        gsap.to(pack.uniforms.uDissolve!, { value: 1, duration: duration * 0.11, ease: 'none' })
+        gsap.to(pack.motion, { scale: 1.2, duration: 0.25, ease: 'power2.out' })
+        done()
+      }, Math.random() * 90))))
     },
-    resize,
     dispose() {
       running = false
-      gsap.killTweensOf([motion, uniforms.uDissolve, uniforms.uStrain])
-      texture.dispose()
-      pack.geometry.dispose(); (pack.material as THREE.Material).dispose()
+      kill()
+      colour.dispose(); metal.dispose(); geometry.dispose()
+      for (const pack of packs) (pack.mesh.material as THREE.Material).dispose()
       renderer.dispose()
     },
   }

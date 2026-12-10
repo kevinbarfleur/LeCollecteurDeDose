@@ -5,7 +5,9 @@ import type { Card } from '~/types/card'
 // A card that came out of a booster. It materializes face down: it appears cell by cell through a
 // noise, with a flat rim in its tier's colour at the edge of what has appeared (an SVG filter, so
 // that the real card is what dissolves in). A rare one then strains in its tier's light; then it
-// turns over with a burst in its colour. The face is the site's own GameCard, with its tilt and foil.
+// turns over with a flash in its colour and keeps an aura: a soft glow that breathes, slow rays,
+// a glint running round its edge, and for the rarest, motes rising. The face is the site's own
+// GameCard, with its tilt and foil.
 const props = defineProps<{ card: Card, revealed: boolean, charging?: boolean, materializing?: boolean, rarity: 0 | 1 | 2 }>()
 const emit = defineEmits<{ materialized: [] }>()
 const tierRgb: Record<string, string> = { T0: '233, 190, 92', T1: '176, 140, 230', T2: '120, 170, 210', T3: '196, 188, 176' }
@@ -61,7 +63,8 @@ watch(() => props.materializing, async on => {
         <feMerge><feMergeNode in="card" /><feMergeNode in="edge" /></feMerge>
       </filter>
     </svg>
-    <span class="opening-card__burst" aria-hidden="true" />
+    <span v-if="rarity > 0" class="opening-card__aura" aria-hidden="true" />
+    <span v-if="rarity > 0" class="opening-card__flash" aria-hidden="true" />
     <div class="opening-card__body" :style="appearing ? { filter: `url(#${filterId})` } : undefined">
       <div class="opening-card__face opening-card__face--back" aria-hidden="true">
         <GameCard :card="card" :owned="false" preview-only view-only />
@@ -70,6 +73,8 @@ watch(() => props.materializing, async on => {
         <GameCard v-if="revealed" :card="card" owned preview-only :show-flavour="false" />
       </div>
     </div>
+    <span v-if="rarity > 0" class="opening-card__rim" aria-hidden="true" />
+    <span v-if="rarity === 2" class="opening-card__motes" aria-hidden="true"><i v-for="n in 7" :key="n" :style="{ '--n': n }" /></span>
   </div>
 </template>
 
@@ -105,30 +110,64 @@ watch(() => props.materializing, async on => {
   from { transform: translate(-1.5px, .5px) rotate(-.6deg); }
   to { transform: translate(1.5px, -.5px) rotate(.6deg); }
 }
-/* Once turned, rares keep a halo of their colour */
-.is-revealed.opening-card--r1 .opening-card__face--front { box-shadow: 0 0 0 1px rgba(var(--tint), .6), 0 0 22px 2px rgba(var(--tint), .45); }
-.is-revealed.opening-card--r2 .opening-card__face--front { box-shadow: 0 0 0 2px rgba(var(--tint), .85), 0 0 40px 8px rgba(var(--tint), .6); }
-/* The burst of light when a rare turns over */
-.opening-card__burst {
-  position: absolute; left: 50%; top: 50%; width: 260%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; pointer-events: none;
-  background:
-    radial-gradient(circle, rgba(var(--tint), .9) 0%, rgba(var(--tint), .35) 18%, transparent 46%),
-    repeating-conic-gradient(from 0deg, rgba(var(--tint), .5) 0deg 4deg, transparent 4deg 22deg);
-  -webkit-mask: radial-gradient(circle, #000 20%, transparent 62%); mask: radial-gradient(circle, #000 20%, transparent 62%);
-  opacity: 0; scale: .3; z-index: -1; mix-blend-mode: screen;
+/* ---- The aura of a rare card, once turned ---- */
+@property --aura-turn { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+.opening-card__aura {
+  position: absolute; inset: -38%; z-index: -1; pointer-events: none; opacity: 0;
+  transition: opacity .5s ease-out;
 }
-.is-revealed.opening-card--r1 .opening-card__burst { animation: burst .9s cubic-bezier(.15, .7, .3, 1) forwards; }
-.is-revealed.opening-card--r2 .opening-card__burst { animation: burst 1.6s cubic-bezier(.15, .7, .3, 1) forwards, spin 6s linear infinite; }
-@keyframes burst {
-  0% { opacity: 0; scale: .3; }
-  18% { opacity: 1; scale: 1; }
-  100% { opacity: var(--rest, 0); scale: 1.15; }
+.is-revealed .opening-card__aura, .is-charging .opening-card__aura { opacity: 1; }
+.is-charging .opening-card__aura { opacity: .55; }
+/* A soft glow that breathes */
+.opening-card__aura::before {
+  content: ""; position: absolute; inset: 14%; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(var(--tint), .95), rgba(var(--tint), .45) 45%, transparent 80%);
+  filter: blur(12px); animation: aura-breathe 2.8s ease-in-out infinite;
 }
-.opening-card--r2 { --rest: .35; }
-@keyframes spin { to { rotate: 360deg; } }
+/* Slow rays, faint at the card and fading outward */
+.opening-card__aura::after {
+  content: ""; position: absolute; inset: 0; border-radius: 50%;
+  background: repeating-conic-gradient(from var(--aura-turn), rgba(var(--tint), 0) 0deg, rgba(var(--tint), .7) 5deg, rgba(var(--tint), 0) 12deg, rgba(var(--tint), 0) 24deg);
+  -webkit-mask: radial-gradient(closest-side, transparent 30%, #000 46%, transparent 92%);
+  mask: radial-gradient(closest-side, transparent 30%, #000 46%, transparent 92%);
+  filter: blur(1.5px); mix-blend-mode: screen; animation: aura-turn 18s linear infinite;
+}
+.opening-card--r1 .opening-card__aura { inset: -26%; }
+.opening-card--r1 .opening-card__aura::before { opacity: .75; }
+.opening-card--r1 .opening-card__aura::after { opacity: .45; animation-duration: 26s; }
+@keyframes aura-breathe { 0%, 100% { transform: scale(.94); opacity: .8; } 50% { transform: scale(1.05); opacity: 1; } }
+@keyframes aura-turn { to { --aura-turn: 360deg; } }
+/* A glint running round the edge */
+@property --rim-turn { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+.opening-card__rim {
+  position: absolute; inset: -2px; border-radius: 12px; padding: 2px; pointer-events: none; opacity: 0;
+  background: conic-gradient(from var(--rim-turn), transparent 0 62%, rgba(var(--tint), .9) 74%, #fff 79%, rgba(var(--tint), .9) 84%, transparent 94%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  filter: drop-shadow(0 0 4px rgba(var(--tint), .9)); animation: rim-turn 3.2s linear infinite; transition: opacity .4s .3s;
+}
+.is-revealed .opening-card__rim { opacity: 1; }
+.opening-card--r1 .opening-card__rim { animation-duration: 4.6s; }
+@keyframes rim-turn { to { --rim-turn: 360deg; } }
+/* The flash when a rare turns over */
+.opening-card__flash {
+  position: absolute; inset: -45%; border-radius: 50%; pointer-events: none; opacity: 0; z-index: 3;
+  background: radial-gradient(closest-side, #fff 0%, rgba(var(--tint), .85) 22%, rgba(var(--tint), .25) 48%, transparent 72%);
+  mix-blend-mode: screen;
+}
+.is-revealed .opening-card__flash { animation: flash .75s cubic-bezier(.2, .8, .3, 1) .12s both; }
+@keyframes flash { 0% { opacity: 0; transform: scale(.4); } 15% { opacity: 1; transform: scale(.9); } 100% { opacity: 0; transform: scale(1.35); } }
+/* Motes rising from the rarest */
+.opening-card__motes { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+.opening-card__motes i {
+  position: absolute; bottom: 8%; left: calc(8% + var(--n) * 12%); width: 4px; height: 4px; border-radius: 50%; opacity: 0;
+  background: #fff6dc; box-shadow: 0 0 6px 2px rgba(var(--tint), .9);
+}
+.is-revealed .opening-card__motes i { animation: mote 2.6s ease-out infinite; animation-delay: calc(var(--n) * .37s + .6s); }
+@keyframes mote { 0% { opacity: 0; transform: translateY(0) scale(.6); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateY(-140%) translateX(calc((var(--n) - 4) * 3px)) scale(1); } }
 @media (prefers-reduced-motion: reduce) {
   .opening-card__body { transition: none; }
   .is-charging .opening-card__body { animation: none; }
-  .opening-card__burst { display: none; }
+  .opening-card__aura::before, .opening-card__aura::after, .opening-card__rim, .opening-card__motes, .opening-card__flash { animation: none !important; }
 }
 </style>

@@ -1,11 +1,15 @@
-// The face of a booster, drawn once on a 2D canvas and handed to the pack's shader as its texture:
-// a wrapper of dark bronze foil crimped at both ends, a gilded frame, the Collecteur's seal at its
-// heart and its name above. Drawn rather than painted so that it needs no asset but the logo, and
-// stays sharp at any size. The wrapper's shine and its light are the shader's (scene.ts).
+// The face of a booster, drawn once on two 2D canvases for the pack's shader (scene.ts):
+// - `colour`: what is printed on the foil (the oxblood wrapper, the gilding, the seal and its logo);
+// - `metal`: where the foil is gilded (red channel), and where it is printed matt (green channel:
+//   the logo, the lettering's shadow), so that the shader lights gold as gold and paper as paper.
+// The wrapper's own relief (its lattice, its crimps) and its shine are the shader's.
 
 export const PACK_WIDTH = 512
 export const PACK_HEIGHT = 800
-const CRIMP = 46
+export const CRIMP = 52
+
+/** The words printed on the wrapper (from the dictionary: collection.opening.pack.*). */
+export type PackWords = { name: string, subtitle: string, kind: string, line: string }
 
 function image(src: string) {
   return new Promise<HTMLImageElement | null>(resolve => {
@@ -16,168 +20,132 @@ function image(src: string) {
   })
 }
 
-/** The outline of the wrapper: straight sides, zigzag crimps at the top and the bottom. */
+/** The outline of the wrapper: straight sides, fine zigzag crimps at both ends. */
 function wrapperPath(ctx: CanvasRenderingContext2D, w: number, h: number) {
-  const teeth = 16, step = w / teeth, depth = 9
+  const teeth = 22, step = w / teeth, depth = 7
   ctx.beginPath()
   ctx.moveTo(0, depth)
-  for (let i = 0; i < teeth; i++) {
-    ctx.lineTo(i * step + step / 2, 0)
-    ctx.lineTo((i + 1) * step, depth)
-  }
+  for (let i = 0; i < teeth; i++) { ctx.lineTo(i * step + step / 2, 0); ctx.lineTo((i + 1) * step, depth) }
   ctx.lineTo(w, h - depth)
-  for (let i = teeth; i > 0; i--) {
-    ctx.lineTo(i * step - step / 2, h)
-    ctx.lineTo((i - 1) * step, h - depth)
-  }
+  for (let i = teeth; i > 0; i--) { ctx.lineTo(i * step - step / 2, h); ctx.lineTo((i - 1) * step, h - depth) }
   ctx.closePath()
 }
 
-function crimp(ctx: CanvasRenderingContext2D, y: number, w: number, flip: boolean) {
-  const band = ctx.createLinearGradient(0, y, 0, y + CRIMP)
-  band.addColorStop(0, flip ? '#1d140e' : '#5a3d24')
-  band.addColorStop(0.5, '#3b2818')
-  band.addColorStop(1, flip ? '#5a3d24' : '#1d140e')
-  ctx.fillStyle = band
-  ctx.fillRect(0, y, w, CRIMP)
-  // The pressed ridges of the seal
-  ctx.globalAlpha = 0.5
-  for (let x = 3; x < w; x += 7) {
-    ctx.fillStyle = 'rgba(0, 0, 0, .55)'
-    ctx.fillRect(x, y + 10, 2, CRIMP - 20)
-    ctx.fillStyle = 'rgba(255, 214, 160, .18)'
-    ctx.fillRect(x + 2, y + 10, 1, CRIMP - 20)
-  }
-  ctx.globalAlpha = 1
-}
+/** Draws the same shapes on both canvases: in colour on one, as metal on the other. */
+type Pen = (ctx: CanvasRenderingContext2D, paint: string | CanvasGradient, metal: boolean) => void
 
-/** A gilded corner flourish, at the origin, pointing into the frame. */
-function flourish(ctx: CanvasRenderingContext2D) {
-  ctx.beginPath()
-  ctx.moveTo(0, 58); ctx.lineTo(0, 12); ctx.quadraticCurveTo(0, 0, 12, 0); ctx.lineTo(58, 0)
-  ctx.moveTo(10, 36); ctx.lineTo(10, 18); ctx.quadraticCurveTo(10, 10, 18, 10); ctx.lineTo(36, 10)
-  ctx.stroke()
-  ctx.beginPath(); ctx.arc(20, 20, 4.5, 0, Math.PI * 2); ctx.fill()
-}
-
-/** The words printed on the wrapper (from the dictionary: collection.opening.pack.*). */
-export type PackWords = { name: string, subtitle: string, kind: string, line: string }
-
-export async function drawPackFace(words: PackWords): Promise<HTMLCanvasElement> {
+export async function drawPackFace(words: PackWords): Promise<{ colour: HTMLCanvasElement, metal: HTMLCanvasElement }> {
   const w = PACK_WIDTH, h = PACK_HEIGHT
-  const canvas = document.createElement('canvas')
-  canvas.width = w
-  canvas.height = h
-  const ctx = canvas.getContext('2d')!
+  const make = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c }
+  const colour = make(), metal = make()
+  const c = colour.getContext('2d')!, m = metal.getContext('2d')!
   const [logo] = await Promise.all([
     image('/images/logo.png'),
     document.fonts?.load('700 40px Cinzel').catch(() => undefined),
     document.fonts?.load('italic 400 24px "Crimson Text"').catch(() => undefined),
   ])
+  m.fillStyle = '#000'
+  m.fillRect(0, 0, w, h)
 
-  ctx.save()
-  wrapperPath(ctx, w, h)
-  ctx.clip()
+  for (const ctx of [c, m]) { ctx.save(); wrapperPath(ctx, w, h); ctx.clip() }
 
-  // The foil: dark bronze, lit from the upper left, brushed on the diagonal
-  const foil = ctx.createLinearGradient(0, 0, w, h)
-  foil.addColorStop(0, '#4a3220')
-  foil.addColorStop(0.35, '#241811')
-  foil.addColorStop(0.6, '#2f2016')
-  foil.addColorStop(1, '#120c08')
-  ctx.fillStyle = foil
-  ctx.fillRect(0, 0, w, h)
-  ctx.globalAlpha = 0.07
-  for (let i = -h; i < w + h; i += 3) {
-    ctx.strokeStyle = i % 9 === 0 ? '#ffd9a6' : '#000'
-    ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i - h * 0.6, h); ctx.stroke()
+  // ---- The wrapper: oxblood foil, darker toward the crimps, an ember low on it ----
+  const foil = c.createLinearGradient(0, 0, 0, h)
+  foil.addColorStop(0, '#2a0b0c')
+  foil.addColorStop(0.18, '#5a1414')
+  foil.addColorStop(0.55, '#3d0d10')
+  foil.addColorStop(0.85, '#250809')
+  foil.addColorStop(1, '#140506')
+  c.fillStyle = foil
+  c.fillRect(0, 0, w, h)
+  const ember = c.createRadialGradient(w / 2, h * 0.5, 20, w / 2, h * 0.5, w * 0.9)
+  ember.addColorStop(0, 'rgba(190, 60, 30, .35)')
+  ember.addColorStop(1, 'rgba(190, 60, 30, 0)')
+  c.fillStyle = ember
+  c.fillRect(0, 0, w, h)
+
+  // Both canvases: a shape in its colour, and in the metal map (red = gilded)
+  const both: (draw: Pen, paint: string | CanvasGradient, gilded?: boolean) => void = (draw, paint, gilded = true) => {
+    draw(c, paint, false)
+    draw(m, gilded ? '#ff0000' : '#00ff00', true)
   }
-  ctx.globalAlpha = 1
-  // The Vaal's red, smouldering low on the wrapper
-  const ember = ctx.createRadialGradient(w / 2, h * 0.86, 10, w / 2, h * 0.86, w * 0.75)
-  ember.addColorStop(0, 'rgba(150, 30, 22, .55)')
-  ember.addColorStop(1, 'rgba(150, 30, 22, 0)')
-  ctx.fillStyle = ember
-  ctx.fillRect(0, 0, w, h)
+  const gold = c.createLinearGradient(0, 0, w, h)
+  gold.addColorStop(0, '#f6dc9c')
+  gold.addColorStop(0.35, '#c8955a')
+  gold.addColorStop(0.6, '#f0c27e')
+  gold.addColorStop(1, '#a8743f')
 
-  crimp(ctx, 0, w, false)
-  crimp(ctx, h - CRIMP, w, true)
-
-  // The gilded frame and its corners
-  const inset = 30, top = CRIMP + 16, bottom = h - CRIMP - 16
-  ctx.strokeStyle = 'rgba(0, 0, 0, .6)'
-  ctx.lineWidth = 4
-  ctx.strokeRect(inset + 1, top + 2, w - inset * 2, bottom - top)
-  const gold = ctx.createLinearGradient(0, top, 0, bottom)
-  gold.addColorStop(0, '#e9c486')
-  gold.addColorStop(0.5, '#a8743f')
-  gold.addColorStop(1, '#d6a565')
-  ctx.strokeStyle = gold
-  ctx.fillStyle = gold
-  ctx.lineWidth = 2
-  ctx.strokeRect(inset, top, w - inset * 2, bottom - top)
-  ctx.lineWidth = 1
-  ctx.strokeRect(inset + 8, top + 8, w - inset * 2 - 16, bottom - top - 16)
-  ctx.lineWidth = 2.2
-  for (const [x, y, sx, sy] of [[inset + 14, top + 14, 1, 1], [w - inset - 14, top + 14, -1, 1], [inset + 14, bottom - 14, 1, -1], [w - inset - 14, bottom - 14, -1, -1]]) {
-    ctx.save(); ctx.translate(x, y); ctx.scale(sx, sy); flourish(ctx); ctx.restore()
+  // ---- The crimps: bands of gilded foil at both ends ----
+  for (const y of [0, h - CRIMP]) {
+    both((ctx, paint) => { ctx.fillStyle = paint; ctx.fillRect(0, y, w, CRIMP) }, gold)
+    c.fillStyle = 'rgba(40, 14, 8, .35)'
+    c.fillRect(0, y, w, CRIMP)
   }
 
-  // The name, engraved
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
-  const engrave = (text: string, y: number, font: string, fill: string | CanvasGradient, spacing = 0) => {
-    ctx.font = font
-    if ('letterSpacing' in ctx) (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = `${spacing}px`
-    ctx.fillStyle = 'rgba(0, 0, 0, .8)'
-    ctx.fillText(text, w / 2, y + 2)
-    ctx.fillStyle = fill
-    ctx.fillText(text, w / 2, y)
+  // ---- The frame: a double gilded border with cut corners ----
+  const inset = 26, top = CRIMP + 18, bottom = h - CRIMP - 18
+  const cut = (ctx: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number, k: number) => {
+    ctx.beginPath()
+    ctx.moveTo(x0 + k, y0); ctx.lineTo(x1 - k, y0); ctx.lineTo(x1, y0 + k); ctx.lineTo(x1, y1 - k)
+    ctx.lineTo(x1 - k, y1); ctx.lineTo(x0 + k, y1); ctx.lineTo(x0, y1 - k); ctx.lineTo(x0, y0 + k); ctx.closePath()
   }
-  engrave(words.name, top + 66, '700 38px Cinzel, Georgia, serif', gold, 2)
-  engrave(words.subtitle, top + 116, '700 30px Cinzel, Georgia, serif', gold, 8)
+  both((ctx, paint) => { ctx.strokeStyle = paint; ctx.lineWidth = 4; cut(ctx, inset, top, w - inset, bottom, 22); ctx.stroke() }, gold)
+  both((ctx, paint) => { ctx.strokeStyle = paint; ctx.lineWidth = 1.5; cut(ctx, inset + 11, top + 11, w - inset - 11, bottom - 11, 16); ctx.stroke() }, gold)
+  // Diamonds at the corners and midpoints of the frame
+  const diamond = (ctx: CanvasRenderingContext2D, x: number, y: number, r: number) => {
+    ctx.beginPath(); ctx.moveTo(x, y - r); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r); ctx.lineTo(x - r, y); ctx.closePath(); ctx.fill()
+  }
+  for (const [x, y] of [[w / 2, top], [w / 2, bottom], [inset, (top + bottom) / 2], [w - inset, (top + bottom) / 2]]) {
+    both((ctx, paint) => { ctx.fillStyle = paint; diamond(ctx, x, y, 9) }, gold)
+  }
 
-  // The seal: a gilded ring around the logo, half sunk in the foil
-  const cx = w / 2, cy = h * 0.52, r = 118
-  const halo = ctx.createRadialGradient(cx, cy, r * 0.6, cx, cy, r * 1.7)
-  halo.addColorStop(0, 'rgba(232, 167, 100, .22)')
-  halo.addColorStop(1, 'rgba(232, 167, 100, 0)')
-  ctx.fillStyle = halo
-  ctx.fillRect(0, 0, w, h)
-  ctx.beginPath(); ctx.arc(cx, cy + 4, r + 12, 0, Math.PI * 2); ctx.fillStyle = 'rgba(0, 0, 0, .55)'; ctx.fill()
-  ctx.beginPath(); ctx.arc(cx, cy, r + 10, 0, Math.PI * 2); ctx.fillStyle = gold; ctx.fill()
-  ctx.beginPath(); ctx.arc(cx, cy, r + 4, 0, Math.PI * 2); ctx.fillStyle = '#140d09'; ctx.fill()
-  const disc = ctx.createRadialGradient(cx - r * 0.3, cy - r * 0.35, 4, cx, cy, r)
-  disc.addColorStop(0, '#4a3322')
-  disc.addColorStop(1, '#120c08')
-  ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fillStyle = disc; ctx.fill()
-  if (logo) {
-    ctx.save()
-    ctx.beginPath(); ctx.arc(cx, cy, r - 6, 0, Math.PI * 2); ctx.clip()
-    const size = (r - 6) * 2
-    ctx.drawImage(logo, cx - size / 2, cy - size / 2, size, size)
+  // ---- The name, struck in gold ----
+  c.textAlign = m.textAlign = 'center'
+  c.textBaseline = m.textBaseline = 'middle'
+  const letters = (text: string, y: number, font: string, spacing: number) => {
+    for (const ctx of [c, m]) {
+      ctx.font = font
+      if ('letterSpacing' in ctx) (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = `${spacing}px`
+    }
+    c.fillStyle = 'rgba(0, 0, 0, .7)'
+    c.fillText(text, w / 2, y + 3)
+    both((ctx, paint) => { ctx.fillStyle = paint; ctx.fillText(text, w / 2, y) }, gold)
+  }
+  letters(words.name, top + 62, '700 37px Cinzel, Georgia, serif', 2)
+  letters(words.subtitle, top + 106, '700 25px Cinzel, Georgia, serif', 9)
+
+  // ---- The seal: a gilded medallion, rays around it, the logo printed inside ----
+  const cx = w / 2, cy = h * 0.53, r = 112
+  both((ctx, paint) => {
+    ctx.save(); ctx.translate(cx, cy); ctx.fillStyle = paint
+    for (let i = 0; i < 36; i++) {
+      ctx.rotate(Math.PI / 18)
+      ctx.beginPath(); ctx.moveTo(-3, -(r + 14)); ctx.lineTo(0, -(r + (i % 2 ? 30 : 46))); ctx.lineTo(3, -(r + 14)); ctx.fill()
+    }
     ctx.restore()
+  }, gold)
+  both((ctx, paint) => { ctx.beginPath(); ctx.arc(cx, cy, r + 12, 0, Math.PI * 2); ctx.fillStyle = paint; ctx.fill() }, gold)
+  c.beginPath(); c.arc(cx, cy, r + 3, 0, Math.PI * 2); c.fillStyle = '#1a0607'; c.fill()
+  m.beginPath(); m.arc(cx, cy, r + 3, 0, Math.PI * 2); m.fillStyle = '#000'; m.fill()
+  const well = c.createRadialGradient(cx - r * 0.3, cy - r * 0.35, 4, cx, cy, r)
+  well.addColorStop(0, '#4b1a14')
+  well.addColorStop(1, '#0d0405')
+  c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2); c.fillStyle = well; c.fill()
+  if (logo) {
+    for (const ctx of [c, m]) { ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, r - 4, 0, Math.PI * 2); ctx.clip() }
+    const size = (r - 4) * 2
+    c.drawImage(logo, cx - size / 2, cy - size / 2, size, size)
+    m.fillStyle = '#00ff00'; m.fillRect(cx - size / 2, cy - size / 2, size, size)
+    c.restore(); m.restore()
   }
-  // Runes around the ring
-  ctx.save()
-  ctx.translate(cx, cy)
-  ctx.fillStyle = 'rgba(233, 196, 134, .75)'
-  for (let i = 0; i < 24; i++) {
-    ctx.rotate(Math.PI / 12)
-    ctx.fillRect(-1.5, -(r + 24), 3, i % 3 === 0 ? 10 : 5)
-  }
-  ctx.restore()
 
-  engrave(words.kind, bottom - 92, '700 34px Cinzel, Georgia, serif', gold, 10)
-  engrave(words.line, bottom - 50, 'italic 400 25px "Crimson Text", Georgia, serif', '#c9b08a')
-  ctx.restore()
+  // ---- What it holds ----
+  letters(words.kind, bottom - 84, '700 31px Cinzel, Georgia, serif', 12)
+  c.font = 'italic 400 24px "Crimson Text", Georgia, serif'
+  if ('letterSpacing' in c) (c as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = '0px'
+  c.fillStyle = '#e8c9a0'
+  c.fillText(words.line, w / 2, bottom - 44)
 
-  // The edge of the wrapper catches the light
-  ctx.save()
-  wrapperPath(ctx, w, h)
-  ctx.strokeStyle = 'rgba(255, 220, 170, .35)'
-  ctx.lineWidth = 2
-  ctx.stroke()
-  ctx.restore()
-  return canvas
+  c.restore(); m.restore()
+  return { colour, metal }
 }

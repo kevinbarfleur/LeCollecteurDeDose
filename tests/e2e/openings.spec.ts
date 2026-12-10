@@ -6,9 +6,9 @@ import { w } from './support/wording'
 import { openingCode } from '../../twitch-bot/opening-link.mjs'
 
 // The boosters a player opened from the chat, replayed in the Coffre through the bot's link
-// (/o/<code>), as a player meets them: not signed in yet, they sign in and land on the opening; its
-// boosters open one after the other (with the 3D pack and its motion), then the whole haul is laid
-// out; the Coffre lists the opening, and it replays from there. Another player cannot read it.
+// (/o/<code>), as a player meets them: not signed in yet, they sign in and land on the opening; all
+// its boosters open at once (with the 3D packs and their motion), one row of five cards per booster;
+// the Coffre lists the opening, and it replays from there. Another player cannot read it.
 
 const OPENER = testAccount(10)
 test.describe.configure({ mode: 'serial' })
@@ -39,28 +39,16 @@ test('le lien du bot ouvre les boosters après la connexion, puis tout le butin'
 
   const dialog = page.getByRole('dialog', { name: w('collection.opening.title') })
   await expect(dialog).toBeVisible({ timeout: 30_000 })
-  await expect(dialog.getByText(w('collection.opening.counter', { current: 1, total: 3 }))).toBeVisible()
+  await expect(dialog.locator('.booster-opening__lane')).toHaveCount(3)
 
-  // The first booster: opened with its button, its five cards turn over.
+  // All three open with one touch: three rows of five, every card turned over, the haul's title.
   await dialog.getByRole('button', { name: w('collection.opening.open') }).click()
-  await expect(dialog.locator('.opening-card.is-revealed')).toHaveCount(5, { timeout: 20_000 })
-  await dialog.getByRole('button', { name: w('collection.opening.next') }).click()
-
-  // The second, with the keyboard: Space opens, Space again turns everything over at once.
-  await expect(dialog.getByText(w('collection.opening.counter', { current: 2, total: 3 }))).toBeVisible()
-  await expect(dialog.getByRole('button', { name: w('collection.opening.open') })).toBeVisible({ timeout: 10_000 })
-  await page.keyboard.press('Space')
-  await expect(dialog.locator('.opening-card')).toHaveCount(5, { timeout: 10_000 })
-  await page.keyboard.press('Space')
-  await expect(dialog.locator('.opening-card.is-revealed')).toHaveCount(5, { timeout: 10_000 })
-
-  // « Passer »: the whole haul, booster by booster, its best cards first.
-  await dialog.getByRole('button', { name: w('collection.opening.skip') }).click()
+  await expect(dialog.locator('.booster-opening__lane').first().locator('.opening-card')).toHaveCount(5, { timeout: 20_000 })
+  await expect(dialog.locator('.opening-card.is-revealed')).toHaveCount(15, { timeout: 30_000 })
   await expect(dialog.getByRole('heading', { name: w('collection.opening.summaryTitle') })).toBeVisible()
-  await expect(dialog.locator('.booster-opening__pack')).toHaveCount(3)
-  await expect(dialog.locator('.booster-opening__pack li')).toHaveCount(15)
+  // The rare ones (T0, T1, foil) keep an aura
   const rare = drawn.filter(card => card.tier === 'T0' || card.tier === 'T1' || card.foil).length
-  await expect(dialog.locator('.booster-opening__gem')).toHaveCount(rare)
+  await expect(dialog.locator('.opening-card__aura')).toHaveCount(rare)
 
   // Back to the Coffre: the link's code leaves the address, the opening is in the list.
   await dialog.getByRole('button', { name: w('collection.opening.toVault') }).click()
@@ -70,9 +58,11 @@ test('le lien du bot ouvre les boosters après la connexion, puis tout le butin'
   const entry = list.getByRole('button', { name: new RegExp(w('collection.opening.listLine', { packs: 3, count: 3 })) })
   await expect(entry).toBeVisible()
 
-  // It replays from the list.
+  // It replays from the list; « Passer » lays everything out at once, Escape closes.
   await entry.click()
   await expect(dialog).toBeVisible()
+  await dialog.getByRole('button', { name: w('collection.opening.skip') }).click()
+  await expect(dialog.locator('.opening-card.is-revealed')).toHaveCount(15)
   await page.keyboard.press('Escape')
   await expect(dialog).toHaveCount(0)
 })
