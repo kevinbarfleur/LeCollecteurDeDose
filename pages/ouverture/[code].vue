@@ -30,6 +30,8 @@ const close = () => navigateTo('/collection')
 
 <template>
   <div class="opening-page">
+    <!-- The cards' SVG filters (their nebula backgrounds), which the site's layout gives every other page -->
+    <CardEffectsFilters />
     <ClientOnly v-if="opening">
       <BoosterOpening :packs="opening.packs" :opened-at="opening.openedAt" @close="close" />
       <template #fallback>

@@ -2,7 +2,9 @@
 import GameCard from '~/components/card/GameCard.vue'
 import type { Card } from '~/types/card'
 
-// A card that came out of a booster, kept light so that fifty of them stay smooth: its back is the
+// A card that came out of a booster, the very card of the Coffre: drawn at the Coffre's own size
+// (--card-width / --card-height, assets/css/cards.css), the opening scales it as a whole. Kept light
+// so that fifty of them stay smooth: its back is the
 // Collecteur's back drawn once per tier (utils/boosterPack/cardBack.ts) and shown as a plain image
 // (the opening's WebGL scene draws it materializing, then the page shows this one in its place), and
 // its face, the site's GameCard, is mounted only once the card has appeared. A rare one rises and
@@ -31,8 +33,7 @@ const tint = computed(() => props.card.foil && props.card.tier !== 'T0' ? '255, 
 
 <style scoped>
 .opening-card {
-  position: relative; width: var(--opening-card, 180px); aspect-ratio: 2.5 / 3.5; perspective: 900px;
-  --card-border-radius: 8px; --card-width: 100%; --card-height: 100%;
+  position: relative; width: var(--card-width); height: var(--card-height); perspective: 1200px;
   transition: transform .35s cubic-bezier(.2, .9, .3, 1.2);
 }
 .opening-card.is-hidden { visibility: hidden; }

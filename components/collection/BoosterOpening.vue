@@ -64,6 +64,9 @@ const lie = Object.fromEntries(all.value.map(pulled => [pulled.key, { angle: ran
 const field = ref<HTMLElement>()
 const stage = ref<HTMLElement>()
 const cardWidth = ref(140)
+// The size the Coffre draws its cards at (assets/css/cards.css): each card is drawn so, then scaled
+// to its place in the mound, so that it is exactly the Coffre's card
+const native = ref({ width: 200, height: 280 })
 const board = ref({ width: 0, height: 0 })
 type Place = { packTurn: number }
 const lanes = ref<Place[]>([])
@@ -74,6 +77,8 @@ function layout() {
   const box = stage.value?.getBoundingClientRect()
   if (!box) return
   board.value = { width: box.width, height: box.height }
+  const css = getComputedStyle(document.documentElement)
+  native.value = { width: parseFloat(css.getPropertyValue('--card-width')) || 200, height: parseFloat(css.getPropertyValue('--card-height')) || 280 }
   const n = Math.max(1, all.value.length)
   // A mound, not a band: no wider than about twice its height
   const roomH = box.height - 120, roomW = Math.min(box.width - 40, roomH * 1.9)
@@ -93,7 +98,7 @@ function layout() {
     const angle = k * 2.39996 + toss.angle * 0.7
     const x = cx + Math.cos(angle) * rx * reach, y = cy + Math.sin(angle) * ry * reach
     nextPlaces[pulled.key] = {
-      left: x - w / 2, top: y - h / 2, turn: toss.turn * 26,
+      left: x - native.value.width / 2, top: y - native.value.height / 2, turn: toss.turn * 26,
       // The rare ones on top of every common one; within each, the heart over the edge
       z: pulled.rarity * 1000 + (n - k),
     }
@@ -205,7 +210,8 @@ async function open() {
   const s = scrolled(), w = cardWidth.value
   const arriving = all.value.map(pulled => {
     const place = places.value[pulled.key]!
-    return { pulled, item: { x: place.left - s.x, y: place.top - s.y, width: w, height: w * 1.4, rotation: place.turn, tier: pulled.card.tier, inner: looks(pulled).burn[0], outer: looks(pulled).burn[1], delay: reduced ? 0 : 80 + pulled.row * 70 + pulled.column * 45 } }
+    const cx = place.left + native.value.width / 2, cy = place.top + native.value.height / 2
+    return { pulled, item: { x: cx - w / 2 - s.x, y: cy - w * 0.7 - s.y, width: w, height: w * 1.4, rotation: place.turn, tier: pulled.card.tier, inner: looks(pulled).burn[0], outer: looks(pulled).burn[1], delay: reduced ? 0 : 80 + pulled.row * 70 + pulled.column * 45 } }
   })
   await new Promise<void>(done => {
     let left = arriving.length
@@ -414,7 +420,7 @@ const announced = computed(() => phase.value === 'revealed'
             </template>
             <template v-if="phase === 'revealing' || phase === 'revealed'">
               <div v-for="pulled in all" :key="pulled.key" class="booster-opening__card" :data-key="pulled.key" :data-rarity="pulled.rarity"
-                :style="{ left: `${places[pulled.key]?.left}px`, top: `${places[pulled.key]?.top}px`, zIndex: places[pulled.key]?.z, '--turn': `${places[pulled.key]?.turn}deg` }">
+                :style="{ left: `${places[pulled.key]?.left}px`, top: `${places[pulled.key]?.top}px`, zIndex: places[pulled.key]?.z, '--turn': `${places[pulled.key]?.turn}deg`, '--scale': cardWidth / native.width }">
                 <OpeningCard :card="pulled.card" :back="backs?.[pulled.card.tier]" :rarity="pulled.rarity" :revealed="turned.has(pulled.key)" :charging="charging.has(pulled.key)"
                   :shown="shown.has(pulled.key)" :inspectable="phase === 'revealed'" />
               </div>
@@ -463,7 +469,7 @@ html.booster-opening-open { overflow: hidden; }
 .booster-opening__field { position: absolute; inset: 0; overflow: hidden; z-index: 1; }
 .booster-opening__board { position: relative; }
 .booster-opening__card {
-  position: absolute; width: var(--opening-card); transform: rotate(var(--turn));
+  position: absolute; transform: rotate(var(--turn)) scale(var(--scale, 1));
 }
 .booster-opening__plain {
   position: absolute; aspect-ratio: 512 / 800;
