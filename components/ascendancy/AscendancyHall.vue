@@ -11,6 +11,9 @@ const emit = defineEmits<{ choose: [id: AscendancyId] }>()
 
 const { t } = useI18n()
 const asking = ref<AscendancyId | null>(null)
+// The page is kept alive (pages/ascendances.vue): its dialog, teleported to the body, would stay
+// over the next page. Leaving closes it.
+onDeactivated(() => { asking.value = null })
 const doors = computed(() => ascendancies.map(info => {
   const entry = props.state.ascendancies.find(item => item.id === info.id)
   const state: 'sealed' | 'open' | 'active' = props.state.current === info.id ? 'active' : entry?.unlockedAt ? 'open' : 'sealed'

@@ -163,11 +163,15 @@ onMounted(async () => {
 })
 watch(mode, place => { if (place === 'power') prepareHall() })
 onBeforeUnmount(() => { document.documentElement.style.overflow = ''; cancelAnimationFrame(frame) })
-// Kept alive (pages/ascendances.vue): the scenes stay built while another page shows (the stage
-// draws nothing when its canvas is out of the page), and the return is immediate.
+// Kept alive (pages/ascendances.vue): the scenes stay built while another page shows, and the
+// return is immediate. KeepAlive puts the page aside, but not what it teleported to the body: the
+// maze itself must hide, or it stays over the next page (live bug of December 10, 2026: the Coffre's
+// address with the Labyrinth on screen). Hidden, its canvases are out of the layout and draw nothing.
 let away = false
-onDeactivated(() => { away = true; document.documentElement.style.overflow = ''; cancelAnimationFrame(frame); clearInterval(teaseTimer) })
+const aside = ref(false)
+onDeactivated(() => { away = true; aside.value = true; document.documentElement.style.overflow = ''; cancelAnimationFrame(frame); clearInterval(teaseTimer) })
 onActivated(() => {
+  aside.value = false
   if (!away) return
   away = false
   document.documentElement.style.overflow = 'hidden'
@@ -255,7 +259,7 @@ async function open(index: number) {
 
 <template>
   <Teleport to="body">
-    <div class="maze" :style="{ top: `${top}px` }">
+    <div v-show="!aside" class="maze" :style="{ top: `${top}px` }">
       <CrownDialog v-if="asking" :id="asking.id" :worn="state.current" :cost="state.changeCost" :orbs="state.orbs"
         :shield-lost="state.current === 'karui_guardian' && Boolean(state.shield)" @confirm="asking.resolve(true)" @cancel="asking.resolve(false)" />
       <!-- ===== Behind the door worn: its power ===== -->
