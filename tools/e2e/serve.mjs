@@ -26,9 +26,9 @@ const environment = {
   NUXT_DEVTOOLS_ENABLED: 'false',
 }
 
-/** What the build is made of: the files of the site, and their last change. */
+/** What the build is made of: the files of the site (and of the bot, which its server imports), and their last change. */
 function sources() {
-  const files = execSync('git ls-files --cached --others --exclude-standard app.vue error.vue nuxt.config.ts components pages layouts composables utils constants stores server middleware plugins i18n public assets types',
+  const files = execSync('git ls-files --cached --others --exclude-standard app.vue error.vue nuxt.config.ts components pages layouts composables utils constants stores server middleware plugins i18n public assets types twitch-bot',
     { encoding: 'utf8' }).split('\n').filter(Boolean)
   let newest = 0
   for (const file of files) if (existsSync(file)) newest = Math.max(newest, statSync(file).mtimeMs)

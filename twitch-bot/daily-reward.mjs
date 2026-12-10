@@ -9,7 +9,7 @@ export async function processDailyPurchases({ listPending, draw, settle, announc
     if (!canRun()) break
     await settle(purchase.id, packs ? 'FULFILLED' : 'CANCELED')
     try {
-      if (canRun()) await announce(purchase.user_login, packs)
+      if (canRun()) await announce(purchase.user_login, packs, `reward:${purchase.id}`)
     } catch {
       console.warn('Daily boosters: chat announcement unavailable')
     }

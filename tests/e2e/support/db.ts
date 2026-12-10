@@ -1,7 +1,7 @@
 import pg from 'pg'
 
 // The development database (.env.neon.local), for the tests to put their accounts in a known state
-// and to read what a scenario wrote. Only the accounts of the tests (90000010x) are ever written.
+// and to read what a scenario wrote. Only the accounts of the tests (9000001xx) are ever written.
 
 // A pool rather than one connection: Neon closes connections left idle (a test that waits on the
 // page for a minute), and a lone client would then crash the whole run (ECONNRESET, live test of
@@ -26,7 +26,7 @@ export async function closeDb() {
   pool = undefined
 }
 
-// 900000101 to 109 sign in (server/routes/auth/dev.get.ts); the others exist in the database only.
+// 900000101 to 110 sign in (server/routes/auth/dev.get.ts); the others exist in the database only.
 const TEST_ID = /^9000001\d\d$/
 
 type Reference = { table: string, column: string, key: string }
@@ -153,7 +153,7 @@ export async function cardName(uid: number) {
  */
 export async function cancelTestTemples() {
   const { rows } = await query<{ id: string, author: string }>(
-    "SELECT id, author FROM collector.temples WHERE status IN ('open','closed') AND author ~ '^90000010[0-9]$'")
+    "SELECT id, author FROM collector.temples WHERE status IN ('open','closed') AND author ~ '^9000001[0-9]{2}$'")
   for (const { id, author } of rows) await query('SELECT collector.temple_cancel($1,$2)', [author, id])
   return rows.map(row => row.id)
 }

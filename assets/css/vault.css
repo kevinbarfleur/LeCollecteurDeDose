@@ -315,6 +315,68 @@
   text-shadow: 0 0 8px rgba(233, 198, 106, 0.6);
 }
 
+/* Les derniers boosters ouverts : chacun se rejoue d'un clic */
+.vault-openings__list {
+  display: grid;
+  gap: 0.1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vault-openings__list li + li {
+  border-top: 1px dashed rgba(90, 74, 56, 0.22);
+}
+
+.vault-openings__item {
+  --tier: 154, 154, 160;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.1rem 0.6rem;
+  width: 100%;
+  padding: 0.4rem 0.25rem;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  color: var(--text-body);
+  font-family: "Crimson Text", "Crimson Pro", serif;
+  font-size: 0.9875rem;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.vault-openings__item:hover:not(:disabled) { background: rgba(var(--tier), 0.08); }
+.vault-openings__item:focus-visible { outline: 2px solid var(--bronze-glow); outline-offset: 1px; }
+.vault-openings__item:disabled { cursor: progress; opacity: 0.7; }
+.vault-openings__item--t0 { --tier: 216, 169, 58; }
+.vault-openings__item--t1 { --tier: 160, 127, 208; }
+.vault-openings__item--t2 { --tier: 111, 159, 196; }
+
+.vault-openings__gem {
+  width: 6px;
+  height: 6px;
+  transform: rotate(45deg);
+  background: rgb(var(--tier));
+  box-shadow: 0 0 6px rgba(var(--tier), 0.7);
+}
+
+.vault-openings__item--t0 .vault-openings__what { color: #e8c874; }
+.vault-openings__when { color: var(--text-dim); font-size: 0.875rem; font-style: italic; }
+
+.vault-openings__foils {
+  grid-column: 2 / -1;
+  color: #e9c66a;
+  font-size: 0.875rem;
+}
+
+.vault-openings__failure {
+  margin: 0 0 0.4rem;
+  color: #f0b4a2;
+  font-style: italic;
+}
+
 /* --------------------------------------------------------------------------
    Coffre (colonne principale)
    -------------------------------------------------------------------------- */

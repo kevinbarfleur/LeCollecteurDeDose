@@ -74,6 +74,34 @@
       "kicker": "Carte manquante",
       "noHint": "Pas d’indice pour celle-là. Bonne chance.",
       "drop": "Elle tombe des boosters, comme les autres."
+    },
+    "opening": {
+      "title": "Ouverture de tes boosters",
+      "packName": "Booster",
+      "open": "Ouvrir",
+      "hintOpen": "Touche les boosters pour tous les ouvrir.",
+      "hintHurry": "Touche pour tout retourner d'un coup.",
+      "skip": "Passer",
+      "close": "Fermer",
+      "foil": "foil",
+      "summaryTitle": "Ton butin",
+      "summaryLine": "{count} cartes, {when} | {packs} boosters, {count} cartes, {when}",
+      "toVault": "Retour au Coffre",
+      "listTitle": "Tes derniers boosters",
+      "listLine": "{packs} booster | {packs} boosters",
+      "listFoils": "dont {count} foil | dont {count} foils",
+      "listEmpty": "Tape !boosters dans le chat pendant un live : tes ouvertures s'afficheront ici.",
+      "unavailable": "Impossible d'ouvrir ces boosters pour l'instant. Réessaie dans un moment.",
+      "notFound": "Ces boosters ne sont pas les tiens, ou le lien est incomplet.",
+      "pack": {
+        "name": "LE COLLECTEUR",
+        "subtitle": "DE DOSE",
+        "kind": "BOOSTER",
+        "line": "cinq cartes du Collecteur"
+      },
+      "arriving": "Les boosters arrivent…",
+      "signIn": "Connecte-toi avec Twitch pour ouvrir tes boosters.",
+      "signInButton": "Se connecter avec Twitch"
     }
   }
 }

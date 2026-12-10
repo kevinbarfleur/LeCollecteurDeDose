@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 
-const sql = await Promise.all(['003_season_admin.sql', '004_season_event_messages.sql', '005_season_admin_roles.sql', '006_season_admin_overview.sql', '007_season_bot_chat.sql', '008_altar_outcomes.sql', '009_game_settings.sql', '010_escrow.sql', '011_temple.sql', '012_no_balls.sql', '013_ascendancies.sql', '014_trades.sql', '015_gambler_explorer.sql', '016_temple_room.sql', '017_bot_lines.sql', '018_priest_hold.sql', '019_gambler_losses.sql', '020_plain_bot_lines.sql', '021_priest_claim_bonus.sql', '022_karui_last_break.sql', '023_admin_player_sheet.sql', '024_admin_season_two.sql', '025_admin_journal.sql', '026_settings_notify.sql', '027_prelaunch_testers.sql', '028_trade_withdraw_taken.sql', '029_test_outcome.sql', '030_test_entry.sql']
+const sql = await Promise.all(['003_season_admin.sql', '004_season_event_messages.sql', '005_season_admin_roles.sql', '006_season_admin_overview.sql', '007_season_bot_chat.sql', '008_altar_outcomes.sql', '009_game_settings.sql', '010_escrow.sql', '011_temple.sql', '012_no_balls.sql', '013_ascendancies.sql', '014_trades.sql', '015_gambler_explorer.sql', '016_temple_room.sql', '017_bot_lines.sql', '018_priest_hold.sql', '019_gambler_losses.sql', '020_plain_bot_lines.sql', '021_priest_claim_bonus.sql', '022_karui_last_break.sql', '023_admin_player_sheet.sql', '024_admin_season_two.sql', '025_admin_journal.sql', '026_settings_notify.sql', '027_prelaunch_testers.sql', '028_trade_withdraw_taken.sql', '029_test_outcome.sql', '030_test_entry.sql', '031_opening_reveal.sql']
   .map(file => readFile(new URL('../../db/neon/' + file, import.meta.url), 'utf8')))
 
 export async function installAdminSchema(db, { siteRole, botRole } = {}) {
@@ -18,6 +18,8 @@ export async function installAdminSchema(db, { siteRole, botRole } = {}) {
     await db.query('GRANT EXECUTE ON FUNCTION collector.no_balls_status(text) TO ' + role)
     await db.query('GRANT EXECUTE ON FUNCTION collector.gambler_state(text),collector.gambler_spin(text,uuid),collector.explorer_state(text),collector.explorer_buy_pack(text,uuid),collector.explorer_craft(text,uuid,text,integer,boolean),collector.admin_ascendancy_content(),collector.admin_set_effect_pool(text,uuid,text,jsonb),collector.admin_set_explorer_content(text,uuid,jsonb,jsonb) TO ' + role)
     await db.query('GRANT EXECUTE ON FUNCTION collector.admin_set_game_settings(text,uuid,jsonb) TO ' + role)
+    // A player saw their opening: the bot may react in the chat (db/neon/031).
+    await db.query('GRANT EXECUTE ON FUNCTION collector.reveal_opening(text,text) TO ' + role)
     await db.query('GRANT EXECUTE ON FUNCTION collector.admin_set_ascendancy_lines(text,uuid,text,text[]) TO ' + role)
     await db.query('GRANT SELECT ON collector.ascendancy_lines TO ' + role)
     // The top bar (server/api/sets/nav.get.ts): whether the Temple is live, and the ascendancy worn

@@ -1,6 +1,7 @@
 import { scenarios } from '~/twitch-bot/season-scenarios.mjs'
 import { scenarioDetails } from '~/twitch-bot/season-event-messages.mjs'
 import { templeLineSlots } from '~/twitch-bot/season-temple.mjs'
+import { openingLineSlots } from '~/twitch-bot/opening-reactions.mjs'
 import { botLineKinds } from '~/twitch-bot/bot-lines.mjs'
 import { cardByUid } from '~/utils/staticCardCatalog'
 import type { Card, CardTier } from '~/types/card'
@@ -94,16 +95,20 @@ export default defineEventHandler(async event => {
   if (query.view === 'balance') return { settings: await readGameSettings(db), content: await readAscendancyContent(db) }
   if (query.view === 'events') return { scenarios: await readScenarios() }
   if (query.view === 'lines') {
-    // What the bot says: the Temple (custom variants or the defaults) and the ascendancies.
-    const [{ rows: temple }, { rows: ascendancy }] = await Promise.all([
-      db.query<{ slot: string, variants: string[] }>("SELECT slot,variants FROM collector.admin_event_messages WHERE scenario='temple'"),
+    // What the bot says: the Temple and its reactions to the openings (custom variants or the
+    // defaults), and the ascendancies.
+    const [{ rows: custom }, { rows: ascendancy }] = await Promise.all([
+      db.query<{ scenario: string, slot: string, variants: string[] }>("SELECT scenario,slot,variants FROM collector.admin_event_messages WHERE scenario IN ('temple','openings')"),
       db.query<{ kind: string, line: string }>('SELECT kind,line FROM collector.ascendancy_lines WHERE kind = ANY($1) ORDER BY kind,line', [Object.keys(botLineKinds)]),
     ])
-    const custom = new Map(temple.map(row => [row.slot, row.variants]))
+    const saved = new Map(custom.map(row => [`${row.scenario}:${row.slot}`, row.variants]))
+    const slots = (scenario: string, definitions: Record<string, { label: string, tokens: string[], defaults: string[] }>) =>
+      Object.entries(definitions).map(([slot, definition]) => ({
+        slot, label: definition.label, tokens: definition.tokens, defaults: definition.defaults, variants: saved.get(`${scenario}:${slot}`) ?? [],
+      }))
     return {
-      temple: Object.entries(templeLineSlots).map(([slot, definition]) => ({
-        slot, label: definition.label, tokens: definition.tokens, defaults: definition.defaults, variants: custom.get(slot) ?? [],
-      })),
+      temple: slots('temple', templeLineSlots),
+      openings: slots('openings', openingLineSlots),
       ascendancy: Object.entries(botLineKinds).map(([kind, tokens]) => ({
         kind, tokens, lines: ascendancy.filter(row => row.kind === kind).map(row => row.line),
       })),

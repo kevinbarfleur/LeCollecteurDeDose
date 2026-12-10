@@ -25,8 +25,8 @@ test('une clé se lit dans le dictionnaire, groupe par groupe', () => {
 })
 
 test('les réponses du bot sortent du dictionnaire, à l’identique', async () => {
-  assert.equal(wording('bot.boosters.foils', { count: 1 }), ', dont 1 foil')
-  assert.equal(wording('bot.boosters.foils', { count: 3 }), ', dont 3 foils')
+  assert.equal(wording('bot.boosters.readyInVault', { count: 1 }), 'Ton booster t’attend dans ton Coffre.')
+  assert.equal(wording('bot.boosters.readyInVault', { count: 3 }), 'Tes 3 boosters t’attendent dans ton Coffre.')
   // Without any line written in the admin, the taunts of No Balls are the dictionary's.
   const noLines = { query: async () => ({ rows: [] }) }
   assert.equal(await noBallsTaunt(noLines, { orbs: 3 }), 'Tes 3 orbes de Vaal attendent toujours leur moment.')

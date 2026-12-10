@@ -1,9 +1,10 @@
 <script setup lang="ts">
 // What the bot says in the chat, editable without touching the code: the announcements of the
-// Temple (opening, verdict by outcome, cancellation) and the lines of the ascendancies (the Karui
+// Temple (opening, verdict by outcome, cancellation), its reactions when a player finds a T0 in their
+// boosters (twitch-bot/opening-reactions.mjs), and the lines of the ascendancies (the Karui
 // ancestors when a shield holds, the Explorer's runes when a ward holds), No Balls' taunts and the
-// Vaal Priest's !vaals (twitch-bot/bot-lines.mjs). A Temple line left without variant goes back to its
-// defaults; the other kinds always keep at least one line.
+// Vaal Priest's !vaals (twitch-bot/bot-lines.mjs). A Temple or opening line left without variant goes back
+// to its defaults; the other kinds always keep at least one line.
 import AdminEmblem from './AdminEmblem.vue'
 import AscendancyEmblem from '~/components/ascendancy/AscendancyEmblem.vue'
 import type { AscendancyId } from '~/types/ascendancy'
@@ -13,13 +14,21 @@ const kindSigns: Record<string, { ascendancy?: AscendancyId, emblem?: 'vaal' }> 
   no_balls_orbs: { emblem: 'vaal' }, no_balls_gauge: { emblem: 'vaal' }, priest_claim: { ascendancy: 'vaal_priest' },
 }
 type TempleSlot = { slot: string, label: string, tokens: string[], defaults: string[], variants: string[] }
-type Lines = { temple: TempleSlot[], ascendancy: { kind: string, tokens?: string[], lines: string[] }[] }
+type Lines = { temple: TempleSlot[], openings: TempleSlot[], ascendancy: { kind: string, tokens?: string[], lines: string[] }[] }
+// The lines spoken on an event, slot by slot, each with its defaults: the Temple, the openings.
+type Section = { key: 'temple' | 'openings', action: 'temple_lines' | 'opening_lines', emblem: 'temple' | 'boosters' }
+const sections: Section[] = [
+  { key: 'temple', action: 'temple_lines', emblem: 'temple' },
+  { key: 'openings', action: 'opening_lines', emblem: 'boosters' },
+]
 
 const props = withDefaults(defineProps<{ endpoint?: string }>(), { endpoint: '/api/sets/admin' })
 const { data, error, refresh } = useFetch<Lines>(() => props.endpoint, { query: { view: 'lines' }, lazy: true, server: false, deep: false })
 
 const { t, te } = useI18n()
-const tokenLabel = (token: string) => te(`adminEvents.lines.tokens.${token}`) ? t(`adminEvents.lines.tokens.${token}`) : ''
+const tokenLabel = (token: string, section?: string) => section && te(`adminEvents.lines.${section}.tokens.${token}`)
+  ? t(`adminEvents.lines.${section}.tokens.${token}`)
+  : te(`adminEvents.lines.tokens.${token}`) ? t(`adminEvents.lines.tokens.${token}`) : ''
 const kindLabels: Record<string, { titleKey: string, textKey: string }> = {
   karui_shield: { titleKey: 'adminEvents.lines.kinds.karuiShield.title', textKey: 'adminEvents.lines.kinds.karuiShield.text' },
   explorer_ward: { titleKey: 'adminEvents.lines.kinds.explorerWard.title', textKey: 'adminEvents.lines.kinds.explorerWard.text' },
@@ -41,16 +50,18 @@ const kindText = (kind: string) => {
   const entry = kindLabels[kind]
   return entry ? t(entry.textKey) : ''
 }
-const examples: Record<string, string> = { host: 'LeStreamer', count: '12', url: 'https://collecteur.lesdoseurs.com/temple/k3f9x2m1qa', username: 'Exile',
+const examples: Record<string, string> = { login: 'Exile', card: 'Mageblood', host: 'LeStreamer', count: '12', url: 'https://collecteur.lesdoseurs.com/temple/k3f9x2m1qa', username: 'Exile',
   level: 'II', points: '64', bonus: '1', balance: '7' }
-const preview = (template: string) => template.replace(/\{([A-Za-z]+)\}/g, (match, key) => examples[key] ?? match)
+// {count} is a number of T0 for the openings, of cards placed for the Temple
+const sectionExamples: Record<string, Record<string, string>> = { openings: { count: '2' } }
+const preview = (template: string, section?: string) => template.replace(/\{([A-Za-z]+)\}/g, (match, key) => (section && sectionExamples[section]?.[key]) ?? examples[key] ?? match)
 const validTemplate = (template: string, tokens: string[]) => Boolean(template.trim()) && Array.from(template).length <= 260
   && !/[{}]/.test(template.replace(/\{([A-Za-z]+)\}/g, (match, key) => tokens.includes(key) ? '' : match))
 
 // One draft per slot or kind: a textarea, one variant per line.
 const drafts = reactive<Record<string, string>>({})
 watch(data, value => {
-  for (const slot of value?.temple ?? []) drafts[`temple:${slot.slot}`] = slot.variants.join('\n')
+  for (const section of sections) for (const slot of value?.[section.key] ?? []) drafts[`${section.key}:${slot.slot}`] = slot.variants.join('\n')
   for (const item of value?.ascendancy ?? []) drafts[`ascendancy:${item.kind}`] = item.lines.join('\n')
 }, { immediate: true })
 const variantsOf = (key: string) => (drafts[key] ?? '').split('\n').map(line => line.trim()).filter(Boolean)
@@ -59,7 +70,7 @@ const busy = ref('')
 const feedback = ref('')
 const failure = ref('')
 const retry = new Map<string, { id: string, body: string }>()
-async function save(key: string, action: 'temple_lines' | 'ascendancy_lines', data: Record<string, unknown>) {
+async function save(key: string, action: Section['action'] | 'ascendancy_lines', data: Record<string, unknown>) {
   busy.value = key
   feedback.value = failure.value = ''
   const body = JSON.stringify(data)
@@ -76,6 +87,20 @@ async function save(key: string, action: 'temple_lines' | 'ascendancy_lines', da
     busy.value = ''
   }
 }
+// A reaction to an opening, said in the chat at once by the bot, for the admin to hear it live.
+const tested = ref('')
+async function rehearse(slot: string) {
+  busy.value = `test:${slot}`
+  feedback.value = failure.value = tested.value = ''
+  try {
+    await $fetch(props.endpoint, { method: 'POST', body: { action: 'opening_test', requestId: crypto.randomUUID(), data: { slot } } })
+    tested.value = slot
+  } catch (cause) {
+    failure.value = (cause as { data?: { statusMessage?: string } }).data?.statusMessage ?? t('adminEvents.lines.openings.testFailed')
+  } finally {
+    busy.value = ''
+  }
+}
 function changed(key: string, saved: string[]) { return JSON.stringify(variantsOf(key)) !== JSON.stringify(saved) }
 </script>
 
@@ -86,35 +111,41 @@ function changed(key: string, saved: string[]) { return JSON.stringify(variantsO
     <p v-if="error && !data" class="admin-feedback admin-feedback--error" role="alert">{{ t('adminEvents.lines.unavailable') }}</p>
     <p v-else-if="!data" role="status">{{ t('adminEvents.lines.loading') }}</p>
     <template v-else>
-      <RunicBox padding="sm" :wear="false" class="admin-panel">
+      <RunicBox v-for="section in sections" :key="section.key" padding="sm" :wear="false" class="admin-panel">
         <div class="admin-panel__heading admin-panel__heading--emblem">
-          <AdminEmblem id="temple" :size="46" />
+          <AdminEmblem :id="section.emblem" :size="46" />
           <div>
-            <h2>{{ t('adminEvents.lines.temple.title') }}</h2>
-            <p class="admin-muted">{{ t('adminEvents.lines.temple.help') }}</p>
+            <h2>{{ t(`adminEvents.lines.${section.key}.title`) }}</h2>
+            <p class="admin-muted">{{ t(`adminEvents.lines.${section.key}.help`) }}</p>
           </div>
         </div>
         <ul class="season-lines__list">
-          <li v-for="slot in data.temple" :key="slot.slot" class="season-lines__item">
+          <li v-for="slot in data[section.key]" :key="slot.slot" class="season-lines__item">
             <h3>{{ slot.label }}</h3>
             <p class="admin-muted">
-              {{ t('adminEvents.lines.temple.variables') }} <span v-for="token in slot.tokens" :key="token"><code>{{ '{' + token + '}' }}</code> {{ tokenLabel(token) }} · </span>
+              {{ t('adminEvents.lines.temple.variables') }} <span v-for="token in slot.tokens" :key="token"><code>{{ '{' + token + '}' }}</code> {{ tokenLabel(token, section.key) }} · </span>
             </p>
-            <textarea v-model="drafts[`temple:${slot.slot}`]" class="admin-groove" rows="3" :disabled="Boolean(busy)"
+            <textarea v-model="drafts[`${section.key}:${slot.slot}`]" class="admin-groove" rows="3" :disabled="Boolean(busy)"
               :placeholder="slot.defaults.join('\n')" :aria-label="slot.label" />
-            <p v-if="variantsOf(`temple:${slot.slot}`).some(line => !validTemplate(line, slot.tokens))" class="admin-feedback admin-feedback--error">
+            <p v-if="variantsOf(`${section.key}:${slot.slot}`).some(line => !validTemplate(line, slot.tokens))" class="admin-feedback admin-feedback--error">
               {{ t('adminEvents.lines.temple.invalid') }}
             </p>
-            <p class="season-lines__preview"><b>{{ t('adminEvents.lines.botName') }}</b><span>{{ preview(variantsOf(`temple:${slot.slot}`)[0] ?? slot.defaults[0] ?? '') }}</span></p>
+            <p class="season-lines__preview"><b>{{ t('adminEvents.lines.botName') }}</b><span>{{ preview(variantsOf(`${section.key}:${slot.slot}`)[0] ?? slot.defaults[0] ?? '', section.key) }}</span></p>
             <div class="admin-inline">
               <RunicButton size="xs"
-                :disabled="Boolean(busy) || !changed(`temple:${slot.slot}`, slot.variants) || variantsOf(`temple:${slot.slot}`).length > 8
-                  || variantsOf(`temple:${slot.slot}`).some(line => !validTemplate(line, slot.tokens))"
-                @click="save(`temple:${slot.slot}`, 'temple_lines', { slot: slot.slot, variants: variantsOf(`temple:${slot.slot}`) })">
-                {{ t(busy === `temple:${slot.slot}` ? 'adminEvents.lines.saving' : 'adminEvents.lines.save') }}
+                :disabled="Boolean(busy) || !changed(`${section.key}:${slot.slot}`, slot.variants) || variantsOf(`${section.key}:${slot.slot}`).length > 8
+                  || variantsOf(`${section.key}:${slot.slot}`).some(line => !validTemplate(line, slot.tokens))"
+                @click="save(`${section.key}:${slot.slot}`, section.action, { slot: slot.slot, variants: variantsOf(`${section.key}:${slot.slot}`) })">
+                {{ t(busy === `${section.key}:${slot.slot}` ? 'adminEvents.lines.saving' : 'adminEvents.lines.save') }}
               </RunicButton>
               <RunicButton v-if="slot.variants.length" size="xs" variant="secondary" :disabled="Boolean(busy)"
-                @click="save(`temple:${slot.slot}`, 'temple_lines', { slot: slot.slot, variants: [] })">{{ t('adminEvents.lines.resetDefault') }}</RunicButton>
+                @click="save(`${section.key}:${slot.slot}`, section.action, { slot: slot.slot, variants: [] })">{{ t('adminEvents.lines.resetDefault') }}</RunicButton>
+              <RunicButton v-if="section.key === 'openings'" size="xs" variant="secondary" :disabled="Boolean(busy)"
+                :title="changed(`${section.key}:${slot.slot}`, slot.variants) ? t('adminEvents.lines.openings.testUnsaved') : undefined"
+                @click="rehearse(slot.slot)">
+                {{ t(busy === `test:${slot.slot}` ? 'adminEvents.lines.openings.testing' : 'adminEvents.lines.openings.test') }}
+              </RunicButton>
+              <span v-if="tested === slot.slot" class="admin-state" role="status">{{ t('adminEvents.lines.openings.testSent') }}</span>
               <span v-if="slot.variants.length" class="admin-state">{{ t('adminEvents.lines.custom') }}</span>
             </div>
           </li>
