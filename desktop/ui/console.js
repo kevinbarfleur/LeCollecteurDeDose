@@ -114,7 +114,7 @@ function showSettings(open) {
     ? 'Les champs laissés vides gardent leur valeur actuelle.'
     : 'Les réglages sont enregistrés pour ce compte Windows.'
   for (const field of settings.querySelectorAll('input')) field.required = !configured
-  settings.elements.username.focus()
+  settings.elements.channel.focus()
 }
 
 async function refresh() {

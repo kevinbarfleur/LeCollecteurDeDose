@@ -359,7 +359,7 @@ mod tests {
         let preferences = directory.join("settings.json");
         let bot = Bot::new(directory.clone(), file.clone(), &preferences, Vec::new());
         bot.save_credentials(serde_json::from_value(serde_json::json!({
-            "username": "compte_fictif", "channel": "chaine_fictive", "token": "secretFixture01234",
+            "channel": "chaine_fictive", "token": "secretFixture01234",
             "database": "postgresql://test:test@127.0.0.1:1/test"
         })).unwrap()).unwrap();
         bot.start().unwrap();

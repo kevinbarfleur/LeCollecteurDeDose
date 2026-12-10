@@ -125,6 +125,9 @@ button:focus-visible, input:focus-visible, select:focus-visible, #entries:focus-
   color: var(--text);
 }
 .fields input::placeholder { color: #aa9985; }
+.fields .fixed { display: grid; gap: 2px; margin: 0; color: #d8c6ae; font-size: 12px; font-weight: 650; }
+.fields .fixed strong { color: #f0d9b5; font-size: 14px; font-weight: 700; padding: 5px 0 1px; }
+.fields .fixed span { color: #aa9985; font-weight: 500; }
 @media (max-width: 530px) {
   .journal-toolbar { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 9px; }
   .journal-toolbar h2 { grid-column: 1 / -1; }

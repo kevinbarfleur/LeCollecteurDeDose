@@ -14,9 +14,14 @@ const TOKEN: &str = "TWITCH_BOT_OAUTH_TOKEN";
 const CHANNEL: &str = "TWITCH_CHANNEL_NAME";
 const DATABASE: &str = "DATABASE_URL";
 
+/// The bot's Twitch account, the same for every copy of the app: it is public, so it ships with the
+/// app and replaces whatever name a configuration holds. The token stays private to each machine and
+/// must belong to this account (the runtime checks it before joining the chat). desktop/ui/bot.html
+/// shows the same name.
+pub const BOT_LOGIN: &str = "lecollecteurbot";
+
 #[derive(Deserialize)]
 pub struct Credentials {
-    username: String,
     token: String,
     channel: String,
     database: String,
@@ -114,7 +119,6 @@ impl Settings {
     pub fn update(path: &Path, fields: Credentials) -> Result<Self, String> {
         let mut settings = Self::from_disk(path).unwrap_or_default();
         for (key, value) in [
-            (USER, fields.username),
             (TOKEN, fields.token),
             (CHANNEL, fields.channel),
             (DATABASE, fields.database),
@@ -133,6 +137,7 @@ impl Settings {
     }
 
     fn validate(mut self) -> Result<Self, String> {
+        self.0.insert(USER.into(), BOT_LOGIN.into());
         for (key, message) in [
             (USER, "Pseudo du bot Twitch invalide."),
             (CHANNEL, "Chaîne Twitch invalide."),
@@ -264,7 +269,6 @@ mod tests {
         assert!(Settings::update(
             &path,
             Credentials {
-                username: "bot_demo".into(),
                 token: secret.into(),
                 channel: "#stream_test".into(),
                 database: "postgresql://test:test@127.0.0.1:1/test".into(),
@@ -278,7 +282,6 @@ mod tests {
         assert!(Settings::update(
             &path,
             Credentials {
-                username: "".into(),
                 token: "".into(),
                 channel: "stream_updated".into(),
                 database: "".into(),
@@ -288,6 +291,23 @@ mod tests {
         let saved = Settings::from_disk(&path).unwrap();
         assert_eq!(saved.channel(), "stream_updated");
         assert_eq!(saved.0.get(TOKEN).unwrap(), &format!("oauth:{secret}"));
+        assert_eq!(saved.0.get(USER).unwrap(), BOT_LOGIN);
+    }
+
+    #[test]
+    fn the_shipped_bot_name_replaces_a_stored_one() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("bot.dat");
+        let stored = Settings(BTreeMap::from([
+            (USER.to_owned(), "ancien_bot".to_owned()),
+            (TOKEN.to_owned(), "oauth:storedToken12345".to_owned()),
+            (CHANNEL.to_owned(), "les_doseurs".to_owned()),
+            (DATABASE.to_owned(), "postgresql://test:test@127.0.0.1:1/test".to_owned()),
+        ]));
+        stored.persist(&path).unwrap();
+        let saved = Settings::from_disk(&path).unwrap();
+        assert_eq!(saved.0.get(USER).unwrap(), BOT_LOGIN);
+        assert_eq!(saved.channel(), "les_doseurs");
     }
 
     #[test]
@@ -306,6 +326,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(settings.channel(), "chat_test");
+        assert_eq!(settings.0.get(USER).unwrap(), BOT_LOGIN);
         assert!(Settings::from_disk(&path).is_some());
     }
 }

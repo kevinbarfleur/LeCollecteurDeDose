@@ -67,6 +67,31 @@ function readStartupSettings() {
   })
 }
 
+// The app names the bot's account itself; a token from another account would join the chat under
+// that other name, so the bot refuses to start and says which account the token belongs to. Twitch
+// unreachable is not a reason to refuse: the chat connection will tell.
+async function checkTokenOwner(login, token) {
+  let answer
+  try {
+    answer = await fetch('https://id.twitch.tv/oauth2/validate', {
+      headers: { Authorization: `OAuth ${String(token ?? '').replace(/^oauth:/, '')}` },
+      signal: AbortSignal.timeout(8000),
+    })
+  } catch {
+    return
+  }
+  if (answer.status === 401) {
+    console.error('Jeton du bot refusé par Twitch (expiré ou révoqué). Colle un nouveau jeton du compte ' + login + '.')
+    process.exit(1)
+  }
+  if (!answer.ok) return
+  const owner = String((await answer.json().catch(() => ({}))).login ?? '').toLowerCase()
+  if (owner && owner !== String(login).toLowerCase()) {
+    console.error('Ce jeton appartient au compte ' + owner + ', pas à ' + login + '. Colle un jeton du compte ' + login + '.')
+    process.exit(1)
+  }
+}
+
 let shutdown
 let stopping = false
 async function stop() {
@@ -92,6 +117,7 @@ async function run() {
       if (values[key]) process.env[key] = values[key]
     }
     process.env.COLLECTEUR_BOT_ACTIVITY = '1'
+    await checkTokenOwner(values.TWITCH_BOT_USERNAME, values.TWITCH_BOT_OAUTH_TOKEN)
     const bot = await import('./twitch-bot/sets.mjs')
     shutdown = bot.stopSeasonBot
   } catch (error) {
