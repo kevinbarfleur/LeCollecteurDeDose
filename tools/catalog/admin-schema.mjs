@@ -10,6 +10,10 @@ export async function installAdminSchema(db, { siteRole, botRole } = {}) {
     await db.query('GRANT SELECT ON collector.admin_settings,collector.card_descriptors,collector.card_art,collector.admin_event_messages,collector.season_admin_accounts TO ' + role)
     await db.query('GRANT SELECT ON collector.game_settings,collector.owned_cards,collector.escrow TO ' + role)
     await db.query('GRANT SELECT ON collector.prelaunch_testers TO ' + role)
+    // The openings of the Coffre (server/utils/openings.ts) read these directly: without them the site's
+    // role was refused, and every opening page failed in production (December 11, 2026).
+    await db.query('GRANT SELECT(event_id,player_id,packs,opened_at) ON collector.openings TO ' + role)
+    await db.query('GRANT SELECT(event_id,pack,slot,uid,foil) ON collector.draws TO ' + role)
     await db.query('GRANT SELECT(temple_id,source,no_balls_before,no_balls_after,blocked_outcome,reprieve_id,ward_id) ON collector.corruptions TO ' + role)
     await db.query('GRANT EXECUTE ON FUNCTION collector.ascendancy_state(text),collector.choose_ascendancy(text,uuid,text),collector.admin_set_ascendancy(text,uuid,text,text),collector.karui_buy_shield(text,uuid),collector.priest_redeem(text,uuid,uuid),collector.priest_save(text,uuid,uuid),collector.priest_release(text,uuid),collector.priest_hold(text),collector.karui_last_break(text) TO ' + role)
     await db.query('GRANT EXECUTE ON FUNCTION collector.admin_player_sheet(text),collector.admin_player_power(text,uuid,text,text,jsonb) TO ' + role)
