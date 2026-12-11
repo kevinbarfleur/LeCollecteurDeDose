@@ -26,7 +26,7 @@ Ils sont écrits avec Playwright, dans `tests/e2e/`, et tournent dans le Chrome 
 | `temple.spec.ts` | **Une session du Temple à trois navigateurs.** L'admin ouvre, deux joueurs posent une carte, l'admin ferme les portes et sacrifie. Chaque carte subit le verdict, et la session apparaît dans les archives. |
 | `admin.spec.ts` | Un réglage d'équilibrage modifié, annulé puis enregistré, est relu en base puis remis à sa valeur. La navigation nomme chaque onglet. |
 | `wording.spec.ts` | Une page inconnue répond en français. Le mode repérage des textes s'allume et s'éteint. |
-| `performance.spec.ts` | **Ce qui garde le site léger**, avec un collectionneur qui possède tout le set. Le Coffre ne met dans la page que les rangées à l'écran, et la dernière carte arrive au défilement. Les effets lents (reflet des foils, globe du registre) avancent par pas de 24 images par seconde, pas à la cadence de l'écran. Quitter le Coffre libère ses cartes : trois visites ne s'accumulent pas en mémoire. |
+| `performance.spec.ts` | **Ce qui garde le site léger**, avec un collectionneur qui possède tout le set. Le Coffre ne met dans la page que les rangées à l'écran, et la dernière carte arrive au défilement. Les effets lents (reflet des foils, nébuleuses, globe du registre, halo des cartes rares d'une ouverture) avancent par pas de 24 images par seconde, pas à la cadence de l'écran. Le reflet des foils, écrit par le régulateur, suit la même courbe que le navigateur. Une carte s'incline sous la souris et revient au repos. L'accueil se signale sur `<body>` et l'efface en partant, sans sélecteur `:has()`. Quitter le Coffre libère ses cartes : trois visites ne s'accumulent pas en mémoire. |
 
 ### Les gardes automatiques
 
@@ -69,6 +69,31 @@ Les tests jouent sur un **build de production** du site, celui que reçoivent le
 - **Reconstruit seulement si besoin.** Le build est refait quand un fichier du site a changé depuis le précédent ; sinon le passage démarre aussitôt. `node tools/e2e/serve.mjs --rebuild` force un build.
 - **La connexion des comptes de test** n'existe que dans ce build-là (`import.meta.e2e`), et seulement pour les comptes `90000010x`. Dans le build déployé, ce code est retiré à la compilation.
 - **Pourquoi pas le serveur de dev.** En développement, Vite compile chaque page à sa première visite et recharge la page quand il découvre une dépendance. Les tests y seraient lents et instables, et ne verraient pas ce que voit un joueur.
+
+## Mesurer la fluidité
+
+Les tests disent si le site marche ; ils ne disent pas s'il reste fluide sur un ordinateur modeste.
+Deux outils le mesurent, dans Chrome, sur le site des tests, avec le compte 7 (celui de `performance.spec.ts` : ne pas lancer les deux en même temps).
+Le compte reçoit tout le set, des foils et dix boosters à ouvrir.
+
+| Profil | Ce qu'il simule |
+|---|---|
+| `desktop` | La machine telle quelle. |
+| `laptop` | Le processeur quatre fois plus lent, la carte graphique gardée : un portable de bureau. |
+| `weak` | Le processeur six fois plus lent et pas de carte graphique (tout est dessiné par le processeur) : le pire cas. |
+
+Ce sont des ralentissements de la machine qui mesure, pas le modèle exact d'une autre machine.
+Le profil `laptop` est le plus proche de ce que vivent les joueurs ; `weak` grossit les coûts de dessin.
+
+- **Le tour des écrans** : `node --experimental-strip-types --no-warnings --env-file=.env.neon.local tools/perf/probe.mjs --profile=laptop`.
+  Chaque écran (accueil, Coffre, ouverture, ascendances, Temple, Autel, classement, échanges) est chargé, laissé au repos, utilisé, puis mesuré : images par seconde, charge du fil principal, tâches longues, taille de la page.
+  Le résultat est aussi écrit dans `tests/e2e/.results/perf/`.
+- **Comparer deux versions** : `node --experimental-strip-types --no-warnings --env-file=.env.neon.local tools/perf/compare.mjs --a=3101 --b=3100 --profile=laptop --runs=3`.
+  Chaque scénario tourne sur l'une puis l'autre, plusieurs fois, et l'outil garde la médiane : une seule mesure varie trop d'une minute à l'autre pour juger un changement.
+  La version de référence tourne dans un autre worktree, sur un autre port : `E2E_PORT=3101 node tools/e2e/serve.mjs`.
+
+Ce que mesure le nombre d'images par seconde : celles du fil principal, qui fait le style, la mise en page et les animations des pages.
+Le défilement, lui, est dessiné à part : il reste fluide même quand ce nombre baisse, mais les cartes qui entrent à l'écran arrivent plus tard.
 
 ## Ajouter un scénario
 
