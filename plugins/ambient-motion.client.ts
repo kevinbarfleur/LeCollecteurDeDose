@@ -36,23 +36,29 @@ const SLOW_FADE_MS = 1500
 const COMPOSITED = new Set(['transform', 'opacity', 'translate', 'rotate', 'scale'])
 const KEYFRAME_FIELDS = new Set(['offset', 'easing', 'composite', 'computedOffset'])
 
-function isAmbient(animation: Animation): animation is CSSAnimation {
-  if (!(animation instanceof CSSAnimation) || animation.playState !== 'running') return false
+/**
+ * Whether the regulator takes this animation over: `take`, `never` (not an infinite CSS animation),
+ * or `not now` (not running yet, or a move that the graphics card runs while its layer has no SVG
+ * filter: looked at again later).
+ */
+function verdict(animation: Animation): 'take' | 'never' | 'not now' {
+  if (!(animation instanceof CSSAnimation)) return 'never'
+  if (animation.playState !== 'running') return 'not now'
   const effect = animation.effect as KeyframeEffect | null
-  if (!effect || effect.getTiming().iterations !== Infinity) return false
+  if (!effect || effect.getTiming().iterations !== Infinity) return 'never'
   const target = effect.target
-  if (!target) return false
+  if (!target) return 'not now'
   // Inside an SVG drawing, nothing runs on the graphics card.
-  if (target instanceof SVGElement && target.ownerSVGElement) return true
+  if (target instanceof SVGElement && target.ownerSVGElement) return 'take'
   const properties = effect.getKeyframes().flatMap(frame => Object.keys(frame)).filter(name => !KEYFRAME_FIELDS.has(name))
   // Custom properties (--foil-idle) do not show in the keyframes: an animation of nothing listed animates one.
-  if (!properties.length || properties.some(name => !COMPOSITED.has(name))) return true
+  if (!properties.length || properties.some(name => !COMPOSITED.has(name))) return 'take'
   // A slow fade, even run by the graphics card, makes the browser rebuild the page's layers at each
   // of its frames (the halos of the opening's rare cards halved its frame rate). At 24 steps a second
   // it changes by less than a hundredth of opacity per step; a move is left alone, its steps could show.
-  if (properties.every(name => name === 'opacity') && Number(effect.getTiming().duration) >= SLOW_FADE_MS) return true
+  if (properties.every(name => name === 'opacity') && Number(effect.getTiming().duration) >= SLOW_FADE_MS) return 'take'
   // A layer drawn through an SVG filter (the cards' nebula) is repainted even when it only moves.
-  return getComputedStyle(target, effect.pseudoElement).filter.includes('url(')
+  return getComputedStyle(target, effect.pseudoElement).filter.includes('url(') ? 'take' : 'not now'
 }
 
 /** An animation of custom properties whose values the regulator writes itself. */
@@ -62,6 +68,8 @@ export default defineNuxtPlugin(() => {
   if (typeof CSSAnimation === 'undefined') return
   const held = new Set<CSSAnimation>()
   const written = new Map<CSSAnimation, Written>()
+  // The animations the regulator never takes (transitions, finite ones): not looked at again.
+  const never = new WeakSet<Animation>()
   const drawings = new Set<SVGSVGElement>()
 
   // What is on screen. An element not yet seen by the observer counts as shown.
@@ -108,8 +116,11 @@ export default defineNuxtPlugin(() => {
    */
   function take(animations: Animation[]) {
     const taken: { animation: CSSAnimation, time: number, entry: Written | null }[] = []
-    for (const animation of new Set(animations)) {
-      if (held.has(animation as CSSAnimation) || !isAmbient(animation)) continue
+    for (const animation of animations) {
+      if (held.has(animation as CSSAnimation) || never.has(animation)) continue
+      const answer = verdict(animation)
+      if (answer === 'never') never.add(animation)
+      if (answer !== 'take' || !(animation instanceof CSSAnimation)) continue
       const effect = animation.effect as KeyframeEffect
       const target = effect.target!
       let entry: Written | null = null
@@ -201,22 +212,18 @@ export default defineNuxtPlugin(() => {
     }
   }
 
-  // A new animation is taken over as soon as it starts, from the element that started it; the whole
-  // page is looked over now and then, for the SVG drawings and anything missed.
-  const started = new Set<Element>()
+  // A new animation is taken over as soon as it starts: the frame after, with one look at the page's
+  // animations however many started (asking each element for its own made the browser bring the
+  // style up to date and walk every animation once per element: half a second of a booster
+  // opening's reveal on a slowed-down machine). The whole page is looked over now and then, for the
+  // SVG drawings and anything missed.
   let pendingScan = false
-  document.addEventListener('animationstart', event => {
-    if (event.target instanceof Element) started.add(event.target)
+  document.addEventListener('animationstart', () => {
     if (pendingScan) return
     pendingScan = true
     requestAnimationFrame(() => {
       pendingScan = false
-      const animations: Animation[] = []
-      for (const element of started) {
-        if (element.isConnected) animations.push(...element.getAnimations({ subtree: true }))
-      }
-      started.clear()
-      take(animations)
+      take(document.getAnimations())
     })
   }, true)
   scan()
