@@ -8,7 +8,7 @@ import polygonClipping, { type MultiPolygon, type Pair, type Ring } from 'polygo
 import { VAAL_SYNTHESIS_CHARGE_MS } from '~/utils/vaalScreenGlitch';
 import { frameDue } from '~/utils/frameRate';
 import { seeded, shatter } from './shatter';
-import { MAP_HEIGHT, MAP_WIDTH, boundsOf, buildRelief, edgeDistance, nearEdge, partMap, sideStone, type Sigil } from './stoneMaps';
+import { MAP_HEIGHT, MAP_WIDTH, boundsOf, buildRelief, edgeDistance, nearEdgeIndex, partMap, sideStone, type Sigil } from './stoneMaps';
 import { breathe, signalSeal } from './signals';
 
 // The 3D seal is built from the 2D seal's own SVG: same outline, same engraving, same cuts.
@@ -376,11 +376,13 @@ export async function createSeal3D(canvas: HTMLCanvasElement, source: SVGSVGElem
 
   // Walls on a cut are fresh breaks; the others are the weathered outside of the slab.
   const tones = seeded(271);
+  // Whether a point lies on the slab's outer edge: nearEdge(point, plate, 1.2), indexed once.
+  const onPlateEdge = nearEdgeIndex(plate, 1.2);
   function tagWalls(geometry: THREE.BufferGeometry) {
     const points = geometry.attributes.position;
     const cut = new Float32Array(points.count);
     const shade = new Float32Array(points.count).fill(.78 + tones() * .4);
-    for (let i = 0; i < points.count; i++) cut[i] = nearEdge([points.getX(i), -points.getY(i)], plate, 1.2) ? 0 : 1;
+    for (let i = 0; i < points.count; i++) cut[i] = onPlateEdge([points.getX(i), -points.getY(i)]) ? 0 : 1;
     geometry.setAttribute('aCut', new THREE.BufferAttribute(cut, 1));
     geometry.setAttribute('aShade', new THREE.BufferAttribute(shade, 1));
     geometry.computeBoundingSphere();
@@ -1156,6 +1158,12 @@ export async function createSeal3D(canvas: HTMLCanvasElement, source: SVGSVGElem
       position: new THREE.Vector3(), velocity: new THREE.Vector3(), life: 0, span: 1, size: 1, colour: new THREE.Color(), alpha: 1,
     }));
     let cursor = 0;
+    // A grain that is out keeps the same values from then on (it no longer moves, its light is 0).
+    // Once every grain is out and has been written so, the buffers hold what the next frames would
+    // write again: they are left as they are, neither walked nor sent to the graphics card. The dust
+    // of the card is 9000 grains, walked and sent at every frame while the Altar waited (measured
+    // December 11, 2026, a slowed-down machine).
+    let settled = false;
     return {
       emit(position: THREE.Vector3, velocity: THREE.Vector3, span: number, size: number, colour: THREE.Color, alpha = 1) {
         const item = items[cursor];
@@ -1166,14 +1174,18 @@ export async function createSeal3D(canvas: HTMLCanvasElement, source: SVGSVGElem
         item.size = size;
         item.colour.copy(colour);
         item.alpha = alpha;
+        settled = false;
       },
       /** Ends every grain still alive in a few frames, where it is. */
       swallow() {
         for (const item of items) if (item.life > 0) item.life = Math.min(item.life, .08 + Math.random() * .06);
       },
       update(elapsed: number, pull: number, sink: THREE.Vector3) {
+        if (settled) return;
+        let alive = false;
         items.forEach((item, i) => {
           if (item.life > 0) {
+            alive = true;
             item.life -= elapsed;
             // Act 3: everything spirals into the opening crack.
             if (pull > 0) {
@@ -1198,6 +1210,8 @@ export async function createSeal3D(canvas: HTMLCanvasElement, source: SVGSVGElem
         geometry.attributes.position.needsUpdate = true;
         geometry.attributes.aColour.needsUpdate = true;
         geometry.attributes.aSize.needsUpdate = true;
+        // Written with every grain out: the next frames would write the same.
+        settled = !alive;
       },
     };
   };
