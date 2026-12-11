@@ -5,7 +5,11 @@ import { seasonCards } from "~/utils/staticCardCatalog";
 
 const { t } = useI18n();
 
-useHead({ title: t("meta.home.title") });
+// The body says that the home page is shown (its wide hero must not scroll the page sideways). An
+// attribute, not `#app-wrapper:has(.comptoir)`: that selector stays with the site's styles once the
+// home page has been seen, and the browser then searched the whole page for `.comptoir` at each
+// change of any page, a cost measured on the Coffre while it scrolls (December 11, 2026).
+useHead({ title: t("meta.home.title"), bodyAttrs: { "data-comptoir": "" } });
 
 const { cardSets, setsLiveAltar } = useRuntimeConfig().public;
 const seasonPresentation = cardSets ? useFetch('/api/sets/settings') : null;
@@ -597,7 +601,7 @@ const steps = computed(() => [
   }
 }
 
-:global(#app-wrapper:has(.comptoir)) { overflow-x: clip; }
+:global(body[data-comptoir] #app-wrapper) { overflow-x: clip; }
 .comptoir .threshold-hero {
   grid-template-columns: minmax(0, .86fr) minmax(0, 1.14fr);
   gap: clamp(24px, 5vw, 82px);

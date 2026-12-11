@@ -708,15 +708,33 @@ const cardVariation = computed<CardVariation>(() =>
 // Hover state for cards
 const isHovering = ref(false);
 
-// Pointer tracking for foil effects
-const pointerX = ref(50);
-const pointerY = ref(50);
-const pointerFromCenter = ref(0.5);
-const pointerFromLeft = ref(0.5);
-const pointerFromTop = ref(0.5);
+// The pointer over the card, for the foil's reflections. Written straight on the card, at most once
+// a frame, and never through Vue: a reactive value re-rendered the whole card on every move of the
+// mouse, and a mouse reports several moves a frame (measured December 11, 2026, a slowed-down
+// machine: hovering the Coffre's cards while scrolling cost a tenth of the main thread). The render
+// reads the same values, so that a render in the middle of a hover keeps them.
+const POINTER_REST = { x: 50, y: 50, fromCenter: 0.5, fromLeft: 0.5, fromTop: 0.5 };
+const pointer = { ...POINTER_REST };
+const pointerVariables = () => ({
+  "--pointer-x": pointer.x,
+  "--pointer-y": pointer.y,
+  "--pointer-from-center": pointer.fromCenter,
+  "--pointer-from-left": pointer.fromLeft,
+  "--pointer-from-top": pointer.fromTop,
+});
+const writePointer = () => {
+  if (!isFoil.value || !cardRef.value) return;
+  for (const [name, value] of Object.entries(pointerVariables())) cardRef.value.style.setProperty(name, String(value));
+};
 
 // Preview tilt intensity (slightly less than detail view which uses 8)
 const PREVIEW_TILT_INTENSITY = 6;
+
+// The tilt follows the pointer through one tween per axis, retargeted on each move: the same ease
+// and duration as a new tween per move, without reading the card's computed style each time.
+let tilt: { rotateX: gsap.QuickToFunc; rotateY: gsap.QuickToFunc; scale: gsap.QuickToFunc } | null = null;
+let lastPointer: { clientX: number; clientY: number } | null = null;
+let pointerFrame = 0;
 
 const onMouseEnter = () => {
   isHovering.value = true;
@@ -724,42 +742,49 @@ const onMouseEnter = () => {
 
 const onMouseLeave = () => {
   isHovering.value = false;
+  if (pointerFrame) cancelAnimationFrame(pointerFrame);
+  pointerFrame = 0;
+  lastPointer = null;
+  // A card the pointer only crossed (the Coffre scrolling under a still mouse) never tilted: it is at
+  // rest already, and a tween back to rest would only read its computed style for nothing.
+  const tilted = tilt !== null;
+  tilt = null;
   // Reset to center on leave
-  pointerX.value = 50;
-  pointerY.value = 50;
-  pointerFromCenter.value = 0.5;
-  pointerFromLeft.value = 0.5;
-  pointerFromTop.value = 0.5;
+  Object.assign(pointer, POINTER_REST);
+  writePointer();
 
   // Reset tilt with GSAP
-  if (cardRef.value) {
+  if (cardRef.value && tilted) {
     gsap.to(cardRef.value, {
       rotateX: 0,
       rotateY: 0,
       scale: 1,
       duration: 0.4,
       ease: "power2.out",
+      overwrite: "auto",
     });
   }
 };
 
-// Track mouse position for foil effect AND apply tilt
-const onMouseMove = (e: MouseEvent) => {
-  if (!cardRef.value) return;
+// Track mouse position for foil effect AND apply tilt, once a frame with the latest position
+const followPointer = () => {
+  pointerFrame = 0;
+  const card = cardRef.value;
+  if (!card || !lastPointer) return;
 
-  const rect = cardRef.value.getBoundingClientRect();
-  const x = e.clientX - rect.left;
-  const y = e.clientY - rect.top;
+  const rect = card.getBoundingClientRect();
+  const x = lastPointer.clientX - rect.left;
+  const y = lastPointer.clientY - rect.top;
   const centerX = rect.width / 2;
   const centerY = rect.height / 2;
 
   // Percentage values (0-100)
-  pointerX.value = (x / rect.width) * 100;
-  pointerY.value = (y / rect.height) * 100;
+  pointer.x = (x / rect.width) * 100;
+  pointer.y = (y / rect.height) * 100;
 
   // Normalized values (0-1)
-  pointerFromLeft.value = x / rect.width;
-  pointerFromTop.value = y / rect.height;
+  pointer.fromLeft = x / rect.width;
+  pointer.fromTop = y / rect.height;
 
   // Distance from center (0-1, where 0 is center, 1 is corner)
   const distFromCenter =
@@ -767,33 +792,39 @@ const onMouseMove = (e: MouseEvent) => {
       Math.pow((x - centerX) / centerX, 2) +
         Math.pow((y - centerY) / centerY, 2)
     ) / Math.sqrt(2); // Normalize to 0-1
-  pointerFromCenter.value = Math.min(1, distFromCenter);
+  pointer.fromCenter = Math.min(1, distFromCenter);
+  writePointer();
 
   // Apply GSAP tilt (same logic as detail view, slightly less intense)
   const rotateY = ((x - centerX) / centerX) * PREVIEW_TILT_INTENSITY;
   const rotateX = ((centerY - y) / centerY) * PREVIEW_TILT_INTENSITY;
 
-  gsap.to(cardRef.value, {
-    rotateX,
-    rotateY,
-    scale: 1.02,
-    duration: 0.25,
-    ease: "power2.out",
-    overwrite: "auto",
-  });
+  if (!tilt) {
+    const options = { duration: 0.25, ease: "power2.out" };
+    gsap.killTweensOf(card, "rotateX,rotateY,scale");
+    tilt = {
+      rotateX: gsap.quickTo(card, "rotateX", options),
+      rotateY: gsap.quickTo(card, "rotateY", options),
+      scale: gsap.quickTo(card, "scale", options),
+    };
+  }
+  tilt.rotateX(rotateX);
+  tilt.rotateY(rotateY);
+  tilt.scale(1.02);
 };
 
-// CSS variables for foil effect
-const foilStyles = computed(() => {
-  if (!isFoil.value) return {};
-  return {
-    "--pointer-x": pointerX.value,
-    "--pointer-y": pointerY.value,
-    "--pointer-from-center": pointerFromCenter.value,
-    "--pointer-from-left": pointerFromLeft.value,
-    "--pointer-from-top": pointerFromTop.value,
-  };
+const onMouseMove = (e: MouseEvent) => {
+  if (!cardRef.value) return;
+  lastPointer = { clientX: e.clientX, clientY: e.clientY };
+  if (!pointerFrame) pointerFrame = requestAnimationFrame(followPointer);
+};
+
+onBeforeUnmount(() => {
+  if (pointerFrame) cancelAnimationFrame(pointerFrame);
 });
+
+// CSS variables for foil effect
+const foilStyles = () => (isFoil.value ? pointerVariables() : {});
 
 // CSS variables for synthesised glitch effect - random timing per card
 const glitchStyles = computed(() => {
@@ -1410,7 +1441,7 @@ defineExpose({
         :aria-label="viewOnly ? undefined : t(isFoil ? 'cards.ariaLabelFoil' : 'cards.ariaLabel', { name: card.name })"
         class="game-card game-card--preview"
         :class="cardClasses"
-        :style="{ ...tierStyles, ...foilStyles, ...glitchStyles }"
+        :style="{ ...tierStyles, ...foilStyles(), ...glitchStyles }"
         :data-foil-effect="isFoil ? selectedFoilEffect : undefined"
         :data-glitch="isSynthesised ? glitchVariant : undefined"
         @mouseenter="onMouseEnter"
