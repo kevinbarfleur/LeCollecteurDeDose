@@ -42,6 +42,10 @@
       "error": "Erreur",
       "syncing": "Synchronisation…",
       "synced": "Synchronisé"
+    },
+    "lagNotice": {
+      "title": "Ça rame chez toi ?",
+      "text": "Certaines pages peuvent ramer sur certaines machines. On est dessus, des corrections arrivent très vite."
     }
   }
 }
