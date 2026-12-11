@@ -24,7 +24,13 @@ onMounted(async () => {
     console.error(error)
   }
 })
-onBeforeUnmount(() => { alive = false; scene?.dispose() })
+onBeforeUnmount(() => {
+  alive = false
+  scene?.dispose()
+  // The console's handle would keep the whole scene (its geometry, its buffers) alive after the page left.
+  const lab = window as { __lab?: LabScene }
+  if (lab.__lab === scene) delete lab.__lab
+})
 
 function onPointer(event: PointerEvent) {
   const box = canvas.value!.getBoundingClientRect()

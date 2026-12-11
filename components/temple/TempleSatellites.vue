@@ -3,6 +3,7 @@ import GameCard from '~/components/card/GameCard.vue'
 import { TIER_CONFIG, type Card } from '~/types/card'
 import type { AssemblyEntry } from '~/components/temple/TempleAssembly.vue'
 import { onSeal, sealIsReady } from '~/utils/altar3d/signals'
+import { frameDue } from '~/utils/frameRate'
 
 // The participants of the Temple as small Altars orbiting the main one, like satellites.
 //
@@ -577,6 +578,7 @@ const still = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-
 
 function tick(frameTime: number) {
   raf = requestAnimationFrame(tick)
+  if (!frameDue(frameTime, last)) return
   const pace = (window as { __templeSlow?: number }).__templeSlow ?? 1
   const real = Math.min(.1, (frameTime - (last || frameTime)) / 1000)
   last = frameTime
@@ -696,17 +698,20 @@ function settled() {
 }
 
 let observer: ResizeObserver | undefined
+// The setup waits for the Altar (up to 20 seconds): a page left meanwhile must not start the loop.
+let alive = true
 onMounted(async () => {
-  for (let tries = 0; tries < 100 && !layer.value?.parentElement?.querySelector('svg.vaal-seal__stone'); tries++) await new Promise(r => setTimeout(r, 120))
+  for (let tries = 0; tries < 100 && alive && !layer.value?.parentElement?.querySelector('svg.vaal-seal__stone'); tries++) await new Promise(r => setTimeout(r, 120))
+  if (!alive) return
   await settled()
   const built = await drawSeal().catch(() => null)
-  if (!built) return
+  if (!built || !alive) return
   seal.value = built
   observer = new ResizeObserver(() => { measured = false })
   if (layer.value?.parentElement) observer.observe(layer.value.parentElement)
   raf = requestAnimationFrame(tick)
 })
-onBeforeUnmount(() => { cancelAnimationFrame(raf); observer?.disconnect(); stopSignals() })
+onBeforeUnmount(() => { alive = false; cancelAnimationFrame(raf); observer?.disconnect(); stopSignals() })
 
 const tipKey = computed(() => hovered.value ?? (props.inspect !== undefined ? props.entries[props.inspect]?.login : undefined))
 watch(() => props.reveal, index => { opened.value = index === undefined ? null : props.entries[index] ?? null }, { immediate: true })

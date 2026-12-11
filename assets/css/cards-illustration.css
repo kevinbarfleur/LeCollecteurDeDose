@@ -370,11 +370,13 @@
   background: var(--card-art) center 40% / 150% auto no-repeat, #000;
   filter: url("#lc-nebula-shine") contrast(1.1) brightness(1.25);
   mix-blend-mode: luminosity;
-  transform:
-    translate(calc((var(--pointer-x, 50) - 50) * -0.14%), calc((var(--pointer-y, 50) - 50) * -0.14%))
-    rotate(calc(var(--foil-idle) * 4deg - 2deg))
-    scale(1.04);
-  transition: transform 0.3s ease-out;
+  /* translate, rotate, scale: the order of one transform. Only the pointer's shift is eased: the
+     slow idle turn moves on every step of --foil-idle, and eased too it restarted a transition on
+     every frame, for as long as the card was shown. */
+  translate: calc((var(--pointer-x, 50) - 50) * -0.14%) calc((var(--pointer-y, 50) - 50) * -0.14%);
+  rotate: calc(var(--foil-idle) * 4deg - 2deg);
+  scale: 1.04;
+  transition: translate 0.3s ease-out;
 }
 
 [data-cartes="plein"] .game-card:not(.card-skin-off .game-card) .game-card__holo::after {

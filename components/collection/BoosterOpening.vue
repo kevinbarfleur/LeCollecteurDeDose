@@ -364,14 +364,18 @@ onMounted(async () => {
   if (auraCanvas.value && burstCanvas.value && !reduced) auras = createAuras(auraCanvas.value, burstCanvas.value)
   if (!reduced && canvas.value) {
     try {
-      scene = await (await import('~/utils/boosterPack/scene')).createPacksScene(canvas.value, {
+      const built = await (await import('~/utils/boosterPack/scene')).createPacksScene(canvas.value, {
         name: t('collection.opening.pack.name'), subtitle: t('collection.opening.pack.subtitle'),
         kind: t('collection.opening.pack.kind'), line: t('collection.opening.pack.line'),
       }, boosters.value.length, { reduced })
+      // Closed while the scene was being built: it must not outlive the opening (its renderer, its loop).
+      if (unmounted) { built.dispose(); return }
+      scene = built
     } catch {
       degraded.value = true
     }
   } else degraded.value = true
+  if (unmounted) return
   placePacks()
   if (sparkCanvas.value && !reduced) sparks = createSparks(sparkCanvas.value)
   ready.value = true
@@ -379,7 +383,9 @@ onMounted(async () => {
   if (phase.value === 'arriving') phase.value = 'sealed'
   if (openWhenReady) void open()
 })
+let unmounted = false
 onBeforeUnmount(() => {
+  unmounted = true
   run++
   window.removeEventListener('keydown', onKey)
   document.documentElement.classList.remove('booster-opening-open')

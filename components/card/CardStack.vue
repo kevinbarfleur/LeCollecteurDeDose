@@ -16,6 +16,11 @@ const props = defineProps<{
   hasMultipleVariations?: boolean;
 }>();
 
+const emit = defineEmits<{
+  /** The top card's detail view opened or closed (a virtual grid keeps its row while open). */
+  "inspection-change": [open: boolean];
+}>();
+
 const { t } = useI18n();
 
 // Visual stack count (max 5)
@@ -197,6 +202,7 @@ const handleStackClick = () => {
           :variation-options="hasMultipleVariations ? variationOptions : undefined"
           :selected-variation="hasMultipleVariations ? selectedVariation : undefined"
           @update:selected-variation="selectedVariation = $event as CardVariation"
+          @inspection-change="emit('inspection-change', $event)"
         />
         <!-- Count badge -->
         <div class="card-stack__count">

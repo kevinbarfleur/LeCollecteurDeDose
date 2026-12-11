@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { breathe } from '~/utils/cooperative';
+import { FRAME_MS } from '~/utils/frameRate';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -12,6 +13,9 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 
 export type Stage = ReturnType<typeof createStage>;
 export type Tick = (time: number, delta: number) => void;
+
+/** A hidden scene only moves its clock, four times a second. */
+const HIDDEN_FRAME_MS = 250;
 
 export function createStage(canvas: HTMLCanvasElement, options: { fov?: number, distance?: number, background?: number, bloom?: number, transparent?: boolean } = {}) {
   // Transparent: what the scene leaves empty shows the page underneath (no bloom then, it would
@@ -101,12 +105,13 @@ export function createStage(canvas: HTMLCanvasElement, options: { fov?: number, 
   function loop(now: number) {
     if (!running) return;
     frame = requestAnimationFrame(loop);
-    // A scene hidden by its page (display: none) keeps its clock (a scene built in the background
-    // finishes building) but draws nothing.
+    // A scene hidden by its page (display: none, or the page put aside by KeepAlive) keeps its
+    // clock, slowly (its tweens still end), but draws nothing.
     const hidden = !canvas.getClientRects().length;
+    if (now - last < (hidden ? HIDDEN_FRAME_MS : FRAME_MS)) return;
     // A slow device skips time rather than slowing the animations (the lab captures run at a few
     // frames per second without a GPU).
-    const delta = Math.min((window as { __labMaxDelta?: number }).__labMaxDelta ?? .1, (now - last) / 1000);
+    const delta = Math.min(hidden ? HIDDEN_FRAME_MS / 1000 : (window as { __labMaxDelta?: number }).__labMaxDelta ?? .1, (now - last) / 1000);
     last = now;
     const time = now / 1000;
     leaning.lerp(pointer.clone().multiplyScalar(lean), 1 - Math.exp(-delta * 3));
@@ -237,8 +242,15 @@ export function createStage(canvas: HTMLCanvasElement, options: { fov?: number, 
       });
       for (const item of disposables) item.dispose();
       scene.environment?.dispose();
+      // The composer frees its own two targets only: the bloom's chain of targets and the passes'
+      // programs are the passes' own.
+      bloom.dispose();
+      output.dispose();
       composer.dispose();
       renderer.dispose();
+      // The canvas leaves with its page: give its context back now rather than at the next
+      // collection (a browser keeps only a few contexts alive at once).
+      renderer.forceContextLoss();
     },
   };
 }

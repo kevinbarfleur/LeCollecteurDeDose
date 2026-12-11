@@ -231,10 +231,17 @@ function place() {
   frame = requestAnimationFrame(place)
   if (mode.value !== 'hall' || travelling.value || !labyrinth || !hall.value?.canvas) return
   const box = hall.value.canvas.getBoundingClientRect()
-  plaques.value = doors.value.map((_, index) => {
+  const next = doors.value.map((_, index) => {
     const rect = labyrinth!.rect(index)
     return rect ? { left: (rect.left + rect.right) / 2 * box.width, top: rect.bottom * box.height, width: (rect.right - rect.left) * box.width } : { left: 0, top: 0, width: 0 }
   })
+  // Only when a door moved on screen: a new list every frame re-rendered the whole view 60 times a
+  // second, the camera still.
+  const moved = next.length !== plaques.value.length || next.some((plaque, index) => {
+    const before = plaques.value[index]!
+    return Math.abs(plaque.left - before.left) > .25 || Math.abs(plaque.top - before.top) > .25 || Math.abs(plaque.width - before.width) > .25
+  })
+  if (moved) plaques.value = next
 }
 onMounted(() => { frame = requestAnimationFrame(place) })
 

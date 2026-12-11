@@ -6,6 +6,7 @@ import { LineGeometry } from 'three/examples/jsm/lines/LineGeometry.js';
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 import polygonClipping, { type MultiPolygon, type Pair, type Ring } from 'polygon-clipping';
 import { VAAL_SYNTHESIS_CHARGE_MS } from '~/utils/vaalScreenGlitch';
+import { frameDue } from '~/utils/frameRate';
 import { seeded, shatter } from './shatter';
 import { MAP_HEIGHT, MAP_WIDTH, boundsOf, buildRelief, edgeDistance, nearEdge, partMap, sideStone, type Sigil } from './stoneMaps';
 import { breathe, signalSeal } from './signals';
@@ -804,6 +805,8 @@ export async function createSeal3D(canvas: HTMLCanvasElement, source: SVGSVGElem
 
   function draw() {
     const now = performance.now();
+    // At most 60 to 75 frames a second, whatever the screen's rate (utils/frameRate.ts).
+    if (!frameDue(now, last)) { frame = requestAnimationFrame(draw); return; }
     frame = 0;
     const reduced = state.reduced;
     const elapsed = last ? Math.min((now - last) / 1000, .05) : 1 / 60;

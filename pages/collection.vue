@@ -814,6 +814,7 @@ onMounted(() => {
               </div>
               <CardGrid
                 v-else
+                virtual
                 :grouped-cards="showDuplicates ? undefined : filteredGroupedCards"
                 :cards="showDuplicates ? filteredIndividualCards : undefined"
                 :empty-message="t('collection.empty')"

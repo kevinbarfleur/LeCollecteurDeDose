@@ -48,8 +48,9 @@ test.describe('le Coffre', () => {
     await expect.poll(shown).toBeGreaterThanOrEqual(cards.length)
     const slots = page.getByRole('button', { name: wPattern('collection.missing.slotLabel') })
     await expect(slots.first()).toBeVisible()
-    // A missing card shows neither its name nor its art.
-    expect(await cardTitles(page).count()).toBe(owned)
+    // A missing card shows neither its name nor its art: its place holds no card at all.
+    const place = page.getByRole('listitem').filter({ has: slots.first() })
+    await expect(place.locator('.game-card, img')).toHaveCount(0)
     await slots.first().click()
     await expect(page.getByText(w('collection.missing.kicker'))).toBeVisible()
     await expect(slots.first()).toHaveAttribute('aria-expanded', 'true')
