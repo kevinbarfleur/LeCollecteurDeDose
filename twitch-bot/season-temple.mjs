@@ -1,4 +1,5 @@
-// Chat announcements of the Temple: the link when a session opens, the verdict when it ends.
+// Chat announcements of the Temple: the link when a session opens, the doors when they close, the
+// verdict when it ends, the cards given back when it is cancelled.
 export const templeSite = (process.env.SEASON_SITE_URL || 'https://collecteur.lesdoseurs.com').replace(/\/$/, '')
 
 const verdicts = {
@@ -26,6 +27,9 @@ const verdicts = {
 export const templeLineSlots = {
   open: { label: 'Ouverture du Temple', tokens: ['host', 'url'],
     defaults: ['⛩️ Le Temple est ouvert ! Pose une carte : ce qui arrive à celle du streamer arrivera à la tienne. {url}'] },
+  // {count}: the cards placed when the doors close, waiting for the verdict.
+  closed: { label: 'Portes fermées', tokens: ['host', 'count', 'url'],
+    defaults: ['🔒 Les portes du Temple sont fermées : plus personne n’entre. {count} carte(s) attendent le verdict.'] },
   cancelled: { label: 'Session annulée', tokens: ['host'],
     defaults: ['La session du Temple est annulée : toutes les cartes sont revenues à leurs propriétaires.'], link: false },
   ...Object.fromEntries(Object.entries(verdicts).map(([outcome, defaults]) => [`verdict_${outcome}`, {
@@ -45,12 +49,15 @@ export function validTempleTemplate(slot, template) {
 /** The line for an event of a session, from the custom variants (by slot) or the defaults. */
 export function templeMessage(event, view, random = Math.random, custom = {}) {
   const url = `${templeSite}/temple/${view?.id ?? ''}`
-  const slot = event === 'open' ? 'open' : event === 'cancelled' ? 'cancelled' : event === 'resolved' && view?.host ? `verdict_${view.host.outcome}` : undefined
+  const slot = event === 'open' || event === 'closed' || event === 'cancelled' ? event
+    : event === 'resolved' && view?.host ? `verdict_${view.host.outcome}` : undefined
   if (!slot) return undefined
   const definition = templeLineSlots[slot] ?? templeLineSlots.verdict_nothing
   const variants = custom[slot]?.length ? custom[slot] : definition.defaults
   const template = variants[Math.floor(random() * variants.length)] ?? definition.defaults[0]
-  const count = (view?.entries ?? []).filter(entry => entry.status === 'resolved').length
+  // The cards in play: waiting while the doors close, judged once the verdict falls.
+  const counted = slot === 'closed' ? 'placed' : 'resolved'
+  const count = (view?.entries ?? []).filter(entry => entry.status === counted).length
   const host = view?.host?.login ?? view?.openedBy ?? 'le streamer'
   const line = template.replaceAll('{count}', String(count)).replaceAll('{host}', host).replaceAll('{url}', url)
   return definition.link === false || template.includes('{url}') ? line : `${line} · ${url}`

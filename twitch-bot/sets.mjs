@@ -213,8 +213,9 @@ export function stopSeasonBot() {
     try {
       await Promise.allSettled([client.disconnect(), stopRewards?.(), adminSync, ...pending])
       if (await instance.check()) {
+        // Stopped, the bot still says which version it is (the admin's Bot tab showed none).
         await admin.report({
-          ...current, connected: false, rehearsal: Boolean(rehearsalAccount), events: false,
+          ...current, connected: false, rehearsal: Boolean(rehearsalAccount), events: false, version: botVersion,
         }).catch(() => {})
       }
     } finally {

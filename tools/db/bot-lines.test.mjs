@@ -43,5 +43,13 @@ test('the Temple announcements take the custom variants of the admin, and keep t
   assert.ok(validTempleTemplate('verdict_foil', '@{host} : {count} cartes'))
   assert.ok(!validTempleTemplate('verdict_foil', '{username}'), 'an unknown variable')
   assert.ok(!validTempleTemplate('cancelled', '{count}'), 'a variable of another slot')
-  assert.equal(Object.keys(templeLineSlots).length, 9)
+  assert.equal(Object.keys(templeLineSlots).length, 10)
+})
+
+test('the Temple announces its closed doors with the cards waiting for the verdict', () => {
+  const view = { id: 'abcdefghij', host: null, openedBy: 'streamer', entries: [{ status: 'placed' }, { status: 'placed' }, { status: 'placed' }] }
+  assert.match(templeMessage('closed', view, () => 0), /^🔒 Les portes du Temple sont fermées : plus personne n’entre\. 3 carte\(s\) attendent le verdict\. · https:\/\/.+\/temple\/abcdefghij$/)
+  assert.equal(templeMessage('closed', view, () => 0, { closed: ['@{host} ferme les portes, {count} cartes en jeu.'] }).split(' · ')[0], '@streamer ferme les portes, 3 cartes en jeu.')
+  assert.ok(validTempleTemplate('closed', 'Fermé, {count} cartes : {url}'))
+  assert.ok(!validTempleTemplate('closed', '{username}'))
 })

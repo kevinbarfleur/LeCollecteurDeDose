@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto'
 import type { Browser, Page } from '@playwright/test'
 import { ADMIN, testAccount, type Account } from './support/accounts'
-import { activeCards, cancelTestTemples, query, resetPlayer, wipePlayer } from './support/db'
+import { activeCards, cancelTestTemples, db, query, resetPlayer, wipePlayer } from './support/db'
 import { expect, signIn, test } from './support/fixtures'
 import { w } from './support/wording'
+import { templeMessage } from '../../twitch-bot/season-temple.mjs'
 
 // The Temple as it goes on stream (docs/TEMPLE.md), with three browsers side by side: an admin of
 // the season opens a session, two players place a card each through the Altar of the room, the
@@ -68,6 +69,20 @@ test('une session complète : ouverture, poses, fermeture, sacrifice, verdicts',
 })
 
 async function playSession(browser: Browser, watch: (page: Page) => void) {
+  // What the bot hears of the session (twitch-bot/season-temple.mjs): opened, doors closed, verdict.
+  const listener = await db().connect()
+  const heard: { id: string, event: string }[] = []
+  listener.on('notification', ({ channel, payload }) => { if (channel === 'collector_temple' && payload) heard.push(JSON.parse(payload)) })
+  await listener.query('LISTEN collector_temple')
+  try {
+    await playAndHear(browser, watch, heard)
+  } finally {
+    await listener.query('UNLISTEN collector_temple').catch(() => undefined)
+    listener.release()
+  }
+}
+
+async function playAndHear(browser: Browser, watch: (page: Page) => void, heard: { id: string, event: string }[]) {
   // The admin opens the session.
   const host = await as(browser, ADMIN, '/temple', watch)
   await host.getByRole('button', { name: w('temple.list.openSession') }).click()
@@ -89,9 +104,14 @@ async function playSession(browser: Browser, watch: (page: Page) => void) {
   await host.route('**/api/sets/temple/*', route => route.continue({ headers: { ...route.request().headers(), 'x-test-outcome': 'foil' } }))
   await host.getByRole('button', { name: w('temple.session.closeDoors') }).click()
   await expect.poll(status, { timeout: 30_000 }).toBe('closed')
+  // The bot is told the doors closed, and says so with the cards waiting for the verdict.
+  await expect.poll(() => heard.filter(notice => notice.id === id).map(notice => notice.event), { timeout: 15_000 }).toEqual(['open', 'closed'])
+  const { rows: [{ view }] } = await query<{ view: unknown }>('SELECT collector.temple_view($1) AS view', [id])
+  expect(templeMessage('closed', view, () => 0)).toMatch(/portes du Temple sont fermées.* 2 carte\(s\) attendent le verdict/)
   await offerFirstCard(host)
   await dragOrbOntoCard(host)
   await expect.poll(status, { timeout: 60_000, message: 'le sacrifice rend le verdict' }).toBe('resolved')
+  await expect.poll(() => heard.filter(notice => notice.id === id).map(notice => notice.event), { timeout: 15_000 }).toEqual(['open', 'closed', 'resolved'])
 
   // Every placed card underwent the movement: each became foil and is back in its owner's Coffre.
   const { rows: entries } = await query<{ player_id: string, uid: number, outcome: string | null }>(
