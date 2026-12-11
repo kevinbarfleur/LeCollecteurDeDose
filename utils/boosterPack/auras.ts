@@ -5,6 +5,8 @@
 // the burst (the shock, the rays that break, the flash) over every card, so that it is never cut by
 // the cards around it; the lasting light behind them. They sleep when no rare card is shown.
 
+import { frameDue } from '~/utils/frameRate'
+
 export type AuraSource = { element: HTMLElement, tint: string, light: string, level: 1 | 2, since: number }
 
 const MOTES = 16
@@ -106,9 +108,13 @@ export function createAuras(canvas: HTMLCanvasElement, front: HTMLCanvasElement)
     ctx.fillRect(x - size, y - size, size * 2, size * 2)
   }
 
+  let drawn = 0
   function frame(now: number) {
     scheduled = false
     if (!running) return
+    // At most 60 to 75 frames a second, whatever the screen's rate (utils/frameRate.ts)
+    if (!frameDue(now, drawn)) { schedule(); return }
+    drawn = now
     // Drawn at the screen's own resolution: light stretched from a coarser canvas looks pixelated
     const ratio = Math.min(window.devicePixelRatio || 1, 2)
     const w = Math.round(canvasBox.width * ratio), h = Math.round(canvasBox.height * ratio)

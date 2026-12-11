@@ -26,6 +26,7 @@ Ils sont écrits avec Playwright, dans `tests/e2e/`, et tournent dans le Chrome 
 | `temple.spec.ts` | **Une session du Temple à trois navigateurs.** L'admin ouvre, deux joueurs posent une carte, l'admin ferme les portes et sacrifie. Chaque carte subit le verdict, et la session apparaît dans les archives. |
 | `admin.spec.ts` | Un réglage d'équilibrage modifié, annulé puis enregistré, est relu en base puis remis à sa valeur. La navigation nomme chaque onglet. |
 | `wording.spec.ts` | Une page inconnue répond en français. Le mode repérage des textes s'allume et s'éteint. |
+| `performance.spec.ts` | **Ce qui garde le site léger**, avec un collectionneur qui possède tout le set. Le Coffre ne met dans la page que les rangées à l'écran, et la dernière carte arrive au défilement. Les effets lents (reflet des foils, globe du registre) avancent par pas de 24 images par seconde, pas à la cadence de l'écran. Quitter le Coffre libère ses cartes : trois visites ne s'accumulent pas en mémoire. |
 
 ### Les gardes automatiques
 

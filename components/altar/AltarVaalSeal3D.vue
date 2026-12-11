@@ -25,6 +25,8 @@ const ready = ref(false);
 const failed = ref(false);
 const motion = usePreferredReducedMotion();
 const onScreen = useElementVisibility(root);
+// The seal stops drawing in a hidden tab: it must start again when the tab comes back.
+const tab = useDocumentVisibility();
 const fog = ref({ tint: "96, 194, 190", accent: "156, 231, 212" });
 let seal: Seal3D | undefined;
 let observer: ResizeObserver | undefined;
@@ -42,7 +44,7 @@ const state = computed(() => {
     fogTint: fog.value.tint,
     fogAccent: fog.value.accent,
     reduced: motion.value === "reduce",
-    visible: onScreen.value,
+    visible: onScreen.value && tab.value !== "hidden",
   };
 });
 

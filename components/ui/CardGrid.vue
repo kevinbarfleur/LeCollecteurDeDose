@@ -61,19 +61,28 @@ const hasItems = computed(() => {
 
 const safeGroupedCards = computed(() => props.groupedCards || []);
 const safeCards = computed(() => props.cards || []);
+
+// Virtual mode: only the rows on screen (and two on each side) exist in the page. A full Coffre is
+// several hundred cards, each with its own animated effects (nebula, foil, synthesised), and
+// rendering them all made the page crawl on every computer (measured December 10, 2026: 5 frames
+// per second at rest). A stack and a lone card take the same room, so the rows have a fixed height.
+type Entry = { key: string; card: Card; group?: CardGroup };
+const cardKey = (card: Card) => card.instanceId ?? `${card.id}-${card.uid}`;
+const entries = computed<Entry[]>(() => isGroupedMode.value
+  ? safeGroupedCards.value.map(group => ({ key: group.cards[0].id, card: group.cards[0], group }))
+  : safeCards.value.map(card => ({ key: cardKey(card), card })));
 const virtualGrid = ref<HTMLElement | null>(null);
-const virtualActive = computed(() => props.virtual === true && !isGroupedMode.value && hasItems.value);
+const virtualActive = computed(() => props.virtual === true && hasItems.value);
 const geometry = shallowRef({ columns: 2, cardHeight: 196, gap: 16, padding: 16, offset: 0 });
 const openedCard = ref<string>();
 const focusedCard = ref<string>();
 
-const cardKey = (card: Card) => card.instanceId ?? `${card.id}-${card.uid}`;
 const pinnedRows = computed(() => {
   const keys = new Set([openedCard.value, focusedCard.value].filter(Boolean));
   const rows = new Set<number>();
   if (keys.size) {
-    safeCards.value.forEach((card, index) => {
-      if (keys.has(cardKey(card))) rows.add(Math.floor(index / geometry.value.columns));
+    entries.value.forEach((entry, index) => {
+      if (keys.has(entry.key)) rows.add(Math.floor(index / geometry.value.columns));
     });
   }
   return [...rows];
@@ -84,7 +93,7 @@ const virtualizer = useWindowVirtualizer(computed(() => {
   const pinned = pinnedRows.value;
   return {
     enabled: virtualActive.value,
-    count: Math.ceil(safeCards.value.length / columns),
+    count: Math.ceil(entries.value.length / columns),
     estimateSize: () => cardHeight,
     initialRect: { width: 390, height: 720 },
     initialOffset: 0,
@@ -98,12 +107,12 @@ const virtualizer = useWindowVirtualizer(computed(() => {
   };
 }));
 
-const visibleCards = computed(() => {
+const visibleEntries = computed(() => {
   const { columns, offset } = geometry.value;
   return virtualizer.value.getVirtualItems().flatMap(row => {
     const start = row.index * columns;
-    return safeCards.value.slice(start, start + columns).map((card, column) => ({
-      card, column, top: row.start - offset, position: start + column + 1,
+    return entries.value.slice(start, start + columns).map((entry, column) => ({
+      entry, column, top: row.start - offset, position: start + column + 1,
     }));
   });
 });
@@ -145,7 +154,7 @@ watch(virtualGrid, (el, _, onCleanup) => {
   });
 }, { flush: "post" });
 
-watch(() => props.cards, () => {
+watch(() => [props.cards, props.groupedCards], () => {
   const el = virtualGrid.value;
   if (!el || !virtualActive.value) return;
   const toolbar = el.closest(".vault__main")?.querySelector<HTMLElement>(".vault__head");
@@ -162,9 +171,9 @@ function updateFocus(target: EventTarget | null) {
   focusedCard.value = item && virtualGrid.value?.contains(item) ? item.dataset.virtualCard : undefined;
 }
 
-function updateInspection(card: Card, open: boolean) {
-  if (open) openedCard.value = cardKey(card);
-  else if (openedCard.value === cardKey(card)) openedCard.value = undefined;
+function updateInspection(key: string, open: boolean) {
+  if (open) openedCard.value = key;
+  else if (openedCard.value === key) openedCard.value = undefined;
 }
 
 const [gridRef] = useAutoAnimate({
@@ -175,7 +184,50 @@ const [gridRef] = useAutoAnimate({
 
 <template>
   <div class="relative">
-    <div v-if="isGroupedMode && hasItems" ref="gridRef" class="card-grid">
+    <div
+      v-if="virtualActive"
+      ref="virtualGrid"
+      class="card-window"
+      role="list"
+      :style="{ height: `${virtualizer.getTotalSize()}px`, '--grid-columns': geometry.columns }"
+      @focusin="updateFocus($event.target)"
+      @focusout="updateFocus($event.relatedTarget)"
+    >
+      <div
+        v-for="{ entry, column, top, position } in visibleEntries"
+        :key="entry.key"
+        class="card-grid__item card-window__item"
+        role="listitem"
+        :aria-posinset="position"
+        :aria-setsize="entries.length"
+        :data-virtual-card="entry.key"
+        :style="{ top: `${top}px`, '--card-column': column }"
+      >
+        <MissingCardSlot v-if="entry.card.isLimited" :card="entry.card" />
+        <GameCard
+          v-else-if="!entry.group || entry.group.count === 1"
+          :card="entry.card"
+          :show-flavour="false"
+          :owned="isCardOwned(entry.card.id)"
+          @inspection-change="updateInspection(entry.key, $event)"
+        />
+        <CardStack
+          v-else
+          :cards="entry.group.cards"
+          :count="entry.group.count"
+          :variations="entry.group.variations"
+          :has-multiple-variations="entry.group.hasMultipleVariations ?? false"
+          @inspection-change="updateInspection(entry.key, $event)"
+        />
+        <CardMarks
+          v-if="!entry.card.isLimited"
+          :reserved="entry.group ? reservedIn(entry.group.cards) : entry.card.reserved ? 1 : 0"
+          :warded="entry.group ? entry.group.cards.some(card => card.warded) : Boolean(entry.card.warded)"
+        />
+      </div>
+    </div>
+
+    <div v-else-if="isGroupedMode && hasItems" ref="gridRef" class="card-grid">
       <div
         v-for="group in safeGroupedCards"
         :key="group.cards[0].id"
@@ -196,37 +248,6 @@ const [gridRef] = useAutoAnimate({
           :has-multiple-variations="group.hasMultipleVariations ?? false"
         />
         <CardMarks v-if="!group.cards[0].isLimited" :reserved="reservedIn(group.cards)" :warded="group.cards.some(card => card.warded)" />
-      </div>
-    </div>
-
-    <div
-      v-else-if="virtualActive"
-      ref="virtualGrid"
-      class="card-window"
-      role="list"
-      :style="{ height: `${virtualizer.getTotalSize()}px`, '--grid-columns': geometry.columns }"
-      @focusin="updateFocus($event.target)"
-      @focusout="updateFocus($event.relatedTarget)"
-    >
-      <div
-        v-for="{ card, column, top, position } in visibleCards"
-        :key="cardKey(card)"
-        class="card-grid__item card-window__item"
-        role="listitem"
-        :aria-posinset="position"
-        :aria-setsize="safeCards.length"
-        :data-virtual-card="cardKey(card)"
-        :style="{ top: `${top}px`, '--card-column': column }"
-      >
-        <MissingCardSlot v-if="card.isLimited" :card="card" />
-        <GameCard
-          v-else
-          :card="card"
-          :show-flavour="false"
-          :owned="isCardOwned(card.id)"
-          @inspection-change="updateInspection(card, $event)"
-        />
-        <CardMarks v-if="!card.isLimited" :reserved="card.reserved ? 1 : 0" :warded="Boolean(card.warded)" />
       </div>
     </div>
 
