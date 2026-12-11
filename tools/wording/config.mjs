@@ -59,6 +59,8 @@ export const EXEMPT = [
   ['server/api/sets/atelier-balance.ts', 'atelier'],
   ['server/routes/atelier-autel-media/', 'atelier'],
   ['plugins/wording-reveal.ts', 'atelier'],
+  ['pages/finitions.vue', 'atelier'],
+  ['pages/autel-corrompue.vue', 'atelier'],
 ]
 
 export const exemption = path => EXEMPT.find(([prefix]) => path.startsWith(prefix))?.[1]

@@ -1,0 +1,136 @@
+/* ==========================================================================
+   Card finishes: rarer than foil. The art goes through its finish's shader
+   (components/card/FinishArt.vue, utils/cardFinish); this file dresses the rest
+   of the card to match: its plate, its engraving, its name, and its detailed view.
+   GameCard sets `game-card--finish-<name>` on the card and swaps the <img> for the
+   shader's canvas once it is drawn.
+   ========================================================================== */
+
+.game-card__image--finished { position: absolute !important; opacity: 0 !important; pointer-events: none; }
+.game-card__image--waiting { display: none !important; }
+.finish-art { display: block; }
+
+
+/* A faint wash over the plate, in the finish's colours (the art itself is the shader's) */
+.game-card__finish {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: var(--card-border-radius, 8px);
+  pointer-events: none;
+}
+
+/* ---- Corrompue ---- */
+/* --finish-brand (0 to 1, 1 when absent): how far the corruption has taken the card. The Altar
+   raises it when it brands a card (LegacyAltar, utils/altar3d/brand.ts): the plate reddens, the
+   engraving cracks open from the centre while the old one fades. */
+.game-card--finish-corrupted .game-card__bg {
+  filter: sepia(calc(0.5 * var(--finish-brand, 1))) hue-rotate(calc(-28deg * var(--finish-brand, 1)))
+    saturate(calc(1 + 0.8 * var(--finish-brand, 1))) brightness(calc(1 - 0.2 * var(--finish-brand, 1))) !important;
+}
+.game-card--finish-corrupted .game-card__finish {
+  background: radial-gradient(ellipse at 50% 115%, rgba(200, 10, 0, 0.35), transparent 60%);
+  opacity: var(--finish-brand, 1);
+}
+.game-card--finish-corrupted .game-card__name-text { color: #ffc2b8; text-shadow: 0 0 10px rgba(230, 30, 20, 0.7), 0 1px 3px #000; }
+
+/* No outline of its own: the corruption is in the engraved frame, turned blood red, warped,
+   snapped and cracked (public/images/card-frame-corrupted.svg), smouldering slowly */
+.game-card--finish-corrupted {
+  --corrupt-engraving: linear-gradient(165deg, #ff6a48, #b3140c 32%, #ff2c18 58%, #7a0a05 82%, #d01a10);
+}
+[data-cartes="plein"] .game-card:not(.card-skin-off .game-card).game-card--finish-corrupted .game-card__ornament {
+  z-index: 2;
+  filter: drop-shadow(0 0 2px rgba(255, 36, 16, 0.55)) drop-shadow(0 1px 0 rgba(0, 0, 0, 0.9));
+}
+[data-cartes="plein"] .game-card:not(.card-skin-off .game-card).game-card--finish-corrupted .game-card__ornament::before,
+.codex--finish-corrupted.codex--classique .codex__body::after {
+  background: var(--corrupt-engraving);
+  -webkit-mask: url("/images/card-frame-corrupted.svg") center / 100% 100% no-repeat;
+  mask: url("/images/card-frame-corrupted.svg") center / 100% 100% no-repeat;
+}
+/* The engraving smoulders only where the eye is: the card under the pointer, the card opened, the
+   card on the Altar. On every card of a Coffre, the masked engraving was painted again at every
+   frame (measured December 11, 2026: 36 cards, a third of the frames lost on a slow processor). */
+[data-cartes="plein"] .game-card:not(.card-skin-off .game-card).game-card--finish-corrupted:is(:hover, .game-card--floating) .game-card__ornament::before,
+[data-cartes="plein"] .altar-card .game-card--finish-corrupted .game-card__ornament::before,
+.codex--finish-corrupted.codex--classique .codex__body::after {
+  animation: corrupt-smoulder 4.2s ease-in-out infinite;
+}
+[data-cartes="plein"] .game-card:not(.card-skin-off .game-card).game-card--finish-corrupted .game-card__ornament::before {
+  clip-path: circle(calc(var(--finish-brand, 1) * 80%) at 50% 50%);
+}
+/* while branded, the old engraving fades under the new one */
+[data-cartes="plein"] .game-card:not(.card-skin-off .game-card).game-card--finish-corrupted .game-card__ornament::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(var(--m-rgb), calc(var(--rule, 0.42) * 0.95));
+  -webkit-mask: url("/images/card-frame.svg") center / 100% 100% no-repeat;
+  mask: url("/images/card-frame.svg") center / 100% 100% no-repeat;
+  opacity: calc(1 - var(--finish-brand, 1));
+}
+.codex--finish-corrupted.codex--classique .codex__body::after {
+  filter: drop-shadow(0 0 2px rgba(255, 36, 16, 0.55)) drop-shadow(0 1px 0 rgba(0, 0, 0, 0.9));
+}
+@keyframes corrupt-smoulder {
+  0%, 100% { opacity: 0.78; }
+  50% { opacity: 1; }
+}
+
+/* ---- Corrompue, ouverte : plus rien d'or, la carte rongée de ses bords ----
+   The living part (the writhing engraving, the rot, the veins) is drawn by
+   components/card/CorruptionLayer.vue; this dresses the rest: the card's metal turned to blood,
+   its edge eaten (public/images/card-edge-corrupted.svg), its plates darkened and translucent. */
+/* (as specific as the rank's own metal, in cards-illustration.css, and then some) */
+html[data-cartes] .game-card:not(.card-skin-off .game-card).game-card--floating.game-card--finish-corrupted.game-card--codex {
+  --m-hi: #ffd6cc; --m-mid: #c8402e; --m-lo: #3a0805; --m-rgb: 214, 44, 30; --m-name: #f4cbbf;
+  border-color: transparent !important;
+  -webkit-mask: url("/images/card-edge-corrupted.svg") center / 100% 100% no-repeat;
+  mask: url("/images/card-edge-corrupted.svg") center / 100% 100% no-repeat;
+}
+.detail-atmos--finish-corrupted { --atmos-rgb: 200, 30, 18; }
+.detail-atmos--finish-corrupted::before { filter: blur(64px) saturate(1.5) brightness(0.85) sepia(0.6) hue-rotate(-30deg) saturate(2.2); }
+
+.codex--finish-corrupted {
+  --plate-a: rgba(30, 9, 8, 0.8);
+  --plate-b: rgba(12, 4, 4, 0.88);
+  color: #e2c3b9;
+}
+.codex--finish-corrupted.codex--classique .codex__body {
+  background:
+    radial-gradient(ellipse 85% 40% at 50% 100%, rgba(120, 10, 6, 0.4), transparent 72%),
+    radial-gradient(ellipse 90% 35% at 50% 0%, rgba(150, 20, 10, 0.14), transparent 70%),
+    linear-gradient(180deg, #1b0e0c 0%, #120807 55%, #0a0505 100%);
+}
+/* the living layer draws the engraving itself */
+.codex--rot-live.codex--classique .codex__body::after { display: none; }
+.codex > .codex__rot { inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+/* the text box lets the veins show through */
+.codex--finish-corrupted .codex__text {
+  background: linear-gradient(180deg, rgba(22, 7, 6, 0.3), rgba(10, 3, 3, 0.46));
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.9), inset 0 0 0 2px rgba(200, 30, 20, 0.3), inset 0 0 30px rgba(50, 0, 0, 0.55);
+}
+.codex--finish-corrupted .codex__name-text {
+  text-shadow: 0 1px 0 #000, 0 0 12px rgba(255, 40, 20, 0.55);
+  animation: corrupt-name 5.5s steps(1) infinite;
+}
+.codex--finish-corrupted .codex__set { color: #ff4a32; text-shadow: 0 0 8px rgba(255, 40, 20, 0.8); }
+.codex--finish-corrupted .codex__rules { color: #e0563f; border-bottom-color: rgba(200, 30, 20, 0.35); }
+.codex--finish-corrupted .codex__flavour { color: #ead3ca; }
+.codex--finish-corrupted .codex__foot { color: #a8665a; }
+/* now and then the name twitches */
+@keyframes corrupt-name {
+  0%, 86%, 100% { transform: none; filter: none; }
+  88% { transform: translateX(1.5px) skewX(-8deg); filter: drop-shadow(-2px 0 0 rgba(255, 0, 0, 0.7)); }
+  90% { transform: translateX(-1.5px); filter: drop-shadow(2px 0 0 rgba(120, 0, 0, 0.8)); }
+  92% { transform: none; filter: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .game-card__finish,
+  .game-card--finish-corrupted .game-card__ornament::before,
+  .codex--finish-corrupted .codex__body::after,
+  .codex--finish-corrupted .codex__name-text { animation: none !important; }
+}

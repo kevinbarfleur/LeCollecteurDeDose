@@ -39,6 +39,7 @@ import { showReloadModal } from "~/composables/useReloadModal";
 import { playVaalAsh } from "~/utils/vaalAsh";
 import { playVaalScreenGlitch } from "~/utils/vaalScreenGlitch";
 import { playSealSacrifice } from "~/utils/altar3d/sacrifice";
+import { clearSealBrand, playSealBrand } from "~/utils/altar3d/brand";
 import { onSeal, sealIsReady } from "~/utils/altar3d/signals";
 import { logAltarAction, createAltarState } from "~/services/diagnosticLogger.service";
 import { getUserBuffs, consumeUserBuff } from "~/services/supabase-collection.service";
@@ -49,6 +50,9 @@ const props = defineProps<{
   showcaseDemo?: boolean;
   vaalStudy?: boolean;
   carvedSocket?: boolean;
+  /** Dev study of the corrupted finish (pages/autel-corrompue.vue): while set, a Vaal on a card that
+   *  is not foil corrupts it, as its third Vaal of too many would. */
+  forceCorruption?: boolean;
   /** Dev lab only: the seal is rendered in 3D from the same SVG. */
   adminTestCards?: AltarTestCard[];
   seasonPractice?: boolean;
@@ -490,7 +494,10 @@ const isAltarActive = ref(false); // Visual state - fades out smoothly
 const isAnimating = ref(false);
 const isResolvingCorruption = ref(false);
 // reason: why a Vaal is unconfirmed, in the words the player needs (the server's refusal, or a lost answer).
-const verdict = shallowRef<{ outcome: AnyVaalOutcome | "unconfirmed"; cardName: string; resultName?: string; reason?: string }>();
+const verdict = shallowRef<{ outcome: AnyVaalOutcome | "corrupted" | "unconfirmed"; cardName: string; resultName?: string; reason?: string }>();
+// Corrupted cards of the study, by uid, with how far the finish has taken them (0 to 1).
+const corruptions = ref<Record<number, number>>({});
+const finishOf = (card: Card | null) => (card && corruptions.value[card.uid] !== undefined ? "corrupted" as const : undefined);
 const isTransformingCard = ref(false); // Flag to prevent fly-in animation during transform
 const isSynthesisedGlitchActive = ref(false); // Global glitch effect during synthesised outcome
 const isCardSwitching = ref(false); // Flag to prevent variation animation during card switch
@@ -603,6 +610,9 @@ const altarClasses = computed(() => ({
 }));
 
 // Watch for card selection changes
+// A corrupted card leaves the Altar: the scar of its brand fades with it.
+watch(() => displayCard.value?.uid, () => clearSealBrand());
+
 watch(selectedCardId, async (newId, oldId) => {
   // The transformation animates the existing element and sets its new variant itself.
   if (isTransformingCard.value) {
@@ -1013,9 +1023,12 @@ function chooseTestOutcome(value: string | string[]) {
 watch(isCurrentCardFoil, () => { seasonRequested.value = "random"; });
 
 // Simulate Vaal outcome (client-side, used in mock/debug mode)
-const simulateVaalOutcomeLocal = (): AnyVaalOutcome => {
+const simulateVaalOutcomeLocal = (): AnyVaalOutcome | "corrupted" => {
   const card = displayCard.value;
   const cardIsFoil = card ? isCardFoil(card) : false;
+
+  // The study of the corrupted finish: every Vaal on a card that is not foil corrupts it
+  if (import.meta.dev && reference && props.forceCorruption && !cardIsFoil) return "corrupted";
 
   // If a forced outcome is set, use it (if applicable to card type)
   if (import.meta.dev && !season && (reference || !isSupabaseData.value) && forcedOutcome.value !== "random") {
@@ -1763,12 +1776,40 @@ const destroyCard = async (skipSync: boolean = false) => {
 };
 
 // Flip card to back (first part of Vaal ritual)
+// The card is corrupted (the study of the corrupted finish): the 3D seal plays the brand and says
+// when the card takes its finish, which then spreads over it. Without the 3D seal, it spreads at once.
+async function executeCorrupted() {
+  const card = displayCard.value;
+  if (!card) return;
+  isAnimating.value = true;
+  const uid = card.uid;
+  const mark = () => {
+    corruptions.value = { ...corruptions.value, [uid]: 0 };
+    const state = { brand: 0 };
+    gsap.to(state, {
+      brand: 1, duration: 1.5, ease: "power2.out",
+      onUpdate: () => { corruptions.value = { ...corruptions.value, [uid]: state.brand }; },
+    });
+  };
+  try {
+    if (!await playSealBrand(mark)) mark();
+  } finally {
+    isAnimating.value = false;
+  }
+  verdict.value = { outcome: "corrupted", cardName: card.name };
+  resetAura();
+}
+
 // Handle Vaal outcome - instant result
 // serverNewCard is provided when using server-side outcome calculation (for transforms)
 const handleVaalOutcome = async (
-  outcome: AnyVaalOutcome,
+  outcome: AnyVaalOutcome | "corrupted",
   serverNewCard?: import('~/types/vaalOutcome').VaalOutcomeNewCard
 ) => {
+  if (outcome === "corrupted") {
+    await executeCorrupted();
+    return;
+  }
   // Determine if we should skip sync (server already applied changes)
   const skipSync = practice || shouldUseServerOutcome.value;
   // IMPORTANT: Capture card data BEFORE animation starts
@@ -2833,7 +2874,8 @@ defineExpose({ showcaseState, showcaseSelect, showcasePick, showcaseMove, showca
                   class="altar-card__face altar-card__face--front"
                 >
                   <div class="altar-card__game-card-wrapper">
-                    <GameCard :card="cardOnStage" :owned="true" />
+                    <GameCard :card="cardOnStage" :owned="true" :finish="finishOf(cardOnStage)"
+                      :finish-brand="finishOf(cardOnStage) ? corruptions[cardOnStage.uid] : undefined" />
                   </div>
                 </div>
 

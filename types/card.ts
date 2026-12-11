@@ -1,5 +1,8 @@
 export type CardTier = 'T0' | 'T1' | 'T2' | 'T3'
 
+/** A finish rarer than foil: its look is in assets/css/card-finishes.css. */
+export type CardFinish = 'corrupted'
+
 export type CardRarity = 'Unique' | 'Rare' | 'Magic' | 'Normal'
 
 // Card variations (extensible for future variations)

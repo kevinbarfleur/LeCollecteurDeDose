@@ -37,6 +37,21 @@
         "standard": "Standard"
       }
     },
-    "limitedAlt": "Carte limitée"
+    "limitedAlt": "Carte limitée",
+    "finishes": {
+      "corrupted": {
+        "name": "Corrompue",
+        "line": "L'illustration saignée vers le rouge, des veines qui pulsent dedans, des lignes qui tressautent de temps en temps.",
+        "unlock": "Une carte qui encaisse trois Vaal Orbs d'affilée sans changer finit corrompue."
+      }
+    },
+    "finishesShowcase": {
+      "title": "Les finitions",
+      "subtitle": "Plus rares que le foil : une lumière à elles, et un secret pour les obtenir.",
+      "unlock": "Piste de déblocage",
+      "compare": "La même carte, standard, foil et corrompue",
+      "standard": "Standard",
+      "foil": "Foil"
+    }
   }
 }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Card, CardTier, CardVariation } from "~/types/card";
+import type { Card, CardFinish, CardTier, CardVariation } from "~/types/card";
 import { TIER_CONFIG, isCardSynthesised, getCardVariation } from "~/types/card";
 import { useFoilEffect } from "~/composables/useFoilEffect";
 import { DEFAULT_DETAIL_LAYOUT, isDetailLayout, type DetailLayoutChoice } from "~/composables/useDetailLayout";
@@ -30,6 +30,10 @@ const props = defineProps<{
   selectedVariation?: string;
   // Right panel offset for centering in admin view (optional)
   centerOffset?: number;
+  // A finish rarer than foil (assets/css/card-finishes.css)
+  finish?: CardFinish;
+  // How far the finish has taken the card, 0 to 1: the Altar raises it when it corrupts a card
+  finishBrand?: number;
 }>();
 
 const emit = defineEmits<{
@@ -707,6 +711,12 @@ const cardVariation = computed<CardVariation>(() =>
 
 // Hover state for cards
 const isHovering = ref(false);
+// The art through its finish's shader is drawn (FinishArt), the plain image steps aside
+const finishReady = ref(false);
+// the same, for the card opened in the detailed view
+const floatingFinishReady = ref(false);
+// the living corruption of the detailed view is drawn (CorruptionLayer), its still engraving steps aside
+const rotLive = ref(false);
 
 // The pointer over the card, for the foil's reflections. Written straight on the card, at most once
 // a frame, and never through Vue: a reactive value re-rendered the whole card on every move of the
@@ -998,6 +1008,7 @@ const cardClasses = computed(() => [
     "game-card--foil": isFoil.value,
     "game-card--synthesised": isSynthesised.value,
   },
+  props.finish ? `game-card--finish-${props.finish}` : null,
 ]);
 
 const showOverlay = computed(() => animationState.value !== "idle");
@@ -1026,7 +1037,7 @@ defineExpose({
           v-if="!embeddedDetail && detailLayout !== 'actuel'"
           ref="detailAtmosRef"
           class="detail-atmos"
-          :class="[`detail-atmos--${detailLayout}`, `detail-atmos--${card.tier.toLowerCase()}`]"
+          :class="[`detail-atmos--${detailLayout}`, `detail-atmos--${card.tier.toLowerCase()}`, finish && `detail-atmos--finish-${finish}`]"
           :style="{ '--card-art': tierStyles['--card-art'] }"
           aria-hidden="true"
         />
@@ -1077,6 +1088,7 @@ defineExpose({
               'game-card--phasing': detailFlags['game-card--phasing'],
               'game-card--codex': detailLayout !== 'actuel',
             },
+            finish ? `game-card--finish-${finish}` : null,
           ]"
           :style="{ ...tierStyles, ...floatingFoilStyles, ...glitchStyles }"
           :data-foil-effect="isFoil ? selectedFoilEffect : undefined"
@@ -1100,6 +1112,7 @@ defineExpose({
                 <div class="game-card__bg"></div>
                 <span v-if="!embeddedDetail || detailLayout !== 'classique'" class="game-card__ornament" aria-hidden="true"></span>
               </div>
+              <div v-if="finish" class="game-card__finish" :data-finish="finish" aria-hidden="true"></div>
 
               <div class="game-card__image-wrapper" :style="embeddedDetail ? RELIC_DETAIL : undefined">
                 <img
@@ -1113,8 +1126,10 @@ defineExpose({
                   @error="imageStatus = 'error'"
                   :alt="card.name"
                   class="game-card__image"
-                  :class="{ 'game-card__image--gif': isGif }"
+                  :class="{ 'game-card__image--gif': isGif, 'game-card__image--finished': finish && floatingFinishReady }"
                 />
+                <FinishArt v-if="finish && !showPlaceholder" :src="artwork" :finish="finish" class="game-card__image"
+                  :class="{ 'game-card__image--waiting': !floatingFinishReady }" @ready="ready => floatingFinishReady = ready" />
                 <img
             v-if="(isFoil || isSynthesised) && showImage"
             :src="artwork"
@@ -1295,13 +1310,16 @@ defineExpose({
               :class="[
                 `codex--${detailLayout}`,
                 `codex--${cardKind}`,
+                finish ? `codex--finish-${finish}` : null,
                 {
+                  'codex--rot-live': finish === 'corrupted' && rotLive,
                   'codex--glitch-in': detailFlags['codex--glitch-in'],
                   'codex--shine': detailFlags['codex--shine'],
                 },
               ]"
             >
               <span class="codex__body" aria-hidden="true"></span>
+              <CorruptionLayer v-if="finish === 'corrupted'" class="codex__rot" @ready="live => rotLive = live" />
               <span class="codex__window codex__part" aria-hidden="true"></span>
               <header class="codex__title codex__part">
                 <h2 class="codex__name"><span class="codex__name-text">{{ card.name }}</span></h2>
@@ -1313,7 +1331,7 @@ defineExpose({
               </p>
               <div class="codex__text codex__part">
                 <p class="codex__rules">
-                  {{ TIER_NAMES[card.tier] }}<template v-if="cardKind !== 'standard'"> · {{ KIND_NAMES[cardKind] }}</template>
+                  {{ TIER_NAMES[card.tier] }}<template v-if="cardKind !== 'standard'"> · {{ KIND_NAMES[cardKind] }}</template><template v-if="finish"> · {{ t(`cards.finishes.${finish}.name`) }}</template>
                 </p>
                 <p v-if="flavourText" class="codex__flavour">{{ flavourText }}</p>
                 <p v-else class="codex__flavour codex__flavour--empty">
@@ -1441,7 +1459,7 @@ defineExpose({
         :aria-label="viewOnly ? undefined : t(isFoil ? 'cards.ariaLabelFoil' : 'cards.ariaLabel', { name: card.name })"
         class="game-card game-card--preview"
         :class="cardClasses"
-        :style="{ ...tierStyles, ...foilStyles(), ...glitchStyles }"
+        :style="{ ...tierStyles, ...foilStyles(), ...glitchStyles, ...(finish && finishBrand !== undefined ? { '--finish-brand': finishBrand } : {}) }"
         :data-foil-effect="isFoil ? selectedFoilEffect : undefined"
         :data-glitch="isSynthesised ? glitchVariant : undefined"
         @mouseenter="onMouseEnter"
@@ -1469,6 +1487,9 @@ defineExpose({
         <!-- Synthesised glitch overlay effect -->
         <div v-if="isSynthesised" class="game-card__synthesised-overlay"></div>
 
+        <!-- A finish rarer than foil -->
+        <div v-if="finish" class="game-card__finish" :data-finish="finish" aria-hidden="true"></div>
+
         <div class="game-card__image-wrapper">
           <div
             v-if="imageStatus === 'loading' && hasImageUrl"
@@ -1487,8 +1508,10 @@ defineExpose({
             @error="imageStatus = 'error'"
             :alt="card.name"
             class="game-card__image"
-            :class="{ 'game-card__image--gif': isGif }"
+            :class="{ 'game-card__image--gif': isGif, 'game-card__image--finished': finish && finishReady }"
           />
+          <FinishArt v-if="finish && !showPlaceholder" :src="artwork" :finish="finish" :brand="finishBrand ?? 1" class="game-card__image"
+            :class="{ 'game-card__image--waiting': !finishReady }" @ready="ready => finishReady = ready" />
           <img
             v-if="isSynthesised && showImage"
             :src="artwork"

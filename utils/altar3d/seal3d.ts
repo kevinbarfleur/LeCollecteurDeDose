@@ -196,6 +196,15 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
+// A value noise for the veins of the brand (in the stone's shader).
+const rotNoise = /* glsl */ `
+float rotHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float rotValue(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(rotHash(i), rotHash(i + vec2(1, 0)), u.x), mix(rotHash(i + vec2(0, 1)), rotHash(i + vec2(1, 1)), u.x), u.y);
+}`;
+
 export async function createSeal3D(canvas: HTMLCanvasElement, source: SVGSVGElement) {
   const find = (suffix: string) => source.querySelector(`[id$="-${suffix}"]`);
   const id = (suffix: string) => find(suffix)?.id;
@@ -292,6 +301,9 @@ export async function createSeal3D(canvas: HTMLCanvasElement, source: SVGSVGElem
     uGemGlow: { value: 0 },
     uGemLevels: { value: new THREE.Vector4(1, 1, 1, 1) },
     uGemCentres: { value: [0, 1, 2, 3].map(i => new THREE.Vector2(...(sigils[i]?.centre ?? [-999, -999]))) },
+    // The brand (a corrupted card): how far the veins have crawled from the socket, and their light.
+    uRot: { value: 0 },
+    uRotGlow: { value: 0 },
   };
 
   // The top surface of one piece: a fine grid displaced by the height field.
@@ -305,7 +317,7 @@ export async function createSeal3D(canvas: HTMLCanvasElement, source: SVGSVGElem
     material.onBeforeCompile = shader => {
       Object.assign(shader.uniforms, fx, { uPart: { value: part }, uChannel: { value: channel } });
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform sampler2D uOwners, uGlow;\nuniform float uPart, uChannel, uTime, uPulse, uFoil, uGemGlow;\nuniform vec3 uTint, uGemColour;\nuniform vec4 uGemLevels;\nuniform vec2 uGemCentres[4];')
+        .replace('#include <common>', '#include <common>\nuniform sampler2D uOwners, uGlow;\nuniform float uPart, uChannel, uTime, uPulse, uFoil, uGemGlow, uRot, uRotGlow;\nuniform vec3 uTint, uGemColour;\nuniform vec4 uGemLevels;\nuniform vec2 uGemCentres[4];\n' + rotNoise)
         .replace('#include <clipping_planes_fragment>', /* glsl */ `#include <clipping_planes_fragment>
           vec4 owner = texture2D(uOwners, vMapUv);
           if (abs((uChannel < 0.5 ? owner.r : owner.g) * 255.0 - uPart) > 0.5) discard;`)
@@ -321,7 +333,28 @@ export async function createSeal3D(canvas: HTMLCanvasElement, source: SVGSVGElem
             if (d < nearest) { nearest = d; level = uGemLevels[g]; }
           }
           totalEmissiveRadiance += uGemColour * lit.r * uGemGlow * level;
-          totalEmissiveRadiance += lit.g * (vec3(1.0, 0.3, 0.12) * ember + uTint * uFoil * (0.08 + glint * 0.5));`);
+          totalEmissiveRadiance += lit.g * (vec3(1.0, 0.3, 0.12) * ember + uTint * uFoil * (0.08 + glint * 0.5));
+          // The brand: veins crawl from the socket through the stone, and the rot darkens it where
+          // they have passed. Skipped entirely while no card is corrupted (a uniform: no divergence).
+          if (uRot > 0.001) {
+            vec2 fromHeart = (svgPoint - vec2(180.0, 225.0)) / vec2(150.0, 190.0);
+            float ragged = rotValue(svgPoint * 0.035) * 0.6 + rotValue(svgPoint * 0.09) * 0.4;
+            float distanceOut = length(fromHeart) + (ragged - 0.5) * 0.3;
+            float reach = uRot * 1.3;
+            float taken = 1.0 - smoothstep(reach - 0.14, reach, distanceOut);
+            // Tendrils: ridges of a noise read along the direction from the socket, so they run outward,
+            // wandering; finer branches between them. Thick near the socket, thinner toward the rim.
+            vec2 direction = fromHeart / max(length(fromHeart), 1e-3);
+            vec2 wander = vec2(rotValue(svgPoint * 0.03), rotValue(svgPoint * 0.03 + 17.0)) - 0.5;
+            float trunk = 1.0 - abs(rotValue(direction * 3.4 + length(fromHeart) * 0.9 + wander * 0.9) * 2.0 - 1.0);
+            float branch = 1.0 - abs(rotValue(svgPoint * 0.045 + wander * 3.0 + 7.0) * 2.0 - 1.0);
+            float thin = 1.0 - smoothstep(0.35, 1.05, length(fromHeart)) * 0.5;
+            float vein = max(smoothstep(0.95 - 0.035 * thin, 0.99, trunk), smoothstep(0.965, 0.993, branch) * 0.55) * taken;
+            float throb = 0.55 + 0.45 * sin(uTime * 2.2 - distanceOut * 9.0);
+            float front = exp(-pow((distanceOut - reach + 0.04) * 26.0, 2.0)) * (1.0 - smoothstep(0.8, 1.0, uRot));
+            diffuseColor.rgb *= 1.0 - 0.42 * taken * (0.55 + 0.45 * ragged) * min(1.0, uRot * 1.5);
+            totalEmissiveRadiance += vec3(0.85, 0.05, 0.02) * (vein * throb + front * 0.22) * uRotGlow;
+          }`);
     };
     material.customProgramCacheKey = () => 'seal-surface';
     return keep(material);
@@ -811,8 +844,11 @@ export async function createSeal3D(canvas: HTMLCanvasElement, source: SVGSVGElem
     if (!frameDue(now, last)) { frame = requestAnimationFrame(draw); return; }
     frame = 0;
     const reduced = state.reduced;
-    const elapsed = last ? Math.min((now - last) / 1000, .05) : 1 / 60;
+    const realElapsed = last ? Math.min((now - last) / 1000, .05) : 1 / 60;
     last = now;
+    // The brand runs on real time; while it holds the altar still, the altar's own clock stops.
+    const mark = reduced ? brandStep(0) : brandStep(realElapsed);
+    const elapsed = realElapsed * mark.time;
     const corrupting = Number(state.corrupting);
     charge = state.synthesising ? Math.max(0, Math.min(1, (now - chargeStarted) / VAAL_SYNTHESIS_CHARGE_MS)) : 0;
     // While charging, the stone holds together and trembles. It only breaks on release.
@@ -831,7 +867,7 @@ export async function createSeal3D(canvas: HTMLCanvasElement, source: SVGSVGElem
     // The burst: strongest at the moment of the explosion, gone in about a second and a half.
     const burst = reduced || age < burstAt ? 0 : Math.exp(-(age - burstAt) * 2.2);
     pointerNow.lerp(pointer, ease(4));
-    const rite = ritualStep(elapsed);
+    const rite = ritualStep(realElapsed);
 
     // Corruption: six rigid shards jump and tremble over the fire.
     const floating = !reduced && Boolean(targetLift || lift > .014);
@@ -843,13 +879,25 @@ export async function createSeal3D(canvas: HTMLCanvasElement, source: SVGSVGElem
       heat = Math.max(heat * (1 - rite.cooling), rite.heat);
       fracture = rite.fracture;
     }
+    const realSeconds = now / 1000;
     shards.forEach((item, i) => {
       item.visible = !floating;
       const { x, y, yaw, pivot, beat } = movement[i];
       const tremor = Math.sin(age * 44 + beat) * .68 + Math.sin(age * 71 - beat) * .32;
-      const spread = fracture * (1 + (rite.active ? 0 : impulse) * .45);
-      const shake = (rite.active ? .12 : corrupting ? 1.6 : .4) * fracture * tremor;
-      place(item, pivot, x * spread * 1.1 + shake, y * spread * 1.1 - shake * .56, spread * 9 + Math.abs(shake) * 1.5, yaw * spread + shake * .26, -spread * 3.5);
+      let spread = fracture * (1 + (rite.active ? 0 : impulse) * .45);
+      let shake = (rite.active ? .12 : corrupting ? 1.6 : .4) * fracture * tremor;
+      if (mark.active) {
+        // The brand holds the shards: its own leap and fall, its own shiver (on real time, the
+        // altar's clock being stopped).
+        spread = mark.spread;
+        shake = mark.tremor * (Math.sin(realSeconds * 44 + beat) * .68 + Math.sin(realSeconds * 71 - beat) * .32) * 1.2;
+      }
+      const wrong = crooked[i], c = mark.crooked;
+      const lift = mark.bump * (.6 + .4 * Math.sin(beat * 3.1));
+      place(item, pivot,
+        x * spread * 1.1 + shake + wrong.dx * c, y * spread * 1.1 - shake * .56 + wrong.dy * c,
+        spread * 9 + Math.abs(shake) * 1.5 + wrong.rise * c + lift,
+        yaw * spread + shake * .26 + wrong.yaw * c, -spread * 3.5 + wrong.tilt * c);
     });
 
     // Synthesis: twelve pieces drift apart, their chips break off and tumble in the cloud.
@@ -882,8 +930,8 @@ export async function createSeal3D(canvas: HTMLCanvasElement, source: SVGSVGElem
 
     // Daylight follows the pointer a little, so the relief catches it.
     key.position.set(keyHome.x + pointerNow.x * 1.8, keyHome.y, keyHome.z + pointerNow.y * 1.8);
-    key.intensity = 1.8 * rite.dim;
-    sky.intensity = .34 * (.4 + .6 * rite.dim);
+    key.intensity = 1.8 * rite.dim * mark.dim;
+    sky.intensity = .34 * (.4 + .6 * rite.dim * mark.dim);
 
     tintBase.setStyle(`rgb(${state.tintBase})`);
     tintLight.setStyle(state.tintLight);
@@ -893,22 +941,23 @@ export async function createSeal3D(canvas: HTMLCanvasElement, source: SVGSVGElem
     // During a sacrifice, the foil light dies out: only the red of the ritual remains.
     const bloom = foilLight * (1 + foilArrival * 1.8) * (rite.active ? 0 : 1);
     const pulse = heat * (.91 + Math.sin(age * 10) * .09);
-    const gemColour = pulse > bloom || rite.active ? red : tintBase;
-    const gemStrength = Math.max(pulse * 2.4, bloom * 1.5) * rite.gem;
+    const gemColour = pulse > bloom || rite.active || mark.gem > 0 ? red : tintBase;
+    const gemStrength = (mark.active ? mark.gem * 2.4 : Math.max(pulse * 2.4, bloom * 1.5, mark.gem * 2.4)) * rite.gem;
+    const gemLevels = rite.active ? rite.gems : mark.active ? mark.gems : [1, 1, 1, 1];
     fx.uGemColour.value.copy(gemColour);
     fx.uGemGlow.value = gemStrength;
-    fx.uGemLevels.value.set(...((rite.active ? rite.gems : [1, 1, 1, 1]).concat([1, 1, 1, 1]).slice(0, 4) as [number, number, number, number]));
+    fx.uGemLevels.value.set(...(gemLevels.concat([1, 1, 1, 1]).slice(0, 4) as [number, number, number, number]));
     for (const [i, gem] of gems.entries()) {
       const flicker = .85 + .15 * Math.sin(age * 9 + i * 2.1);
       gem.light.color.copy(gemColour);
-      gem.light.intensity = gemStrength * flicker * 1.4 * (rite.active ? rite.gems[i] ?? 1 : 1);
+      gem.light.intensity = gemStrength * flicker * 1.4 * (gemLevels[i] ?? 1);
       gem.material.color.copy(gemColour);
-      gem.material.opacity = Math.min(1, gemStrength * .4) * (rite.active ? rite.gems[i] ?? 1 : 1);
+      gem.material.opacity = Math.min(1, gemStrength * .4) * (gemLevels[i] ?? 1);
       gem.sprite.scale.setScalar(.42 * (1 + foilArrival * foilLight * 1.2));
     }
     // The card is the source of light: red when it is corrupted, the tier colour when it turns foil.
-    cardLight.color.copy(pulse > bloom ? red : tintLight);
-    cardLight.intensity = Math.max(pulse * 2.6 * (1 + impulse * .4), bloom * 1.6);
+    cardLight.color.copy(pulse > bloom || mark.card > 0 ? red : tintLight);
+    cardLight.intensity = Math.max(pulse * 2.6 * (1 + impulse * .4), bloom * 1.6, mark.card);
     const sheenAngle = age * 1.3;
     sheen.position.copy(world(180 + Math.cos(sheenAngle) * 150, 225 + Math.sin(sheenAngle) * 190, TOP + 24));
     sheen.color.copy(tintLight);
@@ -919,10 +968,13 @@ export async function createSeal3D(canvas: HTMLCanvasElement, source: SVGSVGElem
     fx.uFoil.value = bloom;
     fx.uTint.value.copy(tintLight);
     coreUniforms.uTime.value = age;
-    const glowTarget = heat * fracture * (1.2 + impulse * .5) * (rite.active ? 1.6 : 1);
+    const glowTarget = Math.max(heat * fracture * (1.2 + impulse * .5) * (rite.active ? 1.6 : 1), mark.fire);
     fireGlow += (glowTarget - fireGlow) * ease(glowTarget > fireGlow ? 24 : 3.2);
     coreUniforms.uHeat.value = fireGlow;
     coreUniforms.uColour.value.copy(rite.cooling ? coolColour.copy(defaultCore).lerp(darkCore, rite.cooling) : defaultCore);
+    if (mark.crimson > 0) coreUniforms.uColour.value.lerp(crimsonCore, mark.crimson);
+    fx.uRot.value = mark.rot;
+    fx.uRotGlow.value = mark.rotGlow;
     // Under the slab: the fire for the corruption, the cloud leaking out for the synthesis.
     spill.uSpill.value.copy(red).multiplyScalar(fireGlow * .8).add(scratch.copy(cyan).multiplyScalar(charge * (1 - lift) * .8));
 
@@ -1023,7 +1075,7 @@ export async function createSeal3D(canvas: HTMLCanvasElement, source: SVGSVGElem
       dust.instanceMatrix.needsUpdate = true;
     }
 
-    placeCamera((corrupting ? Math.abs(impulse) * .02 : 0) + rite.shake);
+    placeCamera((corrupting ? Math.abs(impulse) * .02 : 0) + rite.shake + mark.shake);
     alignSlot();
     renderer.render(scene, camera);
     if (state.visible && !document.hidden && !reduced) frame = requestAnimationFrame(draw);
@@ -1409,8 +1461,189 @@ export async function createSeal3D(canvas: HTMLCanvasElement, source: SVGSVGElem
     puff.spin = (Math.random() - .5) * .8;
   }
 
+  // ─── The brand: the third Vaal of too many corrupts the card ─────────────────────────
+  // Unlike the synthesis, nothing flies apart and nothing floats: the stone stops, then caves in.
+  // Act 1, stillness: the shards leap as for any Vaal and stop dead at the top of their leap. Time
+  //   stops: the embers hang in the air, the fire stops flowing. The sigils go out one by one.
+  // Act 2, implosion: the shards are sucked in and slam shut, but crooked: the seal closes wrong.
+  //   The fire turns crimson, near black; dark embers and black dust burst from the seams.
+  // Act 3, the mark: veins crawl from the socket through the stone, one heavy heartbeat shakes the
+  //   altar and brands the card. The altar keeps its scar (crooked stones, veins, a slow beat)
+  //   until the next Vaal, or until the card leaves.
+  // Timeline of the brand, in seconds (real time: the stillness stops the altar's own clock).
+  const BRAND = { rise: .35, still: 1.2, slam: 1.5, settle: 2.1, beat: 2.55, end: 4.4 };
+  const brandRandom = seeded(6661);
+  // How each shard sits once the seal has closed wrong: off its place, raised, turned, tipped.
+  const crooked = movement.map(() => ({
+    dx: (brandRandom() - .5) * 5.5, dy: (brandRandom() - .5) * 5.5, rise: .6 + brandRandom() * 3,
+    yaw: (brandRandom() - .5) * 7, tilt: (brandRandom() - .5) * 6,
+  }));
+  const crimsonCore = new THREE.Color().setStyle('rgb(160, 8, 4)');
+  const brandEmber = new THREE.Color().setStyle('#ff3416');
+  const brandAsh = new THREE.Color().setStyle('#120606');
+  const brandState = {
+    /** Seconds since the brand began; Infinity when none plays. */
+    clock: Infinity,
+    /** The shards' spread when it began: the leap starts from where the Vaal left them. */
+    from: 0,
+    done: undefined as (() => void) | undefined,
+    mark: undefined as (() => void) | undefined,
+    burst: false,
+    /** The lasting scar, 0 to 1, and where it is heading. */
+    scar: 0,
+    scarTarget: 0,
+  };
+  // The shock of the slam: a dark ring that runs over the floor around the altar.
+  const shockCanvas = document.createElement('canvas');
+  shockCanvas.width = shockCanvas.height = 256;
+  {
+    const ctx = shockCanvas.getContext('2d')!;
+    const ring = ctx.createRadialGradient(128, 128, 0, 128, 128, 128);
+    ring.addColorStop(0, 'rgba(0,0,0,0)');
+    ring.addColorStop(.62, 'rgba(0,0,0,0)');
+    ring.addColorStop(.8, 'rgba(255,255,255,1)');
+    ring.addColorStop(.9, 'rgba(255,255,255,.35)');
+    ring.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = ring;
+    ctx.fillRect(0, 0, 256, 256);
+  }
+  const shockTexture = keep(new THREE.CanvasTexture(shockCanvas));
+  const shockMaterial = keep(new THREE.MeshBasicMaterial({ map: shockTexture, color: 0x2a0402, transparent: true, opacity: 0, depthWrite: false }));
+  const shock = new THREE.Mesh(keep(new THREE.PlaneGeometry(1, 1)), shockMaterial);
+  shock.rotation.x = -Math.PI / 2;
+  shock.position.set(0, .004, 0);
+  shock.visible = false;
+  scene.add(shock);
+  const clamp01 = (t: number) => Math.max(0, Math.min(1, t));
+  const smoothUnit = (t: number) => { const x = clamp01(t); return x * x * (3 - 2 * x); };
+
+  function brandBurst() {
+    // Dark embers and black dust thrown up from the seams as the stone slams shut.
+    const position = new THREE.Vector3(), velocity = new THREE.Vector3();
+    for (let i = 0; i < 200; i++) {
+      const angle = Math.random() * Math.PI * 2, radius = .2 + Math.random() * .8;
+      position.copy(world(180 + Math.cos(angle) * 150 * radius, 225 + Math.sin(angle) * 190 * radius, TOP + 3));
+      const out = .25 + Math.random() * .9;
+      velocity.set(Math.cos(angle) * out, .5 + Math.random() * 1.5, Math.sin(angle) * out);
+      embers.emit(position, velocity, .5 + Math.random() * .9, 2.4 + Math.random() * 3.6, brandEmber, 1);
+    }
+    for (let i = 0; i < 110; i++) {
+      const angle = Math.random() * Math.PI * 2, radius = .15 + Math.random() * .85;
+      position.copy(world(180 + Math.cos(angle) * 150 * radius, 225 + Math.sin(angle) * 190 * radius, TOP + 2));
+      const out = .15 + Math.random() * .6;
+      velocity.set(Math.cos(angle) * out, .35 + Math.random() * 1.1, Math.sin(angle) * out);
+      ash.emit(position, velocity, 1 + Math.random() * 1.4, 3.6 + Math.random() * 5.4, brandAsh, .95);
+    }
+  }
+
+  /** Advances the brand (in real time) and returns what it imposes on the rest of the scene. */
+  function brandStep(elapsed: number) {
+    const effect = {
+      active: false, time: 1, spread: 0, tremor: 0, crooked: 0, bump: 0, dim: 1,
+      gems: [1, 1, 1, 1] as number[], gem: 0, fire: 0, crimson: 0, rot: 0, rotGlow: 0, shake: 0, card: 0,
+    };
+    if (!Number.isFinite(brandState.clock)) shock.visible = false;
+    brandState.scar += (brandState.scarTarget - brandState.scar) * (1 - Math.exp(-elapsed * (brandState.scarTarget > brandState.scar ? 3 : 2.4)));
+    if (Number.isFinite(brandState.clock)) {
+      brandState.clock += elapsed;
+      const t = brandState.clock;
+      effect.active = true;
+      effect.gem = 1;
+      if (t < BRAND.rise) {
+        // The leap: higher than any Vaal, still trembling.
+        const k = 1 - (1 - t / BRAND.rise) ** 3;
+        effect.spread = brandState.from + (1.6 - brandState.from) * k;
+        effect.tremor = 1 - k;
+        effect.dim = 1 - .15 * k;
+      } else if (t < BRAND.still) {
+        // Stillness: the altar's clock stops, the sigils go out, the day falls. At the very end the
+        // stone starts to shiver, held back.
+        const since = t - BRAND.rise;
+        effect.time = Math.exp(-since * 28);
+        effect.spread = 1.6;
+        effect.gems = sigils.map((_, i) => 1 - smoothUnit((since - .12 - i * .15) / .12)).concat([1, 1, 1, 1]).slice(0, 4);
+        effect.dim = .85 - .5 * smoothUnit(since / .6);
+        effect.tremor = smoothUnit((t - (BRAND.still - .3)) / .3) * .45;
+        effect.fire = .6;
+      } else if (t < BRAND.slam) {
+        // The implosion: sucked in, faster and faster.
+        const u = (t - BRAND.still) / (BRAND.slam - BRAND.still);
+        effect.spread = 1.6 + (-.16 - 1.6) * u * u * u;
+        effect.gems = [0, 0, 0, 0];
+        effect.dim = .35;
+        effect.crimson = u;
+        effect.fire = .6 + u;
+      } else {
+        if (!brandState.burst) {
+          brandState.burst = true;
+          brandBurst();
+        }
+        const sinceSlam = t - BRAND.slam;
+        // Shut, crooked: a short bounce off the pressed-in stone, then each shard sits wrong.
+        const u = clamp01(sinceSlam / (BRAND.settle - BRAND.slam));
+        effect.spread = -.16 * Math.exp(-u * 5) * Math.cos(u * 15);
+        const back = 1.70158;
+        effect.crooked = u >= 1 ? 1 : 1 + (back + 1) * (u - 1) ** 3 + back * (u - 1) ** 2;
+        effect.shake = Math.exp(-sinceSlam * 10) * .07;
+        const wave = clamp01(sinceSlam / .9);
+        shock.visible = wave < 1;
+        shock.scale.set(4.2 + wave * 5.5, 4.8 + wave * 6.3, 1);
+        shockMaterial.opacity = (1 - wave) ** 1.6 * .85;
+        effect.card = Math.exp(-sinceSlam * 6) * 2.5;
+        effect.crimson = 1;
+        effect.fire = .4 + 1.6 * Math.exp(-sinceSlam * 2.6);
+        // The veins crawl out from the socket.
+        effect.rot = 1 - (1 - clamp01((sinceSlam - .05) / 1.9)) ** 3;
+        effect.rotGlow = effect.rot * 1.1;
+        // One heavy heartbeat: it brands the card.
+        const beat = Math.exp(-(((t - BRAND.beat) * 6.5) ** 2));
+        if (t >= BRAND.beat && brandState.mark) {
+          brandState.mark();
+          brandState.mark = undefined;
+        }
+        effect.gems = [1, 1, 1, 1].map(() => smoothUnit((t - BRAND.beat + .08) / .08));
+        effect.gem = (t < BRAND.beat ? 0 : .35) + beat * 2.4;
+        effect.bump = beat * 2.6;
+        effect.shake += beat * .03;
+        effect.card += beat * 3.2;
+        effect.fire += beat * 1.3;
+        effect.rotGlow += beat * .9;
+        effect.dim = t < BRAND.beat ? .35 : .35 + .5 * smoothUnit((t - BRAND.beat) / (BRAND.end - BRAND.beat));
+        if (t >= BRAND.end) {
+          // The rite is over: the scar takes over where it left the altar.
+          brandState.clock = Infinity;
+          brandState.scar = brandState.scarTarget = 1;
+          const done = brandState.done;
+          brandState.done = undefined;
+          done?.();
+        }
+      }
+      if (Number.isFinite(brandState.clock)) return effect;
+      // Just over: this very frame is already the scar's.
+      return brandStep(0);
+    }
+    // The scar: crooked stones, veins that beat slowly, a crimson glow in the seams.
+    const scar = brandState.scar;
+    if (scar > .001) {
+      const throb = Math.max(0, Math.sin(age * 3.1)) ** 14 + .6 * Math.max(0, Math.sin(age * 3.1 - .55)) ** 14;
+      effect.crooked = scar;
+      effect.rot = scar;
+      effect.rotGlow = scar * (.5 + .9 * throb);
+      effect.gem = scar * (.3 + .5 * throb);
+      effect.fire = scar * (.35 + .3 * throb);
+      effect.crimson = scar;
+      effect.bump = throb * .6 * scar;
+      effect.card = throb * .8 * scar;
+      effect.dim = 1 - .15 * scar;
+    }
+    return effect;
+  }
+
   // Dev only: jump to the settled state of the current effect, for captures on slow software renderers.
-  if (import.meta.dev) Object.assign(window, { __seal3d: { jump(seconds = 3) {
+  if (import.meta.dev) Object.assign(window, { __seal3d: {
+  /** Seconds into the brand that plays (Infinity when none), for captures at a given moment. */
+  brandClock: () => brandState.clock,
+  jump(seconds = 3) {
     if (state.synthesised) {
       lift = 1;
       burstAt = age + seconds - .25;
@@ -1441,7 +1674,30 @@ export async function createSeal3D(canvas: HTMLCanvasElement, source: SVGSVGElem
       await new Promise<void>(resolve => { ritual.done = resolve; });
       return true;
     },
+    /** Corrupts the card on the altar: calls mark() when the card must take its finish, resolves
+     * when the rite is over. The altar keeps its scar until the next Vaal or clearScar(). */
+    async brand(mark: () => void) {
+      brandState.done?.();
+      if (state.reduced) {
+        mark();
+        brandState.scar = brandState.scarTarget = 1;
+        schedule();
+        return true;
+      }
+      Object.assign(brandState, { clock: 0, from: fracture, mark, burst: false, scar: 0, scarTarget: 0 });
+      signalSeal({ kind: 'brand', still: BRAND.still, slam: BRAND.slam, beat: BRAND.beat, end: BRAND.end });
+      schedule();
+      await new Promise<void>(resolve => { brandState.done = resolve; });
+      return true;
+    },
+    /** The corrupted card left the altar: the scar fades. */
+    clearScar() {
+      brandState.scarTarget = 0;
+      schedule();
+    },
     update(next: SealState) {
+      // A new Vaal begins: the scar of the last brand fades.
+      if (next.corrupting && !state.corrupting && !Number.isFinite(brandState.clock)) brandState.scarTarget = 0;
       if (next.foil && !state.foil) { foilArrival = 1; signalSeal({ kind: 'foil' }); }
       if (next.synthesising && !state.synthesising) { chargeStarted = performance.now(); signalSeal({ kind: 'charge', ms: VAAL_SYNTHESIS_CHARGE_MS }); }
       if (!next.synthesising && state.synthesising) chargeEndedAt = performance.now();
@@ -1480,6 +1736,8 @@ export async function createSeal3D(canvas: HTMLCanvasElement, source: SVGSVGElem
     },
     dispose() {
       ritual.done?.();
+      brandState.mark?.();
+      brandState.done?.();
       endRitual();
       cancelAnimationFrame(frame);
       if (slot) {
