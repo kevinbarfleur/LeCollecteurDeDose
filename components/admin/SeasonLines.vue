@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // What the bot says in the chat, editable without touching the code: the announcements of the
-// Temple (opening, verdict by outcome, cancellation), its reactions when a player finds a T0 in their
+// Temple (opening, doors closed, verdict by outcome, cancellation), its reactions when a player finds a T0 in their
 // boosters (twitch-bot/opening-reactions.mjs), and the lines of the ascendancies (the Karui
 // ancestors when a shield holds, the Explorer's runes when a ward holds), No Balls' taunts and the
 // Vaal Priest's !vaals (twitch-bot/bot-lines.mjs). A Temple or opening line left without variant goes back
