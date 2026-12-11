@@ -30,6 +30,12 @@ const demo = headhunter && adorned && prism && project ? {
 
 const { phase, outcome, fanVisible, altarVisible, flying, active, flightStyle, failed } =
   useComptoirShowcase(stage, altar, fan, demo?.offerings ?? null);
+
+// The body says when the demonstration rests out of sight, so that its orb, sent flying over the
+// page, hides too. An attribute, not `body:has(.comptoir-scene[data-actif="false"])`: that selector
+// stays with the site's styles, and the browser then searched the whole page at each change of any
+// page (pages/index.vue says the same of the home page's own).
+useHead({ bodyAttrs: { "data-comptoir-repos": computed(() => (demo && !failed.value && !active.value ? "" : undefined)) } });
 </script>
 
 <template>
@@ -55,7 +61,7 @@ const { phase, outcome, fanVisible, altarVisible, flying, active, flightStyle, f
 </template>
 
 <style scoped>
-:global(body:has(.comptoir-scene[data-actif="false"]) > [data-comptoir-orbe]) { visibility: hidden; }
+:global(body[data-comptoir-repos] > [data-comptoir-orbe]) { visibility: hidden; }
 /* What the demonstration sends flying over the page (the cards, the orb) passes over the rest of
    the home page (z-index 1), never over the top bar and the overlay of its menus (z-index 50). */
 :global(body > [data-comptoir-orbe]) { z-index: 45 !important; }

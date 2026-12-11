@@ -114,6 +114,46 @@ export function nearEdge([x, y]: Pair, ring: Ring, limit: number) {
 }
 
 /**
+ * `nearEdge` for many points against the same ring: the same answer, point for point, but each
+ * point tests only the edges that pass by it. The edges are filed by cells of a grid over the ring,
+ * each in every cell its box (grown by `limit`) touches; a point then runs `nearEdge`'s own tests on
+ * the edges of its cell. Every edge `nearEdge` would accept is in that cell, and a yes from any edge
+ * is the answer whatever the order. Measured December 11, 2026: tagging the walls of the Altar's
+ * seal (`seal3d.ts`) tested every vertex against every edge of the slab, more than a second and a
+ * half of the main thread on a slowed-down machine, in one go.
+ */
+export function nearEdgeIndex(ring: Ring, limit: number) {
+  const { minX, minY, maxX, maxY } = boundsOf([ring]);
+  const size = Math.max(limit * 4, Math.hypot(maxX - minX, maxY - minY) / 64, 1e-6);
+  const columns = Math.max(1, Math.ceil((maxX - minX + 2 * limit) / size));
+  const rows = Math.max(1, Math.ceil((maxY - minY + 2 * limit) / size));
+  const left = minX - limit, top = minY - limit;
+  const cells: number[][] = Array.from({ length: columns * rows }, () => []);
+  const column = (x: number) => Math.min(columns - 1, Math.max(0, Math.floor((x - left) / size)));
+  const row = (y: number) => Math.min(rows - 1, Math.max(0, Math.floor((y - top) / size)));
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [ax, ay] = ring[j], [bx, by] = ring[i];
+    const c0 = column(Math.min(ax, bx) - limit), c1 = column(Math.max(ax, bx) + limit);
+    const r0 = row(Math.min(ay, by) - limit), r1 = row(Math.max(ay, by) + limit);
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) cells[r * columns + c].push(i);
+  }
+  const limit2 = limit * limit;
+  return ([x, y]: Pair) => {
+    // Outside the grid, no edge's grown box reaches the point.
+    if (x < left || x > maxX + limit || y < top || y > maxY + limit) return false;
+    for (const i of cells[row(y) * columns + column(x)]) {
+      const [ax, ay] = ring[i === 0 ? ring.length - 1 : i - 1], [bx, by] = ring[i];
+      if (x < Math.min(ax, bx) - limit || x > Math.max(ax, bx) + limit || y < Math.min(ay, by) - limit || y > Math.max(ay, by) + limit) continue;
+      const dx = bx - ax, dy = by - ay;
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+      const ex = x - ax - dx * t, ey = y - ay - dy * t;
+      if (ex * ex + ey * ey <= limit2) return true;
+    }
+    return false;
+  };
+}
+
+/**
  * Where the edges of rings cross the horizontal line `y`, sorted: a point of that line is inside
  * (the same even-odd rule as `inside`) where an odd number of crossings lie at or before it.
  */

@@ -204,8 +204,13 @@ export function useVaalOrbsPhysics(options: UseVaalOrbsPhysicsOptions) {
 
   /**
    * Render loop - syncs Matter.js positions to Vue state
+   *
+   * Only when something moved: the positions are read by the whole Altar's template, and a new array
+   * on every frame re-rendered it at the screen's rate while the orbs lay still in their box (measured
+   * December 11, 2026, a slowed-down machine: the Altar at rest spent most of its time there).
    */
   function startRenderLoop() {
+    let shown: OrbPosition[] = []
     function update() {
       if (!engine || !isInitialized) return
 
@@ -218,9 +223,16 @@ export function useVaalOrbsPhysics(options: UseVaalOrbsPhysicsOptions) {
         isBeingDragged: draggedOrbIndex.value === index
       }))
 
-      positions.value = newPositions
-      visibleOrbCount.value = orbs.length
-      onPositionUpdate?.(newPositions)
+      const moved = newPositions.length !== shown.length || newPositions.some((orb, index) => {
+        const before = shown[index]!
+        return orb.id !== before.id || orb.x !== before.x || orb.y !== before.y || orb.angle !== before.angle || orb.isBeingDragged !== before.isBeingDragged
+      })
+      if (moved) {
+        shown = newPositions
+        positions.value = newPositions
+        visibleOrbCount.value = orbs.length
+        onPositionUpdate?.(newPositions)
+      }
 
       animationFrameId = requestAnimationFrame(update)
     }
