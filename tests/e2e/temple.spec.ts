@@ -164,6 +164,32 @@ test('une session bloquée s’annule depuis l’administration', async ({ page 
   }
 })
 
+// An admin who did not open the session takes part like any player (live test of December 11, 2026:
+// the owner's admin account placed a card and was not counted, every admin being the host). The
+// session's controls stay with the admin who opened it.
+test('un admin qui n’a pas ouvert la session y pose une carte comme un joueur', async ({ browser, guard }) => {
+  test.setTimeout(120_000)
+  await cancelTestTemples()
+  const { rows: live } = await query<{ id: string }>("SELECT id FROM collector.temples WHERE status IN ('open','closed')")
+  test.skip(live.length > 0, 'Une session du Temple est en cours : le scénario ne la touche pas.')
+  const [card] = await activeCards()
+  const other = PLAYERS[1]!
+  await resetPlayer(other.id, { login: other.login, cards: [[card!.uid, false, 1]], admin: true })
+  try {
+    const { rows: [{ id }] } = await query<{ id: string }>('SELECT collector.temple_open($1,$2) AS id', [ADMIN.id, randomUUID()])
+    const page = await as(browser, other, `/temple/${id}`, guard.watch)
+    await offerFirstCard(page)
+    await expect(page.getByText(w('temple.session.placed'))).toBeVisible({ timeout: 30_000 })
+    const { rows } = await query<{ uid: number, status: string }>('SELECT uid, status FROM collector.temple_entries WHERE temple_id=$1 AND player_id=$2', [id, other.id])
+    expect(rows).toEqual([{ uid: card!.uid, status: 'placed' }])
+    await expect(page.getByRole('button', { name: w('temple.session.closeDoors') })).toHaveCount(0)
+    await page.context().close()
+  } finally {
+    await cancelTestTemples()
+    await resetPlayer(other.id, { login: other.login })
+  }
+})
+
 // The host cancels their session from the room: the site's own confirmation (never the browser's),
 // and every card placed goes back to its owner.
 test('l’hôte annule sa session depuis la salle', async ({ browser, guard }) => {

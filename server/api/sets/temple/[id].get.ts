@@ -11,5 +11,10 @@ export default defineEventHandler(async event => {
   const temple = await readTemple(id)
   if (!temple) throw createError({ statusCode: 404, statusMessage: wording('temple.errors.unknownSession') })
   const { user } = await getUserSession(event)
-  return { temple, viewer: user?.id ?? null, canHost: await isSeasonAdmin(event, user?.id) }
+  // The host is the admin who opened the session. Another admin takes part like any player: they
+  // place a card, and the session's controls stay with the streamer. (A database before migration
+  // 034 does not say who opened it: every admin is then the host, as before.)
+  const admin = await isSeasonAdmin(event, user?.id)
+  const canHost = admin && (!temple.openedById || temple.openedById === user?.id)
+  return { temple, viewer: user?.id ?? null, canHost }
 })

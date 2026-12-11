@@ -45,7 +45,9 @@ type Entry = { playerId: string, login: string, uid: number, foil: boolean, stat
 type Host = { playerId: string, login: string, uid: number, foil: boolean, outcome: string, resultUid: number | null }
 export type TempleView = {
   id: string, status: 'open' | 'closed' | 'resolved' | 'cancelled', version: number, setId: string,
-  openedAt: string, closedAt: string | null, resolvedAt: string | null, openedBy: string | null, host: Host | null, entries: Entry[],
+  openedAt: string, closedAt: string | null, resolvedAt: string | null, openedBy: string | null,
+  /** The account that opened the session: its host (db/neon/034). Absent before that migration. */
+  openedById?: string, host: Host | null, entries: Entry[],
 }
 
 /** The session with the descriptors of every card it shows, so the page can draw them. */
