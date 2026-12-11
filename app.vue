@@ -22,5 +22,7 @@ const desktopOnly = computed(() => Boolean(route.value.meta.desktopOnly) && hand
     </NuxtLayout>
     <!-- The Labyrinth is kept alive: back on it, its 3D scenes are already built (pages/ascendances.vue). -->
     <NuxtPage v-else :keepalive="{ include: ['LabyrinthPage'], max: 1 }" />
+    <!-- Some pages may lag on some machines: said once, closed for good (components/ui/LagNotice.vue). -->
+    <LagNotice />
   </div>
 </template>
