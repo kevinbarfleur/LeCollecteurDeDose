@@ -82,8 +82,26 @@ const renderer = await page.evaluate(() => {
 
 const metrics = async () => Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map(m => [m.name, m.value]))
 
-/** Frames and main-thread work over `ms`, while `act` runs. */
+/**
+ * Frames and main-thread work over `ms`, while `act` runs. At rest (no `act`), the work is measured
+ * first without counting frames: counting them asks for one at every refresh of the screen, and a
+ * page that asks for none would seem as busy as one that does.
+ */
 async function measure(ms, act) {
+  if (!act) {
+    const quiet = await metrics()
+    await page.waitForTimeout(ms)
+    const after = await metrics()
+    const secs = after.Timestamp - quiet.Timestamp
+    const frames = await measure(Math.min(ms, 3000), async () => undefined)
+    return {
+      ...frames,
+      busy: Math.round(100 * (after.TaskDuration - quiet.TaskDuration) / secs),
+      scriptMs: Math.round(1000 * (after.ScriptDuration - quiet.ScriptDuration) / secs),
+      styleMs: Math.round(1000 * (after.RecalcStyleDuration - quiet.RecalcStyleDuration) / secs),
+      layoutMs: Math.round(1000 * (after.LayoutDuration - quiet.LayoutDuration) / secs),
+    }
+  }
   const before = await metrics()
   await page.evaluate(() => {
     const p = window.__probe; p.long = []; p.frames = []; p.on = true

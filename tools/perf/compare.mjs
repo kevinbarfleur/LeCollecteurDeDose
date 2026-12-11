@@ -37,9 +37,21 @@ const { rows: [opening] } = await query('SELECT event_id FROM collector.openings
 const replayable = () => query('UPDATE collector.openings SET revealed_at = NULL WHERE event_id = $1', [opening.event_id])
 const openingPath = `/ouverture/${openingCode(opening.event_id)}`
 
-/** Main-thread load and frames over `ms` while `act` runs. */
+/**
+ * Main-thread load and frames over `ms` while `act` runs. At rest (no `act`), the load is measured
+ * first without counting frames: counting them asks for one at every refresh of the screen, and a
+ * page that asks for none would seem as busy as one that does.
+ */
 async function measure(page, cdp, ms, act) {
   const metrics = async () => Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map(m => [m.name, m.value]))
+  if (!act) {
+    const quiet = await metrics()
+    await page.waitForTimeout(ms)
+    const after = await metrics()
+    const secs = after.Timestamp - quiet.Timestamp
+    const frames = await measure(page, cdp, Math.min(ms, 3000), async () => undefined)
+    return { ...frames, busy: 100 * (after.TaskDuration - quiet.TaskDuration) / secs, style: 1000 * (after.RecalcStyleDuration - quiet.RecalcStyleDuration) / secs }
+  }
   const before = await metrics()
   await page.evaluate(() => {
     const p = window.__frames = { list: [], on: true }

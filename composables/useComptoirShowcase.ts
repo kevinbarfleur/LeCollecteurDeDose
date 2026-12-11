@@ -68,6 +68,23 @@ export function useComptoirShowcase(
       update?.(Math.min(1, elapsed / ms));
     }
   }
+  /**
+   * `paced(ms)` with nothing to draw: the same time on screen, counted by a timer instead of every
+   * frame. A frame awaited only to count time made the browser draw the whole home page at the
+   * screen's rate for the thirteen seconds of the fan (measured December 11, 2026). The wait still
+   * stops while the scene is out of sight, noticed within a tenth of a second.
+   */
+  async function rest(ms: number) {
+    let elapsed = 0;
+    while (elapsed < ms) {
+      if (!active.value || document.hidden) await ready();
+      const slice = Math.min(100, ms - elapsed);
+      const from = performance.now();
+      await sleep(slice);
+      ensureAlive();
+      if (active.value && !document.hidden) elapsed += Math.min(slice + 64, performance.now() - from);
+    }
+  }
   async function until<T>(read: () => T | undefined | null | false): Promise<T> {
     const deadline = performance.now() + 8500;
     for (;;) {
@@ -187,7 +204,7 @@ export function useComptoirShowcase(
         phase.value = "eventail";
         outcome.value = null;
         fanVisible.value = true;
-        await paced(FAN_MS);
+        await rest(FAN_MS);
         phase.value = "dispersion";
         await flyFan(false);
         altarVisible.value = true;
