@@ -2,6 +2,31 @@
 
 Proposition pour la chaîne Les_Doseurs, habituellement fréquentée par 5 à 30 personnes. Le bot de saison gère aujourd’hui les boosters. Ce document définit la sélection à implémenter pour les cadeaux, les punitions et les scénarios de groupe.
 
+## Réglages en vigueur
+
+Réglés le 12 décembre 2026, après la nuit d'ouverture : les événements tombaient trop souvent, et presque tous étaient des cadeaux (4 événements négatifs sur 31).
+
+- Un événement automatique attend 10 à 30 minutes après le précédent, puis sa fenêtre de 30 secondes (`PAUSE_MIN`, `PAUSE_SPREAD` dans `twitch-bot/season-events.mjs`). C'était 5 à 15 minutes.
+- Les poids du tirage automatique (`twitch-bot/season-scenarios.mjs`), sur 100 :
+
+| Événement | Poids | Avant |
+| --- | ---: | ---: |
+| Blessing of RNGesus | 14 | 23 |
+| Cartographer's Gift | 14 | 22 |
+| Einhar Approved | 8 | 10 |
+| Atlas Influence | 6 | 7 |
+| Mirror-tier Moment | 4 | 5 |
+| Alch & Go Misclick (neutre) | 10 | 10 |
+| Heist Tax | 16 | 10 |
+| Trade Scam | 10 | 5 |
+| Chris Wilson's Vision | 10 | 5 |
+| Sirus Voice Line | 8 | 3 |
+
+Soit 46 bons, 10 neutres, 44 mauvais (avant : 67, 10, 23).
+Un événement négatif ne frappe que quelqu'un qu'il peut toucher (une orbe à perdre, une foil à ternir) : le bot essaie les personnes présentes une à une.
+Un joueur qui vient de subir un événement en est protégé 4 heures, sauf s'il est visé par son pseudo.
+Les tests : `tools/bot/events-pace.test.mjs`.
+
 ## Scénarios disponibles dans le moteur historique
 
 Vérification du 29 novembre 2026. Le bot local PoE 2 n’exécute aucun des événements ci-dessous. L’ancienne configuration Supabase indique aussi que le tirage automatique est désactivé. Les pourcentages ci-dessous sont les poids effectivement enregistrés pour un tirage historique, avant vérification des ressources du joueur. Le tirage peut échouer, par exemple si une taxe tombe sur un joueur sans orbe.
