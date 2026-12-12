@@ -99,17 +99,21 @@ const melee = p => remove(p, byClass(weapons), ['T3', 'T2'])
 const individual = (weight, title, apply, needsPartner = false) => ({ weight, title, apply, needsPartner, group: false })
 const group = (title, apply, needsPartner = false) => ({ title, apply, needsPartner, group: true })
 
+// The weights of the automatic draw, out of 100: about half good (46), a tenth neutral (the swap),
+// the rest bad (44). The first table (67 good, 23 bad) gave almost only gifts on the opening night
+// (December 11, 2026: 4 bad events out of 31). A bad event only falls on someone it can hurt (an orb
+// to lose, a foil to dull): the bot tries the people present one after another.
 export const scenarios = {
-  blessing_rngesus: individual(23, 'Blessing of RNGesus', p => playerChange(p, { orbs: 1, slot: 'gain_orb', text: `@${p.login} gagne une orbe de Vaal` })),
-  cartographer_gift: individual(22, "Cartographer’s Gift", gift),
-  einhar_approved: individual(10, 'Einhar Approved', p => shine(p)),
-  heist_tax: individual(10, 'Heist Tax', p => p.orbs > 0 && playerChange(p, { orbs: -1, slot: 'lose_orb', text: `@${p.login} perd une orbe de Vaal` })),
+  blessing_rngesus: individual(14, 'Blessing of RNGesus', p => playerChange(p, { orbs: 1, slot: 'gain_orb', text: `@${p.login} gagne une orbe de Vaal` })),
+  cartographer_gift: individual(14, "Cartographer’s Gift", gift),
+  einhar_approved: individual(8, 'Einhar Approved', p => shine(p)),
+  heist_tax: individual(16, 'Heist Tax', p => p.orbs > 0 && playerChange(p, { orbs: -1, slot: 'lose_orb', text: `@${p.login} perd une orbe de Vaal` })),
   alch_misclick: individual(10, 'Alch & Go Misclick', swap),
-  atlas_influence: individual(7, 'Atlas Influence', p => !p.atlas && playerChange(p, { atlas: true, slot: 'atlas', tokens: { boostPercent: 10 }, text: `@${p.login} gagne un bonus foil sur sa prochaine Vaal d’une carte standard` })),
-  mirror_moment: individual(5, 'Mirror-tier Moment', copy),
-  trade_scam: individual(5, 'Trade Scam', transfer, true),
-  chris_wilson: individual(5, "Chris Wilson’s Vision", p => dull(p)),
-  sirus: individual(3, 'Sirus Voice Line', p => remove(p)),
+  atlas_influence: individual(6, 'Atlas Influence', p => !p.atlas && playerChange(p, { atlas: true, slot: 'atlas', tokens: { boostPercent: 10 }, text: `@${p.login} gagne un bonus foil sur sa prochaine Vaal d’une carte standard` })),
+  mirror_moment: individual(4, 'Mirror-tier Moment', copy),
+  trade_scam: individual(10, 'Trade Scam', transfer, true),
+  chris_wilson: individual(10, "Chris Wilson’s Vision", p => dull(p)),
+  sirus: individual(8, 'Sirus Voice Line', p => remove(p)),
 
   bow_meta: group('Bow Meta', p => shine(p, byClass(bows))),
   caster_supremacy: group('Caster Supremacy', p => shine(p, byClass(caster))),

@@ -8,6 +8,10 @@ import { cleanChatMessage } from './chat-text.mjs'
 const SPEAKER_TTL = 10 * 60_000
 const CHATTERS_TTL = 2 * 60_000
 const WINDOW = 30_000
+// The wait between two automatic events: 10 to 30 minutes, then the event's window. Twice the first
+// pace (5 to 15 minutes), found too often on the opening night (December 11, 2026).
+export const PAUSE_MIN = 10 * 60_000
+export const PAUSE_SPREAD = 20 * 60_000
 const channelLogin = channel => channel.replace(/^#/, '').toLowerCase()
 
 async function identity(token) {
@@ -141,7 +145,7 @@ export async function startSeasonEvents({ client, pool, cards, channel, botLogin
         // Wait after the window so the intervals are between completed opportunities.
         setTimeout(schedule, WINDOW)
       }
-    }, 5 * 60_000 + Math.random() * 10 * 60_000)
+    }, PAUSE_MIN + Math.random() * PAUSE_SPREAD)
   }
   schedule()
 
