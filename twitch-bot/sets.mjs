@@ -49,10 +49,22 @@ const client = new tmi.Client({
   channels: [channel],
   connection: { secure: true, reconnect: true },
 })
+// The bot's hold on its channel (season-bot-instance.mjs). A dropped connection is taken back on its
+// own; the bot only stops when another bot took the channel meanwhile.
 const instance = await acquireSeasonBotInstance(process.env.DATABASE_URL, channel, () => {
-  console.error('Verrou du bot perdu. Connexion au chat arrêtée.')
+  console.error('Verrou du bot pris par un autre bot. Connexion au chat arrêtée.')
   void ops?.error({ source: 'bot', message: wording('bot.log.lockLost'), signature: wording('bot.log.signatures.lockLost') })
   void stopSeasonBot().finally(() => process.exit(1))
+}, {
+  dropped: code => {
+    console.warn('Connexion du verrou coupée :', code)
+    void ops?.warn({ source: 'bot', message: wording('bot.log.lockDropped', { code }), signature: wording('bot.log.signatures.lockDropped'), context: { code } })
+  },
+  // Every try is logged at first, then one in ten: a PC asleep for an hour must not fill the journal.
+  retrying: (code, attempt) => {
+    if (attempt <= 5 || attempt % 10 === 0) void ops?.warn({ source: 'bot', message: wording('bot.log.lockRetrying', { code, attempt }), context: { code, attempt } })
+  },
+  retaken: attempts => void ops?.info({ source: 'bot', message: wording('bot.log.lockRetaken', { attempts }), context: { attempts } }),
 })
 const pool = new pg.Pool({
   connectionString: process.env.DATABASE_URL, max: 3, idleTimeoutMillis: 10000,
