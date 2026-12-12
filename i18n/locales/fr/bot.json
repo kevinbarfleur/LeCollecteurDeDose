@@ -32,7 +32,10 @@
       "disconnected": "déconnecté du chat : {reason}",
       "reconnecting": "reconnexion au chat en cours",
       "refused": "Twitch refuse un message : {code}",
-      "lockLost": "verrou du bot perdu : connexion au chat arrêtée",
+      "lockLost": "verrou du bot pris par un autre bot : connexion au chat arrêtée",
+      "lockDropped": "connexion du verrou coupée ({code}) : le bot reste dans le chat et la reprend",
+      "lockRetrying": "verrou toujours indisponible ({code}), essai {attempt}",
+      "lockRetaken": "verrou repris après {attempts} essai(s)",
       "answered": "!{command} : {reply}",
       "commandFailed": "!{command} a échoué : {code}",
       "replyLost": "réponse à !{command} non envoyée : {code}",
@@ -58,7 +61,8 @@
         "sync": "bot · synchronisation · {code}",
         "event": "événement · {code}",
         "announcement": "Twitch · annonce · {code}",
-        "reward": "Twitch · récompense · {code}"
+        "reward": "Twitch · récompense · {code}",
+        "lockDropped": "bot · verrou coupé"
       }
     }
   }
