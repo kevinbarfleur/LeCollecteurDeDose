@@ -44,6 +44,8 @@ export async function acquireSeasonBotInstance(connectionString, channel, onLost
   let closing = false
   let retaking = false
   let listeners
+  // Why the last check failed, for the journal when it is what closed the connection
+  let failure
 
   /** A new connection that holds the lock, or an error (code BOT_ALREADY_RUNNING when another bot has it). */
   async function take() {
@@ -68,7 +70,8 @@ export async function acquireSeasonBotInstance(connectionString, channel, onLost
       if (current !== client || !owned || closing) return
       owned = false
       void current.end().catch(() => {})
-      events.dropped?.(error?.code ?? error?.name ?? 'closed')
+      events.dropped?.(error?.code ?? failure ?? error?.name ?? 'closed')
+      failure = undefined
       void retake()
     }
     current.on('error', drop)
@@ -134,8 +137,10 @@ export async function acquireSeasonBotInstance(connectionString, channel, onLost
       try {
         await client.query('SELECT 1')
         return owned && !closing
-      } catch {
+      } catch (error) {
         // A connection that no longer answers is as good as dropped: closing it starts the retake.
+        // A late answer says so ("slow"), not "closed": the journal tells it from a cut connection.
+        failure = error?.code ?? (/timeout/i.test(error?.message ?? '') ? 'slow' : error?.name ?? 'check')
         void client.end().catch(() => {})
         return false
       }

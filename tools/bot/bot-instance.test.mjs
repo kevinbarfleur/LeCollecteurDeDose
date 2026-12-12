@@ -18,7 +18,8 @@ function fakeDatabase() {
       if (state.refuse > 0) { state.refuse--; throw Object.assign(new Error('unreachable'), { code: 'ENOTFOUND' }) }
     }
     client.query = async sql => {
-      if (client.mute) throw Object.assign(new Error('timeout'), { code: 'TIMEOUT' })
+      // What pg throws when query_timeout runs out: no code, only the message
+      if (client.mute) throw new Error('Query read timeout')
       if (sql.includes('pg_try_advisory_lock')) {
         if (state.held) return { rows: [{ acquired: false }] }
         state.held = true
@@ -98,11 +99,12 @@ test('a connection that no longer answers is dropped and taken back', async () =
   const db = fakeDatabase()
   const heard = []
   const instance = await acquireSeasonBotInstance('postgres://x@ep-a.eu.neon.tech/db', 'les_doseurs', () => assert.fail('not lost'),
-    { dropped: () => heard.push('dropped'), retaken: () => heard.push('retaken') }, { delays: [1], createClient: db.createClient })
+    { dropped: code => heard.push(dropped ${code}), retaken: () => heard.push('retaken') }, { delays: [1], createClient: db.createClient })
   db.state.clients[0].mute = true
   assert.equal(await instance.check(), false)
   await until(() => heard.includes('retaken'))
-  assert.deepEqual(heard, ['dropped', 'retaken'])
+  // The journal says the answer came too late, not that the connection was cut
+  assert.deepEqual(heard, ['dropped slow', 'retaken'])
   assert.equal(await instance.check(), true)
   await instance.close()
 })
