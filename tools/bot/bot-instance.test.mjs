@@ -99,7 +99,7 @@ test('a connection that no longer answers is dropped and taken back', async () =
   const db = fakeDatabase()
   const heard = []
   const instance = await acquireSeasonBotInstance('postgres://x@ep-a.eu.neon.tech/db', 'les_doseurs', () => assert.fail('not lost'),
-    { dropped: code => heard.push(dropped ${code}), retaken: () => heard.push('retaken') }, { delays: [1], createClient: db.createClient })
+    { dropped: code => heard.push(`dropped ${code}`), retaken: () => heard.push('retaken') }, { delays: [1], createClient: db.createClient })
   db.state.clients[0].mute = true
   assert.equal(await instance.check(), false)
   await until(() => heard.includes('retaken'))
