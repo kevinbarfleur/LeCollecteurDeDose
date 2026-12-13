@@ -25,8 +25,10 @@ test('un joueur prend une offre avec un doublon du même rang', async ({ page })
 
   await signIn(page, BUYER, '/trades')
   const offer = page.locator('.trades__item').filter({ hasText: await cardName(offered!.uid) })
+  // The duplicate is picked in the ticket itself, then the balance shows both cards before the trade
+  await offer.locator('.trades__choice').first().click()
   await offer.getByRole('button', { name: w('trades.market.take') }).click()
-  await page.locator('.trades__choice').first().click()
+  await expect(page.getByText(w('trades.balance.gain'))).toBeVisible()
   await page.getByRole('button', { name: w('trades.take.confirm') }).click()
   await expect(page.locator('.trades__notice.is-ok')).toBeVisible()
 

@@ -38,6 +38,10 @@ export async function seasonLadder(db: Pool, season: SeasonInfo) {
          UNION ALL SELECT player_id,uid,quantity,false FROM collector.synthesised_inventory
          UNION ALL SELECT player_id,uid,quantity,false FROM collector.corrupted_inventory
        ) q JOIN collector.players p ON p.twitch_id=q.player_id WHERE $2::smallint IS NOT NULL`
+  // A closed season had no ascendancies nor No Balls
+  const marks = season.archived
+    ? 'SELECT NULL::text AS player_id,NULL::text AS ascendancy,0 AS no_balls WHERE false'
+    : 'SELECT * FROM collector.ladder_marks()'
   const { rows: [result] } = await db.query<{ catalogue: number, tiers: Record<CardTier, number>, players: Row[] }>(`
     WITH cards AS (${cards}), quantities AS (${quantities}), ladder AS (
       SELECT q.player_id,q.login,count(DISTINCT q.uid)::integer AS owned,sum(q.quantity)::integer AS copies,sum(q.foils)::integer AS foils,
@@ -50,8 +54,7 @@ export async function seasonLadder(db: Pool, season: SeasonInfo) {
     SELECT (SELECT count(*)::integer FROM cards) AS catalogue,
       (SELECT jsonb_object_agg(tier,total) FROM (SELECT tier,count(*)::integer AS total FROM cards GROUP BY tier) t) AS tiers,
       COALESCE((SELECT jsonb_agg(l ORDER BY owned DESC, login) FROM (
-        SELECT ladder.*,m.ascendancy,m.no_balls FROM ladder
-        ${season.archived ? 'LEFT JOIN (SELECT NULL::text AS player_id,NULL::text AS ascendancy,0 AS no_balls) m ON false' : 'LEFT JOIN collector.ladder_marks() m USING (player_id)'}
+        SELECT ladder.*,m.ascendancy,m.no_balls FROM ladder LEFT JOIN (${marks}) m USING (player_id)
         ORDER BY owned DESC, login LIMIT 300) l),'[]') AS players
   `, [season.setId, season.number])
   const { catalogue, players } = result!
