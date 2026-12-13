@@ -17,7 +17,9 @@ export async function processDailyPurchases({ listPending, draw, settle, announc
   return pending.length
 }
 
-export function startDailyRewards({ pool, channelId, rewardId, token, announce, canRun = () => true }) {
+// `canRun` false stops the queue for good (the bot stops). `canAct` false only holds it: while the bot
+// takes its lock back, another bot may be serving the redemptions; they wait for the next look.
+export function startDailyRewards({ pool, channelId, rewardId, token, announce, canRun = () => true, canAct = () => true, holdMs = 5000 }) {
   const accessToken = token.replace(/^oauth:/i, '').trim()
   let headers
   let validatedAt = 0
@@ -58,7 +60,7 @@ export function startDailyRewards({ pool, channelId, rewardId, token, announce, 
       return result.rows[0].packs
     },
     settle: (id, status) => request('/redemptions', { reward_id: rewardId, id }, { status }),
-    announce, canRun: active
+    announce, canRun: () => active() && canAct()
   }
   // The queue persists while the PC is offline. Empty reads never wake the database.
   let delay = 15000
@@ -68,6 +70,10 @@ export function startDailyRewards({ pool, channelId, rewardId, token, announce, 
   let pending
   async function tick() {
     if (!active()) return
+    if (!canAct()) {
+      timer = setTimeout(() => { pending = tick() }, holdMs)
+      return
+    }
     try {
       if (Date.now() - validatedAt >= 3600000) await authorize()
       if (!rewardVerified) {

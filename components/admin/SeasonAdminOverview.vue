@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { SeasonAdminMetrics, SeasonAdminSummary, SeasonAdminRequest, SeasonAdminBotSignal } from '~/types/seasonAdmin'
+import type { SeasonAdminMetrics, SeasonAdminSummary, SeasonAdminRequest, SeasonAdminBotSignal, SeasonAdminBotHolder } from '~/types/seasonAdmin'
 import { seasonAdminLink } from '~/utils/seasonAdminNavigation'
 import { seasonLaunchDate, seasonLaunchLabel } from '~/utils/seasonLaunch'
 import { ascendancies } from '~/utils/ascendancies'
@@ -21,6 +21,7 @@ const props = defineProps<{
   titles: Map<string, string>
   actionLabels: Record<string, string>
   bot: SeasonAdminBotSignal | null
+  botHolder?: SeasonAdminBotHolder | null
   botOnline: boolean
   botCheckFailed: boolean
   eventsReady: boolean
@@ -170,7 +171,7 @@ const siteDescription = computed(() => t(`seasonAdmin.overview.site.${siteState.
           </li>
           <li>
             <AdminEmblem id="bot" :size="34" :dim="!botOnline" />
-            <SeasonBotConnection :title="t('seasonAdmin.overview.service.bot')" :signal="bot" :online="botOnline" :check-failed="botCheckFailed" :now="now" />
+            <SeasonBotConnection :title="t('seasonAdmin.overview.service.bot')" :signal="bot" :holder="botHolder" :online="botOnline" :check-failed="botCheckFailed" :now="now" />
           </li>
           <li>
             <div class="admin-service__who"><AdminEmblem id="backups" :size="34" :dim="!latestBackup" /><div><strong>{{ t('seasonAdmin.overview.service.backup') }}</strong><small>{{ latestBackup ? logDate.format(Date.parse(latestBackup.created_at)) : t('seasonAdmin.overview.service.noBackup') }}</small></div></div>
