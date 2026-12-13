@@ -29,6 +29,24 @@ interface TriggerLog {
 const triggerHistory = ref<TriggerLog[]>([]);
 const isLoadingHistory = ref(false);
 
+// The season (Neon): the chat's events of the season, as the bot summed them up (server/api/sets/
+// chat-events.get.ts), read when the tab opens and every 30 seconds while it stays open. Before this,
+// the tab read only the old site's logs and stayed empty for the whole of season 2.
+type SeasonChatEvent = { id: string; summary: string; applied_at: string };
+const seasonFeed = cardSets && useRuntimeConfig().public.setsLiveAltar;
+const seasonEvents = ref<SeasonChatEvent[]>([]);
+const seasonEventsLoaded = ref(false);
+let seasonEventsTimer: ReturnType<typeof setInterval> | undefined;
+async function fetchSeasonEvents() {
+  try {
+    seasonEvents.value = await $fetch<SeasonChatEvent[]>("/api/sets/chat-events", { query: { limit: 50 } });
+  } catch {
+    // The tab keeps what it had; the next turn tries again
+  } finally {
+    seasonEventsLoaded.value = true;
+  }
+}
+
 // Trigger icons mapping
 const triggerIcons: Record<string, string> = {
   blessingRNGesus: '✨',
@@ -69,6 +87,7 @@ async function fetchTriggerHistory() {
 
 // Fetch history when switching to history tab
 watch(activeTab, (newTab) => {
+  if (seasonFeed) return;
   if (newTab === 'history' && triggerHistory.value.length === 0) {
     fetchTriggerHistory();
   }
@@ -106,6 +125,14 @@ function dismissPanel() {
 watch(isOpen, (open) => {
   if (open) closeButton.value?.focus();
 }, { flush: 'post' });
+// The season's Twitch tab follows the chat while it is shown
+watch(() => Boolean(seasonFeed) && isOpen.value && activeTab.value === 'history', (shown) => {
+  clearInterval(seasonEventsTimer);
+  if (!shown) return;
+  void fetchSeasonEvents();
+  seasonEventsTimer = setInterval(fetchSeasonEvents, 30_000);
+});
+onBeforeUnmount(() => clearInterval(seasonEventsTimer));
 
 // Search and filter state
 const searchQuery = ref("");
@@ -375,6 +402,26 @@ const getOutcomeClass = (outcome: string): string => {
           />
 
           <!-- Historique des événements du stream -->
+          <template v-else-if="seasonFeed">
+            <div v-if="!seasonEventsLoaded" class="activity-empty">
+              <span class="activity-empty__spinner" aria-hidden="true"></span>
+              <p>{{ t("activityLogs.loadingHistory") }}</p>
+            </div>
+            <div v-else-if="seasonEvents.length === 0" class="activity-empty">
+              <OutcomeSigil outcome="nothing" :size="40" />
+              <p>{{ t("activityLogs.seasonTriggerEmpty") }}</p>
+            </div>
+            <ol v-else class="history-list">
+              <li v-for="event in seasonEvents" :key="event.id" class="history-entry">
+                <span class="history-entry__thread" aria-hidden="true"></span>
+                <span class="history-entry__mark" aria-hidden="true">◆</span>
+                <div class="history-entry__body">
+                  <p class="history-entry__message">{{ event.summary }}</p>
+                  <p class="history-entry__time">{{ formatRelativeTime(event.applied_at) }}</p>
+                </div>
+              </li>
+            </ol>
+          </template>
           <template v-else>
             <div v-if="isLoadingHistory" class="activity-empty">
               <span class="activity-empty__spinner" aria-hidden="true"></span>
