@@ -27,15 +27,24 @@
       "noTarget": "{title} · Aucune cible éligible, aucun effet appliqué."
     },
     "log": {
-      "started": "démarrage, application {version}",
+      "started": "démarrage sur le PC « {host} », application {version}",
       "connected": "connecté à #{channel}",
       "disconnected": "déconnecté du chat : {reason}",
       "reconnecting": "reconnexion au chat en cours",
       "refused": "Twitch refuse un message : {code}",
-      "lockLost": "verrou du bot pris par un autre bot : connexion au chat arrêtée",
+      "lockLost": "un autre bot tient la chaîne : connexion au chat arrêtée",
+      "lockLostTo": "le bot tourne désormais sur le PC « {host} » : connexion au chat arrêtée ici",
+      "startRefused": "démarrage refusé : le bot tourne déjà sur le PC « {host} »",
+      "startRefusedUnknown": "démarrage refusé : un autre bot tient déjà la chaîne",
+      "stopped": "arrêt du bot",
       "lockDropped": "connexion du verrou coupée ({code}) : le bot reste dans le chat et la reprend",
       "lockRetrying": "verrou toujours indisponible ({code}), essai {attempt}",
       "lockRetaken": "verrou repris après {attempts} essai(s)",
+      "lockCleared": {
+        "own": "ancienne session de ce bot fermée sur le serveur : elle gardait le verrou après la coupure",
+        "seat": "exécution précédente du bot sur ce PC fermée sur le serveur (muette depuis {seconds} s)",
+        "silent": "le bot du PC « {host} » ne répondait plus depuis {seconds} s : relais pris ici"
+      },
       "answered": "!{command} : {reply}",
       "commandFailed": "!{command} a échoué : {code}",
       "replyLost": "réponse à !{command} non envoyée : {code}",
@@ -62,7 +71,9 @@
         "event": "événement · {code}",
         "announcement": "Twitch · annonce · {code}",
         "reward": "Twitch · récompense · {code}",
-        "lockDropped": "bot · verrou coupé"
+        "lockDropped": "bot · verrou coupé",
+        "startRefused": "bot · démarrage refusé",
+        "takeover": "bot · relais pris"
       }
     }
   }

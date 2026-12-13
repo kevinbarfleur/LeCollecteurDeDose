@@ -173,7 +173,9 @@
       "lastSignal": "Dernier signal {when}",
       "justNow": "il y a moins d’une minute",
       "onDate": "le {date}",
-      "noSignal": "Aucun signal reçu"
+      "noSignal": "Aucun signal reçu",
+      "runsOn": "Sur le PC « {host} » depuis {time}",
+      "silentOn": "Le PC « {host} » ne répond plus depuis {seconds} s"
     },
     "desktop": {
       "unavailable": "Les commandes locales sont indisponibles.",
