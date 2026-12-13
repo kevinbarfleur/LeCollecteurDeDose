@@ -87,6 +87,14 @@ export default defineNuxtPlugin(() => {
   const drawings = new Set<SVGSVGElement>()
 
   // What is on screen. An element not yet seen by the observer counts as shown.
+  // A shape inside an SVG drawing is judged by its whole drawing: Chrome says a small shape under a
+  // clip-path never intersects, even in plain view, and the motes of the globes (one pixel, under the
+  // liquid's clip) stayed still on the Coffre and the ladder (December 13, 2026).
+  const sightOf = (element: Element): Element => {
+    let drawing = element instanceof SVGElement ? element.ownerSVGElement : null
+    while (drawing?.ownerSVGElement) drawing = drawing.ownerSVGElement
+    return drawing ?? element
+  }
   const hidden = new WeakSet<Element>()
   const watched = new WeakSet<Element>()
   const sight = typeof IntersectionObserver === 'undefined'
@@ -97,7 +105,8 @@ export default defineNuxtPlugin(() => {
         else hidden.add(entry.target)
       }
     })
-  function watch(element: Element) {
+  function watch(target: Element) {
+    const element = sightOf(target)
     if (!sight || watched.has(element)) return
     watched.add(element)
     sight.observe(element)
@@ -120,7 +129,7 @@ export default defineNuxtPlugin(() => {
       else judgeSight(element)
     }
   }
-  const shown = (element: Element) => !hidden.has(element) && !concealed.has(element)
+  const shown = (element: Element) => !hidden.has(sightOf(element)) && !concealed.has(element)
 
   // The time each held animation has reached, kept here so that a step only writes.
   const reached = new WeakMap<CSSAnimation, number>()
