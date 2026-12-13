@@ -68,7 +68,7 @@ export default defineNuxtConfig({
         'gsap',
         'matter-js',
         'html2canvas',
-        '@formkit/auto-animate/vue',
+        '@formkit/auto-animate',
         '@tanstack/vue-virtual',
       ],
     },

@@ -27,7 +27,19 @@
 //   taken in turn forced a whole style recalculation per animation, outside the frame's own. What the
 //   CSS drops, the browser announces (animationcancel).
 // - An animation off screen (a card of the Coffre kept just below the fold, an ornament further down
-//   the page) is not moved: nobody sees it. It catches up at the step it comes back in view.
+//   the page) is not moved: nobody sees it. It catches up at the step it comes back in view. Nor is one
+//   hidden by the page (visibility: hidden, display: none), such as the ornaments of the 2D seal kept
+//   under the 3D Altar and the Temple's stone.
+// - A move the graphics card runs on its own is looked at once, then again only at the full scan of
+//   every two seconds: looking at it means reading its element's style.
+// - New animations are taken over at most four times a second, with one look at the page's animations:
+//   while the Coffre scrolls, cards start theirs at every frame, and each look makes the browser bring
+//   the page's style up to date (getAnimations: 45 ms a second during the scroll, then 23, the main
+//   thread four times slower, measured December 12, 2026).
+// - While the page scrolls, time stands still for them: they resume where they were once the page
+//   rests, without a jump. Their pulses last seconds, so the pause does not show while everything
+//   moves, and the browser paints only the cards that come into view instead of every animated card
+//   24 times a second on top of them.
 import { customPropertyStops, effectTiming, valuesAt, type Stop, type Timing } from '~/utils/cssMotion'
 
 const FRAMES_PER_SECOND = 24
@@ -41,7 +53,7 @@ const KEYFRAME_FIELDS = new Set(['offset', 'easing', 'composite', 'computedOffse
  * or `not now` (not running yet, or a move that the graphics card runs while its layer has no SVG
  * filter: looked at again later).
  */
-function verdict(animation: Animation): 'take' | 'never' | 'not now' {
+function verdict(animation: Animation): 'take' | 'never' | 'not now' | 'composited' {
   if (!(animation instanceof CSSAnimation)) return 'never'
   if (animation.playState !== 'running') return 'not now'
   const effect = animation.effect as KeyframeEffect | null
@@ -58,7 +70,7 @@ function verdict(animation: Animation): 'take' | 'never' | 'not now' {
   // it changes by less than a hundredth of opacity per step; a move is left alone, its steps could show.
   if (properties.every(name => name === 'opacity') && Number(effect.getTiming().duration) >= SLOW_FADE_MS) return 'take'
   // A layer drawn through an SVG filter (the cards' nebula) is repainted even when it only moves.
-  return getComputedStyle(target, effect.pseudoElement).filter.includes('url(') ? 'take' : 'not now'
+  return getComputedStyle(target, effect.pseudoElement).filter.includes('url(') ? 'take' : 'composited'
 }
 
 /** An animation of custom properties whose values the regulator writes itself. */
@@ -70,6 +82,8 @@ export default defineNuxtPlugin(() => {
   const written = new Map<CSSAnimation, Written>()
   // The animations the regulator never takes (transitions, finite ones): not looked at again.
   const never = new WeakSet<Animation>()
+  // Moves the graphics card runs: looked at again only at the full scan (their layer may get a filter).
+  const composited = new WeakSet<Animation>()
   const drawings = new Set<SVGSVGElement>()
 
   // What is on screen. An element not yet seen by the observer counts as shown.
@@ -88,7 +102,14 @@ export default defineNuxtPlugin(() => {
     watched.add(element)
     sight.observe(element)
   }
-  const shown = (element: Element) => !hidden.has(element)
+  // What the page hides (visibility, display), read at each full scan and when first seen.
+  const concealed = new WeakSet<Element>()
+  function judgeSight(element: Element) {
+    if (typeof element.checkVisibility !== 'function') return
+    if (element.checkVisibility({ visibilityProperty: true })) concealed.delete(element)
+    else concealed.add(element)
+  }
+  const shown = (element: Element) => !hidden.has(element) && !concealed.has(element)
 
   // The time each held animation has reached, kept here so that a step only writes.
   const reached = new WeakMap<CSSAnimation, number>()
@@ -114,12 +135,14 @@ export default defineNuxtPlugin(() => {
    * Takes these animations over: each written by the regulator when it can be, else moved by hand.
    * All the reads first, then all the writes (pausing one dirties the style the next read needs).
    */
-  function take(animations: Animation[]) {
+  function take(animations: Animation[], full = false) {
     const taken: { animation: CSSAnimation, time: number, entry: Written | null }[] = []
     for (const animation of animations) {
-      if (held.has(animation as CSSAnimation) || never.has(animation)) continue
+      if (held.has(animation as CSSAnimation) || never.has(animation) || (!full && composited.has(animation))) continue
       const answer = verdict(animation)
       if (answer === 'never') never.add(animation)
+      if (answer === 'composited') composited.add(animation)
+      else composited.delete(animation)
       if (answer !== 'take' || !(animation instanceof CSSAnimation)) continue
       const effect = animation.effect as KeyframeEffect
       const target = effect.target!
@@ -135,7 +158,9 @@ export default defineNuxtPlugin(() => {
       animation.pause()
       held.add(animation)
       reached.set(animation, time)
-      watch((animation.effect as KeyframeEffect).target!)
+      const target = (animation.effect as KeyframeEffect).target!
+      watch(target)
+      judgeSight(target)
       if (!entry) continue
       ;(animation.effect as KeyframeEffect).setKeyframes([])
       written.set(animation, entry)
@@ -147,7 +172,13 @@ export default defineNuxtPlugin(() => {
   function scan() {
     // A drop the browser did not announce, let go as well
     for (const animation of held) if (animation.playState === 'idle') release(animation)
-    take(document.getAnimations())
+    take(document.getAnimations(), true)
+    // What the page hides may have changed (a scene shown, a panel closed).
+    for (const animation of held) {
+      const target = (animation.effect as KeyframeEffect | null)?.target
+      if (target) judgeSight(target)
+    }
+    for (const svg of drawings) judgeSight(svg)
     // The CSS may have changed the duration or the delay of an animation it still runs.
     for (const [animation, entry] of written) {
       const timing = animation.effect && effectTiming(animation.effect)
@@ -158,6 +189,7 @@ export default defineNuxtPlugin(() => {
       svg.pauseAnimations()
       drawings.add(svg)
       watch(svg)
+      judgeSight(svg)
     }
   }
 
@@ -175,12 +207,18 @@ export default defineNuxtPlugin(() => {
     }
   }, true)
 
+  // The page itself scrolls (not a panel inside it, which may scroll on its own): until a little after
+  // its last scroll event.
+  const SCROLL_REST_MS = 160
+  let scrolledAt = -Infinity
+  window.addEventListener('scroll', () => { scrolledAt = performance.now() }, { passive: true })
+
   let last = performance.now()
   function step() {
     const now = performance.now()
     const elapsed = now - last
     last = now
-    if (document.hidden) return
+    if (document.hidden || now - scrolledAt < SCROLL_REST_MS) return
     // Writes only: reading an animation's state would force the browser to bring the whole page's
     // style up to date first, in the middle of the frame.
     for (const animation of held) {
@@ -218,13 +256,19 @@ export default defineNuxtPlugin(() => {
   // opening's reveal on a slowed-down machine). The whole page is looked over now and then, for the
   // SVG drawings and anything missed.
   let pendingScan = false
+  let lastTake = 0
+  const TAKE_EVERY_MS = 250
   document.addEventListener('animationstart', () => {
     if (pendingScan) return
     pendingScan = true
-    requestAnimationFrame(() => {
+    // The first new animation after a quiet spell is taken over at the next frame; while they keep
+    // starting (the Coffre scrolling), at most four times a second.
+    const wait = Math.max(0, lastTake + TAKE_EVERY_MS - performance.now())
+    setTimeout(() => requestAnimationFrame(() => {
       pendingScan = false
+      lastTake = performance.now()
       take(document.getAnimations())
-    })
+    }), wait)
   }, true)
   scan()
   setInterval(scan, 2000)

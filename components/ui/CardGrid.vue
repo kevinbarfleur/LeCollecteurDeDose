@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { Card, CardVariation } from "~/types/card";
-import { useAutoAnimate } from "@formkit/auto-animate/vue";
 import { defaultRangeExtractor, useWindowVirtualizer } from "@tanstack/vue-virtual";
 
 const { t } = useI18n();
@@ -176,9 +175,23 @@ function updateInspection(key: string, open: boolean) {
   else if (openedCard.value === key) openedCard.value = undefined;
 }
 
-const [gridRef] = useAutoAnimate({
-  duration: 400,
-  easing: "cubic-bezier(0.4, 0, 0.2, 1)",
+// The cards of a plain grid glide to their new place when the list changes. The library is loaded
+// only when such a grid is shown: importing it adds a scroll listener to the whole page that reads the
+// scroll position at each event, right after the Coffre's window of cards has changed the page, which
+// made the browser lay the page out again in the middle of the scroll (24 ms a second, the main thread
+// four times slower, measured December 12, 2026). The Coffre's own grid is virtual and never used it.
+const gridRef = ref<HTMLElement | null>(null);
+watch(gridRef, (el, _, onCleanup) => {
+  if (!el) return;
+  let controller: { destroy?: () => void } | undefined;
+  let gone = false;
+  onCleanup(() => {
+    gone = true;
+    controller?.destroy?.();
+  });
+  void import("@formkit/auto-animate").then(({ default: autoAnimate }) => {
+    if (!gone) controller = autoAnimate(el, { duration: 400, easing: "cubic-bezier(0.4, 0, 0.2, 1)" });
+  });
 });
 </script>
 
