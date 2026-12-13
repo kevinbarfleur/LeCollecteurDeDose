@@ -103,11 +103,22 @@ export default defineNuxtPlugin(() => {
     sight.observe(element)
   }
   // What the page hides (visibility, display), read at each full scan and when first seen.
-  const concealed = new WeakSet<Element>()
+  // Looked at again every half second (`reveal`): one shown again moves after half a second at most.
+  // (display: none needs none of this: the IntersectionObserver above says it at once.)
+  const concealed = new Set<Element>()
   function judgeSight(element: Element) {
     if (typeof element.checkVisibility !== 'function') return
     if (element.checkVisibility({ visibilityProperty: true })) concealed.delete(element)
     else concealed.add(element)
+  }
+  let revealedAt = 0
+  function reveal(now: number) {
+    if (!concealed.size || now - revealedAt < 500) return
+    revealedAt = now
+    for (const element of concealed) {
+      if (!element.isConnected) concealed.delete(element)
+      else judgeSight(element)
+    }
   }
   const shown = (element: Element) => !hidden.has(element) && !concealed.has(element)
 
@@ -277,8 +288,10 @@ export default defineNuxtPlugin(() => {
   setInterval(() => {
     if (pendingStep) return
     pendingStep = true
-    requestAnimationFrame(() => {
+    requestAnimationFrame(now => {
       pendingStep = false
+      // Reads first, at the start of the frame, before the step writes anything
+      reveal(now)
       step()
     })
   }, 1000 / FRAMES_PER_SECOND)

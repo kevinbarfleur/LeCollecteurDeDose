@@ -229,20 +229,20 @@ export async function createSeal3D(canvas: HTMLCanvasElement, source: SVGSVGElem
   // visit (utils/labyrinth3d/buildCache.ts). The home page's demonstration mounts the Altar again at
   // each of its rounds, about every 55 seconds, and the stone was carved anew each time: 350 ms of the
   // main thread, 40 once kept (measured December 12, 2026). The Altar and the Temple reuse it when the
-  // player comes back to them. The fingerprint covers what the carving reads (the
-  // face and the engraving as drawn, the outlines), not the whole drawing: the inline styles the
-  // ambient motion writes and the attributes of the home page's demonstration change at every moment.
-  // The ids carry the prefix of the component, different at each mount: it is left out.
+  // player comes back to them. The fingerprint covers all the carving reads: the <defs> of the drawing
+  // (rasterize() draws from them alone: the face, the engraving, their gradients) and the outlines,
+  // not the rest of the drawing, whose attributes the home page's demonstration changes at every
+  // moment. The custom properties the ambient motion writes inline are left out (a standalone image
+  // does not resolve them), and so is the prefix of the ids, which differs at each mount.
   const prefix = (id('face') ?? '').slice(0, -'face'.length);
-  const markup = (element: Element | null) => {
-    const copy = element?.cloneNode(true) as Element | undefined;
-    if (!copy) return '';
-    for (const styled of [copy, ...copy.querySelectorAll('[style]')]) styled.removeAttribute('style');
-    return prefix ? copy.outerHTML.split(prefix).join('') : copy.outerHTML;
-  };
+  const defs = source.querySelector('defs')!.cloneNode(true) as Element;
+  for (const styled of defs.querySelectorAll<SVGElement>('[style]')) {
+    for (const property of Array.from(styled.style)) if (property.startsWith('--')) styled.style.removeProperty(property);
+    if (!styled.getAttribute('style')?.trim()) styled.removeAttribute('style');
+  }
   const drawing = fingerprint()
-    .text(markup(find('face'))).text(markup(find('traces'))).text(markup(find('sigil')))
-    .text(JSON.stringify([plate, rimPath, floorPath, shardRings, pieceRings, sigils.map(sigil => sigil.centre)]))
+    .text(prefix ? defs.outerHTML.split(prefix).join('') : defs.outerHTML)
+    .text(JSON.stringify([plate, rimPath, floorPath, shardRings, pieceRings, sigils]))
     .value;
   const { relief, shardCuts, chipSets, owners } = await remember(`seal3d:${drawing}`, () => carve());
   async function carve() {
