@@ -12,6 +12,9 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; overflow: hidden; }
+/* The settings window: the form alone, the whole window */
+body.config { overflow: auto; }
+body.config main { min-height: 100vh; }
 main {
   position: absolute;
   top: 0;
