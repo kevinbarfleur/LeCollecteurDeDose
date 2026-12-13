@@ -21,7 +21,8 @@ export function useBotWording(view: Ref<BotView>, now: Ref<number>, mode: Ref<'a
       return t('seasonAdmin.botCockpit.detail.since', { time: hour.format(Date.parse(since)), duration: held.value })
     }
     if (state === 'silent') return t('seasonAdmin.botCockpit.detail.silent', { duration: word(silent ?? 0) })
-    if (state === 'elsewhere') return ''
+    // Running, before its lease says since when (a bot that just started): nothing more to say yet
+    if (state === 'elsewhere' || state === 'here') return ''
     return t(`seasonAdmin.botCockpit.detail.${state}`)
   })
   /** The short line of the sidebar's box */

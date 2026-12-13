@@ -5,7 +5,7 @@ goal: Kevin takes an offer unaided, switches the ladder to season 1, opens a
   profile, and finds his season-1 cards in the Coffre
 status: active
 created: 2026-12-13T17:11:01.998Z
-updated: 2026-12-13T17:11:01.998Z
+updated: 2026-12-13T21:00:00.000Z
 ---
 
 ## Intention
@@ -25,3 +25,20 @@ Kevin opens the Marché and takes an offer without help; opens the ladder, switc
 ## Facts (December 13, 2026)
 
 Season 1 (Supabase): 46 users, 31 with cards, 15,157 copies; only one has a Twitch id stored. 28 usernames resolve to a Twitch account today, 9 of them already play season 2. Every season-1 card uid exists in Neon (sets poe1 and community).
+
+## Done (December 13, 2026)
+
+- Designs validated by Kevin: design/marche-v2.design (the Marché) and design/classement-saisons.design (the Panthéon, second direction; the first is in the document's history).
+- Database: db/neon/037_season_archives.sql (seasons, archive of season 1 apart from the inventory, ladder_marks(), exile_feats()); tools/archive/import-season1.mjs (Supabase read only, Twitch ids, tools/archive/season1-identities.json): 31 players, 15,157 copies, 29 linked to an account.
+- Site: the Panthéon (pages/ladder/index.vue) with the seasons as chapters and a glance on hover; the steles (pages/ladder/[login].vue); the season-1 tab of the Coffre (pages/collection.vue); the Marché (pages/trades.vue).
+- Tests: tools/db/archives.test.mjs, tests/e2e/ladder.spec.ts (seasons, glance, stele, Coffre), tests/e2e/trades.spec.ts (new gestures).
+
+## Left open
+
+- « Parcourir tout son Coffre » from a stele (a read-only Coffre of another exile): not built, waiting for Kevin's answer.
+- The case of a stele is chosen automatically (synthesised, corrupted, foil, highest tiers); letting each exile choose it is a possible follow-up.
+
+## Go live
+
+The site deploys itself when main changes: migration 037 and the import of season 1 go to production before the merge.
+
