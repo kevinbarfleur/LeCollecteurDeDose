@@ -24,6 +24,10 @@ export type SeasonAdminBotSignal = {
   boosters_enabled: boolean
   vaals_enabled: boolean
   automatic_events_enabled?: boolean | null
+  /** What the bot runs and listens to (db/neon/032) */
+  version?: string | null
+  connected_since?: string | null
+  listeners?: Record<string, boolean> | null
 }
 
 /** Where the bot runs, from its lease (db/neon/035): the PC, and how long it has been silent. */

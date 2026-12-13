@@ -16,3 +16,5 @@ export const anonymousUrl = (path = '/') => `http://127.0.0.1:${port}${path}`
 export const READER = testAccount(1)
 /** An admin of the season (not the owner): also the host of the Temple in its scenario. */
 export const ADMIN = testAccount(8)
+/** An admin of its own for the bot's cockpit (bot-cockpit.spec.ts), reset before each of its tests. */
+export const COCKPIT_ADMIN = testAccount(11)

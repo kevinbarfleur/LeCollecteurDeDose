@@ -10,8 +10,10 @@ import { ascendancies } from '~/utils/ascendancies'
 import SeasonAdminNavigation from './SeasonAdminNavigation.vue'
 import SeasonAdminOverview from './SeasonAdminOverview.vue'
 import SeasonEventQueue from './SeasonEventQueue.vue'
-import SeasonBotConnection from './SeasonBotConnection.vue'
 import SeasonDesktopBot from './SeasonDesktopBot.vue'
+import SeasonBotCockpit from './bot/SeasonBotCockpit.vue'
+import SeasonBotHero from './bot/SeasonBotHero.vue'
+import { botView } from '~/utils/botView'
 import SeasonBotJournal from './bot/journal/SeasonBotJournal.vue'
 import AscendancyEmblem from '~/components/ascendancy/AscendancyEmblem.vue'
 import SeasonPlayerSheet from '~/components/admin/SeasonPlayerSheet.vue'
@@ -55,7 +57,8 @@ const { data: registry, error: registryError, execute: fetchRegistry, clear: cle
 const { data: events, error: eventsError, execute: fetchEvents, clear: clearEvents } =
   useFetch<{ scenarios: SeasonEventDefinition[] }>('/api/sets/admin', { ...sections, query: { view: 'events' } })
 const state = computed(() => data.value?.state)
-const watchesBot = computed(() => tab.value === 'overview' || tab.value === 'bot' || tab.value === 'events')
+// The bot's box sits in the sidebar of every page: its state is followed everywhere
+const watchesBot = computed(() => true)
 const liveBot = shallowRef<SeasonAdminBotSignal | null>()
 const bot = computed(() => liveBot.value === undefined ? state.value?.bot ?? null : liveBot.value)
 // Where the bot runs, from its lease (a sign of life every ten seconds): known at the first refresh
@@ -186,6 +189,22 @@ const botOnline = computed(() => {
   const freshness = typeof signal?.automatic_events_enabled === 'boolean' ? 100_000 : signal?.events_available ? 120_000 : 480_000
   return Boolean(signal?.connected && now.value - Date.parse(signal.seen_at) < freshness)
 })
+
+// The bot of this PC (the desktop app), and the state the admin sees, in the sidebar and on the bot's tab
+const desktopBot = useDesktopBot()
+const cockpit = computed(() => botView({
+  desktop: { mode: desktopBot.mode.value, snapshot: desktopBot.snapshot.value, lines: desktopBot.lines.value, runFrom: desktopBot.runFrom.value },
+  holder: botHolder.value, signal: bot.value, now: now.value,
+}))
+let botFollowUps: ReturnType<typeof setTimeout>[] = []
+function botAct(action: 'start' | 'stop' | 'configure') {
+  if (action === 'configure') { void desktopBot.configure(); return }
+  void (action === 'start' ? desktopBot.start() : desktopBot.stop())
+  // The lease and the report follow the local process within seconds: looked at again soon
+  botFollowUps.forEach(clearTimeout)
+  botFollowUps = [2500, 8000, 15000].map(delay => setTimeout(() => void refreshBotStatus(), delay))
+}
+onBeforeUnmount(() => botFollowUps.forEach(clearTimeout))
 
 const botSettingKeys = ['chat_boosters', 'chat_vaals', 'chat_events'] as const
 const botSignalFields = {
@@ -506,7 +525,10 @@ async function toggleMaintenance() {
 
       <aside class="admin-sidebar">
         <div class="admin-sidebar__inner">
-          <SeasonAdminNavigation :active="tab" :pending="pendingRequests.length" />
+          <div class="admin-sidebar__top">
+            <SeasonBotCockpit :view="cockpit" :now="now" :mode="desktopBot.mode.value" :busy="desktopBot.busy.value" @act="botAct" />
+            <SeasonAdminNavigation :active="tab" :pending="pendingRequests.length" />
+          </div>
           <div class="admin-account">
             <RunicOrnament variant="fleuron" class="admin-account__fleuron" />
             <span class="admin-avatar">
@@ -525,6 +547,8 @@ async function toggleMaintenance() {
             <h2 id="admin-mobile-title">{{ t('seasonAdmin.shell.title') }}</h2>
             <RunicButton size="xs" variant="secondary" icon="close" icon-only :aria-label="t('seasonAdmin.shell.closeMenu')" @click="closeMenu" />
           </div>
+          <SeasonBotCockpit class="admin-mobile-menu__bot" :view="cockpit" :now="now" :mode="desktopBot.mode.value" :busy="desktopBot.busy.value"
+            @act="botAct" @select="closeMenu" />
           <SeasonAdminNavigation :active="tab" :pending="pendingRequests.length" @select="closeMenu" />
           <RunicButton v-if="!refreshInTitlebar" size="xs" variant="secondary" :disabled="saving || (mounted && status === 'pending')"
             @click="refreshDashboard"><RunicIcon name="refresh" size="xs" /> {{ t('seasonAdmin.shell.refresh') }}</RunicButton>
@@ -544,7 +568,11 @@ async function toggleMaintenance() {
           <span v-if="tab === 'overview'" class="admin-view-date">{{ today }}</span>
         </header>
 
-        <SeasonDesktopBot v-if="tab === 'bot' && !error" />
+        <SeasonBotHero v-if="tab === 'bot'" :view="cockpit" :now="now" :mode="desktopBot.mode.value" :busy="desktopBot.busy.value"
+          :failure="desktopBot.failure.value" :lines="desktopBot.lines.value" :channel="desktopBot.snapshot.value?.channel ?? null"
+          :version="bot?.version ?? null" :this-host="desktopBot.snapshot.value?.host ?? null" @act="botAct" />
+        <!-- An app before 0.4.18 lays its own panel over the page -->
+        <SeasonDesktopBot v-if="tab === 'bot' && !error && desktopBot.mode.value === 'legacy'" />
 
         <RunicBox v-if="error && !state" padding="sm" :wear="false" class="admin-panel" role="alert">
           <p>{{ t('seasonAdmin.feedback.unavailable') }}</p>
@@ -755,11 +783,6 @@ async function toggleMaintenance() {
           </SeasonEvents>
 
           <template v-else-if="tab === 'bot'">
-            <RunicBox padding="sm" :wear="false" class="admin-panel">
-              <h2>{{ t('seasonAdmin.bot.connection') }}</h2>
-              <SeasonBotConnection :signal="bot" :holder="botHolder" :online="botOnline" :check-failed="botCheckFailed" :now="now" />
-              <p class="admin-muted">{{ eventAvailability }}</p>
-            </RunicBox>
             <SeasonBotJournal :now="now" :online="botOnline" />
             <RunicBox padding="sm" :wear="false" class="admin-panel">
               <h2>{{ t('seasonAdmin.bot.commands') }}</h2>
