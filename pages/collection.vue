@@ -8,10 +8,13 @@ import {
 import { useCardSorting, type SortOption } from "~/composables/useCardSorting";
 import { mergeUserDataToCards, sanitizeCardForCatalogue } from "~/utils/dataTransform";
 import { allCards } from "~/data/mockCards";
-import { resolveSeasonCard } from "~/utils/staticCardCatalog";
+import { resolveSeasonCard, setCards } from "~/utils/staticCardCatalog";
+import type { SeasonInfo } from "~/types/ladder";
+import type { SeasonArchive } from "~/server/api/sets/archive.get";
 import BoosterOpening from "~/components/collection/BoosterOpening.vue";
 import NoBallsSeal from "~/components/noBalls/NoBallsSeal.vue";
 import MarketNiche from "~/components/trades/MarketNiche.vue";
+import SeasonChapters from "~/components/ladder/SeasonChapters.vue";
 
 const { t } = useI18n();
 const route = useRoute();
@@ -108,6 +111,7 @@ onMounted(() => {
     void loadOpenings();
   }, { immediate: true });
 });
+const archiveDate = (iso: string) => new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 const openingDate = (iso: string) => new Date(iso).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" });
 
 const user = computed(() => ({
@@ -129,20 +133,63 @@ const catalogueCards = ref<Card[]>([]);
 const fetchSeason = useRequestFetch();
 const retrySeason = ref(0);
 
+// ---- The seasons (sprint-001): the current one, and the archives of the closed ones, read only. A
+// closed season is another source of cards for the same Coffre: same filters, same grid, same sheet.
+const seasons = ref<Array<SeasonInfo & { login: string | null }>>([]);
+const archive = ref<SeasonArchive | null>(null);
+const archivedNumber = computed(() => {
+  const asked = Number(route.query.season);
+  return seasons.value.find((season) => season.archived && season.number === asked)?.number ?? null;
+});
+const archived = computed(() => archivedNumber.value !== null);
+const shownSeason = computed(() => archivedNumber.value ?? seasons.value.find((season) => !season.archived)?.number);
+function chooseSeason(number: number) {
+  const closed = seasons.value.find((season) => season.number === number)?.archived;
+  void router.replace({ query: { ...route.query, season: closed ? String(number) : undefined } });
+}
+if (cardSets && setsLiveAltar) {
+  onMounted(() => {
+    watch(() => authUser.value?.id, async (userId) => {
+      if (!userId) return;
+      try { seasons.value = (await $fetch<{ seasons: typeof seasons.value }>("/api/sets/seasons")).seasons; } catch { seasons.value = []; }
+    }, { immediate: true });
+  });
+}
+const cardByUid = new Map(setCards.map((card) => [card.uid, card]));
+
 if (cardSets) {
   const mounted = ref(false);
   onMounted(() => { mounted.value = true; });
-  watch([mounted, () => authUser.value?.id, retrySeason], async ([ready, userId], _, onCleanup) => {
+  watch([mounted, () => authUser.value?.id, retrySeason, archivedNumber], async ([ready, userId, , closed], _, onCleanup) => {
     if (!ready) return;
     let current = true;
     onCleanup(() => { current = false; });
     apiCollection.value = [];
     catalogueCards.value = [];
+    archive.value = null;
     collectionError.value = false;
     isLoadingCollection.value = Boolean(userId);
     if (!userId) return;
 
     try {
+      // A closed season: its archive, under the name the player had then (db/neon/037)
+      if (closed !== null) {
+        const result = await $fetch<SeasonArchive>("/api/sets/archive", { query: { season: closed } });
+        if (!current) return;
+        const owned: Card[] = [];
+        for (const row of result.cards) {
+          const card = cardByUid.get(row.uid);
+          if (!card) throw new Error("Unknown card in the archive");
+          for (let i = 0; i < row.normal; i++) owned.push({ ...card, foil: false, instanceId: `${row.uid}-normal-${i}` });
+          for (let i = 0; i < row.foil; i++) owned.push({ ...card, foil: true, instanceId: `${row.uid}-foil-${i}` });
+          for (let i = 0; i < row.synthesised; i++) owned.push({ ...card, foil: true, synthesised: true, instanceId: `${row.uid}-synthesised-${i}` });
+        }
+        const setId = result.season.setId;
+        catalogueCards.value = setCards.filter((card) => card.setId === setId || card.setId === "community");
+        apiCollection.value = owned;
+        archive.value = result;
+        return;
+      }
       const result = await fetchSeason('/api/sets/catalog');
       if (!current) return;
       const catalogue: Card[] = [];
@@ -600,6 +647,7 @@ onMounted(() => {
           :subtitle="t('collection.subtitle')"
           class="vault__header"
         />
+        <SeasonChapters v-if="seasons.length > 1" :seasons="seasons" :model-value="shownSeason" class="vault__seasons" @update:model-value="chooseSeason" />
 
         <div class="vault__layout">
           <!-- Fiche de l'exilé : identité, bilan et progression, toujours sous la main -->
@@ -626,7 +674,7 @@ onMounted(() => {
                 </div>
                 <div class="collection-profile__identity">
                   <h1 class="collection-profile__name">{{ user.name }}</h1>
-                  <NoBallsSeal v-if="cardSets && setsTwitchLogin" />
+                  <NoBallsSeal v-if="cardSets && setsTwitchLogin && !archived" />
                   <p v-else class="collection-profile__role">
                     <span aria-hidden="true">◆</span>
                     {{ t("collection.profile.role") }}
@@ -698,7 +746,7 @@ onMounted(() => {
                 <p v-else class="vault-sheet__empty">{{ t("collection.vault.recentEmpty") }}</p>
               </section>
 
-              <section v-if="cardSets && setsTwitchLogin" class="vault-sheet__section vault-openings" :aria-label="t('collection.opening.listTitle')">
+              <section v-if="cardSets && setsTwitchLogin && !archived" class="vault-sheet__section vault-openings" :aria-label="t('collection.opening.listTitle')">
                 <div class="vault-sheet__row">
                   <h2 class="vault-kicker">{{ t("collection.opening.listTitle") }}</h2>
                 </div>
@@ -723,12 +771,29 @@ onMounted(() => {
                 </RunicButton>
               </div>
               <!-- The way into the Marché: a niche of the retable of « Jouer » -->
-              <MarketNiche v-if="cardSets && setsLiveAltar && !handheld" />
+              <MarketNiche v-if="cardSets && setsLiveAltar && !handheld && !archived" />
             </RunicBox>
           </aside>
 
           <!-- Le coffre lui-même : onglets de rareté, outils, reliques -->
           <section class="vault__main" :aria-label="t('collection.vault.title')">
+            <!-- A closed season: whose collection it was, and that it is read only -->
+            <div v-if="archived && archive" class="vault-archive" role="note">
+              <span class="vault-archive__numeral" aria-hidden="true">{{ ["", "I", "II", "III", "IV", "V"][archive.season.number] ?? archive.season.number }}</span>
+              <div v-if="archive.login" class="vault-archive__text">
+                <b>{{ t("collection.archive.title", { number: archive.season.number, login: archive.login }) }}</b>
+                <span>{{ archive.season.endedOn ? t("collection.archive.frozen", { date: archiveDate(archive.season.endedOn) }) : t("collection.archive.frozenUndated") }}</span>
+              </div>
+              <div v-else class="vault-archive__text">
+                <b>{{ t("collection.archive.noneTitle", { number: archive.season.number }) }}</b>
+                <span>{{ t("collection.archive.none") }}</span>
+              </div>
+              <dl v-if="archive.login" class="vault-archive__ledger">
+                <div><dt>{{ t("collection.archive.registry") }}</dt><dd>{{ archive.completion }} %</dd></div>
+                <div><dt>{{ t("collection.archive.foils") }}</dt><dd>{{ archive.foils }}</dd></div>
+                <div><dt>{{ t("collection.archive.rank") }}</dt><dd>{{ archive.rank }}<sup>{{ t(archive.rank === 1 ? "ladder.ordinal.first" : "ladder.ordinal.other") }}</sup></dd></div>
+              </dl>
+            </div>
             <div ref="vaultHead" class="vault__head" :class="{ 'is-stuck': vaultHeadStuck }">
               <RunicTabs
                 v-model="selectedTier"
@@ -965,5 +1030,22 @@ onMounted(() => {
   .collection-profile__avatar-ring {
     animation: none;
   }
+}
+
+/* A closed season (sprint-001): the chapters, and the archive's banner over the grid */
+.vault__seasons { margin: 1.2rem auto 1.6rem; }
+.vault-archive { display: grid; grid-template-columns: auto 1fr auto; gap: 1.2rem; align-items: center; margin-bottom: 1rem; padding: 1rem 1.2rem;
+  background: linear-gradient(90deg, rgba(60, 38, 22, .45), rgba(14, 11, 9, .3)); border-left: 2px solid #c9925a; }
+.vault-archive__numeral { color: #f0cf9a; font: 700 2.4rem/1 "Cinzel", serif; text-shadow: 0 0 16px rgba(240, 150, 70, .4); }
+.vault-archive__text b { display: block; color: var(--text-strong); font: 700 .95rem "Cinzel", serif; letter-spacing: .03em; }
+.vault-archive__text span { color: var(--text-dim); font: italic 1.02rem "Crimson Text", serif; }
+.vault-archive__ledger { display: flex; gap: 1.6rem; margin: 0; }
+.vault-archive__ledger div { text-align: center; }
+.vault-archive__ledger dt { color: #7d705f; font: 700 .56rem "Cinzel", serif; letter-spacing: .18em; text-transform: uppercase; }
+.vault-archive__ledger dd { margin: 0; color: var(--text-strong); font: 700 1.4rem "Cinzel", serif; }
+.vault-archive__ledger sup { margin-left: .08em; font: italic 600 .5em "Crimson Text", serif; }
+@media (max-width: 720px) {
+  .vault-archive { grid-template-columns: auto 1fr; }
+  .vault-archive__ledger { grid-column: 1 / -1; justify-content: space-around; }
 }
 </style>

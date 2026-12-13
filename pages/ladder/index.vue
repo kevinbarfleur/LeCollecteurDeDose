@@ -3,9 +3,11 @@
 // the podium between two plaques (the season; your place), then one register under the blazons of the
 // ascendancies. A hover lifts the glance of an exile; a click opens their stele (pages/ladder/[login].vue).
 // The current season by default; ?season=1 for the archive of season 1.
-import type { LadderExile, SeasonInfo, SeasonLadder } from '~/types/ladder'
+import type { LadderExile, SeasonLadder } from '~/types/ladder'
 import { rankLadder } from '~/utils/ladderOrder'
 import { levelName } from '~/utils/noBalls'
+import ExileGlance from '~/components/ladder/ExileGlance.vue'
+import SeasonChapters from '~/components/ladder/SeasonChapters.vue'
 
 definePageMeta({ middleware: ['auth'] })
 
@@ -39,14 +41,10 @@ watch(askedSeason, load)
 const season = computed(() => data.value?.season)
 const archived = computed(() => Boolean(season.value?.archived))
 const total = computed(() => data.value?.globalStats.totalUniqueCards ?? 0)
-const romans = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X']
-const roman = (n: number) => romans[n] ?? String(n)
-const monthYear = (date: string) => new Intl.DateTimeFormat(locale.value, { month: 'long', year: 'numeric' }).format(new Date(date))
-const longDate = (date: string) => new Intl.DateTimeFormat(locale.value, { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(date))
-const period = (entry: SeasonInfo) => [entry.startedOn, entry.endedOn].filter(Boolean).map(date => monthYear(date!)).join(' – ')
-const chooseSeason = (entry: SeasonInfo) => {
-  const current = !entry.archived
-  void router.replace({ query: { ...route.query, season: current ? undefined : String(entry.number) } })
+const longDate = (date: string) => new Intl.DateTimeFormat(locale.value, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(date))
+const chooseSeason = (number: number) => {
+  const current = !data.value?.seasons.find(entry => entry.number === number)?.archived
+  void router.replace({ query: { ...route.query, season: current ? undefined : String(number) } })
 }
 const formatNumber = (n: number) => new Intl.NumberFormat(locale.value).format(n)
 const ordinal = (n: number) => t(n === 1 ? 'ladder.ordinal.first' : 'ladder.ordinal.other')
@@ -98,18 +96,7 @@ onMounted(() => { canHover.value = window.matchMedia('(hover: hover) and (min-wi
       <RunicHeader :title="t('ladder.title')" :subtitle="archived && season ? t('ladder.seasons.subtitleArchived', { number: season.number }) : t('ladder.subtitle')" class="pantheon__header" />
 
       <!-- The seasons, as chapters -->
-      <nav v-if="data && data.seasons.length > 1" class="chapters" :aria-label="t('ladder.seasons.label')">
-        <template v-for="(entry, index) in data.seasons" :key="entry.number">
-          <span v-if="index" class="chapters__gem" aria-hidden="true">◆</span>
-          <button type="button" class="chapter" :class="{ 'is-on': entry.number === season?.number }" :aria-pressed="entry.number === season?.number" @click="chooseSeason(entry)">
-            <span class="chapter__numeral">{{ roman(entry.number) }}</span>
-            <span class="chapter__text">
-              <b>{{ entry.name }}</b>
-              <small>{{ entry.archived ? t('ladder.seasons.archive', { period: period(entry) }) : t('ladder.seasons.current') }}</small>
-            </span>
-          </button>
-        </template>
-      </nav>
+      <SeasonChapters v-if="data && data.seasons.length > 1" :seasons="data.seasons" :model-value="season?.number" @update:model-value="chooseSeason" />
 
       <div v-if="loading && !data" class="pantheon__state" aria-busy="true"><p>{{ t('ladder.loading') }}</p></div>
 
@@ -229,20 +216,6 @@ onMounted(() => { canHover.value = window.matchMedia('(hover: hover) and (min-wi
 .pantheon__header { margin-bottom: 0; }
 .is-t0 { --tc: #d4ad3a; } .is-t1 { --tc: #a48fc0; } .is-t2 { --tc: #7fa0b5; } .is-t3 { --tc: #8e8e93; }
 
-.chapters { display: flex; width: max-content; max-width: 100%; align-items: center; margin: 1.5rem auto 2.6rem; padding: .35rem;
-  background: linear-gradient(180deg, #1d1713, #0f0c0a); border: 1px solid rgba(201, 146, 90, .45);
-  clip-path: polygon(14px 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 14px 100%, 0 50%); box-shadow: 0 10px 30px rgba(0, 0, 0, .5); }
-.chapter { display: flex; gap: .75rem; align-items: center; padding: .45rem 1.6rem; color: inherit; text-align: left; background: none; border: 0; cursor: pointer; }
-.chapter__numeral { color: #6d5d4b; font: 700 1.5rem/1 "Cinzel", serif; transition: color .2s, text-shadow .2s; }
-.chapter__text b { display: block; color: #8d8170; font: 700 .82rem "Cinzel", serif; letter-spacing: .08em; text-transform: uppercase; transition: color .2s; }
-.chapter__text small { color: #6d6458; font: italic .92rem "Crimson Text", serif; }
-.chapter.is-on .chapter__numeral { color: #f0cf9a; text-shadow: 0 0 14px rgba(240, 150, 70, .55); }
-.chapter.is-on .chapter__text b { color: var(--text-strong); }
-.chapter.is-on .chapter__text small { color: #d39a5f; }
-.chapter:not(.is-on):hover .chapter__text b { color: #c8b9a2; }
-.chapter:focus-visible { outline: 1px solid #f0b06a; outline-offset: -4px; }
-.chapters__gem { color: #7a5a3a; font-size: .6rem; }
-
 .pantheon__state { display: grid; justify-items: center; gap: .8rem; max-width: 560px; margin: 3rem auto; color: var(--text-dim); font: 1.05rem "Crimson Text", serif; text-align: center; }
 .pantheon__state-title { margin: 0; color: var(--text-strong); font: 700 1.3rem "Cinzel", serif; }
 .pantheon__actions { display: flex; gap: .6rem; }
@@ -320,8 +293,6 @@ onMounted(() => { canHover.value = window.matchMedia('(hover: hover) and (min-wi
   .plaque--season, .plaque--place { justify-self: stretch; width: auto; min-height: 0; }
 }
 @media (max-width: 720px) {
-  .chapter { padding: .4rem .7rem; }
-  .chapter__text small { display: none; }
   .hall { grid-template-columns: 1fr; gap: 1rem; }
   .hall__podium { zoom: .6; }
   .register__search { width: 100%; margin: 0; }

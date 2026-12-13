@@ -143,9 +143,10 @@ const otherName = computed(() => data.value?.seasons.find(season => season.numbe
               </li>
             </ul>
             <p class="tiers__note">
-              {{ shown.archived
-                ? t('ladder.stele.tiersNoteArchived', { foils: shown.foils, synthesised: shown.synthesised })
-                : t('ladder.stele.tiersNote', { foils: shown.foils, synthesised: shown.synthesised, corrupted: shown.corrupted }) }}
+              {{ t('ladder.stele.among') }}
+              <b>{{ t('ladder.stele.counts.foils', { count: shown.foils }, shown.foils) }}</b>
+              · <b>{{ t('ladder.stele.counts.synthesised', { count: shown.synthesised }, shown.synthesised) }}</b>
+              <template v-if="!shown.archived"> · <b>{{ t('ladder.stele.counts.corrupted', { count: shown.corrupted }, shown.corrupted) }}</b></template>
             </p>
           </RunicBox>
 
@@ -226,6 +227,7 @@ const otherName = computed(() => data.value?.seasons.find(season => season.numbe
 .tiers__count { color: var(--text-dim); font: 1rem "Crimson Text", serif; text-align: right; }
 .tiers__count b { color: var(--text-strong); font: 700 1rem "Cinzel", serif; }
 .tiers__note { margin: 1.1rem 0 0; color: var(--text-dim); font: italic 1.02rem "Crimson Text", serif; }
+.tiers__note b { color: #e6d6bd; font-style: normal; font-weight: 600; }
 .feats { display: grid; gap: .55rem; margin: 0; }
 .feats div { display: grid; grid-template-columns: auto 1fr auto; gap: .6rem; align-items: baseline; }
 .feats dt { color: #d8c8ad; font: 1.05rem "Crimson Text", serif; }
