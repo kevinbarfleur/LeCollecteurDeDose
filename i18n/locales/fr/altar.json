@@ -65,7 +65,8 @@
     "variations": {
       "foil": "✦ Foil",
       "standard": "Standard",
-      "synthesised": "◈ Synthétisée"
+      "synthesised": "◈ Synthétisée",
+      "corrupted": "◈ Corrompue"
     },
     "empty": "Pose une carte pour commencer.",
     "verdict": {
@@ -79,6 +80,7 @@
       "duplicate": "Carte dupliquée",
       "synthesised": "Carte synthétisée",
       "lose_foil": "Foil perdu",
+      "corrupted": "Carte corrompue",
       "copy": "+1 exemplaire"
     },
     "vaalOrbs": {
@@ -86,6 +88,7 @@
       "subtitle": "Glisse une orbe sur ta carte.",
       "foilMessage": "✦ Une foil. Sûr de toi ?",
       "synthesisedMessage": "◈ Synthétisée : elle ne se vaale plus.",
+      "corruptedMessage": "◈ Corrompue : elle ne se vaale plus.",
       "empty": "Tu n’as plus de Vaal Orbs. Skill issue.",
       "recording": "Enregistrement…",
       "rec": "REC",

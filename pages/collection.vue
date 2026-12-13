@@ -163,6 +163,10 @@ if (cardSets) {
         for (let i = 0; i < (row.synthesised ?? 0); i++) {
           owned.push({ ...card, synthesised: true, instanceId: `${row.uid}-synthesised-${i}` });
         }
+        // Corrupted at the Altar (db/neon/036): kept apart, for good
+        for (let i = 0; i < (row.corrupted ?? 0); i++) {
+          owned.push({ ...card, corrupted: true, instanceId: `${row.uid}-corrupted-${i}` });
+        }
       }
       catalogueCards.value = catalogue;
       apiCollection.value = owned;
@@ -339,6 +343,7 @@ const tierOptions = computed(() => [
 const variationOptions = computed(() => [
   { value: "all", label: t("collection.filters.variations.all") },
   { value: "synthesised", label: `◈ ${t("collection.filters.variations.synthesised")}` },
+  { value: "corrupted", label: `◈ ${t("collection.filters.variations.corrupted")}` },
   { value: "foil", label: `✦ ${t("collection.filters.variations.foil")}` },
   { value: "standard", label: t("collection.filters.variations.standard") },
 ]);

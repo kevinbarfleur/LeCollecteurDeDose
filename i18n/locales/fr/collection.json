@@ -26,7 +26,8 @@
         "all": "Toutes variantes",
         "standard": "Standard",
         "foil": "Foil",
-        "synthesised": "Synthétisée"
+        "synthesised": "Synthétisée",
+        "corrupted": "Corrompue"
       },
       "showMissing": "Afficher les cartes manquantes"
     },

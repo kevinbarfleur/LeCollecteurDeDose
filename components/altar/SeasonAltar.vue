@@ -53,7 +53,7 @@ onMounted(() => {
       .then(({ canForce: granted }) => { if (current) canForce.value = granted; })
       .catch(() => {});
     try {
-      const result = await fetchSeason<{ vaalOrbs?: number; cards: Array<{ uid: number; tier: CardTier; normal: number; foil: number; reservedNormal?: number; reservedFoil?: number; descriptor: Card | null }> }>("/api/sets/catalog");
+      const result = await fetchSeason<{ vaalOrbs?: number; cards: Array<{ uid: number; tier: CardTier; normal: number; foil: number; reservedNormal?: number; reservedFoil?: number; streak?: number; descriptor: Card | null }> }>("/api/sets/catalog");
       if (!current) return;
       const available: Card[] = [];
       const owned: Card[] = [];
@@ -65,7 +65,8 @@ onMounted(() => {
         const normal = row.normal - (row.reservedNormal ?? 0);
         const total = normal + row.foil - (row.reservedFoil ?? 0);
         for (let copy = 0; copy < total; copy++) {
-          owned.push({ ...card, uid: card.uid + copy / (total + 1), foil: copy >= normal });
+          // The normal copies carry their series of « rien », for the Altar's hint (db/neon/036)
+          owned.push({ ...card, uid: card.uid + copy / (total + 1), foil: copy >= normal, vaalStreak: copy < normal ? row.streak ?? 0 : 0 });
         }
       }
       catalogue.value = available;

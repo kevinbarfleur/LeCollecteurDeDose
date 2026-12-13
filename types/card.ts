@@ -1,9 +1,12 @@
 export type CardTier = 'T0' | 'T1' | 'T2' | 'T3'
 
+/** A finish rarer than foil: its look is in assets/css/card-finishes.css. */
+export type CardFinish = 'corrupted'
+
 export type CardRarity = 'Unique' | 'Rare' | 'Magic' | 'Normal'
 
 // Card variations (extensible for future variations)
-export type CardVariation = 'standard' | 'foil' | 'synthesised'
+export type CardVariation = 'standard' | 'foil' | 'synthesised' | 'corrupted'
 
 // Configuration for card variations - lower priority = rarer
 export interface VariationConfig {
@@ -13,8 +16,10 @@ export interface VariationConfig {
 
 export const VARIATION_CONFIG: Record<CardVariation, VariationConfig> = {
   synthesised: { priority: 0, label: 'Synthesised' }, // Rarest - only from Vaal orb on foil
-  foil: { priority: 1, label: 'Foil' },
-  standard: { priority: 2, label: 'Standard' }
+  // A normal card the Altar left as it is too many times in a row (db/neon/036)
+  corrupted: { priority: 1, label: 'Corrupted' },
+  foil: { priority: 2, label: 'Foil' },
+  standard: { priority: 3, label: 'Standard' }
 }
 
 export interface CardGameData {
@@ -37,6 +42,9 @@ export interface Card {
   weight?: number
   foil?: boolean  // true if foil variant
   synthesised?: boolean  // true if synthesised variant (obtained by Vaal orb on foil)
+  corrupted?: boolean  // true if corrupted: a normal card the Altar left as it is too many times in a row, for good
+  /** The « rien » in a row the Altar gave this player's normal copies (0 to the threshold), for its hint */
+  vaalStreak?: number
   variation?: CardVariation  // DEPRECATED: use foil/synthesised instead - kept for backwards compatibility
   relevanceScore?: number  // Optional score from POE wiki data
   isLimited?: boolean  // true if card has limited information (no name, img, wikiUrl) - for non-owned cards in catalogue
@@ -54,9 +62,20 @@ export function isCardSynthesised(card: Card): boolean {
   return card.synthesised === true || card.variation === 'synthesised'
 }
 
+/** A corrupted card (db/neon/036): final, like a synthesised one. */
+export function isCardCorrupted(card: Card): boolean {
+  return card.corrupted === true || card.variation === 'corrupted'
+}
+
+/** A card the Altar never takes again: synthesised or corrupted. */
+export function isCardFinal(card: Card): boolean {
+  return isCardSynthesised(card) || isCardCorrupted(card)
+}
+
 // Helper function to get the variation of a card
 export function getCardVariation(card: Card): CardVariation {
   if (isCardSynthesised(card)) return 'synthesised'
+  if (isCardCorrupted(card)) return 'corrupted'
   if (isCardFoil(card)) return 'foil'
   return 'standard'
 }

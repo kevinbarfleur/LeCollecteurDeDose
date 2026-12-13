@@ -113,6 +113,7 @@ const finishes = headhunter ? [
   { key: 'standard', card: { ...headhunter, foil: false } },
   { key: 'foil', card: { ...headhunter, foil: true } },
   { key: 'synthesised', card: { ...headhunter, synthesised: true } },
+  { key: 'corrupted', card: { ...headhunter, foil: false, corrupted: true } },
 ] : []
 const missingExample = (() => {
   const card = seasonCards.find(entry => entry.setId === 'poe2' && entry.tier === 'T1')

@@ -129,9 +129,10 @@ export async function applySeasonEvent(pool, catalog, { id, channel, scenario, s
     const cards = await db.query(`SELECT c.uid,c.tier,c.weight,c.enabled,d.data AS descriptor FROM collector.cards c JOIN collector.sets s ON s.id=c.set_id
         LEFT JOIN collector.card_descriptors d USING(uid)
         WHERE c.set_id=$1 OR s.shared`, [season.active_set])
+    // The chat's events touch the cards of the inventory only: never a synthesised or a corrupted card,
+    // final cards kept in tables of their own (.suivre/tasks/task-040, decision of December 13, 2026).
     const inventory = await db.query(`SELECT player_id,uid,quantity,CASE WHEN foil THEN 'foil' ELSE 'normal' END AS variant
-        FROM collector.inventory WHERE player_id=ANY($1) AND quantity>0
-        UNION ALL SELECT player_id,uid,quantity,'synthesised' FROM collector.synthesised_inventory WHERE player_id=ANY($1)`, [ids])
+        FROM collector.inventory WHERE player_id=ANY($1) AND quantity>0`, [ids])
     const historyById = new Map(history.rows.map(row => [row.player_id, row]))
     const balancesById = new Map(balances.rows.map(row => [row.twitch_id, row]))
     const rules = new Map(cards.rows.filter(row => row.descriptor || catalog.has(row.uid)).map(row => [row.uid, { ...(row.descriptor ?? catalog.get(row.uid)), ...row }]))

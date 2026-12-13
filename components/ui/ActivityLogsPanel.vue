@@ -153,6 +153,8 @@ const outcomeOptions = computed(() => [
       FOIL_VAAL_OUTCOMES.lose_foil.label
     )}`,
   },
+  // A normal card the Altar left as it is too many times in a row (db/neon/036)
+  { value: "corrupted", label: `◈ ${t("home.chronicle.outcomes.corrupted")}` },
 ]);
 
 // Get card name from ID
@@ -252,6 +254,7 @@ const getOutcomeClass = (outcome: string): string => {
     // Foil card outcomes
     synthesised: "outcome-synthesised",
     lose_foil: "outcome-lose-foil",
+    corrupted: "outcome-corrupted",
   };
   return outcomeMap[outcome] || "";
 };

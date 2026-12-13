@@ -244,6 +244,18 @@ async function save() {
             <template #sign><OutcomeSigil outcome="foil" :size="26" /></template>
           </BalanceSetting>
         </RunicBox>
+        <!-- The series of « rien » that corrupts a standard card (db/neon/036) -->
+        <RunicBox v-if="pick(['corruption.streak', 'corruption.priest_streak']).length" padding="md" :wear="false" class="admin-panel">
+          <h3 class="balance-title">{{ t('adminBalance.groups.altarCorruption') }}</h3>
+          <p class="balance-lead">{{ t('adminBalance.groups.altarCorruptionLead') }}</p>
+          <div class="balance-settings">
+            <BalanceSetting v-for="row in pick(['corruption.streak', 'corruption.priest_streak'])" :key="row.key" :setting="row"
+              :model-value="draft[row.key] ?? null" :label="settingLabel(row)" :help="settingHelp(row)" :unit="unitLabel(row)"
+              :disabled="saving" :invalid="outOfBounds(row)" @update:model-value="set(row, $event)">
+              <template #sign><OutcomeSigil outcome="corrupted" :size="26" /></template>
+            </BalanceSetting>
+          </div>
+        </RunicBox>
       </template>
 
       <!-- ===== The ascendancies ===== -->
