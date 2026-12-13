@@ -1,3 +1,4 @@
+import { freezeTextureTransforms } from '~/utils/freezeTextureTransforms';
 import * as THREE from 'three';
 import { breathe } from '~/utils/cooperative';
 import { FRAME_MS } from '~/utils/frameRate';
@@ -145,6 +146,8 @@ export function createStage(canvas: HTMLCanvasElement, options: { fov?: number, 
      * built; whatever is added later compiles on its first frame.
      */
     async compile() {
+      // The scene is built: its textures keep their transforms (utils/freezeTextureTransforms.ts).
+      freezeTextureTransforms(scene);
       // The composer draws the scene into its own target: the programs differ from those drawn on
       // the screen (no tone mapping, linear colour), so they are compiled with a target bound.
       const previous = renderer.getRenderTarget();

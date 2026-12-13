@@ -7,9 +7,11 @@ import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 import polygonClipping, { type MultiPolygon, type Pair, type Ring } from 'polygon-clipping';
 import { VAAL_SYNTHESIS_CHARGE_MS } from '~/utils/vaalScreenGlitch';
 import { frameDue } from '~/utils/frameRate';
+import { freezeTextureTransforms } from '~/utils/freezeTextureTransforms';
 import { seeded, shatter } from './shatter';
 import { MAP_HEIGHT, MAP_WIDTH, boundsOf, buildRelief, edgeDistance, nearEdgeIndex, partMap, sideStone, type Sigil } from './stoneMaps';
 import { breathe, signalSeal } from './signals';
+import { fingerprint, remember } from '~/utils/labyrinth3d/buildCache';
 
 // The 3D seal is built from the 2D seal's own SVG: same outline, same engraving, same cuts.
 // Every light has a visible source: the sigil stones and the card for the corruption,
@@ -223,6 +225,27 @@ export async function createSeal3D(canvas: HTMLCanvasElement, source: SVGSVGElem
     return { rings: [place(sigilPaths[0]), place(sigilPaths[1]), place(sigilPaths[2])], centre: [centre.x, centre.y] };
   });
 
+  // The stone's maps and cuts depend on the drawing alone: computed once per drawing and kept for the
+  // visit (utils/labyrinth3d/buildCache.ts). The home page's demonstration mounts the Altar again at
+  // each of its rounds, about every 55 seconds, and the stone was carved anew each time: 350 ms of the
+  // main thread, 40 once kept (measured December 12, 2026). The Altar and the Temple reuse it when the
+  // player comes back to them. The fingerprint covers what the carving reads (the
+  // face and the engraving as drawn, the outlines), not the whole drawing: the inline styles the
+  // ambient motion writes and the attributes of the home page's demonstration change at every moment.
+  // The ids carry the prefix of the component, different at each mount: it is left out.
+  const prefix = (id('face') ?? '').slice(0, -'face'.length);
+  const markup = (element: Element | null) => {
+    const copy = element?.cloneNode(true) as Element | undefined;
+    if (!copy) return '';
+    for (const styled of [copy, ...copy.querySelectorAll('[style]')]) styled.removeAttribute('style');
+    return prefix ? copy.outerHTML.split(prefix).join('') : copy.outerHTML;
+  };
+  const drawing = fingerprint()
+    .text(markup(find('face'))).text(markup(find('traces'))).text(markup(find('sigil')))
+    .text(JSON.stringify([plate, rimPath, floorPath, shardRings, pieceRings, sigils.map(sigil => sigil.centre)]))
+    .value;
+  const { relief, shardCuts, chipSets, owners } = await remember(`seal3d:${drawing}`, () => carve());
+  async function carve() {
   const black = '<rect x="-60" y="-60" width="480" height="570" fill="#000"/>';
   const socketMask = rimPath ? `<path d="${rimPath}" fill="#000"/>` : '';
   const [face, grooves, inlay, crackLines] = await Promise.all([
@@ -244,6 +267,8 @@ export async function createSeal3D(canvas: HTMLCanvasElement, source: SVGSVGElem
   await breathe();
   const owners = await partMap(shardCuts, chipSets.flat().map(chip => chip.polygons));
   await breathe();
+  return { relief, shardCuts, chipSets, owners };
+  }
 
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
   renderer.setClearColor(0x000000, 0);
@@ -726,11 +751,31 @@ export async function createSeal3D(canvas: HTMLCanvasElement, source: SVGSVGElem
 
   // The card stays the page's own HTML card. A projective transform lays it on the socket floor,
   // so it follows the camera exactly like the stone does.
+  // Where the slot sits in the seal's box, measured when its size or the box's changes (and now and
+  // then), not at every frame: reading it right after the frame's transform was written made the
+  // browser bring the page's style up to date first, in the middle of the frame (32 ms a second on
+  // the Altar, 5 once measured on change, the main thread four times slower, December 12, 2026).
+  let slotBox: { width: number; height: number; left: number; top: number } | undefined;
+  let slotTransform = '';
+  let slotFrames = 0;
+  const slotSizes = new ResizeObserver(() => { slotBox = undefined; });
+  function measureSlot() {
+    if (!slot) return undefined;
+    const { element, root } = slot;
+    slotBox = {
+      width: element.offsetWidth, height: element.offsetHeight,
+      left: element.offsetLeft - root.offsetLeft, top: element.offsetTop - root.offsetTop,
+    };
+    return slotBox;
+  }
   function alignSlot() {
     if (!slot) return;
-    const { element, root } = slot;
-    const width = element.offsetWidth, height = element.offsetHeight;
-    const left = element.offsetLeft - root.offsetLeft, top = element.offsetTop - root.offsetTop;
+    const { element } = slot;
+    // A move of the slot inside the page that changes no size is caught at the latest a second later.
+    if (++slotFrames >= 60) { slotFrames = 0; slotBox = undefined; }
+    const box = slotBox ?? measureSlot();
+    if (!box) return;
+    const { width, height, left, top } = box;
     const offsetX = (view.boxWidth - 360 * view.scale) / 2, offsetY = (view.boxHeight - 450 * view.scale) / 2;
     const corners: Pair[] = [[0, 0], [width, 0], [width, height], [0, height]];
     const targets = corners.map(([x, y]) => {
@@ -741,8 +786,11 @@ export async function createSeal3D(canvas: HTMLCanvasElement, source: SVGSVGElem
         view.top + (1 - projected.y) / 2 * view.height - top,
       ] as Pair;
     });
+    const transform = homography(corners, targets);
+    if (transform === slotTransform && element.style.transform) return;
+    slotTransform = transform;
     element.style.transformOrigin = '0 0';
-    element.style.transform = homography(corners, targets);
+    element.style.transform = transform;
   }
 
   const arcPoints = new Float32Array(ARC_POINTS * 3);
@@ -1424,6 +1472,8 @@ export async function createSeal3D(canvas: HTMLCanvasElement, source: SVGSVGElem
   // The shaders are compiled in the background (where the browser allows it), not on the first
   // frame: the page goes on moving while the GPU prepares the stone.
   await breathe();
+  // The stone's maps never move on it: their transforms are worked out once (utils/freezeTextureTransforms.ts).
+  freezeTextureTransforms(scene);
   await renderer.compileAsync(scene, camera).catch(() => undefined);
   await breathe();
 
@@ -1460,7 +1510,11 @@ export async function createSeal3D(canvas: HTMLCanvasElement, source: SVGSVGElem
     /** The card slot that must lie on the socket floor, and the seal box it is measured from. */
     attachSlot(element: HTMLElement | null, root: HTMLElement) {
       if (slot && slot.element !== element) slot.element.style.transform = '';
+      slotSizes.disconnect();
       slot = element ? { element, root } : undefined;
+      slotBox = undefined;
+      slotTransform = '';
+      if (element) { slotSizes.observe(element); slotSizes.observe(root); }
       schedule();
     },
     /** Places the canvas so that the SVG box (width × height, preserveAspectRatio meet) lines up. */
@@ -1470,6 +1524,7 @@ export async function createSeal3D(canvas: HTMLCanvasElement, source: SVGSVGElem
       const left = (width - 360 * scale) / 2 + VIEW.x * scale;
       const top = (height - 450 * scale) / 2 + VIEW.y * scale;
       view = { left, top, width: VIEW.width * scale, height: VIEW.height * scale, scale, boxWidth: width, boxHeight: height };
+      slotBox = undefined;
       Object.assign(canvas.style, { left: `${left}px`, top: `${top}px`, width: `${view.width}px`, height: `${view.height}px` });
       const ratio = Math.min(devicePixelRatio, 2);
       renderer.setPixelRatio(ratio);
@@ -1482,6 +1537,7 @@ export async function createSeal3D(canvas: HTMLCanvasElement, source: SVGSVGElem
       ritual.done?.();
       endRitual();
       cancelAnimationFrame(frame);
+      slotSizes.disconnect();
       if (slot) {
         slot.element.style.transform = '';
         slot.element.style.transformOrigin = '';
