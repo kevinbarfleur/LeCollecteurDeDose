@@ -1,6 +1,7 @@
 import type { CardTier } from '~/types/card'
 import type { Stele, SteleCard, SteleSeason } from '~/types/ladder'
 import { listSeasons, pickSeason, seasonLadder } from '~/server/utils/seasonLadder'
+import { findExile } from '~/server/utils/exileIdentity'
 
 // The stele of an exile (pages/ladder/[login].vue), and the glance of the Panthéon: every season they
 // played, with their rank, their Registre, their finest pieces and their feats. An exile of the current
@@ -27,18 +28,7 @@ export default defineEventHandler(async (event): Promise<Stele> => {
   const db = seasonDb()
   const seasons = await listSeasons(db)
 
-  type Archived = { season: number, login: string, twitch_id: string | null, vaals: number, boosters: number }
-  const columns = 'season,login,twitch_id,vaals,boosters'
-  let { rows: [player] } = await db.query<{ twitch_id: string, login: string }>(
-    'SELECT twitch_id,login FROM collector.players WHERE lower(login)=$1 ORDER BY login_observed_at DESC NULLS LAST LIMIT 1', [login])
-  // Not a name of the current season: a name of a closed one, which leads to its account if it has one
-  const { rows: [byName] } = player ? { rows: [] } : await db.query<Archived>(
-    `SELECT ${columns} FROM collector.archive_players WHERE lower(login)=$1 ORDER BY season DESC LIMIT 1`, [login])
-  const account = player?.twitch_id ?? byName?.twitch_id ?? null
-  if (!player && account) ({ rows: [player] } = await db.query<{ twitch_id: string, login: string }>('SELECT twitch_id,login FROM collector.players WHERE twitch_id=$1', [account]))
-  const archived = account
-    ? (await db.query<Archived>(`SELECT ${columns} FROM collector.archive_players WHERE twitch_id=$1`, [account])).rows
-    : byName ? [byName] : []
+  const { player, archived, account } = await findExile(db, login)
   if (!player && !archived.length) throw createError({ statusCode: 404, statusMessage: wording('ladder.stele.unknown') })
 
   const steles: SteleSeason[] = []

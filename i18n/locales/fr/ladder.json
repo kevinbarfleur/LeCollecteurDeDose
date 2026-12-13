@@ -143,6 +143,14 @@
       "temples": "Temples joués",
       "boosters": "Boosters ouverts",
       "copies": "Exemplaires au Coffre"
+    },
+    "coffre": {
+      "open": "Parcourir tout son Coffre",
+      "crumb": "Coffre",
+      "title": "Le Coffre de {login}",
+      "subtitle": "Saison {number} · {rank} · {percent} % du Registre · {owned} / {total}",
+      "empty": "Rien dans ce Coffre pour cette saison.",
+      "emptyFiltered": "Aucune carte ne correspond. Élargis ta recherche."
     }
   }
 }

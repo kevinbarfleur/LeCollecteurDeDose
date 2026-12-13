@@ -157,6 +157,11 @@ const otherName = computed(() => data.value?.seasons.find(season => season.numbe
             </dl>
           </RunicBox>
         </div>
+
+        <!-- Their whole Coffre, read only -->
+        <p class="stele__coffre">
+          <NuxtLink :to="{ path: `/ladder/${encodeURIComponent(login)}/coffre`, query: shown.archived ? { season: shown.number } : {} }">{{ t('ladder.coffre.open') }} →</NuxtLink>
+        </p>
       </template>
     </div>
   </NuxtLayout>
@@ -233,6 +238,9 @@ const otherName = computed(() => data.value?.seasons.find(season => season.numbe
 .feats dt { color: #d8c8ad; font: 1.05rem "Crimson Text", serif; }
 .feats div > span { border-bottom: 1px dotted rgba(201, 146, 90, .35); transform: translateY(-.25rem); }
 .feats dd { margin: 0; color: var(--text-strong); font: 700 1.05rem "Cinzel", serif; }
+.stele__coffre { margin: 1.6rem 0 0; text-align: center; }
+.stele__coffre a { color: #d39a5f; font: italic 1.1rem "Crimson Text", serif; text-decoration: none; }
+.stele__coffre a:hover { color: #f0cf9a; text-decoration: underline; }
 
 @media (max-width: 960px) {
   .stele__hero { grid-template-columns: 1fr; justify-items: center; }

@@ -33,10 +33,9 @@ Season 1 (Supabase): 46 users, 31 with cards, 15,157 copies; only one has a Twit
 - Site: the Panthéon (pages/ladder/index.vue) with the seasons as chapters and a glance on hover; the steles (pages/ladder/[login].vue); the season-1 tab of the Coffre (pages/collection.vue); the Marché (pages/trades.vue).
 - Tests: tools/db/archives.test.mjs, tests/e2e/ladder.spec.ts (seasons, glance, stele, Coffre), tests/e2e/trades.spec.ts (new gestures).
 
-## Left open
-
-- « Parcourir tout son Coffre » from a stele (a read-only Coffre of another exile): not built, waiting for Kevin's answer.
-- The case of a stele is chosen automatically (synthesised, corrupted, foil, highest tiers); letting each exile choose it is a possible follow-up.
+- « Parcourir tout son Coffre »: the read-only Coffre of an exile (pages/ladder/[login]/coffre.vue), wanted by Kevin.
+- The case of a stele stays chosen automatically (Kevin, December 13).
+- Production: migration 037 applied and season 1 imported (31 players, 15,157 copies) before the merge of PR #58.
 
 ## Go live
 

@@ -72,6 +72,14 @@ test.describe('les saisons', () => {
     await expect(page.locator('.stele__season')).toHaveCount(2)
     await page.locator('.stele__season').first().click()
     await expect(page.locator('.stele__name')).toHaveText(SEASONS.login)
+    // Their whole Coffre, read only: the two cards of this season
+    await page.getByRole('link', { name: new RegExp(w('ladder.coffre.open')) }).click()
+    await expect(page).toHaveURL(new RegExp(`/ladder/.+/coffre`))
+    await expect(page.locator('.card-grid__item')).toHaveCount(2, { timeout: 30_000 })
+    // And of season 1, under the name of then
+    await page.locator('.chapter').filter({ hasNotText: 'Path of Exile 2' }).click()
+    await expect(page.locator('.card-grid__item')).toHaveCount(3, { timeout: 30_000 })
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(OLD_NAME)
   })
 
   test('le Coffre ouvre la collection de la saison 1, sous le nom d’alors', async ({ page }) => {
