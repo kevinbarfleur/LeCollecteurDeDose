@@ -36,6 +36,8 @@ export async function installAdminSchema(db, { siteRole, botRole } = {}) {
     // The seasons and the archive of season 1, for the ladder, the steles and the Coffre (db/neon/037)
     await db.query('GRANT SELECT ON collector.seasons,collector.archive_players,collector.archive_cards TO ' + role)
     await db.query('GRANT EXECUTE ON FUNCTION collector.ladder_marks(),collector.exile_feats(text) TO ' + role)
+    // A stele finds an exile by login, the latest seen first when two accounts held it (server/utils/exileIdentity.ts)
+    await db.query('GRANT SELECT(login_observed_at) ON collector.players TO ' + role)
     await db.query('GRANT EXECUTE ON FUNCTION collector.admin_set_ascendancy_lines(text,uuid,text,text[]) TO ' + role)
     await db.query('GRANT SELECT ON collector.ascendancy_lines TO ' + role)
     // The top bar (server/api/sets/nav.get.ts): whether the Temple is live, and the ascendancy worn
