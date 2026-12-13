@@ -1,4 +1,4 @@
-import { ref, computed, onMounted, onUnmounted } from 'vue';
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
 import type { Database, ActivityLog } from '~/types/database';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 
@@ -28,6 +28,30 @@ const notificationTimeouts = new Map<string, ReturnType<typeof setTimeout>>();
 let channel: RealtimeChannel | null = null;
 let subscriberCount = 0;
 
+// The season (Neon) has no realtime feed: the panel reads the chronicle of the season when it opens,
+// then every 30 seconds while it stays open (server/api/sets/chronicle.get.ts). Before this, the panel
+// stayed empty for the whole of season 2.
+const SEASON_REFRESH_MS = 30_000;
+let seasonTimer: ReturnType<typeof setInterval> | undefined;
+let seasonWatched = false;
+async function loadSeasonChronicle() {
+  try {
+    logs.value = await $fetch<ActivityLog[]>('/api/sets/chronicle', { query: { limit: MAX_LOGS } });
+  } catch {
+    // The panel keeps what it had; the next turn tries again
+  }
+}
+function watchSeasonChronicle() {
+  if (seasonWatched || import.meta.server) return;
+  seasonWatched = true;
+  watch(isOpen, (open) => {
+    clearInterval(seasonTimer);
+    if (!open) return;
+    void loadSeasonChronicle();
+    seasonTimer = setInterval(loadSeasonChronicle, SEASON_REFRESH_MS);
+  });
+}
+
 export function useActivityLogs() {
   const { t } = useI18n();
   let supabase: ReturnType<typeof useSupabaseClient<Database>> | null = null;
@@ -35,11 +59,14 @@ export function useActivityLogs() {
   // Get current user session to filter own notifications
   const { user } = useUserSession();
   
-  if (!useRuntimeConfig().public.cardSets) {
+  const { cardSets, setsLiveAltar } = useRuntimeConfig().public;
+  if (!cardSets) {
     try {
       supabase = useSupabaseClient<Database>();
     } catch (e) {
     }
+  } else if (setsLiveAltar) {
+    watchSeasonChronicle();
   }
 
   // Subscribe to realtime changes
