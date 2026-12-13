@@ -2,8 +2,19 @@ import pg from 'pg'
 import { randomUUID } from 'node:crypto'
 import { hostname, userInfo } from 'node:os'
 
-export function directBotConnection(connectionString) {
+/**
+ * The database address as pg reads it today, said plainly: pg treats sslmode=require (and prefer,
+ * verify-ca) as verify-full, and writes a security warning of six lines at each connection, which
+ * filled the console of the desktop app. verify-full is what it does already.
+ */
+export function plainSslMode(connectionString) {
   const url = new URL(connectionString)
+  if (['prefer', 'require', 'verify-ca'].includes(url.searchParams.get('sslmode') ?? '')) url.searchParams.set('sslmode', 'verify-full')
+  return url.href
+}
+
+export function directBotConnection(connectionString) {
+  const url = new URL(plainSslMode(connectionString))
   // Neon uses transaction pooling. An advisory lock must stay on the same connection.
   if (/^ep-[a-z0-9-]+-pooler\..+\.neon\.tech$/i.test(url.hostname)) {
     url.hostname = url.hostname.replace(/-pooler\./i, '.')

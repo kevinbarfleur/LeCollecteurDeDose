@@ -761,6 +761,108 @@
         "status": "Statut",
         "code": "Code"
       }
+    },
+    "botCockpit": {
+      "title": "Le bot",
+      "label": "Le bot : {state}",
+      "badge": {
+        "here": "En ligne",
+        "elsewhere": "En ligne",
+        "starting": "Démarrage",
+        "reconnecting": "Reconnexion",
+        "stopping": "Arrêt",
+        "stopped": "Arrêté",
+        "failed": "Échec",
+        "silent": "Muet",
+        "unconfigured": "À configurer"
+      },
+      "headline": {
+        "here": "En ligne sur ce PC",
+        "elsewhere": "En ligne sur le PC « {host} »",
+        "elsewhereUnknown": "En ligne sur un autre PC",
+        "starting": "Démarrage du bot",
+        "reconnecting": "Reconnexion en cours",
+        "stopping": "Arrêt du bot",
+        "stopped": "Le bot est arrêté",
+        "failed": "Le bot n’a pas pu démarrer",
+        "silent": "Le bot du PC « {host} » ne répond plus",
+        "unconfigured": "Le bot n’est pas configuré sur ce PC"
+      },
+      "detail": {
+        "since": "Depuis {time}, il y a {duration}",
+        "starting": "Connexion à la base, puis au chat Twitch",
+        "reconnecting": "Une connexion a été coupée : le bot la reprend seul et ne fait rien en attendant",
+        "stopping": "Il finit ce qu’il était en train de faire",
+        "stopped": "Aucun bot ne tient la chaîne",
+        "failed": "Sur ce PC",
+        "silent": "Muet depuis {duration}. Après une minute de silence, un autre PC peut le reprendre.",
+        "unconfigured": "Renseigne le compte du bot, la chaîne et la base pour le démarrer ici."
+      },
+      "where": {
+        "here": "Sur ce PC · depuis {duration}",
+        "elsewhere": "Sur {host} · {duration}",
+        "elsewhereUnknown": "Sur un autre PC",
+        "starting": "Démarrage sur ce PC",
+        "reconnecting": "Sur ce PC · reconnexion",
+        "stopping": "Arrêt sur ce PC",
+        "stopped": "Aucun bot en ligne",
+        "failed": "Démarrage impossible",
+        "silent": "{host} ne répond plus",
+        "unconfigured": "À configurer sur ce PC"
+      },
+      "action": {
+        "start": "Démarrer le bot",
+        "stop": "Arrêter le bot",
+        "starting": "Démarrage…",
+        "stopping": "Arrêt…",
+        "retry": "Réessayer",
+        "configure": "Configurer le bot"
+      },
+      "note": {
+        "elsewhere": "Il tourne sur un autre PC : pour le reprendre ici, arrête-le sur ce PC-là.",
+        "web": "Démarrer ou arrêter le bot se fait depuis l’application de bureau.",
+        "legacy": "Mets l’application de bureau à jour pour piloter le bot d’ici."
+      },
+      "noteShort": {
+        "elsewhere": "Tourne sur un autre PC",
+        "web": "Commandes dans l’application",
+        "legacy": "Application à mettre à jour"
+      },
+      "checks": {
+        "chat": "Chat Twitch",
+        "base": "Base de données",
+        "events": "Événements"
+      },
+      "checkValue": {
+        "ok": "prêt",
+        "ready": "prêts",
+        "connected": "connecté",
+        "off": "-",
+        "missing": "non connecté",
+        "listening": "{value} écoutes",
+        "partial": "incomplet"
+      },
+      "facts": {
+        "channel": "Chaîne",
+        "app": "Application",
+        "pc": "PC",
+        "thisPc": "(ce PC)"
+      },
+      "tools": {
+        "console": "Console de ce PC",
+        "errors": "{count} erreur | {count} erreurs",
+        "configure": "Configuration",
+        "openConfig": "Ouvrir la configuration"
+      },
+      "console": {
+        "empty": "Rien encore : la console se remplit quand le bot démarre sur ce PC."
+      },
+      "failure": "Action impossible : {reason}",
+      "duration": {
+        "seconds": "{count} s",
+        "minutes": "{count} min",
+        "hours": "{hours} h {minutes}"
+      }
     }
   }
 }

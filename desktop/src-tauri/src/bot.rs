@@ -50,6 +50,8 @@ pub struct Snapshot {
     pub phase: Phase,
     pub channel: Option<String>,
     pub running: bool,
+    /// This PC's name, as the bot writes it in its lease: the admin page tells this PC from another.
+    host: String,
     oldest_id: Option<u64>,
     logs: Vec<LogEntry>,
 }
@@ -210,6 +212,7 @@ impl Bot {
             phase: state.phase,
             channel: state.channel.clone(),
             running: state.child.is_some(),
+            host: std::env::var("COMPUTERNAME").unwrap_or_default(),
             oldest_id: state.logs.front().map(|line| line.id),
             logs: state
                 .logs
@@ -256,6 +259,8 @@ impl Bot {
         }
         let mut command = Command::new(executable);
         command
+            // Node's notices of deprecated modules are not the bot's: kept out of its console
+            .arg("--no-deprecation")
             .arg(entry)
             .current_dir(&self.runtime)
             .stdin(Stdio::piped())

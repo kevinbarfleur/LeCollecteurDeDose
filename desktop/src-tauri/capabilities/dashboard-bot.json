@@ -1,0 +1,8 @@
+{
+  "identifier": "dashboard-bot",
+  "description": "Le bot de ce PC, depuis la page d'administration du site : son état, le démarrer, l'arrêter, ouvrir sa configuration",
+  "webviews": ["dashboard"],
+  "local": false,
+  "remote": { "urls": ["https://collecteur.lesdoseurs.com"] },
+  "permissions": ["allow-desktop-bot", "allow-desktop-bot-start", "allow-desktop-bot-stop", "allow-desktop-bot-configure"]
+}

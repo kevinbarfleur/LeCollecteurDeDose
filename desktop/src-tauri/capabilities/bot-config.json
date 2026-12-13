@@ -1,0 +1,7 @@
+{
+  "identifier": "bot-config",
+  "description": "La fenêtre de configuration du bot",
+  "webviews": ["bot-config"],
+  "local": true,
+  "permissions": ["allow-bot-snapshot", "allow-save-bot-config", "allow-close-bot-config"]
+}

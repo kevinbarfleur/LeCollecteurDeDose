@@ -2,7 +2,6 @@
 
 mod bot;
 mod login;
-mod panel;
 mod settings;
 mod updates;
 
@@ -22,7 +21,7 @@ use tauri::{
     webview::{Color, NewWindowResponse, WebviewBuilder},
     window::WindowBuilder,
     AppHandle, LogicalPosition, LogicalSize, Manager, PhysicalPosition, PhysicalSize, Rect, State,
-    Url, Webview, WebviewUrl, Window, WindowEvent,
+    Url, Webview, WebviewUrl, WebviewWindowBuilder, Window, WindowEvent,
 };
 use tauri_plugin_opener::OpenerExt;
 
@@ -30,7 +29,7 @@ const TITLE: &str = "Admin Collecteur de Dose";
 const ADMIN: &str = "admin";
 const DASHBOARD: &str = "dashboard";
 const CAPTION: &str = "titlebar";
-const PANEL: &str = "bot-panel";
+const CONFIG: &str = "bot-config";
 const CAPTION_HEIGHT: f64 = 46.0;
 const WINDOW_BACKGROUND: Color = Color(17, 14, 12, 255);
 
@@ -41,19 +40,36 @@ fn local_asset(url: &Url, path: &str) -> bool {
     ) && url.path() == path
 }
 
-fn ensure_panel(view: &Webview) -> Result<(), String> {
-    if view.label() == PANEL
-        && view.url().is_ok_and(|url| local_asset(&url, "/bot.html"))
+/// The admin's page of the site, in the app's own view: the only page that starts and stops the bot of
+/// this PC, from the bot's box of its sidebar and the bot's tab. Its settings are not reachable from
+/// there: they are typed in the app's settings window, so that no token passes through the site.
+fn ensure_dashboard(view: &Webview) -> Result<(), String> {
+    if view.label() == DASHBOARD
         && view
-            .app_handle()
-            .get_webview(DASHBOARD)
-            .and_then(|dashboard| dashboard.url().ok())
-            .is_some_and(|url| panel::on_bot_tab(&url))
+            .url()
+            .is_ok_and(|url| login::site_url(&url) && url.path() == "/admin")
     {
         Ok(())
     } else {
-        Err("Commande réservée à l’onglet Bot et commandes.".into())
+        Err("Commande réservée à l’administration.".into())
     }
+}
+
+/// The app's settings window (ui/config.html).
+fn ensure_config(view: &Webview) -> Result<(), String> {
+    if view.label() == CONFIG && view.url().is_ok_and(|url| local_asset(&url, "/config.html")) {
+        Ok(())
+    } else {
+        Err("Commande réservée à la configuration du bot.".into())
+    }
+}
+
+fn on_bot_tab(url: &Url) -> bool {
+    login::site_url(url)
+        && url.path() == "/admin"
+        && url
+            .query_pairs()
+            .any(|(key, value)| key == "tab" && value == "bot")
 }
 
 fn show_window(app: &AppHandle, label: &str) -> Result<(), String> {
@@ -89,21 +105,78 @@ fn open_bot_tab(app: &AppHandle) -> Result<(), String> {
     let view = app
         .get_webview(DASHBOARD)
         .ok_or("Administration indisponible.")?;
-    if !view.url().is_ok_and(|url| panel::on_bot_tab(&url)) {
+    if !view.url().is_ok_and(|url| on_bot_tab(&url)) {
         view.navigate(login::url("/admin?tab=bot"))
             .map_err(|_| "Impossible d’ouvrir Bot et commandes.")?;
     }
     Ok(())
 }
 
+// ---- The bot of this PC, for the admin's page ----
+
+/// Its state and what its process said since `after` (the console of this PC).
 #[tauri::command]
-fn bot_snapshot(
+fn desktop_bot(view: Webview, bot: State<'_, Bot>, after: Option<u64>) -> Result<Snapshot, String> {
+    ensure_dashboard(&view)?;
+    Ok(bot.snapshot_after(after))
+}
+
+#[tauri::command]
+fn desktop_bot_start(
     view: Webview,
     bot: State<'_, Bot>,
-    after: Option<u64>,
-) -> Result<Snapshot, String> {
-    ensure_panel(&view)?;
-    Ok(bot.snapshot_after(after))
+    updates: State<'_, updates::Updates>,
+) -> Result<(), String> {
+    ensure_dashboard(&view)?;
+    updates.start_bot(&bot, &view.app_handle().state::<AtomicBool>())
+}
+
+#[tauri::command]
+fn desktop_bot_stop(view: Webview, bot: State<'_, Bot>) -> Result<(), String> {
+    ensure_dashboard(&view)?;
+    bot.stop();
+    Ok(())
+}
+
+#[tauri::command]
+fn desktop_bot_configure(view: Webview) -> Result<(), String> {
+    ensure_dashboard(&view)?;
+    open_config(view.app_handle())
+}
+
+// ---- The settings window ----
+
+fn open_config(app: &AppHandle) -> Result<(), String> {
+    if let Some(window) = app.get_webview_window(CONFIG) {
+        let _ = window.unminimize();
+        return window
+            .set_focus()
+            .map_err(|_| "Impossible d’afficher la configuration.".into());
+    }
+    let mut builder = WebviewWindowBuilder::new(app, CONFIG, WebviewUrl::App("config.html".into()))
+        .title("Configuration du bot")
+        .inner_size(560.0, 400.0)
+        .resizable(false)
+        .minimizable(false)
+        .maximizable(false)
+        .background_color(WINDOW_BACKGROUND)
+        .on_navigation(|url| local_asset(url, "/config.html"));
+    // Owned by the admin window: it stays above it and closes with it.
+    #[cfg(windows)]
+    if let Some(handle) = app.get_window(ADMIN).and_then(|admin| admin.hwnd().ok()) {
+        builder = builder.parent_raw(handle);
+    }
+    builder
+        .center()
+        .build()
+        .map(|_| ())
+        .map_err(|_| "Impossible d’ouvrir la configuration.".into())
+}
+
+#[tauri::command]
+fn bot_snapshot(view: Webview, bot: State<'_, Bot>) -> Result<Snapshot, String> {
+    ensure_config(&view)?;
+    Ok(bot.snapshot_after(Some(u64::MAX)))
 }
 
 #[tauri::command]
@@ -112,37 +185,16 @@ fn save_bot_config(
     bot: State<'_, Bot>,
     credentials: Credentials,
 ) -> Result<(), String> {
-    ensure_panel(&view)?;
+    ensure_config(&view)?;
     bot.save_credentials(credentials)
 }
 
 #[tauri::command]
-fn start_bot(
-    view: Webview,
-    bot: State<'_, Bot>,
-    updates: State<'_, updates::Updates>,
-) -> Result<(), String> {
-    ensure_panel(&view)?;
-    updates.start_bot(&bot, &view.app_handle().state::<AtomicBool>())
-}
-
-#[tauri::command]
-fn stop_bot(view: Webview, bot: State<'_, Bot>) -> Result<(), String> {
-    ensure_panel(&view)?;
-    bot.stop();
-    Ok(())
-}
-
-#[tauri::command]
-fn scroll_bot_dashboard(view: Webview, delta: f64) -> Result<(), String> {
-    ensure_panel(&view)?;
-    if let Some(dashboard) = view.app_handle().get_webview(DASHBOARD) {
-        let delta = delta.clamp(-900.0, 900.0);
-        if delta.is_finite() {
-            let _ = dashboard.eval(format!("window.scrollBy(0,{delta})"));
-        }
-    }
-    Ok(())
+fn close_bot_config(view: Webview) -> Result<(), String> {
+    ensure_config(&view)?;
+    view.window()
+        .close()
+        .map_err(|_| "Impossible de fermer la configuration.".into())
 }
 
 fn ensure_caption(view: &Webview) -> Result<(), String> {
@@ -215,14 +267,11 @@ fn create_windows(app: &AppHandle, visible: bool) -> tauri::Result<()> {
         WebviewBuilder::new(DASHBOARD, WebviewUrl::External(login::initial_page()))
             .background_color(WINDOW_BACKGROUND)
             .initialization_script(
-                "Object.defineProperties(window,{__COLLECTEUR_BOT_PANEL__:{value:true},__COLLECTEUR_REFRESH_IN_TITLEBAR__:{value:true}});",
+                // The site tells the app it runs in, and which controls of the bot it offers (2: the
+                // commands desktop_bot*, since 0.4.18; before, a panel laid over the page).
+                "Object.defineProperties(window,{__COLLECTEUR_BOT_PANEL__:{value:true},__COLLECTEUR_BOT_CONTROLS__:{value:2},__COLLECTEUR_REFRESH_IN_TITLEBAR__:{value:true}});",
             )
-            .on_navigation(move |url| {
-                if !panel::on_bot_tab(url) {
-                    panel::hide(&navigation);
-                }
-                login::navigation(&navigation, url)
-            })
+            .on_navigation(move |url| login::navigation(&navigation, url))
             .on_new_window(move |url, _| {
                 login::popup(&links, &url);
                 NewWindowResponse::Deny
@@ -230,15 +279,6 @@ fn create_windows(app: &AppHandle, visible: bool) -> tauri::Result<()> {
         LogicalPosition::new(0.0, CAPTION_HEIGHT),
         LogicalSize::new(size.width, size.height - CAPTION_HEIGHT),
     )?;
-    let controls = admin.add_child(
-        WebviewBuilder::new(PANEL, WebviewUrl::App("bot.html".into()))
-            .background_color(Color(25, 21, 17, 255))
-            .on_navigation(|url| local_asset(url, "/bot.html"))
-            .on_new_window(|_, _| NewWindowResponse::Deny),
-        LogicalPosition::new(0.0, CAPTION_HEIGHT),
-        LogicalSize::new(1.0, 1.0),
-    )?;
-    controls.hide()?;
     if visible {
         admin.show()?;
     }
@@ -479,19 +519,21 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             bot_snapshot,
             save_bot_config,
-            start_bot,
-            stop_bot,
-            scroll_bot_dashboard,
+            close_bot_config,
+            desktop_bot,
+            desktop_bot_start,
+            desktop_bot_stop,
+            desktop_bot_configure,
             refresh_admin,
             updates::check_app_update,
             updates::app_update_status,
             updates::install_app_update,
-            updates::cancel_app_update,
-            panel::place_desktop_bot
+            updates::cancel_app_update
         ])
         .on_menu_event(|app, event| handle_menu(app, event.id().as_ref()))
         .on_window_event(|window, event| match event {
-            WindowEvent::CloseRequested { api, .. } => {
+            // The admin window hides (the app stays in the tray); the settings window closes.
+            WindowEvent::CloseRequested { api, .. } if window.label() == ADMIN => {
                 api.prevent_close();
                 let _ = window.hide();
             }

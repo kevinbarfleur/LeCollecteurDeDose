@@ -142,6 +142,9 @@
   padding: 24px 12px 24px 14px;
 }
 
+/* The bot's box (components/admin/bot/SeasonBotCockpit.vue), then the views */
+.admin-sidebar__top { display: grid; gap: 18px; }
+
 .admin-nav { display: grid; gap: 15px; }
 .admin-nav__group { display: grid; gap: 2px; min-width: 0; }
 
@@ -178,6 +181,11 @@
   text-decoration: none;
   transition: color .2s ease, background .2s ease, border-color .2s ease;
 }
+
+/* The label sits on the centre of its emblem: the display font draws its capitals high in its line box
+   (1.4 px above the emblem's centre on average, measured December 13, 2026); trimmed to the capitals,
+   the label centres like the emblem does. */
+.admin-nav a > span:not(.admin-nav__count) { text-box: trim-both cap alphabetic; }
 
 /* The emblems sleep, half grey, and light up under the hand and on the open view. */
 .admin-nav a > .emblem { filter: grayscale(.6) brightness(.78); transition: filter .25s ease, transform .25s ease; }
@@ -246,6 +254,7 @@
 .admin-mobile-menu::backdrop,
 .admin-dialog::backdrop { background: #050403c9; }
 .admin-mobile-menu .admin-nav { margin-block: 4px 10px; }
+.admin-mobile-menu .admin-mobile-menu__bot { margin-top: 6px; }
 
 .admin-workspace {
   display: grid;

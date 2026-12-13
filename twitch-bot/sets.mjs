@@ -6,7 +6,7 @@ import pg from 'pg'
 import { startDailyRewards } from './daily-reward.mjs'
 import { startSeasonEvents } from './season-events.mjs'
 import { createSeasonAdminRuntime } from './season-admin-runtime.mjs'
-import { acquireSeasonBotInstance } from './season-bot-instance.mjs'
+import { acquireSeasonBotInstance, plainSslMode } from './season-bot-instance.mjs'
 import { parseSeasonCommand, runSeasonChatCommand } from './season-chat-commands.mjs'
 import { createTempleAnnouncer, templeSite } from './season-temple.mjs'
 import { boostersReady } from './chat-boosters.mjs'
@@ -50,7 +50,7 @@ const client = new tmi.Client({
   connection: { secure: true, reconnect: true },
 })
 const pool = new pg.Pool({
-  connectionString: process.env.DATABASE_URL, max: 3, idleTimeoutMillis: 10000,
+  connectionString: plainSslMode(process.env.DATABASE_URL), max: 3, idleTimeoutMillis: 10000,
   connectionTimeoutMillis: 10000, query_timeout: 12000,
 })
 pool.on('error', error => console.warn('Connexion Neon interrompue :', error.code ?? error.name))
