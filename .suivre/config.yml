@@ -12,3 +12,4 @@ columns:
 sequences:
   task: 40
   doc: 10
+  sprint: 2
