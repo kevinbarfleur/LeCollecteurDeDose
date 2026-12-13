@@ -13,6 +13,8 @@ export default defineEventHandler(async event => {
     ), quantities AS (
       SELECT player_id,uid,quantity,foil FROM collector.owned_cards
       UNION ALL SELECT player_id,uid,quantity,false FROM collector.synthesised_inventory
+      -- Corrupted cards (db/neon/036) are owned too
+      UNION ALL SELECT player_id,uid,quantity,false FROM collector.corrupted_inventory
     ), ladder AS (
       SELECT p.twitch_id,p.login,count(DISTINCT q.uid)::integer AS owned,
         sum(q.quantity)::integer AS copies,

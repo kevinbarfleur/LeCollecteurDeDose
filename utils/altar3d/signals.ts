@@ -6,6 +6,7 @@ export type SealSignal =
   | { kind: 'charge', ms: number }
   | { kind: 'burst' }
   | { kind: 'foil' }
+  | { kind: 'brand', still: number, slam: number, beat: number, end: number }
 
 const listeners = new Set<(signal: SealSignal) => void>()
 let ready = false

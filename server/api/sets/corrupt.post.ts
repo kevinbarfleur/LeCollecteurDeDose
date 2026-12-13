@@ -20,10 +20,10 @@ export default defineEventHandler(async event => {
   }
 
   const db = seasonDb()
-  type Corruption = { outcome: AnyVaalOutcome, result_uid: number | null, no_balls_before: string | null, no_balls_after: string | null, blocked_outcome: string | null, reprieve_id: string | null, ward_id: string | null }
+  type Corruption = { outcome: AnyVaalOutcome, result_uid: number | null, no_balls_before: string | null, no_balls_after: string | null, blocked_outcome: string | null, reprieve_id: string | null, ward_id: string | null, corrupted: boolean, streak: number | null }
   // In the build of the tests, a test account may impose the roll (server/utils/testOverride.ts).
   const result = await seasonQueryWithTestDraw<Corruption>(event, user.id, 'outcome',
-    'SELECT outcome,result_uid,no_balls_before,no_balls_after,blocked_outcome,reprieve_id,ward_id FROM collector.corrupt_card($1,$2,$3,$4)',
+    'SELECT outcome,result_uid,no_balls_before,no_balls_after,blocked_outcome,reprieve_id,ward_id,corrupted,streak FROM collector.corrupt_card($1,$2,$3,$4)',
     [user.id, body.requestId, body.uid, body.foil],
   ).catch((error: { code?: string }) => {
     if (error.code === 'P0001' && (error as { message?: string }).message === 'A card is held for the Vaal') {
@@ -38,7 +38,7 @@ export default defineEventHandler(async event => {
     if (error.code === '22023') throw createError({ statusCode: 409, statusMessage: wording('altar.errors.conflict') })
     throw error
   })
-  const { outcome, result_uid, no_balls_before, no_balls_after, blocked_outcome, reprieve_id, ward_id } = result.rows[0]!
+  const { outcome, result_uid, no_balls_before, no_balls_after, blocked_outcome, reprieve_id, ward_id, corrupted, streak } = result.rows[0]!
   const replacement = result_uid ? await db.query<{ uid: number, tier: CardTier, descriptor: Card | null }>(
     'SELECT c.uid,c.tier,d.data AS descriptor FROM collector.cards c LEFT JOIN collector.card_descriptors d USING(uid) WHERE c.uid=$1',
     [result_uid],
@@ -54,6 +54,11 @@ export default defineEventHandler(async event => {
     shielded: blocked_outcome,
     warded: ward_id !== null,
     reprieveId: reprieve_id,
+    // The Vaal that ends a series of « rien » corrupts the card (db/neon/036): its outcome stays
+    // 'nothing', and the card left the normal copies for good. Otherwise, how long the series of this
+    // card now is (null when the Vaal did not count), for the Altar's hint: never shown as a number.
+    corrupted,
+    streak,
     newCard: replacement && {
       uid: replacement.uid, id: replacement.id, name: replacement.name, tier: replacement.tier, game_data: replacement.gameData,
     },

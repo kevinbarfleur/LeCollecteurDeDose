@@ -154,15 +154,17 @@
         "p_registry": "Le rang ne change rien au Registre : une T3 compte autant qu’une T0 pour le compléter. Elle est juste beaucoup plus facile à trouver."
       },
       "finishes": {
-        "title": "Standard, foil et synthétisée",
-        "lede": "Une même carte existe en trois finitions.",
-        "widget_finishes": "La même carte dans ses trois finitions.",
+        "title": "Standard, foil, synthétisée et corrompue",
+        "lede": "Une même carte existe en quatre finitions.",
+        "widget_finishes": "La même carte dans ses quatre finitions.",
         "h_standard": "Standard",
         "p_standard": "La version de base. C’est la plupart de ce que tu loot.",
         "h_foil": "Foil",
         "p_foil": "Plus brillante, plus rare. Elle tombe parfois d’un booster, ou sort de l’Autel quand la RNG est de bonne humeur. Dans ton Coffre, elle reste rangée avec sa version standard.",
         "h_synthesised": "Synthétisée",
         "p_synthesised": "Le cran au-dessus de la foil. Elle ne s’obtient qu’en vaalant une foil, et elle ne se vaale plus : elle est finie.",
+        "h_corrupted": "Corrompue",
+        "p_corrupted": "Une standard qui a trop encaissé à l’Autel sans rien changer finit corrompue : l’illustration saignée de rouge, des veines qui pulsent dedans. Elle ne se vaale plus non plus.",
         "note_risk": "Une foil à l’Autel, c’est un pari : elle peut monter, mais aussi perdre son foil ou partir en fumée.",
         "goto_outcomes": "Les issues de l’Autel"
       },
@@ -204,6 +206,9 @@
         "h_foil": "Une carte foil",
         "widget_outcomesFoil": "Les issues d’une carte foil.",
         "p_synthesised": "Une carte synthétisée ne se vaale plus. Elle est déjà au max.",
+        "h_corrupted": "Une carte corrompue",
+        "p_corrupted": "Une carte standard qui encaisse trop de Vaal Orbs d’affilée sans changer finit corrompue : l’illustration saignée de rouge, pour de bon. Elle ne se vaale plus, ne part pas au Temple ni au Marché, et le chat n’y touche pas.",
+        "p_corrupted_hint": "L’Autel prévient : une carte qui commence à céder se fissure.",
         "h_odds": "Et les taux ?",
         "p_odds": "Secret. Ils sont réglés par les admins et peuvent changer pendant la saison. Vaale comme un grand.",
         "h_atlas": "L’influence de l’Atlas",
@@ -278,7 +283,8 @@
       "foil": "Foil",
       "synthesised": "Synthétisée",
       "owned": "Dans ton Coffre",
-      "missing": "Manquante : clique pour l’indice"
+      "missing": "Manquante : clique pour l’indice",
+      "corrupted": "Corrompue"
     }
   }
 }

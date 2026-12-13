@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 280" width="200" height="280" preserveAspectRatio="none">
+<!-- The silhouette of a corrupted card opened in the detailed view (used as a mask): its edge
+     eaten unevenly, a few chunks bitten out of it. -->
+<defs>
+<filter id="eaten" filterUnits="userSpaceOnUse" x="-4" y="-4" width="208" height="288">
+<feTurbulence type="fractalNoise" baseFrequency="0.09" numOctaves="3" seed="11" result="noise"/>
+<feDisplacementMap in="SourceGraphic" in2="noise" scale="3.2" xChannelSelector="R" yChannelSelector="G"/>
+</filter>
+<mask id="bites" maskUnits="userSpaceOnUse" x="0" y="0" width="200" height="280">
+<rect width="200" height="280" fill="#fff"/>
+<g fill="#000">
+<polygon points="58,0 63,4.8 70,3.6 74,0"/>
+<polygon points="200,70 194.4,74 195.6,81 200,84"/>
+<polygon points="150,280 146,275 139,276.4 136,280"/>
+<polygon points="0,168 3.9,171 3,178.5 0,182"/>
+<polygon points="200,214 195.2,217 196.4,221 200,222"/>
+<polygon points="24,0 26.5,3.8 30,0"/>
+</g>
+</mask>
+</defs>
+<g mask="url(#bites)">
+<path filter="url(#eaten)" fill="#fff" d="M6 2.2 H194 Q197.8 2.2 197.8 6 V274 Q197.8 277.8 194 277.8 H6 Q2.2 277.8 2.2 274 V6 Q2.2 2.2 6 2.2 Z"/>
+</g>
+</svg>

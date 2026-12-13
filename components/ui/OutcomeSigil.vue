@@ -11,7 +11,7 @@ const props = withDefaults(
   { size: 30 }
 );
 
-const KNOWN = ["destroyed", "foil", "transform", "duplicate", "nothing", "synthesised", "lose_foil"];
+const KNOWN = ["destroyed", "foil", "transform", "duplicate", "nothing", "synthesised", "lose_foil", "corrupted"];
 const kind = computed(() => (KNOWN.includes(props.outcome) ? props.outcome : "nothing"));
 </script>
 
@@ -58,6 +58,13 @@ const kind = computed(() => (KNOWN.includes(props.outcome) ? props.outcome : "no
         <path d="M16 11.6 L19.8 13.8 V18.2 L16 20.4 L12.2 18.2 V13.8 Z" class="outcome-sigil__fill" />
       </g>
 
+      <!-- Corrupted: the empty circle of « rien », split by a vein that bleeds (db/neon/036) -->
+      <g v-else-if="kind === 'corrupted'" class="outcome-sigil__mark outcome-sigil__mark--line">
+        <circle cx="16" cy="16" r="5.5" />
+        <path d="M16 6.8 L14.6 10.6 L16.8 13.4 L15.2 16.6 L17.2 19.8 L15.6 25.2" />
+        <circle cx="15.6" cy="25.6" r="1" class="outcome-sigil__fill" />
+      </g>
+
       <!-- Ternie : l'éclat s'est éteint -->
       <g v-else-if="kind === 'lose_foil'" class="outcome-sigil__mark outcome-sigil__mark--line">
         <path d="M16 7.5 C16.7 12.6 19.4 15.3 24.5 16 C19.4 16.7 16.7 19.4 16 24.5 C15.3 19.4 12.6 16.7 7.5 16 C12.6 15.3 15.3 12.6 16 7.5 Z" />
@@ -97,6 +104,7 @@ const kind = computed(() => (KNOWN.includes(props.outcome) ? props.outcome : "no
 .outcome-sigil--synthesised { --accent: 79, 216, 208; }
 .outcome-sigil--lose_foil { --accent: 160, 128, 96; }
 .outcome-sigil--nothing { --accent: 140, 136, 130; }
+.outcome-sigil--corrupted { --accent: 226, 52, 36; }
 
 .outcome-sigil svg {
   width: 100%;

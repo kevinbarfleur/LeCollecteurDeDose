@@ -356,7 +356,8 @@
           "lose_foil": "Perd sa brillance",
           "destroyed": "Détruite",
           "transform": "Transformée",
-          "duplicate": "Dupliquée"
+          "duplicate": "Dupliquée",
+          "corrupted": "Corrompue"
         }
       }
     },

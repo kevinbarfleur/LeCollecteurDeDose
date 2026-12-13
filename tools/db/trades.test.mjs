@@ -111,3 +111,13 @@ test('three distinct partners unlock the Kalguuran Explorer', async () => {
   const state = (await db.query("SELECT collector.ascendancy_state('a') AS s")).rows[0].s
   assert.ok(state.ascendancies.find(entry => entry.id === 'kalguuran_explorer').unlockedAt)
 })
+
+test('an author who has the card corrupted has it: the market neither offers nor trades it to them', async () => {
+  await addPlayer(db, 'a', { cards: [[4, false, 2]] })
+  await addPlayer(db, 'b', { cards: [[7, false, 3]] })
+  await db.query("INSERT INTO collector.corrupted_inventory(player_id,uid,quantity) VALUES ('a',7,1)")
+  const id = await offer('a', 4)
+  const { offers } = await market('b')
+  assert.deepEqual(offers.map(entry => [entry.uid, entry.matches]), [[4, []]])
+  await savepoint(() => fails(accept('b', id, 7), 'P0002'))
+})

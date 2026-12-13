@@ -5,7 +5,7 @@ import AltarRunes from "~/components/altar/AltarRunes.vue";
 import AltarClosed from "~/components/altar/AltarClosed.vue";
 import type { Card, CardTier, CardVariation } from "~/types/card";
 import type { AltarTestCard } from "~/types/altarTest";
-import { TIER_CONFIG, isCardFoil, isCardSynthesised } from "~/types/card";
+import { TIER_CONFIG, isCardFoil, isCardSynthesised, isCardCorrupted, isCardFinal } from "~/types/card";
 import type { VaalOutcome, FoilVaalOutcome, AnyVaalOutcome, VaalOutcomeRequest, VaalOutcomeResponse } from "~/types/vaalOutcome";
 import {
   rollVaalOutcome,
@@ -39,6 +39,7 @@ import { showReloadModal } from "~/composables/useReloadModal";
 import { playVaalAsh } from "~/utils/vaalAsh";
 import { playVaalScreenGlitch } from "~/utils/vaalScreenGlitch";
 import { playSealSacrifice } from "~/utils/altar3d/sacrifice";
+import { clearSealBrand, playSealBrand } from "~/utils/altar3d/brand";
 import { onSeal, sealIsReady } from "~/utils/altar3d/signals";
 import { logAltarAction, createAltarState } from "~/services/diagnosticLogger.service";
 import { getUserBuffs, consumeUserBuff } from "~/services/supabase-collection.service";
@@ -49,6 +50,9 @@ const props = defineProps<{
   showcaseDemo?: boolean;
   vaalStudy?: boolean;
   carvedSocket?: boolean;
+  /** Dev study of the corrupted finish (pages/autel-corrompue.vue): while set, a Vaal on a card that
+   *  is not foil corrupts it, as its third Vaal of too many would. */
+  forceCorruption?: boolean;
   /** Dev lab only: the seal is rendered in 3D from the same SVG. */
   adminTestCards?: AltarTestCard[];
   seasonPractice?: boolean;
@@ -92,6 +96,10 @@ const emit = defineEmits<{
 type SeasonCorruption = {
   outcome: AnyVaalOutcome; vaalOrbs: number; newCard?: import('~/types/vaalOutcome').VaalOutcomeNewCard;
   noBalls?: import('~/types/noBalls').NoBallsDrop | null; shielded?: string | null; warded?: boolean; reprieveId?: string | null;
+  /** The Vaal ended a series of « rien »: the card is corrupted (db/neon/036). */
+  corrupted?: boolean;
+  /** The series of « rien » of this card after the Vaal, null when it did not count. */
+  streak?: number | null;
 };
 // The No Balls drop of the last real corruption, shown under its verdict.
 const lastNoBallsDrop = shallowRef<import('~/types/noBalls').NoBallsDrop | null>(null);
@@ -490,7 +498,10 @@ const isAltarActive = ref(false); // Visual state - fades out smoothly
 const isAnimating = ref(false);
 const isResolvingCorruption = ref(false);
 // reason: why a Vaal is unconfirmed, in the words the player needs (the server's refusal, or a lost answer).
-const verdict = shallowRef<{ outcome: AnyVaalOutcome | "unconfirmed"; cardName: string; resultName?: string; reason?: string }>();
+const verdict = shallowRef<{ outcome: AnyVaalOutcome | "corrupted" | "unconfirmed"; cardName: string; resultName?: string; reason?: string }>();
+// Corrupted cards of the study, by uid, with how far the finish has taken them (0 to 1).
+const corruptions = ref<Record<number, number>>({});
+const finishOf = (card: Card | null) => (card && corruptions.value[card.uid] !== undefined ? "corrupted" as const : undefined);
 const isTransformingCard = ref(false); // Flag to prevent fly-in animation during transform
 const isSynthesisedGlitchActive = ref(false); // Global glitch effect during synthesised outcome
 const isCardSwitching = ref(false); // Flag to prevent variation animation during card switch
@@ -511,7 +522,9 @@ const variationOptions = computed(() => {
           ? t("altar.variations.foil")
           : v.variation === "synthesised"
             ? t("altar.variations.synthesised")
-            : t("altar.variations.standard"),
+            : v.variation === "corrupted"
+              ? t("altar.variations.corrupted")
+              : t("altar.variations.standard"),
       count: v.count,
     }));
 });
@@ -556,6 +569,23 @@ const isCurrentCardSynthesised = computed(() => {
   if (!displayCard.value) return false;
   return displayCard.value.synthesised === true;
 });
+
+// A corrupted card is final too: it stays on the Altar to be looked at, never under an orb again
+const isCurrentCardCorrupted = computed(() => Boolean(displayCard.value && isCardCorrupted(displayCard.value)));
+
+// The hint of a series of « rien » (db/neon/036): one crack after the first, two after the second,
+// never a number. Only a normal card can be left as it is.
+const cracks = computed(() => {
+  const card = displayCard.value;
+  if (!card || isCardFoil(card) || isCardFinal(card)) return 0;
+  return Math.min(2, Math.max(0, card.vaalStreak ?? 0));
+});
+/** The series of this card after a Vaal: every normal copy of it carries it. */
+function setStreak(uid: number, streak: number) {
+  for (const entry of localCollection.value) {
+    if (Math.floor(entry.uid) === Math.floor(uid) && !isCardFoil(entry) && !isCardFinal(entry)) entry.vaalStreak = streak;
+  }
+}
 
 // Foil preload state - set before actual foil to "warm up" CSS
 const isFoilPreloaded = ref(false);
@@ -603,6 +633,9 @@ const altarClasses = computed(() => ({
 }));
 
 // Watch for card selection changes
+// A corrupted card leaves the Altar: the scar of its brand fades with it.
+watch(() => displayCard.value?.uid, () => clearSealBrand());
+
 watch(selectedCardId, async (newId, oldId) => {
   // The transformation animates the existing element and sets its new variant itself.
   if (isTransformingCard.value) {
@@ -1013,9 +1046,12 @@ function chooseTestOutcome(value: string | string[]) {
 watch(isCurrentCardFoil, () => { seasonRequested.value = "random"; });
 
 // Simulate Vaal outcome (client-side, used in mock/debug mode)
-const simulateVaalOutcomeLocal = (): AnyVaalOutcome => {
+const simulateVaalOutcomeLocal = (): AnyVaalOutcome | "corrupted" => {
   const card = displayCard.value;
   const cardIsFoil = card ? isCardFoil(card) : false;
+
+  // The study of the corrupted finish: every Vaal on a card that is not foil corrupts it
+  if (import.meta.dev && reference && props.forceCorruption && !cardIsFoil) return "corrupted";
 
   // If a forced outcome is set, use it (if applicable to card type)
   if (import.meta.dev && !season && (reference || !isSupabaseData.value) && forcedOutcome.value !== "random") {
@@ -1763,12 +1799,53 @@ const destroyCard = async (skipSync: boolean = false) => {
 };
 
 // Flip card to back (first part of Vaal ritual)
+// The card is corrupted (the study of the corrupted finish): the 3D seal plays the brand and says
+// when the card takes its finish, which then spreads over it. Without the 3D seal, it spreads at once.
+async function executeCorrupted() {
+  const card = displayCard.value;
+  if (!card) return;
+  isAnimating.value = true;
+  const uid = card.uid;
+  const mark = () => {
+    corruptions.value = { ...corruptions.value, [uid]: 0 };
+    const state = { brand: 0 };
+    gsap.to(state, {
+      brand: 1, duration: 1.5, ease: "power2.out",
+      onUpdate: () => { corruptions.value = { ...corruptions.value, [uid]: state.brand }; },
+    });
+  };
+  try {
+    if (!await playSealBrand(mark)) mark();
+  } finally {
+    isAnimating.value = false;
+  }
+  // The copy is corrupted for good (db/neon/036): it stays on the Altar to be looked at, under its new
+  // finish, and is never offered to an orb again (like a synthesised card).
+  if (!reference) {
+    const entry = localCollection.value.find((c) => c.uid === uid);
+    if (entry) {
+      entry.corrupted = true;
+      entry.vaalStreak = 0;
+    }
+    setStreak(uid, 0);
+    selectedVariation.value = "corrupted";
+    if (!adminTest) resetAllTierSelects();
+    nextTick(() => captureCardSnapshot());
+  }
+  verdict.value = { outcome: "corrupted", cardName: card.name };
+  resetAura();
+}
+
 // Handle Vaal outcome - instant result
 // serverNewCard is provided when using server-side outcome calculation (for transforms)
 const handleVaalOutcome = async (
-  outcome: AnyVaalOutcome,
+  outcome: AnyVaalOutcome | "corrupted",
   serverNewCard?: import('~/types/vaalOutcome').VaalOutcomeNewCard
 ) => {
+  if (outcome === "corrupted") {
+    await executeCorrupted();
+    return;
+  }
   // Determine if we should skip sync (server already applied changes)
   const skipSync = practice || shouldUseServerOutcome.value;
   // IMPORTANT: Capture card data BEFORE animation starts
@@ -2152,7 +2229,7 @@ const handleOrbsContainerMouseMove = (event: MouseEvent) => {
 };
 
 const canUseOrb = computed(() => vaalOrbs.value > 0 && isCardOnAltar.value && !props.seasonOrbsLocked &&
-  !isBlockingInteractions.value && !isCurrentCardSynthesised.value);
+  !isBlockingInteractions.value && !isCurrentCardSynthesised.value && !isCurrentCardCorrupted.value);
 
 const startDragOrb = (event: MouseEvent | TouchEvent, index: number | null, fallbackIndex?: number) => {
   if (!canUseOrb.value) return;
@@ -2349,7 +2426,9 @@ async function applyOrbToCard(card: Card, orbIndex: number | null) {
       vaalOrbs.value = result.vaalOrbs;
       lastNoBallsDrop.value = result.noBalls ?? null;
       emit('corrupted', result);
-      await handleVaalOutcome(result.outcome, result.newCard);
+      await handleVaalOutcome(result.corrupted ? "corrupted" : result.outcome, result.newCard);
+      // The hint of the series follows the Vaal; a corrupted card left the normal copies with it
+      if (!result.corrupted) setStreak(card.uid, result.streak ?? 0);
       void seasonChronicle?.refresh();
     } else if (shouldUseServerOutcome.value) {
       // PRODUCTION MODE: Use Edge Function for server-side outcome
@@ -2450,7 +2529,7 @@ async function endDragOrb() {
   detachOrbDragListeners();
 
   const card = displayCard.value;
-  if (isOrbOverCard.value && vaalOrbs.value > 0 && card && !isCardSynthesised(card)) {
+  if (isOrbOverCard.value && vaalOrbs.value > 0 && card && !isCardFinal(card)) {
     await applyOrbToCard(card, currentDragIndex);
     return;
   }
@@ -2833,7 +2912,9 @@ defineExpose({ showcaseState, showcaseSelect, showcasePick, showcaseMove, showca
                   class="altar-card__face altar-card__face--front"
                 >
                   <div class="altar-card__game-card-wrapper">
-                    <GameCard :card="cardOnStage" :owned="true" />
+                    <GameCard :card="cardOnStage" :owned="true" :finish="finishOf(cardOnStage)"
+                      :finish-brand="finishOf(cardOnStage) ? corruptions[cardOnStage.uid] : undefined" />
+                    <AltarCracks v-if="cracks && cardOnStage === displayCard" :count="cracks" />
                   </div>
                 </div>
 
@@ -2924,6 +3005,11 @@ defineExpose({ showcaseState, showcaseSelect, showcasePick, showcaseMove, showca
                     <template v-if="isCurrentCardSynthesised">
                       <span class="vaal-header__subtitle--synthesised">{{
                         t("altar.vaalOrbs.synthesisedMessage")
+                      }}</span>
+                    </template>
+                    <template v-else-if="isCurrentCardCorrupted">
+                      <span class="vaal-header__subtitle--corrupted">{{
+                        t("altar.vaalOrbs.corruptedMessage")
                       }}</span>
                     </template>
                     <template v-else-if="isCurrentCardFoil">
@@ -4345,6 +4431,12 @@ defineExpose({ showcaseState, showcaseSelect, showcasePick, showcaseMove, showca
 .vaal-header__subtitle--foil {
   color: rgba(255, 215, 100, 0.8);
   font-style: normal;
+}
+
+.vaal-header__subtitle--corrupted {
+  color: #ff8a70;
+  font-style: normal;
+  text-shadow: 0 0 6px rgba(255, 60, 30, .55), 0 0 14px rgba(160, 10, 0, .4);
 }
 
 .vaal-header__subtitle--synthesised {

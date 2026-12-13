@@ -11,7 +11,9 @@
       "explorer": "Kalguuran Explorer"
     },
     "groups": {
-      "altarAtlas": "Atlas Influence"
+      "altarAtlas": "Atlas Influence",
+      "altarCorruption": "La corruption",
+      "altarCorruptionLead": "Une carte standard que l’Autel laisse telle quelle trop de fois d’affilée finit corrompue. Les joueurs ne voient jamais ces nombres : seulement les fissures de la carte."
     },
     "units": {
       "percent": "%",
@@ -58,6 +60,16 @@
             "label": "Atlas Influence · bonus foil",
             "help": "Points retirés à « Rien » et ajoutés à « Devient foil » pour la prochaine Vaal sur une carte normale."
           }
+        }
+      },
+      "corruption": {
+        "streak": {
+          "label": "Série avant corruption",
+          "help": "« Rien » d’affilée sur une même carte standard qui la corrompent. Jamais montré aux joueurs."
+        },
+        "priest_streak": {
+          "label": "Série avant corruption · Vaal Priest",
+          "help": "La même série, pour un joueur Vaal Priest."
         }
       },
       "ascendancy": {

@@ -4,6 +4,7 @@ import { TIER_COLORS } from "~/constants/colors";
 import type { CardTier } from "~/types/card";
 import type { Seal3D } from "~/utils/altar3d/seal3d";
 import { registerSacrifice } from "~/utils/altar3d/sacrifice";
+import { registerBrand } from "~/utils/altar3d/brand";
 import { forgetSeal, signalSeal } from "~/utils/altar3d/signals";
 
 // Drop-in replacement for AltarVaalSeal: same props, same place in the altar.
@@ -92,6 +93,8 @@ onMounted(async () => {
     signalSeal({ kind: "ready" });
     // The seal burns the card that lies in its socket.
     registerSacrifice(async card => Boolean(seal && motion.value !== "reduce" && await seal.sacrifice(card)));
+    // The seal corrupts the card that lies in its socket, and keeps the scar.
+    registerBrand({ play: async mark => Boolean(seal && await seal.brand(mark)), clear: () => seal?.clearScar() });
   } catch (error) {
     console.error("[AltarVaalSeal3D]", error);
     failed.value = true;
@@ -102,6 +105,7 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   registerSacrifice(undefined);
+  registerBrand(undefined);
   forgetSeal();
   observer?.disconnect();
   platform?.removeEventListener("pointermove", onPointer);

@@ -22,6 +22,7 @@ export default defineEventHandler(async (event): Promise<NavState> => {
       ), owned AS (
         SELECT uid FROM collector.owned_cards WHERE player_id=$1 AND quantity>0
         UNION SELECT uid FROM collector.synthesised_inventory WHERE player_id=$1 AND quantity>0
+        UNION SELECT uid FROM collector.corrupted_inventory WHERE player_id=$1 AND quantity>0
       )
       SELECT p.vaal_orbs AS orbs,
         (SELECT count(*) FROM owned JOIN pool USING (uid))::integer AS owned,

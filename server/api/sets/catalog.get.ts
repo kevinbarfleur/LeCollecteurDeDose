@@ -23,20 +23,23 @@ export default defineEventHandler(async event => {
     }
     const cards = setCards
       .filter(card => card.setId === setId || card.setId === 'community')
-      .map(({ uid, tier }) => ({ uid, tier, foil: 0, normal: 0, synthesised: 0, descriptor: null as Card | null }))
+      .map(({ uid, tier }) => ({ uid, tier, foil: 0, normal: 0, synthesised: 0, corrupted: 0, streak: 0, descriptor: null as Card | null }))
     return { setId, cards }
   }
   const pool = seasonDb()
   const playerId = config.public.setsTwitchLogin ? (await getUserSession(event)).user?.id : undefined
   const live = config.public.setsLiveAltar && Boolean(playerId)
   // Cards set aside (Temple, trade offers) are still owned: they count in the registry.
-  const result = await pool.query<{ uid: number, tier: CardTier, foil: number, normal: number, reservedNormal: number, reservedFoil: number, synthesised: number | null, descriptor: Card | null }>(`
+  const result = await pool.query<{ uid: number, tier: CardTier, foil: number, normal: number, reservedNormal: number, reservedFoil: number, synthesised: number | null, corrupted: number | null, streak: number | null, descriptor: Card | null }>(`
     SELECT c.uid, c.tier, d.data AS descriptor,
       COALESCE(sum(i.quantity) FILTER (WHERE i.foil),0)::integer AS foil,
       COALESCE(sum(i.quantity) FILTER (WHERE NOT i.foil),0)::integer AS normal,
       COALESCE(sum(i.reserved) FILTER (WHERE NOT i.foil),0)::integer AS "reservedNormal",
       COALESCE(sum(i.reserved) FILTER (WHERE i.foil),0)::integer AS "reservedFoil",
-      ${live ? '(SELECT quantity FROM collector.synthesised_inventory WHERE uid=c.uid AND player_id=$2)' : '0'} AS synthesised
+      ${live ? '(SELECT quantity FROM collector.synthesised_inventory WHERE uid=c.uid AND player_id=$2)' : '0'} AS synthesised,
+      -- The corrupted copies, and the series of « rien » of the normal ones, for the Altar's hint (db/neon/036)
+      ${live ? '(SELECT quantity FROM collector.corrupted_inventory WHERE uid=c.uid AND player_id=$2)' : '0'} AS corrupted,
+      ${live ? '(SELECT nothings FROM collector.vaal_streaks WHERE uid=c.uid AND player_id=$2)' : '0'} AS streak
     FROM collector.cards c
     LEFT JOIN collector.card_descriptors d USING(uid)
     LEFT JOIN collector.owned_cards i ON i.uid=c.uid AND i.player_id=$2
@@ -52,9 +55,9 @@ export default defineEventHandler(async event => {
   return {
     setId,
     vaalOrbs: balance?.rows[0]?.vaal_orbs ?? 0,
-    cards: result.rows.map(({ uid, tier, foil, normal, reservedNormal, reservedFoil, synthesised, descriptor }) => ({
+    cards: result.rows.map(({ uid, tier, foil, normal, reservedNormal, reservedFoil, synthesised, corrupted, streak, descriptor }) => ({
       uid, tier, foil, normal, reservedNormal, reservedFoil, wardedNormal: warded(uid, false), wardedFoil: warded(uid, true),
-      synthesised: synthesised ?? 0, descriptor,
+      synthesised: synthesised ?? 0, corrupted: corrupted ?? 0, streak: streak ?? 0, descriptor,
     })),
   }
 })

@@ -53,7 +53,8 @@
         "transform": "a vu muter",
         "duplicate": "a dupliqué",
         "synthesised": "a synthétisé",
-        "lose_foil": "a terni"
+        "lose_foil": "a terni",
+        "corrupted": "a corrompu pour de bon"
       },
       "outcomes": {
         "nothing": "Rien",
@@ -62,7 +63,8 @@
         "transform": "Transformée",
         "duplicate": "Dupliquée",
         "synthesised": "Synthétisée",
-        "lose_foil": "Ternie"
+        "lose_foil": "Ternie",
+        "corrupted": "Corrompue"
       }
     },
     "registry": {

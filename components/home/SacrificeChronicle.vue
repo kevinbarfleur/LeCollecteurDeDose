@@ -158,6 +158,7 @@ const entries = computed(() =>
 .chronicle__entry--destroyed { --accent: 214, 74, 54; }
 .chronicle__entry--foil { --accent: 233, 198, 106; }
 .chronicle__entry--synthesised { --accent: 79, 216, 208; }
+.chronicle__entry--corrupted { --accent: 226, 52, 36; }
 .chronicle__entry--transform { --accent: 168, 132, 222; }
 .chronicle__entry--duplicate { --accent: 111, 159, 196; }
 .chronicle__entry--lose_foil { --accent: 160, 128, 96; }
