@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 
-const sql = await Promise.all(['003_season_admin.sql', '004_season_event_messages.sql', '005_season_admin_roles.sql', '006_season_admin_overview.sql', '007_season_bot_chat.sql', '008_altar_outcomes.sql', '009_game_settings.sql', '010_escrow.sql', '011_temple.sql', '012_no_balls.sql', '013_ascendancies.sql', '014_trades.sql', '015_gambler_explorer.sql', '016_temple_room.sql', '017_bot_lines.sql', '018_priest_hold.sql', '019_gambler_losses.sql', '020_plain_bot_lines.sql', '021_priest_claim_bonus.sql', '022_karui_last_break.sql', '023_admin_player_sheet.sql', '024_admin_season_two.sql', '025_admin_journal.sql', '026_settings_notify.sql', '027_prelaunch_testers.sql', '028_trade_withdraw_taken.sql', '029_test_outcome.sql', '030_test_entry.sql', '031_opening_reveal.sql', '032_ops_log.sql', '033_temple_closed_notice.sql', '034_temple_host_opener.sql', '035_bot_lease.sql']
+const sql = await Promise.all(['003_season_admin.sql', '004_season_event_messages.sql', '005_season_admin_roles.sql', '006_season_admin_overview.sql', '007_season_bot_chat.sql', '008_altar_outcomes.sql', '009_game_settings.sql', '010_escrow.sql', '011_temple.sql', '012_no_balls.sql', '013_ascendancies.sql', '014_trades.sql', '015_gambler_explorer.sql', '016_temple_room.sql', '017_bot_lines.sql', '018_priest_hold.sql', '019_gambler_losses.sql', '020_plain_bot_lines.sql', '021_priest_claim_bonus.sql', '022_karui_last_break.sql', '023_admin_player_sheet.sql', '024_admin_season_two.sql', '025_admin_journal.sql', '026_settings_notify.sql', '027_prelaunch_testers.sql', '028_trade_withdraw_taken.sql', '029_test_outcome.sql', '030_test_entry.sql', '031_opening_reveal.sql', '032_ops_log.sql', '033_temple_closed_notice.sql', '034_temple_host_opener.sql', '035_bot_lease.sql', '036_corrupted_cards.sql']
   .map(file => readFile(new URL('../../db/neon/' + file, import.meta.url), 'utf8')))
 
 export async function installAdminSchema(db, { siteRole, botRole } = {}) {
@@ -30,6 +30,9 @@ export async function installAdminSchema(db, { siteRole, botRole } = {}) {
     await db.query('GRANT SELECT ON collector.admin_bot_status TO ' + role)
     // Where the bot runs, for the bot tab (db/neon/035)
     await db.query('GRANT SELECT ON collector.bot_lease TO ' + role)
+    // The corrupted cards and the series of « rien », for the Coffre and the Altar (db/neon/036)
+    await db.query('GRANT SELECT ON collector.corrupted_inventory,collector.vaal_streaks TO ' + role)
+    await db.query('GRANT SELECT(corrupted,streak) ON collector.corruptions TO ' + role)
     await db.query('GRANT EXECUTE ON FUNCTION collector.admin_set_ascendancy_lines(text,uuid,text,text[]) TO ' + role)
     await db.query('GRANT SELECT ON collector.ascendancy_lines TO ' + role)
     // The top bar (server/api/sets/nav.get.ts): whether the Temple is live, and the ascendancy worn
@@ -62,5 +65,7 @@ export async function installAdminSchema(db, { siteRole, botRole } = {}) {
     await db.query('GRANT SELECT,INSERT,DELETE ON collector.chat_command_receipts TO ' + role)
     // The lease of the bot that holds the channel (db/neon/035)
     await db.query('GRANT SELECT,INSERT,UPDATE,DELETE ON collector.bot_lease TO ' + role)
+    // The corrupted cards: the bot reads them (they are owned), and never writes them (db/neon/036)
+    await db.query('GRANT SELECT ON collector.corrupted_inventory TO ' + role)
   }
 }
