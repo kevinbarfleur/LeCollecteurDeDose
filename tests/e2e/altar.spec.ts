@@ -284,3 +284,51 @@ test.describe("l'Autel, chaque issue d'une carte foil", () => {
     expect((await stacks(PLAYER.id)).get(`${played.uid}:true`) ?? 0).toBe(1)
   })
 })
+
+// The corrupted rarity (db/neon/036, .suivre/tasks/task-040): a standard card the Altar leaves as it
+// is three times in a row cracks after the first « rien », again after the second, and is corrupted by
+// the third. It leaves the normal copies for a table of its own, is never offered to an orb again, and
+// shows its finish in the Coffre.
+test.describe("l'Autel, la carte corrompue", () => {
+  test.beforeEach(async () => {
+    await resetPlayer(PLAYER.id, { login: PLAYER.login, orbs: 5, cards: (await oneCardPerTier()).map(([uid]) => [uid, false, 2]) })
+  })
+  test('trois « rien » d’affilée : la carte se fissure, puis se corrompt pour de bon', async ({ page }) => {
+    await page.route('**/api/sets/corrupt', route => route.continue({ headers: { ...route.request().headers(), 'x-test-outcome': 'nothing' } }))
+    await signIn(page, PLAYER, '/altar')
+    await enterLive(page)
+    await offerFirstCard(page)
+    const vaals = async () => (await query<{ n: number }>('SELECT count(*)::int AS n FROM collector.corruptions WHERE player_id=$1', [PLAYER.id])).rows[0]!.n
+    const verdict = page.locator('.altar-verdict')
+    await expect(page.locator('.altar-cracks__crack')).toHaveCount(0)
+    for (let round = 1; round <= 2; round++) {
+      await dragOrbOntoCard(page)
+      await expect.poll(vaals, { timeout: 45_000, message: `la Vaal ${round} est enregistrée` }).toBe(round)
+      await expect(verdict.getByText(w('altar.verdict.nothing'), { exact: true })).toBeVisible({ timeout: 30_000 })
+      // The hint: one crack, then two; never a number
+      await expect(page.locator('.altar-cracks__crack')).toHaveCount(round)
+    }
+    await dragOrbOntoCard(page)
+    await expect.poll(vaals, { timeout: 45_000, message: 'la troisième Vaal est enregistrée' }).toBe(3)
+    await expect(verdict.getByText(w('altar.verdict.corrupted'), { exact: true })).toBeVisible({ timeout: 30_000 })
+    await expect(page.locator('.altar-card .game-card--finish-corrupted').first()).toBeVisible()
+    await expect(page.locator('.altar-cracks__crack')).toHaveCount(0)
+    await expect(page.getByText(w('altar.vaalOrbs.corruptedMessage'))).toBeVisible()
+
+    // The database: the third Vaal kept the outcome « rien » (the site of before reads it so) and says it corrupted
+    const { rows } = await query<{ uid: number, outcome: string, corrupted: boolean, streak: number | null }>(
+      'SELECT uid, outcome, corrupted, streak FROM collector.corruptions WHERE player_id=$1 ORDER BY created_at', [PLAYER.id])
+    expect(rows.map(row => [row.outcome, row.corrupted, row.streak])).toEqual([['nothing', false, 1], ['nothing', false, 2], ['nothing', true, 3]])
+    const uid = rows[0]!.uid
+    expect((await stacks(PLAYER.id)).get(`${uid}:false`) ?? 0).toBe(1)
+    const { rows: [corrupted] } = await query<{ quantity: number }>('SELECT quantity FROM collector.corrupted_inventory WHERE player_id=$1 AND uid=$2', [PLAYER.id, uid])
+    expect(corrupted?.quantity).toBe(1)
+    const { rows: series } = await query('SELECT 1 FROM collector.vaal_streaks WHERE player_id=$1 AND uid=$2', [PLAYER.id, uid])
+    expect(series).toHaveLength(0)
+    expect(await orbsOf(PLAYER.id)).toBe(2)
+
+    // The Coffre shows the corrupted copy, under its finish
+    await page.goto(PLAYER.url('/collection'))
+    await expect(page.locator('.game-card--finish-corrupted').first()).toBeVisible({ timeout: 45_000 })
+  })
+})

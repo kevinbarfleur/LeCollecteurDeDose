@@ -21,7 +21,7 @@ type Sheet = {
   offers: { id: string, uid: number, tier: string, createdAt: string, expiresAt: string }[]
   trades: number
   escrow: { kind: string, uid: number, foil: boolean }[]
-  corruptions: { uid: number, foil: boolean, outcome: string, resultUid: number | null, source: string, blocked: string | null, createdAt: string }[]
+  corruptions: { uid: number, foil: boolean, outcome: string, resultUid: number | null, source: string, blocked: string | null, corrupted?: boolean, createdAt: string }[]
 }
 
 const props = defineProps<{ playerId: string, busy: boolean, submit: (action: string, values: Record<string, unknown>) => Promise<unknown> }>()
@@ -200,8 +200,9 @@ const holder = (kind: string) => t(`seasonAdmin.players.sheet.holders.${kind ===
               <small>{{ t(`seasonAdmin.players.sheet.vaals.sources.${vaal.source === 'temple_host' || vaal.source === 'temple' ? 'temple' : 'altar'}`) }} · {{ when(vaal.createdAt) }}</small>
             </div>
             <span class="player-sheet__outcome">
-              <OutcomeSigil :outcome="vaal.outcome" :size="28" />
-              <b>{{ outcome(vaal.outcome) }}</b>
+              <!-- A Vaal that corrupted the card kept the outcome « rien » (db/neon/036) -->
+              <OutcomeSigil :outcome="vaal.corrupted ? 'corrupted' : vaal.outcome" :size="28" />
+              <b>{{ outcome(vaal.corrupted ? 'corrupted' : vaal.outcome) }}</b>
               <small v-if="vaal.resultUid && vaal.resultUid !== vaal.uid">{{ cardName(vaal.resultUid) }}</small>
               <small v-if="vaal.blocked" class="player-sheet__blocked">{{ t('seasonAdmin.players.sheet.vaals.blocked', { outcome: outcome(vaal.blocked) }) }}</small>
             </span>

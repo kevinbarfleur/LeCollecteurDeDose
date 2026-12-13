@@ -312,3 +312,119 @@ BEGIN
   RETURN result;
 END
 $$;
+
+-- The Market: an author who has a card corrupted has that card, like a synthesised one (the same
+-- functions as in 014_trades.sql otherwise). A trade never brings them a second copy of it.
+CREATE OR REPLACE FUNCTION collector.trade_offer_accept(p_player text, p_request uuid, p_offer uuid, p_uid integer)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, collector, pg_temp AS $$
+DECLARE
+  offer collector.trade_offers%ROWTYPE;
+  needed numeric := collector.setting('trades.registry_percent');
+  limit_per_day numeric := collector.setting('trades.daily_limit');
+BEGIN
+  IF p_player IS NULL OR p_request IS NULL OR p_offer IS NULL OR p_uid IS NULL THEN
+    RAISE EXCEPTION 'Invalid trade' USING ERRCODE='22023';
+  END IF;
+  PERFORM collector.expire_trade_offers();
+  SELECT * INTO offer FROM collector.trade_offers WHERE id=p_offer;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Unknown offer' USING ERRCODE='P0002'; END IF;
+  PERFORM 1 FROM collector.players WHERE twitch_id IN (p_player, offer.player_id) ORDER BY twitch_id FOR NO KEY UPDATE;
+  SELECT * INTO offer FROM collector.trade_offers WHERE id=p_offer FOR UPDATE;
+  IF offer.accept_request = p_request THEN
+    IF offer.partner_id <> p_player OR offer.partner_uid <> p_uid THEN
+      RAISE EXCEPTION 'Conflicting trade request' USING ERRCODE='22023';
+    END IF;
+    RETURN jsonb_build_object('offer', offer.id, 'received', offer.uid, 'given', offer.partner_uid);
+  END IF;
+  IF offer.status <> 'open' OR offer.expires_at <= statement_timestamp() THEN
+    RAISE EXCEPTION 'The offer is no longer open' USING ERRCODE='P0001';
+  END IF;
+  IF offer.player_id = p_player THEN RAISE EXCEPTION 'You cannot accept your own offer' USING ERRCODE='P0001'; END IF;
+  IF collector.registry_percent(p_player) < needed THEN RAISE EXCEPTION 'Not enough of the registry' USING ERRCODE='P0001'; END IF;
+  IF collector.trades_today(p_player) >= limit_per_day THEN RAISE EXCEPTION 'Daily trade limit reached' USING ERRCODE='P0001'; END IF;
+  IF collector.trades_today(offer.player_id) >= limit_per_day THEN RAISE EXCEPTION 'The author reached the daily trade limit' USING ERRCODE='P0001'; END IF;
+  IF p_uid = offer.uid OR NOT EXISTS (SELECT 1 FROM collector.normal_duplicates(p_player) d WHERE d.uid=p_uid AND d.tier=offer.tier) THEN
+    RAISE EXCEPTION 'This card does not fit the offer' USING ERRCODE='P0002';
+  END IF;
+  IF EXISTS (SELECT 1 FROM collector.owned_cards WHERE player_id=offer.player_id AND uid=p_uid)
+    OR EXISTS (SELECT 1 FROM collector.synthesised_inventory WHERE player_id=offer.player_id AND uid=p_uid)
+    OR EXISTS (SELECT 1 FROM collector.corrupted_inventory WHERE player_id=offer.player_id AND uid=p_uid) THEN
+    RAISE EXCEPTION 'The author already has this card' USING ERRCODE='P0002';
+  END IF;
+
+  -- The offered card leaves the escrow for the player; the player's duplicate goes to the author.
+  DELETE FROM collector.escrow WHERE id=offer.escrow_id;
+  INSERT INTO collector.inventory(player_id,uid,foil,quantity) VALUES (p_player,offer.uid,false,1)
+    ON CONFLICT (player_id,uid,foil) DO UPDATE SET quantity=collector.inventory.quantity+1;
+  UPDATE collector.inventory SET quantity=quantity-1 WHERE player_id=p_player AND uid=p_uid AND NOT foil;
+  INSERT INTO collector.inventory(player_id,uid,foil,quantity) VALUES (offer.player_id,p_uid,false,1)
+    ON CONFLICT (player_id,uid,foil) DO UPDATE SET quantity=collector.inventory.quantity+1;
+  UPDATE collector.trade_offers SET status='accepted', closed_at=statement_timestamp(), escrow_id=NULL,
+    partner_id=p_player, partner_uid=p_uid, accept_request=p_request, accepted_day=collector.game_day(statement_timestamp())
+    WHERE id=p_offer;
+  RETURN jsonb_build_object('offer', offer.id, 'received', offer.uid, 'given', p_uid);
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION collector.trade_market(p_player text)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, collector, pg_temp AS $$
+BEGIN
+  PERFORM collector.expire_trade_offers();
+  RETURN jsonb_build_object(
+    'registry', collector.registry_percent(p_player),
+    'registryNeeded', collector.setting('trades.registry_percent'),
+    'tradesToday', collector.trades_today(p_player),
+    'dailyLimit', collector.setting('trades.daily_limit'),
+    'maxOpenOffers', collector.setting('trades.max_open_offers'),
+    'offers', COALESCE((SELECT jsonb_agg(jsonb_build_object(
+        'id', o.id, 'login', p.login, 'uid', o.uid, 'tier', o.tier, 'createdAt', o.created_at, 'expiresAt', o.expires_at,
+        'matches', COALESCE((SELECT jsonb_agg(d.uid ORDER BY d.uid) FROM collector.normal_duplicates(p_player) d
+          WHERE d.tier=o.tier AND d.uid<>o.uid
+            AND NOT EXISTS (SELECT 1 FROM collector.owned_cards w WHERE w.player_id=o.player_id AND w.uid=d.uid)
+            AND NOT EXISTS (SELECT 1 FROM collector.synthesised_inventory w WHERE w.player_id=o.player_id AND w.uid=d.uid)
+            AND NOT EXISTS (SELECT 1 FROM collector.corrupted_inventory w WHERE w.player_id=o.player_id AND w.uid=d.uid)), '[]'::jsonb))
+        ORDER BY o.created_at DESC)
+      FROM collector.trade_offers o JOIN collector.players p ON p.twitch_id=o.player_id
+      WHERE o.status='open' AND o.player_id<>p_player), '[]'::jsonb),
+    'mine', COALESCE((SELECT jsonb_agg(jsonb_build_object(
+        'id', o.id, 'uid', o.uid, 'tier', o.tier, 'status', o.status, 'createdAt', o.created_at, 'expiresAt', o.expires_at,
+        'partner', pp.login, 'partnerUid', o.partner_uid, 'closedAt', o.closed_at) ORDER BY o.created_at DESC)
+      FROM collector.trade_offers o LEFT JOIN collector.players pp ON pp.twitch_id=o.partner_id
+      WHERE o.player_id=p_player AND o.created_at > statement_timestamp() - interval '30 days'), '[]'::jsonb),
+    'duplicates', COALESCE((SELECT jsonb_agg(jsonb_build_object('uid', d.uid, 'tier', d.tier, 'quantity', d.quantity) ORDER BY d.tier, d.uid)
+      FROM collector.normal_duplicates(p_player) d), '[]'::jsonb));
+END;
+$$;
+
+REVOKE ALL ON FUNCTION collector.trade_offer_accept(text,uuid,uuid,integer) FROM PUBLIC;
+REVOKE ALL ON FUNCTION collector.trade_market(text) FROM PUBLIC;
+
+-- The admin's sheet of a player: each of the last Vaals says whether it corrupted the card (the same
+-- function as in 023_admin_player_sheet.sql otherwise; its outcome stays 'nothing').
+CREATE OR REPLACE FUNCTION collector.admin_player_sheet(p_player text)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, collector, pg_temp AS $$
+DECLARE
+  current_set text := (SELECT active_set FROM collector.season WHERE singleton);
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM collector.players WHERE twitch_id=p_player) THEN RETURN NULL; END IF;
+  RETURN jsonb_build_object(
+    'ascendancy', collector.ascendancy_state(p_player),
+    'held', collector.priest_hold(p_player),
+    'noBalls', collector.no_balls_status(p_player),
+    'runes', COALESCE((SELECT jsonb_agg(jsonb_build_object('id', r.id, 'name', r.name, 'enabled', r.enabled, 'quantity', COALESCE(i.quantity, 0)) ORDER BY r.position)
+      FROM collector.explorer_runes r LEFT JOIN collector.rune_inventory i ON i.rune_id=r.id AND i.player_id=p_player
+      WHERE r.enabled OR i.quantity > 0), '[]'),
+    'wards', COALESCE((SELECT jsonb_agg(jsonb_build_object('uid', uid, 'foil', foil, 'createdAt', created_at) ORDER BY created_at)
+      FROM collector.card_wards WHERE player_id=p_player AND consumed_at IS NULL), '[]'),
+    'offers', COALESCE((SELECT jsonb_agg(jsonb_build_object('id', id, 'uid', uid, 'tier', tier, 'createdAt', created_at, 'expiresAt', expires_at) ORDER BY created_at DESC)
+      FROM collector.trade_offers WHERE player_id=p_player AND status='open'), '[]'),
+    'trades', (SELECT count(*)::int FROM collector.trade_offers WHERE status='accepted' AND (player_id=p_player OR partner_id=p_player)),
+    'escrow', COALESCE((SELECT jsonb_agg(jsonb_build_object('kind', holder_kind, 'uid', uid, 'foil', foil) ORDER BY created_at)
+      FROM collector.escrow WHERE player_id=p_player), '[]'),
+    'corruptions', COALESCE((SELECT jsonb_agg(jsonb_build_object('uid', uid, 'foil', foil, 'outcome', outcome, 'resultUid', result_uid,
+        'source', source, 'blocked', blocked_outcome, 'corrupted', corrupted, 'createdAt', created_at) ORDER BY created_at DESC)
+      FROM (SELECT * FROM collector.corruptions WHERE player_id=p_player AND set_id=current_set ORDER BY created_at DESC LIMIT 8) c), '[]'));
+END;
+$$;
+
+REVOKE ALL ON FUNCTION collector.admin_player_sheet(text) FROM PUBLIC;

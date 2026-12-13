@@ -17,7 +17,8 @@ const pick = (offset: number, count: number) => Array.from({ length: count }, (_
 const hero = pick(3, 1)[0]!
 const others = [...pick(6, 3), ...byTier('T2').slice(0, 1), ...byTier('T3').slice(0, 1)]
 const compared = heroes[2] ?? heroes[0]!
-// ?nombre=60: a grid of that many corrupted cards, like a Coffre full of them, to measure the page;`n// &sans: the same cards without their finish, to compare
+// ?nombre=60: a grid of that many corrupted cards, like a Coffre full of them, to measure the page;
+// &sans: the same cards without their finish, to compare
 const crowd = computed(() => {
   const count = Math.min(200, Math.max(0, Number(useRoute().query.nombre) || 0))
   return Array.from({ length: count }, (_, i) => seasonCards[(i * 7) % seasonCards.length]!)

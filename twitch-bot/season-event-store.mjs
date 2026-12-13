@@ -75,26 +75,19 @@ async function shieldPlans(db, plans, scenario) {
 }
 
 async function applyChanges(db, plan) {
+  // Only cards of the inventory, normal or foil: the events never load a final card (see below)
   for (const { player, stack, delta } of plan.changes) {
-    const synthesised = stack.variant === 'synthesised'
+    const args = [player.id, stack.uid, stack.variant === 'foil']
     if (delta > 0) {
-      if (synthesised) {
-        await db.query(`INSERT INTO collector.synthesised_inventory VALUES($1,$2,1)
-          ON CONFLICT (player_id,uid) DO UPDATE SET quantity=collector.synthesised_inventory.quantity+1`, [player.id, stack.uid])
-      } else {
-        await db.query(`INSERT INTO collector.inventory(player_id,uid,foil,quantity) VALUES($1,$2,$3,1)
-          ON CONFLICT (player_id,uid,foil) DO UPDATE SET quantity=collector.inventory.quantity+1`, [player.id, stack.uid, stack.variant === 'foil'])
-      }
+      await db.query(`INSERT INTO collector.inventory(player_id,uid,foil,quantity) VALUES($1,$2,$3,1)
+        ON CONFLICT (player_id,uid,foil) DO UPDATE SET quantity=collector.inventory.quantity+1`, args)
       continue
     }
     // Delete the last copy in one step so the variant's positive-quantity constraint holds.
-    const table = synthesised ? 'synthesised_inventory' : 'inventory'
-    const variant = synthesised ? '' : ' AND foil=$3'
-    const args = synthesised ? [player.id, stack.uid] : [player.id, stack.uid, stack.variant === 'foil']
-    const deleted = await db.query(`DELETE FROM collector.${table} WHERE player_id=$1 AND uid=$2${variant} AND quantity=1`, args)
+    const deleted = await db.query('DELETE FROM collector.inventory WHERE player_id=$1 AND uid=$2 AND foil=$3 AND quantity=1', args)
     if (!deleted.rowCount) {
-      const updated = await db.query(`UPDATE collector.${table} SET quantity=quantity-1
-        WHERE player_id=$1 AND uid=$2${variant} AND quantity>1`, args)
+      const updated = await db.query(`UPDATE collector.inventory SET quantity=quantity-1
+        WHERE player_id=$1 AND uid=$2 AND foil=$3 AND quantity>1`, args)
       if (!updated.rowCount) throw Error('Event card no longer available')
     }
   }
