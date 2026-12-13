@@ -308,6 +308,11 @@ test.describe("l'Autel, la carte corrompue", () => {
       // The hint: one crack, then two; never a number
       await expect(page.locator('.altar-cracks__crack')).toHaveCount(round)
     }
+    // The series is the card's: placed again after a reload, it still has its two cracks
+    await page.reload()
+    await enterLive(page)
+    await offerFirstCard(page)
+    await expect(page.locator('.altar-cracks__crack')).toHaveCount(2, { timeout: 15_000 })
     await dragOrbOntoCard(page)
     await expect.poll(vaals, { timeout: 45_000, message: 'la troisième Vaal est enregistrée' }).toBe(3)
     await expect(verdict.getByText(w('altar.verdict.corrupted'), { exact: true })).toBeVisible({ timeout: 30_000 })

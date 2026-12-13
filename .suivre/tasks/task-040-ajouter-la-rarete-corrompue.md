@@ -5,7 +5,7 @@ status: doing
 priority: high
 order: a01
 created: 2026-12-13T07:30:00.000Z
-updated: 2026-12-13T07:30:00.000Z
+updated: 2026-12-13T11:30:00.000Z
 ---
 
 Une carte que l'Autel laisse telle quelle trop de fois de suite finit corrompue : une nouvelle rareté, définitive, avec sa finition et son animation à l'Autel.
@@ -59,11 +59,11 @@ Le site, le bot de l'application de bureau et la base se déploient séparément
 
 ## Réalisation
 
-- Base (`db/neon/036_corrupted_cards.sql`) : `corrupted_inventory`, `vaal_streaks`, colonnes `corrupted` et `streak` de `corruptions`, réglages, `corrupt_card`, oubli de la série quand la pile se vide, Registre, sauvegardes, fiche admin d'un joueur, droits du site et du bot.
-- Site : la route de la Vaal renvoie `corrupted` et `streak` ; le catalogue du Coffre renvoie les corrompues et les séries ; Coffre, détail, Autel (finition, animation, fissures), chronique, guide.
-- Bot : les événements ne chargent plus les synthétisées.
+- Base (`db/neon/036_corrupted_cards.sql`) : `corrupted_inventory`, `vaal_streaks`, colonnes `corrupted` et `streak` de `corruptions`, réglages, `corrupt_card`, oubli de la série quand la pile se vide, Registre, sauvegardes, fiche admin d'un joueur (la Vaal qui corrompt y est marquée), Marché (un auteur qui a la carte corrompue l'a déjà), droits du site et du bot.
+- Site : la route de la Vaal renvoie `corrupted` et `streak` ; le catalogue du Coffre renvoie les corrompues et les séries ; Coffre, détail, Autel (finition, animation, fissures), chronique, panneau d'activité, Échelle et menu (les corrompues comptent), guide, Équilibrage (les deux seuils).
+- Bot : les événements ne chargent plus les synthétisées ; application de bureau 0.4.19.
 - Finition et animation reprises du prototype `explo/corrupted-finish` (commit 399d9c5), en corrigeant l'illustration floue de la carte à l'Autel après le marquage.
-- Tests : la série et la corruption en SQL (seuils, Vaal Priest, absorptions, pile vidée, foil), l'Autel de bout en bout (trois « rien » imposés, la carte corrompue au Coffre), les événements qui laissent les corrompues et les synthétisées.
+- Tests : la série et la corruption en SQL (seuils, Vaal Priest, absorptions, pile vidée, foil), l'Autel de bout en bout (trois « rien » imposés, une fissure puis deux, gardées après un rechargement, le marquage, la carte corrompue au Coffre), le Marché, les événements qui laissent les corrompues et les synthétisées (`tools/db/events-final-cards.test.mjs`, qui échoue sur le code d'avant).
 
 ## Critères d'acceptation
 
