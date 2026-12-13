@@ -10,6 +10,6 @@ columns:
   - id: done
     label: Done
 sequences:
-  task: 40
+  task: 42
   doc: 10
   sprint: 2
