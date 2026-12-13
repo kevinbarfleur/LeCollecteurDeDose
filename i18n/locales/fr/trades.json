@@ -92,6 +92,69 @@
       "session": "Ta session a expiré. Recharge la page.",
       "invalid": "Demande invalide. Recharge la page.",
       "lost": "La réponse du Marché s'est perdue. Le Marché est relu : vérifie avant de recommencer, rien n'est compté deux fois."
+    },
+    "how": {
+      "label": "Le Marché en trois gestes",
+      "putTitle": "Pose un doublon",
+      "put": "Une carte que tu as en double part sur l’étal. Tu gardes toujours un exemplaire.",
+      "takenTitle": "Un exilé le prend",
+      "taken": "Il te donne en échange un de ses doublons du même rang, une carte que tu n’as pas.",
+      "bothTitle": "Chacun y gagne",
+      "both": "L’échange est immédiat : une carte de plus au Registre, des deux côtés."
+    },
+    "ledger": {
+      "today": "Échanges du jour",
+      "stall": "Ton étal",
+      "registry": "Registre"
+    },
+    "closed": {
+      "lockedTitle": "Le Marché s’ouvre à {needed} % du Registre.",
+      "locked": "Tu en es à {have} %. Ouvre tes boosters et passe à l’Autel. Tu peux déjà regarder l’étal.",
+      "dayFullTitle": "Limite du jour atteinte.",
+      "dayFull": "Reviens demain pour conclure d’autres échanges. Tes offres restent sur l’étal."
+    },
+    "ticket": {
+      "title": "L’étal",
+      "get": "Tu reçois",
+      "give": "Tu donnes",
+      "from": "de {login} · encore {time}",
+      "gain": "Nouvelle au Registre",
+      "pick": "Choisis ta carte",
+      "keep": "{from} → {to}",
+      "choices": "Ton doublon pour {card}",
+      "whyNone": "Il te faut un doublon {tier} que {login} n’a pas. Tu n’as aucun doublon {tier}.",
+      "whyOwned": "{login} a déjà chacun de tes doublons {tier}.",
+      "tierLabel": "Rang des offres",
+      "allTiers": "Tous",
+      "more": "+{count} autre | +{count} autres"
+    },
+    "stall": {
+      "title": "Ton étal",
+      "empty": "Poser un doublon",
+      "left": "{tier} · encore {time}",
+      "note": "Une offre reste 7 jours. Sans preneur, ta carte revient.",
+      "history": "Tes offres conclues",
+      "historyLine": "{gave} contre {got}, avec {login}",
+      "rules": "Toutes les règles du Marché",
+      "noDuplicate": "Pas de doublon standard à poser pour l’instant."
+    },
+    "balance": {
+      "title": "Conclure l’échange",
+      "give": "Tu donnes",
+      "get": "Tu reçois · de {login}",
+      "keep": "Il t’en restera {count}",
+      "gain": "+1 au Registre",
+      "tiers": "{get} contre {give}",
+      "fine": "L’échange est immédiat et définitif. Il t’en restera {count} aujourd’hui. | L’échange est immédiat et définitif. Il t’en restera {count} aujourd’hui."
+    },
+    "pose": {
+      "title": "Poser un doublon sur l’étal",
+      "all": "Tous ({count})",
+      "copies": "{count} exemplaires · tu en gardes {keep}",
+      "onStall": "Déjà sur l’étal",
+      "summary": "{card} part sur l’étal pour 7 jours. Un exilé pourra la prendre contre un de ses doublons {tier} que tu n’as pas.",
+      "choose": "Choisis le doublon à poser.",
+      "put": "Poser sur l’étal"
     }
   }
 }

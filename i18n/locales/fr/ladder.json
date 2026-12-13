@@ -7,7 +7,7 @@
     "empty": "Personne au classement pour l’instant.",
     "emptyFiltered": "Aucun joueur ne correspond. Élargis ta recherche.",
     "search": {
-      "placeholder": "Chercher un joueur…"
+      "placeholder": "Chercher un exilé…"
     },
     "sort": {
       "label": "Trier le classement",
@@ -71,6 +71,86 @@
       "measure": "Chaque onglet classe selon sa mesure : Complétion par cartes différentes du Registre, T0 par nombre de T0, Foils par nombre de foils, Total cartes par nombre de cartes.",
       "ties": "À égalité, on départage dans cet ordre : cartes différentes, puis T0, puis T1, puis foils, puis nombre total de cartes.",
       "equal": "Si tout est égal, les joueurs sont ex aequo : ils partagent le même rang."
+    },
+    "seasons": {
+      "label": "Saisons",
+      "current": "En cours",
+      "archive": "Archive · {period}",
+      "subtitleArchived": "Les collectionneurs de la saison {number}, tels qu’ils l’ont finie."
+    },
+    "hall": {
+      "season": "La saison",
+      "seasonArchived": "La saison {number}",
+      "exiles": "Exilés",
+      "copies": "Exemplaires",
+      "registry": "Cartes au Registre",
+      "frozen": "Figée le {date}. Rien ne s’y joue plus.",
+      "place": "Ta place",
+      "placeLine": "sur {count} exilés · {percent} % du Registre",
+      "goal": "Encore {count} carte pour passer devant {login}. | Encore {count} cartes pour passer devant {login}.",
+      "leading": "Personne devant toi. Tiens bon.",
+      "archivedAs": "sous le nom {login}",
+      "archivedHint": "Ta collection de la saison {number} est dans ton Coffre.",
+      "absent": "Tu n’étais pas de cette saison.",
+      "absentCurrent": "Ouvre ton premier booster pendant le live pour entrer au Panthéon."
+    },
+    "register": {
+      "exile": "Exilé",
+      "registry": "Registre",
+      "me": "toi",
+      "unlinked": "sans compte retrouvé",
+      "unlinkedTitle": "Ce pseudo de la saison 1 ne mène à aucun compte Twitch aujourd’hui."
+    },
+    "glance": {
+      "line": "{rank} · {percent} % du Registre · {owned} / {total}",
+      "ascendancy": "Ascendance",
+      "none": "Aucune",
+      "open": "Ouvrir sa stèle",
+      "loading": "Le Panthéon cherche sa stèle…"
+    },
+    "stele": {
+      "back": "Classement",
+      "season": "Saison {number} · {name}",
+      "rank": "{rank} du classement · {percent} % du Registre",
+      "rankArchived": "{rank} de la saison {number} · {percent} % du Registre",
+      "noBallsClean": "Aucun malus No Balls",
+      "noBalls": "{level}",
+      "seasonsLabel": "Ses saisons",
+      "seasonTab": "Saison {number}",
+      "seasonLine": "{rank} · {percent} %",
+      "vitrine": "La vitrine",
+      "vitrineEmpty": "Rien à montrer pour l’instant.",
+      "finish": "{tier} · {finish}",
+      "tiers": "Le Registre, rang par rang",
+      "feats": "Hauts faits de la saison",
+      "unknown": "Cet exilé n’a pas de stèle au Panthéon.",
+      "errorTitle": "Stèle introuvable",
+      "previousName": "en saison {number} sous le nom {login}",
+      "noAccount": "Ce pseudo de la saison {number} ne mène à aucun compte Twitch aujourd’hui.",
+      "title": "Stèle de {login}",
+      "among": "Dont",
+      "counts": {
+        "foils": "{count} foil | {count} foils",
+        "synthesised": "{count} synthétisée | {count} synthétisées",
+        "corrupted": "{count} corrompue | {count} corrompues"
+      }
+    },
+    "feats": {
+      "vaals": "Vaals à l’Autel",
+      "synthesised": "Cartes synthétisées",
+      "corrupted": "Cartes corrompues",
+      "trades": "Échanges conclus",
+      "temples": "Temples joués",
+      "boosters": "Boosters ouverts",
+      "copies": "Exemplaires au Coffre"
+    },
+    "coffre": {
+      "open": "Parcourir tout son Coffre",
+      "crumb": "Coffre",
+      "title": "Le Coffre de {login}",
+      "subtitle": "Saison {number} · {rank} · {percent} % du Registre · {owned} / {total}",
+      "empty": "Rien dans ce Coffre pour cette saison.",
+      "emptyFiltered": "Aucune carte ne correspond. Élargis ta recherche."
     }
   }
 }

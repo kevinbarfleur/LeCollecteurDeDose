@@ -103,6 +103,16 @@
       "arriving": "Les boosters arrivent…",
       "signIn": "Connecte-toi avec Twitch pour ouvrir tes boosters.",
       "signInButton": "Se connecter avec Twitch"
+    },
+    "archive": {
+      "title": "Ta collection de la saison {number}, sous le nom {login}",
+      "frozen": "Gardée telle qu’elle était le {date}. Elle ne se vaale plus et ne s’échange pas.",
+      "frozenUndated": "Gardée telle qu’elle était à la fin de la saison. Elle ne se vaale plus et ne s’échange pas.",
+      "noneTitle": "Pas de collection en saison {number}",
+      "none": "Ton compte Twitch n’a pas de collection dans cette saison. Si tu y jouais sous un autre compte, préviens les Doseurs.",
+      "registry": "Registre",
+      "foils": "Foils",
+      "rank": "Rang"
     }
   }
 }

@@ -18,3 +18,5 @@ export const READER = testAccount(1)
 export const ADMIN = testAccount(8)
 /** An admin of its own for the bot's cockpit (bot-cockpit.spec.ts), reset before each of its tests. */
 export const COCKPIT_ADMIN = testAccount(11)
+/** A player with a collection archived in season 1 (ladder.spec.ts), reset before its tests. */
+export const SEASONS = testAccount(12)
