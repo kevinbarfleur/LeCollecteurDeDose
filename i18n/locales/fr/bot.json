@@ -36,6 +36,7 @@
       "lockDropped": "connexion du verrou coupée ({code}) : le bot reste dans le chat et la reprend",
       "lockRetrying": "verrou toujours indisponible ({code}), essai {attempt}",
       "lockRetaken": "verrou repris après {attempts} essai(s)",
+      "lockCleared": "ancienne session du bot fermée sur le serveur (n° {pid}) : elle gardait le verrou après la coupure",
       "answered": "!{command} : {reply}",
       "commandFailed": "!{command} a échoué : {code}",
       "replyLost": "réponse à !{command} non envoyée : {code}",

@@ -26,8 +26,15 @@ const RETRY_DELAYS = [2_000, 5_000, 10_000, 20_000, 30_000]
  * Until December 12, 2026 any drop stopped the bot for good: it went quiet at 9:10 that morning and
  * stayed so until restarted by hand, with no cause written down.
  *
- * `events` (optional) hears what happens: dropped(code), retaken(attempts), and retrying(code, attempt)
- * when a try fails.
+ * A cut network leaves the bot's old session alive on the server for a while: the server has not seen
+ * the cut, and that session still holds the lock. On December 13 at 2:15 the connection was reset, the
+ * retake two seconds later found the lock taken by that very session, took it for another bot, and
+ * stopped the bot. The bot now keeps the server's number of every session that held its lock: a lock
+ * held by one of them is its own, and that session is closed (`pg_terminate_backend`, allowed on the
+ * sessions of one's own role) before taking the lock again.
+ *
+ * `events` (optional) hears what happens: dropped(code), retaken(attempts), retrying(code, attempt)
+ * when a try fails, and cleared(pid) when the bot's own former session was closed to free its lock.
  */
 export async function acquireSeasonBotInstance(connectionString, channel, onLost, events = {}, { delays = RETRY_DELAYS, createClient } = {}) {
   const login = channel.trim().toLowerCase().replace(/^#/, '')
@@ -46,18 +53,38 @@ export async function acquireSeasonBotInstance(connectionString, channel, onLost
   let listeners
   // Why the last check failed, for the journal when it is what closed the connection
   let failure
+  // The server's numbers of the sessions that held the lock for this bot: a lock held by one of them is
+  // this bot's own, left behind by a cut connection.
+  const sessions = new Set()
+
+  const tryLock = connection => connection.query(
+    "SELECT pg_try_advisory_lock(hashtext('collector:twitch-instance'),hashtext($1)) AS acquired, pg_backend_pid() AS pid", [login],
+  ).then(({ rows: [result] }) => result)
+  // Who holds the lock: the session of the two-key advisory lock (pg_locks shows the keys unsigned).
+  const holderOf = connection => connection.query(`SELECT pid FROM pg_locks
+    WHERE locktype = 'advisory' AND granted AND objsubid = 2
+      AND classid::bigint = hashtext('collector:twitch-instance')::bigint & 4294967295
+      AND objid::bigint = hashtext($1)::bigint & 4294967295`, [login]).then(({ rows }) => rows[0]?.pid)
 
   /** A new connection that holds the lock, or an error (code BOT_ALREADY_RUNNING when another bot has it). */
   async function take() {
     const next = make()
     try {
       await next.connect()
-      const { rows: [result] } = await next.query(
-        "SELECT pg_try_advisory_lock(hashtext('collector:twitch-instance'),hashtext($1)) AS acquired", [login],
-      )
+      let result = await tryLock(next)
       if (!result.acquired) {
-        throw Object.assign(new Error('A bot is already connected for this channel'), { code: 'BOT_ALREADY_RUNNING' })
+        const holder = await holderOf(next).catch(() => undefined)
+        if (holder != null && sessions.has(holder)) {
+          // This bot's own session, cut off: closed (waiting up to 5 s for it to go), then the lock again.
+          await next.query('SELECT pg_terminate_backend($1, 5000)', [holder])
+          result = await tryLock(next)
+          if (!result.acquired) throw Object.assign(new Error('The bot\'s former session still holds its lock'), { code: 'BOT_LOCK_LEFT_BEHIND' })
+          events.cleared?.(holder)
+        } else {
+          throw Object.assign(new Error('A bot is already connected for this channel'), { code: 'BOT_ALREADY_RUNNING' })
+        }
       }
+      sessions.add(result.pid)
       return next
     } catch (error) {
       await next.end().catch(() => {})
@@ -105,9 +132,11 @@ export async function acquireSeasonBotInstance(connectionString, channel, onLost
         try {
           const next = await take()
           if (closing) { await next.end().catch(() => {}); return }
+          // Listening fails when the former session still holds the listeners' lock: the new connection
+          // is closed with its lock, or it would block the next try.
           client = next
           watch(next)
-          if (listeners) await listen(next)
+          if (listeners) await listen(next).catch(async error => { await next.end().catch(() => {}); throw error })
           owned = true
           events.retaken?.(attempt)
           return

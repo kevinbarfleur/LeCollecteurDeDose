@@ -65,6 +65,8 @@ const instance = await acquireSeasonBotInstance(process.env.DATABASE_URL, channe
     if (attempt <= 5 || attempt % 10 === 0) void ops?.warn({ source: 'bot', message: wording('bot.log.lockRetrying', { code, attempt }), context: { code, attempt } })
   },
   retaken: attempts => void ops?.info({ source: 'bot', message: wording('bot.log.lockRetaken', { attempts }), context: { attempts } }),
+  // The server still held the bot's former session after the cut: closed to free the lock.
+  cleared: pid => void ops?.warn({ source: 'bot', message: wording('bot.log.lockCleared', { pid }), context: { pid } }),
 })
 const pool = new pg.Pool({
   connectionString: process.env.DATABASE_URL, max: 3, idleTimeoutMillis: 10000,
