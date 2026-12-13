@@ -91,6 +91,11 @@ Le profil `laptop` est le plus proche de ce que vivent les joueurs ; `weak` gros
 - **Comparer deux versions** : `node --experimental-strip-types --no-warnings --env-file=.env.neon.local tools/perf/compare.mjs --a=3101 --b=3100 --profile=laptop --runs=3`.
   Chaque scénario tourne sur l'une puis l'autre, plusieurs fois, et l'outil garde la médiane : une seule mesure varie trop d'une minute à l'autre pour juger un changement.
   La version de référence tourne dans un autre worktree, sur un autre port : `E2E_PORT=3101 node tools/e2e/serve.mjs`.
+- **Trouver ce qui coûte** : `node --experimental-strip-types --no-warnings --env-file=.env.neon.local tools/perf/trace.mjs --label=avant [--against=avant] [--only=coffre] [--css="…"]`.
+  Une trace Chrome de chaque écran, processeur ralenti quatre fois : le temps du fil principal par nature (script, style, peinture) et les fonctions les plus coûteuses, nommées dans les sources grâce aux source maps du build des tests.
+  `--css` ajoute une feuille de style avant la mesure, pour isoler une cause (les animations coupées, par exemple).
+  Quand une page va plus vite, elle dessine plus d'images, et son fil principal reste occupé autant : comparer le coût par image (temps occupé divisé par les images par seconde), pas le temps occupé seul.
+  Les fonctions en tête des pages 3D changent d'un passage à l'autre : ne rien conclure d'un seul passage.
 
 Ce que mesure le nombre d'images par seconde : celles du fil principal, qui fait le style, la mise en page et les animations des pages.
 Le défilement, lui, est dessiné à part : il reste fluide même quand ce nombre baisse, mais les cartes qui entrent à l'écran arrivent plus tard.

@@ -34,6 +34,9 @@ export default defineNuxtConfig({
   // The build of the end-to-end tests (tools/e2e/serve.mjs): a production build in folders of its
   // own, so that it never touches the development server's.
   ...(e2eBuild ? { buildDir: '.nuxt-e2e' } : {}),
+  // The build of the tests also writes the client's source maps, unreferenced by the pages ('hidden'):
+  // tools/perf/trace.mjs reads them to name the functions a Chrome trace finds costly, in the sources.
+  ...(e2eBuild ? { sourcemap: { client: 'hidden' as const } } : {}),
   // i18n/format.js is plain JavaScript shared with the Twitch bot: the server bundles it like its
   // own code instead of leaving it outside (where its path would not resolve).
   nitro: {
@@ -68,7 +71,7 @@ export default defineNuxtConfig({
         'gsap',
         'matter-js',
         'html2canvas',
-        '@formkit/auto-animate/vue',
+        '@formkit/auto-animate',
         '@tanstack/vue-virtual',
       ],
     },
