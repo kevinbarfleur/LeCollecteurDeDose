@@ -4,7 +4,7 @@ import type { SeasonEventDefinition } from '~/types/seasonEvents'
 import SeasonEvents from '~/components/admin/SeasonEvents.vue'
 import SeasonAdminRoles from '~/components/admin/SeasonAdminRoles.vue'
 import SeasonCardPreviews from '~/components/admin/SeasonCardPreviews.vue'
-import type { SeasonAdminSummary, SeasonAdminMetrics, SeasonAdminRequest, SeasonAdminBotSignal } from '~/types/seasonAdmin'
+import type { SeasonAdminSummary, SeasonAdminMetrics, SeasonAdminRequest, SeasonAdminBotSignal, SeasonAdminBotHolder } from '~/types/seasonAdmin'
 import { seasonAdminLink as adminLink, seasonAdminNavigation } from '~/utils/seasonAdminNavigation'
 import { ascendancies } from '~/utils/ascendancies'
 import SeasonAdminNavigation from './SeasonAdminNavigation.vue'
@@ -58,6 +58,8 @@ const state = computed(() => data.value?.state)
 const watchesBot = computed(() => tab.value === 'overview' || tab.value === 'bot' || tab.value === 'events')
 const liveBot = shallowRef<SeasonAdminBotSignal | null>()
 const bot = computed(() => liveBot.value === undefined ? state.value?.bot ?? null : liveBot.value)
+// Where the bot runs, from its lease (a sign of life every ten seconds): known at the first refresh
+const botHolder = shallowRef<SeasonAdminBotHolder | null>(null)
 const botCheckFailed = ref(false)
 let botRequest: AbortController | undefined
 
@@ -66,10 +68,11 @@ async function refreshBotStatus() {
   const request = new AbortController()
   botRequest = request
   try {
-    const result = await $fetch<{ bot: SeasonAdminBotSignal | null }>('/api/sets/admin/bot-status', {
+    const result = await $fetch<{ bot: SeasonAdminBotSignal | null, holder?: SeasonAdminBotHolder | null }>('/api/sets/admin/bot-status', {
       signal: request.signal, timeout: 8000, retry: 0,
     })
     liveBot.value = result.bot
+    botHolder.value = result.holder ?? null
     botCheckFailed.value = false
   } catch {
     if (!request.signal.aborted) botCheckFailed.value = true
@@ -172,7 +175,13 @@ const actionLabels = labelsOf('actions', ['card', 'settings', 'give_boosters', '
 const statusLabels = labelsOf('requestStatus', ['queued', 'applied', 'skipped', 'failed', 'expired'])
 const settingLabels = labelsOf('settings.labels', ['chat_boosters', 'chat_vaals', 'chat_events', 'altar_open', 'activity_visible', 'maintenance'])
 const dateLabel = (value: string) => new Date(value).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'short', timeStyle: 'short' })
+// A lease answers at once: a bot that stops lets go of it, one that starts writes it. A lease silent for
+// thirty seconds (three signs of life) is a bot gone. Without a lease (a bot before version 0.4.17, or
+// none started since), what the bot last reported decides, as before.
+const BOT_SILENT_S = 30
 const botOnline = computed(() => {
+  const holder = botHolder.value
+  if (holder) return holder.silent_s < BOT_SILENT_S && bot.value?.connected !== false
   const signal = bot.value
   const freshness = typeof signal?.automatic_events_enabled === 'boolean' ? 100_000 : signal?.events_available ? 120_000 : 480_000
   return Boolean(signal?.connected && now.value - Date.parse(signal.seen_at) < freshness)
@@ -233,6 +242,7 @@ async function editCard(card?: CardRow) {
 
 let stopClock: ReturnType<typeof setInterval> | undefined
 let botPoll: ReturnType<typeof setInterval> | undefined
+let lastBotPoll = 0
 let desktop: MediaQueryList | undefined
 function onDesktopChange(event: MediaQueryListEvent) { if (event.matches) closeMenu() }
 
@@ -254,7 +264,8 @@ onMounted(() => {
   now.value = Date.now()
   stopClock = setInterval(() => { now.value = Date.now() }, 5000)
   void refreshBotStatus()
-  botPoll = setInterval(refreshBotStatus, 20_000)
+  // Every five seconds on the bot's tab, where an admin starts or stops it; every twenty elsewhere.
+  botPoll = setInterval(() => { if (tab.value === 'bot' || Date.now() - lastBotPoll >= 20_000) { lastBotPoll = Date.now(); void refreshBotStatus() } }, 5_000)
   document.addEventListener('visibilitychange', refreshBotStatus)
   window.addEventListener('online', refreshBotStatus)
   desktop = window.matchMedia('(min-width: 821px)')
@@ -549,7 +560,7 @@ async function toggleMaintenance() {
           <SeasonAdminOverview v-if="tab === 'overview'" :summary="state" :metrics="metrics" :metrics-unavailable="Boolean(metricsError)"
             :active-cards="enabledCardCount" :set-name="setName" :prelaunch="prelaunch" :now="now"
             :requests="pendingRequests" :titles="scenarioNames" :action-labels="actionLabels"
-            :bot="bot" :bot-online="botOnline" :bot-check-failed="botCheckFailed"
+            :bot="bot" :bot-holder="botHolder" :bot-online="botOnline" :bot-check-failed="botCheckFailed"
               :events-ready="eventsReady" :event-availability="eventAvailability" />
 
           <template v-else-if="tab === 'registry'">
@@ -746,7 +757,7 @@ async function toggleMaintenance() {
           <template v-else-if="tab === 'bot'">
             <RunicBox padding="sm" :wear="false" class="admin-panel">
               <h2>{{ t('seasonAdmin.bot.connection') }}</h2>
-              <SeasonBotConnection :signal="bot" :online="botOnline" :check-failed="botCheckFailed" :now="now" />
+              <SeasonBotConnection :signal="bot" :holder="botHolder" :online="botOnline" :check-failed="botCheckFailed" :now="now" />
               <p class="admin-muted">{{ eventAvailability }}</p>
             </RunicBox>
             <SeasonBotJournal :now="now" :online="botOnline" />

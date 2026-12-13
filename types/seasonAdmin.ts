@@ -26,6 +26,15 @@ export type SeasonAdminBotSignal = {
   automatic_events_enabled?: boolean | null
 }
 
+/** Where the bot runs, from its lease (db/neon/035): the PC, and how long it has been silent. */
+export type SeasonAdminBotHolder = {
+  host: string
+  version: string | null
+  acquired_at: string
+  /** Seconds since its last sign of life, by the database's clock (one every ten seconds). */
+  silent_s: number
+}
+
 export type SeasonAdminSummary = {
   setId: string
   settings: SeasonSettings
