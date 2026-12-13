@@ -98,7 +98,13 @@ async function run() {
     const missing = /^Missing ([A-Z_]+)$/.exec(error.message)
     const code = error.code ?? error.name
     if (code === 'BOT_ALREADY_RUNNING') {
-      console.error('Un bot est déjà actif sur cette chaîne. Arrête l’autre instance avant de réessayer.')
+      // Not a failure of this PC: the bot runs elsewhere. The app shows it stopped, with where it runs.
+      const holder = error.holder
+      const since = holder?.since ? new Date(holder.since).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : null
+      console.error(holder?.host
+        ? `Le bot tourne déjà sur le PC « ${holder.host} »${since ? ` depuis ${since}` : ''}. Arrête-le sur ce PC avant de le démarrer ici.`
+        : 'Un bot est déjà actif sur cette chaîne. Arrête l’autre instance avant de réessayer.')
+      process.exit(0)
     } else if (missing && settings.includes(missing[1])) {
       console.error('Réglage manquant dans la configuration : ' + missing[1])
     } else if (['EACCES', 'ENOENT'].includes(code)) {

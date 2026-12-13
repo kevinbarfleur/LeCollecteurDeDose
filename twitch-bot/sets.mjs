@@ -49,33 +49,55 @@ const client = new tmi.Client({
   channels: [channel],
   connection: { secure: true, reconnect: true },
 })
-// The bot's hold on its channel (season-bot-instance.mjs). A dropped connection is taken back on its
-// own; the bot only stops when another bot took the channel meanwhile.
-const instance = await acquireSeasonBotInstance(process.env.DATABASE_URL, channel, () => {
-  console.error('Verrou du bot pris par un autre bot. Connexion au chat arrêtée.')
-  void ops?.error({ source: 'bot', message: wording('bot.log.lockLost'), signature: wording('bot.log.signatures.lockLost') })
-  void stopSeasonBot().finally(() => process.exit(1))
-}, {
-  dropped: code => {
-    console.warn('Connexion du verrou coupée :', code)
-    void ops?.warn({ source: 'bot', message: wording('bot.log.lockDropped', { code }), signature: wording('bot.log.signatures.lockDropped'), context: { code } })
-  },
-  // Every try is logged at first, then one in ten: a PC asleep for an hour must not fill the journal.
-  retrying: (code, attempt) => {
-    if (attempt <= 5 || attempt % 10 === 0) void ops?.warn({ source: 'bot', message: wording('bot.log.lockRetrying', { code, attempt }), context: { code, attempt } })
-  },
-  retaken: attempts => void ops?.info({ source: 'bot', message: wording('bot.log.lockRetaken', { attempts }), context: { attempts } }),
-  // The server still held the bot's former session after the cut: closed to free the lock.
-  cleared: pid => void ops?.warn({ source: 'bot', message: wording('bot.log.lockCleared', { pid }), context: { pid } }),
-})
 const pool = new pg.Pool({
   connectionString: process.env.DATABASE_URL, max: 3, idleTimeoutMillis: 10000,
   connectionTimeoutMillis: 10000, query_timeout: 12000,
 })
 pool.on('error', error => console.warn('Connexion Neon interrompue :', error.code ?? error.name))
 const admin = createSeasonAdminRuntime(pool)
-// Everything the bot does, for the admin's bot tab (ops-log.mjs)
+// Everything the bot does, for the admin's bot tab (ops-log.mjs). Ready before the lock, so that a start
+// refused because the bot runs on another PC is written down too.
 const ops = createOpsLog(pool)
+const seconds = ms => Math.round(Number(ms ?? 0) / 1000)
+// The bot's hold on its channel (season-bot-instance.mjs). A dropped connection is taken back on its
+// own; meanwhile the bot stays in the chat but does nothing (`instance.owns()`). It only stops when
+// another bot, alive, holds the channel.
+let instance
+try {
+  instance = await acquireSeasonBotInstance(process.env.DATABASE_URL, channel, holder => {
+    console.error(holder?.host
+      ? `Bot handed over: le bot tourne désormais sur le PC « ${holder.host} ». Arrêt ici.`
+      : 'Bot handed over: un autre bot tient la chaîne. Arrêt ici.')
+    void ops.error({ source: 'bot', message: holder?.host ? wording('bot.log.lockLostTo', { host: holder.host }) : wording('bot.log.lockLost'),
+      signature: wording('bot.log.signatures.lockLost'), context: holder })
+    // Not a failure of this PC: the bot runs elsewhere (desktop/scripts/runtime.mjs reads the exit code).
+    void stopSeasonBot().finally(() => process.exit(0))
+  }, {
+    dropped: code => {
+      console.warn('Connexion du verrou coupée :', code)
+      void ops.warn({ source: 'bot', message: wording('bot.log.lockDropped', { code }), signature: wording('bot.log.signatures.lockDropped'), context: { code } })
+    },
+    // Every try is logged at first, then one in ten: a PC asleep for an hour must not fill the journal.
+    retrying: (code, attempt) => {
+      if (attempt <= 5 || attempt % 10 === 0) void ops.warn({ source: 'bot', message: wording('bot.log.lockRetrying', { code, attempt }), context: { code, attempt } })
+    },
+    retaken: attempts => void ops.info({ source: 'bot', message: wording('bot.log.lockRetaken', { attempts }), context: { attempts } }),
+    // A former session of this bot, a former run of this PC, or a bot silent for a minute held the lock:
+    // closed on the server to free it.
+    cleared: holder => {
+      console.warn('Verrou libéré :', holder.reason, holder.host ?? '')
+      void ops.warn({ source: 'bot', message: wording(`bot.log.lockCleared.${holder.reason}`, { host: holder.host ?? '?', seconds: seconds(holder.silentMs) }),
+        signature: holder.reason === 'silent' ? wording('bot.log.signatures.takeover') : null, context: holder })
+    },
+  }, { version: botVersion })
+} catch (error) {
+  if (error.code === 'BOT_ALREADY_RUNNING') {
+    await ops.warn({ source: 'bot', message: error.holder?.host ? wording('bot.log.startRefused', { host: error.holder.host }) : wording('bot.log.startRefusedUnknown'),
+      signature: wording('bot.log.signatures.startRefused'), context: error.holder ?? null })
+  }
+  await pool.end().catch(() => {})
+  throw error
+}
 let connectedSince = null
 const listening = { events: false, temple: false, settings: false, openings: false }
 // Each message to the chat is counted, for the rate Twitch allows
@@ -159,6 +181,8 @@ async function syncAdmin() {
           token: process.env.TWITCH_BOT_OAUTH_TOKEN, chattersToken: process.env.TWITCH_CHATTERS_TOKEN,
           admins: new Set((process.env.SEASON_EVENT_ADMIN_TWITCH_IDS ?? '').split(/[\s,]+/).filter(Boolean)),
           automatic: current.automatic,
+          // Nothing while the bot takes its lock back: another bot may hold the channel meanwhile.
+          canAct: () => instance.owns() && !stopping,
         })
       } catch (error) {
         console.warn('Événements Twitch indisponibles :', error.code ?? error.name)
@@ -226,6 +250,7 @@ export function stopSeasonBot() {
   shutdown = (async () => {
     try {
       await Promise.allSettled([client.disconnect(), stopRewards?.(), adminSync, ...pending])
+      await ops.info({ source: 'bot', message: wording('bot.log.stopped'), context: { host: instance.host, instance: instance.instance } })
       if (await instance.check()) {
         // Stopped, the bot still says which version it is (the admin's Bot tab showed none).
         await admin.report({
@@ -246,7 +271,8 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
 try {
   await pool.query("DELETE FROM collector.chat_command_receipts WHERE handled_at < now() - interval '7 days'")
   void ops.purge()
-  void ops.info({ source: 'bot', message: wording('bot.log.started', { version: botVersion }), context: { version: botVersion, channel, rehearsal: Boolean(rehearsalAccount) } })
+  void ops.info({ source: 'bot', message: wording('bot.log.started', { version: botVersion, host: instance.host }),
+    context: { version: botVersion, channel, rehearsal: Boolean(rehearsalAccount), host: instance.host, instance: instance.instance } })
   if (!await instance.check() || stopping) throw Error('Bot lock unavailable')
   await client.connect()
   // Each announcement said in the chat is logged with what it said
@@ -260,11 +286,11 @@ try {
     }
   }
   const announceTemple = createTempleAnnouncer({
-    pool, say: announcing('temple'), canRun: () => !stopping && client.readyState() === 'OPEN',
+    pool, say: announcing('temple'), canRun: () => !stopping && instance.owns() && client.readyState() === 'OPEN',
   })
   // A player saw a T0 in their opening on the site: the chat hears of it (opening-reactions.mjs).
   const announceOpening = createOpeningAnnouncer({
-    pool, names, say: announcing('openings'), canRun: () => !stopping && client.readyState() === 'OPEN',
+    pool, names, say: announcing('openings'), canRun: () => !stopping && instance.owns() && client.readyState() === 'OPEN',
   })
   if (!rehearsalAccount) {
     await instance.listenForEvents(dispatchManualEvent, announceTemple, resyncAdmin, announceOpening)
@@ -276,6 +302,8 @@ try {
     stopRewards = startDailyRewards({
       pool, rewardId, channelId: process.env.TWITCH_CHANNEL_ID, token: process.env.TWITCH_USER_TOKEN,
       canRun: () => !stopping,
+      // The redemptions wait while the bot takes its lock back: another bot may be serving them.
+      canAct: () => instance.owns(),
       announce: async (login, packs, event) => {
         const line = `@${login} ` + (packs ? boostersReady(packs, event, true) : wording('bot.boosters.rewardQuotaUsed'))
         try {

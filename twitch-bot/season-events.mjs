@@ -32,7 +32,9 @@ async function helix(path, token, clientId, params) {
   return await response.json()
 }
 
-export async function startSeasonEvents({ client, pool, cards, channel, botLogin, token, chattersToken, admins, automatic = true }) {
+// `canAct`: whether the bot holds its channel (season-bot-instance.mjs). While it takes its lock back,
+// another bot may hold the channel: no event is opened or applied, not even one asked in the chat.
+export async function startSeasonEvents({ client, pool, cards, channel, botLogin, token, chattersToken, admins, automatic = true, canAct = () => true }) {
   const login = channelLogin(channel)
   const accessToken = token.replace(/^oauth:/, '')
   const chatToken = chattersToken?.replace(/^oauth:/, '') ?? accessToken
@@ -94,7 +96,7 @@ export async function startSeasonEvents({ client, pool, cards, channel, botLogin
   }
 
   async function resolveEvent(event, early) {
-    if (event.busy || event.done || !listening || paused) return
+    if (event.busy || event.done || !listening || paused || !canAct()) return
     event.busy = true
     try {
       const result = await applySeasonEvent(pool, catalog, {
@@ -135,7 +137,7 @@ export async function startSeasonEvents({ client, pool, cards, channel, botLogin
   function schedule() {
     setTimeout(async () => {
       try {
-        if (!automatic || paused || !listening || !await streamState() || !listening) return
+        if (!automatic || paused || !listening || !canAct() || !await streamState() || !listening) return
         const event = { id: 'automatic:' + randomUUID(), start: Date.now(), source: 'automatic', scenario: randomScenario() }
         current = event
         setTimeout(() => void closeWindow(event), WINDOW)
