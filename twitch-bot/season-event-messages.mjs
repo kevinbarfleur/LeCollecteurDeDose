@@ -53,8 +53,8 @@ export const scenarioSigns = {
   league_start: '🚀', league_end_fire_sale: '🔥', flashback_event: '⏪', path_of_math_drama: '🧮', patch_notes: '📜',
 }
 
-// The default lines of every event and effect (docs/ton/EVENEMENTS-DU-CHAT.md): what happens, then a
-// short joke. One is drawn each time; the lines the admin writes (collector.admin_event_messages) come
+// The default lines of every individual event and effect (docs/ton/EVENEMENTS-DU-CHAT.md): what
+// happens, then a short joke. A group event says its result in one line (groupResultLine). One is drawn each time; the lines the admin writes (collector.admin_event_messages) come
 // first.
 export const scenarioLines = {
   blessing_rngesus: { gain_orb: [
@@ -111,66 +111,74 @@ export const scenarioLines = {
     '@{username} perd {card}. Sirus ne s’est même pas levé.',
     'Un exemplaire de {card} disparaît du Coffre de @{username}. « Die. »',
   ] },
-  bow_meta: { foil: [
-    '{card} de @{username} devient foil. Les arcs sont encore méta, rien de nouveau.',
-    '@{username} : {card} passe foil. La ligue des archers continue.',
-  ] },
-  caster_supremacy: { foil: [
-    '{card} de @{username} devient foil. Les casters reprennent le pouvoir.',
-    '@{username} : {card} passe foil. Il était temps qu’ils buffent les sorts.',
-  ] },
-  divine_blessing: { foil: [
-    '{card} de @{username} devient foil. Une Divine, en mieux.',
-    '@{username} : {card} passe foil. Béni sans même avoir prié.',
-  ] },
-  melee_funeral: { remove: [
-    '@{username} perd {card}. Le mêlée est mort, encore.',
-    '{card} de @{username} est enterrée. RIP mêlée, ligue après ligue.',
-  ] },
-  harvest_nerf: { dull: [
-    '{card} de @{username} perd son foil. Harvest a encore pris cher.',
-    '@{username} : {card} redevient standard. Le craft était trop bien, donc nerf.',
-  ] },
-  aura_stacker_rip: {
-    dull: ['{card} de @{username} redevient standard. Les auras ne suffisaient plus.'],
-    remove: ['@{username} perd {card}. Le build ne tenait qu’à un fil.'],
-  },
-  vaal_roulette: {
-    foil: ['Pile pour @{username} : {card} devient foil. La roulette a souri.'],
-    remove: ['Face pour @{username} : {card} part en fumée. La roulette ne pardonne pas.'],
-  },
-  mirror_event: { copy: [
-    '@{username} reçoit une copie de {card}. Kalandra régale tout le monde.',
-    'Un exemplaire de plus de {card} pour @{username}.',
-  ] },
-  heist_gone_wrong: { transfer: [
-    '{card} passe de @{username} à @{targetUsername}. Le plan était parfait, sur le papier.',
-    '@{targetUsername} récupère {card} de @{username}. Le Heist a mal tourné.',
-  ] },
-  steelmage_rip: { remove: [
-    '@{username} perd {card}. RIP, comme en Hardcore.',
-    '{card} de @{username} est perdue pour de bon. Pas de checkpoint.',
-  ] },
-  league_start: { gift: [
-    '@{username} reçoit {card}. Day one, Coffre plein.',
-    'Kit de départ pour @{username} : {card}.',
-  ] },
-  league_end_fire_sale: {
-    foil: ['@{username} : {card} passe foil. Les soldes de fin de ligue.'],
-    remove: ['@{username} perd {card}. Tout doit disparaître.'],
-  },
-  flashback_event: {
-    gift: ['@{username} reçoit {card}. Retour aux vieilles ligues.'],
-    foil: ['{card} de @{username} devient foil. C’était mieux avant.'],
-  },
-  path_of_math_drama: {
-    transfer: ['{card} passe de @{username} à @{targetUsername}. Les maths ont parlé.'],
-    dull: ['{card} de @{username} redevient standard. Recalcule tes DPS.'],
-  },
-  patch_notes: {
-    foil: ['{card} de @{username} devient foil. Buff dans les patch notes.'],
-    remove: ['@{username} perd {card}. Nerf non documenté.'],
-  },
+}
+
+// The group events (decision of December 13, 2026): the bot announces the event when its window opens,
+// then says its result in one line once it fell on several people of the chat.
+export const groupAnnouncements = {
+  bow_meta: 'Les arcs sont méta ce soir. Quelques archers du chat vont en profiter.',
+  caster_supremacy: 'Les casters reprennent le pouvoir. Quelques exilés du chat vont briller.',
+  divine_blessing: 'Une bénédiction tombe sur le chat. Quelques exilés vont en profiter.',
+  mirror_event: 'Un Mirror of Kalandra traîne dans le chat. Quelques exilés vont dupliquer une carte.',
+  league_start: 'Nouvelle ligue ! Quelques exilés du chat reçoivent leur kit de départ.',
+  flashback_event: 'Retour aux vieilles ligues. Quelques exilés du chat vont en profiter.',
+  melee_funeral: 'Le mêlée est mort, encore. Quelques exilés du chat vont perdre une arme.',
+  harvest_nerf: 'Harvest se fait nerf. Quelques foils du chat vont perdre leur éclat.',
+  aura_stacker_rip: 'Les aura stackers pleurent. Quelques bijoux du chat vont y passer.',
+  heist_gone_wrong: 'Un Heist tourne mal. Quelques cartes du chat vont changer de main.',
+  steelmage_rip: 'RIP Steelmage. Quelques exilés du chat vont perdre une grosse carte.',
+  path_of_math_drama: 'Drama sur les maths de GGG. Quelques exilés du chat vont le sentir passer.',
+  vaal_roulette: 'La roulette tourne. Pour quelques exilés du chat, ce sera foil ou fumée.',
+  league_end_fire_sale: 'Fin de ligue, tout doit disparaître. Quelques exilés du chat vont voir.',
+  patch_notes: 'Les patch notes tombent. Buff ou nerf, quelques exilés du chat vont le découvrir.',
+}
+// How the result of a group event names each card, and what happened to it (one, several)
+const groupEffects = {
+  foil: { item: '{card} (@{username})', verb: ['passe foil', 'passent foil'] },
+  dull: { item: '{card} (@{username})', verb: ['redevient standard', 'redeviennent standard'] },
+  remove: { item: '{card} (@{username})', verb: ['part en fumée', 'partent en fumée'] },
+  copy: { item: '{card} (@{username})', verb: ['est dupliquée', 'sont dupliquées'] },
+  gift: { item: '{card} pour @{username}', verb: ['', ''] },
+  transfer: { item: '{card} (@{username} → @{targetUsername})', verb: ['change de main', 'changent de main'] },
+}
+const listed = items => items.length > 1 ? `${items.slice(0, -1).join(', ')} et ${items.at(-1)}` : items[0] ?? ''
+
+/** The sign and the name of an event, at the head of its lines. */
+export function eventHead(scenario, title) {
+  return scenario && scenarioSigns[scenario] ? `${scenarioSigns[scenario]} ${title}` : title
+}
+
+/** The line that announces a group event when its window opens (the admin's « start » first). */
+export function groupAnnouncement({ scenario, title }, messages = {}, choose = Math.random) {
+  const custom = Array.isArray(messages.start) && messages.start.length ? messages.start[Math.floor(choose() * messages.start.length)] : undefined
+  const text = custom ? formatEventTemplate(custom, { title, count: '' }) : groupAnnouncements[scenario] ?? ''
+  return Array.from(`${eventHead(scenario, title)} arrive · ${text}`.replace(/[\x00-\x1f\x7f]+/g, ' ')).slice(0, 440).join('')
+}
+
+/** The line when a group event finds nobody to fall on. */
+export function groupEmptyLine({ scenario, title }) {
+  return `${eventHead(scenario, title)} · Personne à portée cette fois.`
+}
+
+/** The result of a group event in one line: who, which card, what happened. */
+export function groupResultLine({ scenario, title, plans = [] }) {
+  const people = new Set(plans.flatMap(plan => plan.players ?? []))
+  const bySlot = new Map()
+  const asides = []
+  for (const notice of plans.flatMap(plan => plan.notices ?? [])) {
+    const effect = groupEffects[notice.slot]
+    if (!effect) { asides.push(notice.text); continue }
+    const items = bySlot.get(notice.slot) ?? []
+    items.push(formatEventTemplate(effect.item, notice.values ?? {}))
+    bySlot.set(notice.slot, items)
+  }
+  const sentences = [...bySlot].map(([slot, items]) => {
+    const verb = groupEffects[slot].verb[items.length > 1 ? 1 : 0]
+    return verb ? `${listed(items)} ${verb}` : listed(items)
+  })
+  const count = `${people.size} ${people.size > 1 ? 'exilés' : 'exilé'}`
+  const line = `${eventHead(scenario, title)} · ${count} : ${sentences.join(' ; ')}.${asides.length ? ' ' + asides.join(' ') : ''}`
+  return Array.from(line.replace(/[\x00-\x1f\x7f]+/g, ' ')).slice(0, 480).join('')
 }
 
 /** The tone of an event (bonus, malus, mixed) and the effects it can have, for the site's panel. */
@@ -220,14 +228,21 @@ export function formatEventTemplate(template, values) {
   return template.replace(/\{([A-Za-z]+)\}/g, (_, key) => String(values[key] ?? '')).replace(/\s+/g, ' ').trim()
 }
 
-export function eventChatLines({ scenario, title, summary, plans = [] }, messages = {}, choose = Math.random) {
+export function eventChatLines({ scenario, title, summary, plans = [], group = false }, messages = {}, choose = Math.random, { announced = false } = {}) {
+  if (group) {
+    const lines = announced ? [] : [groupAnnouncement({ scenario, title }, messages, choose)]
+    lines.push(plans.length ? groupResultLine({ scenario, title, plans }) : groupEmptyLine({ scenario, title }))
+    const end = Array.isArray(messages.end) && messages.end.length ? messages.end[Math.floor(choose() * messages.end.length)] : undefined
+    if (end) lines.push(`${eventHead(scenario, title)} · ${formatEventTemplate(end, { title, count: plans.length })}`)
+    return lines
+  }
   const own = (scenario && scenarioLines[scenario]) || {}
   const variant = slot => {
     const custom = messages[slot]
     const options = Array.isArray(custom) && custom.length ? custom : own[slot]
     return Array.isArray(options) && options.length ? options[Math.floor(choose() * options.length)] : undefined
   }
-  const head = scenario && scenarioSigns[scenario] ? `${scenarioSigns[scenario]} ${title}` : title
+  const head = eventHead(scenario, title)
   const whole = { title, count: new Set(plans.flatMap(plan => plan.players ?? [])).size }
   const intro = variant('start')
   const outro = variant('end')

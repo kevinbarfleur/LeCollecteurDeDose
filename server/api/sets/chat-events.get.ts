@@ -28,9 +28,13 @@ export default defineEventHandler(async (event): Promise<SeasonChatEvent[]> => {
   return rows.map(row => {
     const definition = (scenarios as Record<string, { title: string, group: boolean }>)[row.scenario]
     const identity = scenarioTone(row.scenario) as { tone: SeasonChatEvent['tone'], effects: ChatEventEffect[] } | null
+    const group = Boolean(definition?.group)
     return {
       id: row.id, summary: row.summary, applied_at: row.applied_at, scenario: row.scenario,
-      title: definition?.title ?? row.scenario, group: Boolean(definition?.group),
+      title: definition?.title ?? row.scenario, group,
+      // The bot keeps a group event's parts apart with « ; » (twitch-bot/season-event-store.mjs)
+      parts: group ? row.summary.split(' ; ') : [row.summary],
+      people: new Set(row.summary.match(/@\w+/g) ?? []).size,
       tone: identity?.tone ?? 'mixed', effect: effectOf(row.summary, identity?.effects ?? []),
     }
   })

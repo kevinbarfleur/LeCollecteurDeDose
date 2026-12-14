@@ -80,82 +80,16 @@ Les jetons : `{username}` le joueur, `{card}` la carte, `{oldCard}` et `{newCard
 
 ## Événements de groupe
 
-Une ligne par joueur touché, avec le même signe. Leur forme est à repenser : ils ne sont jamais tirés automatiquement, et dans le chat on ne les distingue pas des événements individuels.
+Décidé par Kevin le 13 décembre 2026 :
 
-### 🏹 Bow Meta · bonus
-
-- {card} de @{username} devient foil. Les arcs sont encore méta, rien de nouveau.
-- @{username} : {card} passe foil. La ligue des archers continue.
-
-### 🔮 Caster Supremacy · bonus
-
-- {card} de @{username} devient foil. Les casters reprennent le pouvoir.
-- @{username} : {card} passe foil. Il était temps qu'ils buffent les sorts.
-
-### 🌟 Divine Blessing · bonus
-
-- {card} de @{username} devient foil. Une Divine, en mieux.
-- @{username} : {card} passe foil. Béni sans même avoir prié.
-
-### ⚰️ Melee Funeral · malus
-
-- @{username} perd {card}. Le mêlée est mort, encore.
-- {card} de @{username} est enterrée. RIP mêlée, ligue après ligue.
-
-### 🌾 Harvest Nerf · malus
-
-- {card} de @{username} perd son foil. Harvest a encore pris cher.
-- @{username} : {card} redevient standard. Le craft était trop bien, donc nerf.
-
-### 💀 Aura Stacker RIP · malus
-
-- Foil perdu : {card} de @{username} redevient standard. Les auras ne suffisaient plus.
-- Carte détruite : @{username} perd {card}. Le build ne tenait qu'à un fil.
-
-### 🎰 Vaal Roulette · mixte
-
-- Foil : pile pour @{username}, {card} devient foil. La roulette a souri.
-- Carte détruite : face pour @{username}, {card} part en fumée. La roulette ne pardonne pas.
-
-### 🪞 Mirror of Kalandra · bonus
-
-- @{username} reçoit une copie de {card}. Kalandra régale tout le monde.
-- Un exemplaire de plus de {card} pour @{username}.
-
-### 🚨 Heist Gone Wrong · malus
-
-- {card} passe de @{username} à @{targetUsername}. Le plan était parfait, sur le papier.
-- @{targetUsername} récupère {card} de @{username}. Le Heist a mal tourné.
-
-### 🪦 Steelmage RIP · malus
-
-- @{username} perd {card}. RIP, comme en Hardcore.
-- {card} de @{username} est perdue pour de bon. Pas de checkpoint.
-
-### 🚀 League Start · bonus
-
-- @{username} reçoit {card}. Day one, Coffre plein.
-- Kit de départ pour @{username} : {card}.
-
-### 🔥 Fire Sale · mixte
-
-- Foil : @{username}, {card} passe foil. Les soldes de fin de ligue.
-- Carte détruite : @{username} perd {card}. Tout doit disparaître.
-
-### ⏪ Flashback Event · bonus
-
-- Carte offerte : @{username} reçoit {card}. Retour aux vieilles ligues.
-- Foil : {card} de @{username} devient foil. C'était mieux avant.
-
-### 🧮 Path of Math Drama · malus
-
-- Carte transférée : {card} passe de @{username} à @{targetUsername}. Les maths ont parlé.
-- Foil perdu : {card} de @{username} redevient standard. Recalcule tes DPS.
-
-### 📜 Patch Notes · mixte
-
-- Foil : {card} de @{username} devient foil. Buff dans les patch notes.
-- Carte détruite : @{username} perd {card}. Nerf non documenté.
+- Un événement automatique sur sept est un événement de groupe, quand au moins trois personnes sont dans le chat.
+- Le bot l'annonce à l'ouverture de sa fenêtre : « 🏹 Bow Meta arrive · Les arcs sont méta ce soir. Quelques archers du chat vont en profiter. »
+- Trente secondes plus tard, il tombe sur plusieurs personnes tirées au hasard, comme pour un événement individuel : quatre au plus, jamais quelqu'un touché dans les quatre dernières heures, les moins touchés de la semaine d'abord. Parler dans le chat ne déclenche rien.
+- Le résultat tient en une ligne : « 🏹 Bow Meta · 3 exilés : Lioneye's Glare (@seiknz), Death's Harp (@hazu_sc) et Quill Rain (@dolorki) passent foil. »
+- Si personne n'est à portée : « 🏹 Bow Meta · Personne à portée cette fois. »
+- Un événement mixte tire pile ou face pour chacun : « 🎰 Vaal Roulette · 2 exilés : Headhunter (@a) passe foil ; Mageblood (@b) part en fumée. »
+- Dans le panneau, un seul événement « Groupe · 3 exilés », une ligne par personne.
+- Les annonces sont dans `twitch-bot/season-event-messages.mjs` (`groupAnnouncements`) ; l'annonce et la fin se personnalisent dans l'administration.
 
 ## Les protections
 

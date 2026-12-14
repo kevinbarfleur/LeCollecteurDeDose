@@ -173,7 +173,8 @@ export async function applySeasonEvent(pool, catalog, { id, channel, scenario, s
     }
     if (plans.length && plans.every(plan => plan.players.every(isPresent))) {
       await shieldPlans(db, plans, scenario)
-      const summary = plans.map(plan => plan.text).join(' · ')
+      // A group event keeps one part per person, apart (« ; »): the site lists them (chat-events.get.ts)
+      const summary = plans.map(plan => plan.text).join(definition.group ? ' ; ' : ' · ')
       await db.query('INSERT INTO collector.chat_events(id,channel,scenario,source,summary) VALUES($1,$2,$3,$4,$5)',
         [id, channel, scenario, source, summary])
       for (const plan of plans) {
@@ -186,7 +187,7 @@ export async function applySeasonEvent(pool, catalog, { id, channel, scenario, s
       }
       await db.query('COMMIT')
       return {
-        scenario, title: definition.title, summary: plans.map(plan => plan.text),
+        scenario, title: definition.title, group: Boolean(definition.group), summary: plans.map(plan => plan.text),
         plans: plans.map(plan => ({ players: plan.players.map(player => player.id), notices: plan.notices })),
       }
     }

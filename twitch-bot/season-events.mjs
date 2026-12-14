@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { applySeasonEvent } from './season-event-store.mjs'
 import { randomScenario, scenarios } from './season-scenarios.mjs'
-import { eventChatLines } from './season-event-messages.mjs'
+import { eventChatLines, groupAnnouncement, groupEmptyLine } from './season-event-messages.mjs'
+import { GROUP_MIN_PRESENT } from './season-scenarios.mjs'
 import { wording } from './wording.mjs'
 import { cleanChatMessage } from './chat-text.mjs'
 
@@ -95,6 +96,15 @@ export async function startSeasonEvents({ client, pool, cards, channel, botLogin
     return [...roster.values()]
   }
 
+  async function eventMessages(scenario) {
+    const templates = await pool.query('SELECT slot,variants FROM collector.admin_event_messages WHERE scenario=$1', [scenario])
+      .catch(error => {
+        if (error.code !== '42P01') console.warn('Event templates unavailable:', error.code ?? error.name)
+        return { rows: [] }
+      })
+    return Object.fromEntries(templates.rows.map(row => [row.slot, row.variants]))
+  }
+
   async function resolveEvent(event, early) {
     if (event.busy || event.done || !listening || paused || !canAct()) return
     event.busy = true
@@ -106,16 +116,16 @@ export async function startSeasonEvents({ client, pool, cards, channel, botLogin
       if (result) {
         event.done = true
         if (!listening || paused) return result
-        const templates = await pool.query('SELECT slot,variants FROM collector.admin_event_messages WHERE scenario=$1', [event.scenario])
-          .catch(error => {
-            if (error.code !== '42P01') console.warn('Event templates unavailable:', error.code ?? error.name)
-            return { rows: [] }
-          })
-        const messages = Object.fromEntries(templates.rows.map(row => [row.slot, row.variants]))
-        for (const line of eventChatLines(result, messages)) {
+        const messages = await eventMessages(event.scenario)
+        for (const line of eventChatLines(result, messages, Math.random, { announced: Boolean(event.announced) })) {
           if (!listening || paused) break
           await client.say(channel, line)
         }
+      } else if (event.announced && !early && listening && !paused) {
+        // An announced group event that found nobody says so, rather than leave the chat waiting
+        event.done = true
+        const definition = scenarios[event.scenario]
+        await client.say(channel, groupEmptyLine({ scenario: event.scenario, title: definition.title }))
       }
       return result
     } finally {
@@ -138,8 +148,15 @@ export async function startSeasonEvents({ client, pool, cards, channel, botLogin
     setTimeout(async () => {
       try {
         if (!automatic || paused || !listening || !canAct() || !await streamState() || !listening) return
-        const event = { id: 'automatic:' + randomUUID(), start: Date.now(), source: 'automatic', scenario: randomScenario() }
+        // A group event needs a few people in the chat; it is announced as its window opens
+        const start = Date.now()
+        const scenario = randomScenario(Math.random, { group: presence(start).length >= GROUP_MIN_PRESENT })
+        const event = { id: 'automatic:' + randomUUID(), start, source: 'automatic', scenario }
         current = event
+        if (scenarios[scenario].group) {
+          event.announced = true
+          await client.say(channel, groupAnnouncement({ scenario, title: scenarios[scenario].title }, await eventMessages(scenario)))
+        }
         setTimeout(() => void closeWindow(event), WINDOW)
       } catch (error) {
         console.warn('Season event window skipped:', error.code ?? error.name)
@@ -192,7 +209,8 @@ export async function startSeasonEvents({ client, pool, cards, channel, botLogin
     departed.delete(name)
     speakers.set(id, { at: Date.now(), login: name })
     const event = current
-    if (!event || event.done || event.talkTimer || event.busy || Date.now() >= event.start + WINDOW) return
+    // A group event falls when its window closes, on people drawn at random: speaking does not hasten it
+    if (!event || event.done || event.talkTimer || event.busy || event.announced || Date.now() >= event.start + WINDOW) return
     event.talkTimer = setTimeout(() => {
       event.talkTimer = undefined
       if (current === event) void resolveEvent(event, Date.now() < event.start + WINDOW)

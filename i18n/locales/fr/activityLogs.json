@@ -45,6 +45,7 @@
       "bonus": "Bonus",
       "malus": "Malus",
       "mixed": "Mixte"
-    }
+    },
+    "group": "Groupe · {count} exilé | Groupe · {count} exilés"
   }
 }
