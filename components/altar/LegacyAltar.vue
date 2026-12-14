@@ -87,7 +87,7 @@ const props = defineProps<{
   seasonOnly?: { uid: number; foil: boolean } | null;
 }>();
 const emit = defineEmits<{
-  restart: []; retry: []; 'toggle-live': []; offering: [card: Card | null];
+  restart: []; retry: []; offering: [card: Card | null];
   // After a failed real corruption: read the reserve again from the server, keeping the verdict shown.
   resync: [];
   // A real corruption of the season Altar, with what the server says about the gauge and passives.
@@ -116,7 +116,6 @@ const seal3d = vaalStudy;
 const AltarVaalSeal3D = defineAsyncComponent(() => import("~/components/altar/AltarVaalSeal3D.vue"));
 const showVerdicts = !reference || vaalStudy;
 const isLiveAltar = computed(() => !adminTest && Boolean(props.seasonLive));
-const canToggleLive = computed(() => !adminTest && Boolean(props.seasonCanPlayLive));
 const canForceOutcome = computed(() => adminTest || reference || (season && (!isLiveAltar.value || props.seasonForceLive) && props.seasonCanForce));
 const testCardById = new Map((props.adminTestCards ?? []).map(card => [card.id, card]));
 const testEditions = new Map((props.adminTestCards ?? []).map(card => [
@@ -2759,12 +2758,7 @@ defineExpose({ showcaseState, showcaseSelect, showcasePick, showcaseMove, showca
         <slot v-else-if="$slots.banner" name="banner" />
         <div v-else-if="season" class="altar-reference">
           <strong>{{ t(seasonReplay ? "altar.live.replay" : isLiveAltar ? "altar.live.mode" : "altar.practice.mode") }}</strong>
-          · {{ t(seasonReplay ? "altar.live.replayNotice" : isLiveAltar ? "altar.live.notice" : canToggleLive ? "altar.live.practiceNotice" : "altar.practice.notice") }}
-          <RunicButton v-if="canToggleLive" variant="secondary" size="sm"
-            :disabled="isResolvingCorruption || isDraggingOrb || seasonLoading"
-            @click="emit('toggle-live')">
-            {{ t(isLiveAltar ? "altar.live.try" : "altar.live.enter") }}
-          </RunicButton>
+          · {{ t(seasonReplay ? "altar.live.replayNotice" : isLiveAltar ? "altar.live.notice" : "altar.practice.notice") }}
           <RunicButton v-if="seasonReplay && verdict" variant="secondary" size="sm"
             :disabled="isResolvingCorruption" @click="emit('restart')">
             {{ t("altar.live.replayAgain") }}

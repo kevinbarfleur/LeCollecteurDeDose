@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import LegacyAltar from "~/components/altar/LegacyAltar.vue";
+import AltarClosed from "~/components/altar/AltarClosed.vue";
 import NoBallsAltarNote from "~/components/noBalls/NoBallsAltarNote.vue";
 import AscendancyAltarNote, { type AltarPowerEcho } from "~/components/ascendancy/AscendancyAltarNote.vue";
 import PriestSaveDialog from "~/components/ascendancy/PriestSaveDialog.vue";
@@ -25,9 +26,19 @@ const demo = ref(true);
 const loading = ref(Boolean(twitchId.value));
 const failed = ref(false);
 const canForce = ref(false);
-const live = ref(false);
 const balance = ref(0);
 const canPlayLive = computed(() => Boolean(setsLiveAltar && twitchId.value && settings.value?.altarOpen));
+// No trial on the site (decision of December 14, 2026): a player signed in plays with their real
+// cards and orbs, every Vaal counts. The trial lives in the admin only (Admin > Altar test). Before
+// the season's live Altar (setsLiveAltar off), the Altar stays a demonstration.
+const live = computed(() => canPlayLive.value);
+/** Signed out, or the Altar closed: the Altar is not shown, only what to do. */
+const gate = computed<"signIn" | "closed" | "loading" | null>(() => {
+  if (!setsLiveAltar) return null;
+  if (setsTwitchLogin && !twitchId.value) return "signIn";
+  if (!settings.value) return "loading";
+  return settings.value.altarOpen ? null : "closed";
+});
 const revision = ref(0);
 const retry = ref(0);
 const noBalls = useNoBalls();
@@ -35,7 +46,6 @@ onMounted(() => { if (twitchId.value) void noBalls.refresh(); });
 watch(live, liveMode => { if (liveMode) void noBalls.refresh(); });
 
 onMounted(() => {
-  watch(twitchId, () => { live.value = false; });
   watch([twitchId, retry, live], async ([id, , liveMode], _, onCleanup) => {
     let current = true;
     onCleanup(() => { current = false; });
@@ -109,7 +119,8 @@ async function loadAscendancy() {
       ? (await fetchSeason<ExplorerState>("/api/sets/explorer")).wards : [];
   } catch { ascendancy.value = undefined; }
 }
-watch([live, twitchId], () => { echo.value = null; void loadAscendancy(); });
+// The Altar is live as soon as it opens (no trial to leave first): the ascendancy loads at once
+onMounted(() => watch([live, twitchId], () => { echo.value = null; void loadAscendancy(); }, { immediate: true }));
 // Vaal Priest: after a destruction, the spiral asks once the card has crumbled on the Altar.
 const spiralReady = ref(true);
 let spiralTimer: ReturnType<typeof setTimeout> | undefined;
@@ -186,12 +197,21 @@ const cardName = (uid: number) => cardByUid.get(uid)?.name ?? t("altar.season.so
 </script>
 
 <template>
-  <LegacyAltar ref="altar" :key="revision" season-practice carved-socket
+  <div v-if="gate === 'signIn'" class="season-altar-gate">
+    <RunicBox padding="lg" max-width="460px" centered>
+      <h1 class="season-altar-gate__title">{{ t("altar.auth.title") }}</h1>
+      <p class="season-altar-gate__text">{{ t("altar.auth.description") }}</p>
+      <RunicButton href="/auth/twitch/start" :external="false" variant="twitch" icon="twitch">{{ t("altar.auth.button") }}</RunicButton>
+    </RunicBox>
+  </div>
+  <AltarClosed v-else-if="gate === 'closed'" />
+  <p v-else-if="gate === 'loading'" class="season-altar-gate season-altar-gate__text" role="status">{{ t("collection.loading") }}</p>
+  <LegacyAltar v-else ref="altar" :key="revision" season-practice carved-socket
     :season-cards="cards" :season-catalogue="catalogue" :season-demo="demo"
     :season-loading="loading" :season-failed="failed" :season-can-force="canForce"
     :season-live="live" :season-balance="balance" :season-can-play-live="canPlayLive"
     :season-only="held"
-    @toggle-live="live = !live" @restart="revision++" @retry="retry++" @resync="resync"
+    @restart="revision++" @retry="retry++" @resync="resync"
     @corrupted="corrupted" @offering="offering">
     <template #altar-note="{ card, live: playing, verdict, drop, orbs }">
       <NoBallsAltarNote :selected="Boolean(card)" :demo="!playing" :verdict="verdict" :drop="drop" :orbs="orbs" />
@@ -200,6 +220,12 @@ const cardName = (uid: number) => cardByUid.get(uid)?.name ?? t("altar.season.so
         :echo="echo" :card-name="cardName" />
     </template>
   </LegacyAltar>
-  <PriestSaveDialog v-if="spiral" :name="cardName(spiral.uid)" :foil="spiral.foil" :cost="ascendancy?.saveCost ?? 5"
+  <PriestSaveDialog v-if="!gate && spiral" :name="cardName(spiral.uid)" :foil="spiral.foil" :cost="ascendancy?.saveCost ?? 5"
     :orbs="ascendancy?.orbs ?? 0" :expires-at="spiral.expiresAt" :busy="saving" :error="spiralError" @save="save" @release="release" />
 </template>
+
+<style scoped>
+.season-altar-gate { display: flex; min-height: 60vh; align-items: center; justify-content: center; text-align: center; }
+.season-altar-gate__title { margin: 0 0 .6rem; color: var(--text-strong); font: 700 1.4rem "Cinzel", serif; }
+.season-altar-gate__text { margin: 0 0 1.2rem; color: var(--text-dim); font: italic 1.05rem/1.35 "Crimson Text", serif; }
+</style>

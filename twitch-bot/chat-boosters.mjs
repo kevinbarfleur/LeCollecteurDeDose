@@ -7,7 +7,8 @@ import { templeSite } from './season-temple.mjs'
 // A taunt can follow an opening from No Balls II: the reservation enforces its delays. Its words
 // are edited in the admin (kinds no_balls_orbs and no_balls_gauge).
 export function noBallsTaunt(db, status) {
-  if (status.orbs > 0) return botLine(db, 'no_balls_orbs', { count: status.orbs }, 'bot.noBalls.orbsWaiting')
+  // The chat never hears how many orbs a player keeps (decision of December 14, 2026)
+  if (status.orbs > 0) return botLine(db, 'no_balls_orbs', {}, 'bot.noBalls.orbsWaiting')
   return botLine(db, 'no_balls_gauge', { level: 'I'.repeat(status.level), points: Math.floor(status.points) }, 'bot.noBalls.gauge')
 }
 
