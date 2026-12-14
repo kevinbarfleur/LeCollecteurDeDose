@@ -15,8 +15,8 @@
       "rewardQuotaUsed": "Ton quota du jour est épuisé. Tes points ont été remboursés. Prochain lot à minuit (heure de Paris)."
     },
     "vaals": {
-      "claimed": "reçoit {count} orbes de Vaal. Réserve : {balance}.",
-      "claimedPriest": "reçoit {count} orbes de Vaal, plus {bonus} pour le Vaal Priest. Réserve : {balance}.",
+      "claimed": "reçoit {count} orbes de Vaal.",
+      "claimedPriest": "reçoit {count} orbes de Vaal, plus {bonus} pour le Vaal Priest.",
       "quotaUsed": "Ton quota d’orbes est épuisé. Prochain lot à minuit (heure de Paris)."
     },
     "noBalls": {

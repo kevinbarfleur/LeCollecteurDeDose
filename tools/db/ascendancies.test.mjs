@@ -123,10 +123,10 @@ test('the bot tells a Priest about the bonus of the first claim of the day, and 
   await addPlayer(db, 'k', { orbs: 0 })
   await give('p', 'vaal_priest')
   const ask = (id, user) => claimChatVaals(db, { id, 'user-id': user, username: user }, '!vaals')
-  assert.equal(await ask('m1', 'p'), '@p reçoit 25 orbes de Vaal, plus 5 pour le Vaal Priest. Réserve : 30.')
+  assert.equal(await ask('m1', 'p'), '@p reçoit 25 orbes de Vaal, plus 5 pour le Vaal Priest.')
   assert.equal(await ask('m2', 'p'), '@p ' + wording('bot.vaals.quotaUsed'))
-  assert.equal(await ask('m1', 'p'), '@p reçoit 25 orbes de Vaal, plus 5 pour le Vaal Priest. Réserve : 30.', 'a replayed message says the same')
-  assert.equal(await ask('m3', 'k'), '@k reçoit 25 orbes de Vaal. Réserve : 25.')
+  assert.equal(await ask('m1', 'p'), '@p reçoit 25 orbes de Vaal, plus 5 pour le Vaal Priest.', 'a replayed message says the same')
+  assert.equal(await ask('m3', 'k'), '@k reçoit 25 orbes de Vaal.')
 })
 
 test('a destroyed card of a Priest can be bought back and corrupted again', async () => {

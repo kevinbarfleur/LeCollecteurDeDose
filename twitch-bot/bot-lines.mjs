@@ -10,7 +10,7 @@ export const botLineKinds = {
   explorer_ward: ['username'],
   no_balls_orbs: ['count'],
   no_balls_gauge: ['level', 'points'],
-  priest_claim: ['count', 'bonus', 'balance'],
+  priest_claim: ['count', 'bonus'],
 }
 
 /** True when every {value} of the line is one its kind knows, and no brace is left over. */

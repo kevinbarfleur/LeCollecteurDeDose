@@ -94,9 +94,13 @@ test('the Marché lists the open offers and the trades; an offer is withdrawn fr
 
 test('the new lines of the bot have defaults and only take their own values', async () => {
   for (const kind of ['no_balls_orbs', 'no_balls_gauge', 'priest_claim']) assert.ok((await lines(kind)).length > 0, kind)
+  // The reserve of orbs is no longer said in the chat (db/neon/038): the default line lost it, and a line
+  // asking for it is refused
+  assert.ok((await lines('priest_claim')).every(line => !line.includes('{balance}')), 'no stored line of the Priest names the reserve')
+  await refused(() => setLines('priest_claim', ['reçoit {count} orbes. Réserve : {balance}.']))
   await setLines('no_balls_gauge', ['No Balls {level} : {points} points.'])
   assert.deepEqual(await lines('no_balls_gauge'), ['No Balls {level} : {points} points.'])
-  await setLines('priest_claim', ['reçoit {count} orbes (+{bonus}), réserve {balance}.'])
+  await setLines('priest_claim', ['reçoit {count} orbes (+{bonus}).'])
   await refused(() => setLines('no_balls_orbs', ['{username} garde ses orbes.']))
   await refused(() => setLines('priest_claim', ['reçoit {count} orbes {']))
   await refused(() => setLines('witch_curse', ['Une malédiction.']))
@@ -128,8 +132,9 @@ test('the journal names the admin and the player, whatever key the payload uses'
   await db.query("SELECT collector.admin_set_ascendancy('1',gen_random_uuid(),'p','karui_guardian')")
   await db.query("SELECT collector.admin_player_power('1',gen_random_uuid(),'p','shield_give','{}')")
   const entries = (await one('SELECT collector.admin_journal(10) AS j')).j
-  assert.deepEqual(entries.map(entry => [entry.action, entry.actorLogin, entry.playerLogin]),
-    [['player_power', 'admin', 'joueur'], ['ascendancy', 'admin', 'joueur']])
+  // Both actions are recorded in the same instant: their order in the journal is not the point here
+  assert.deepEqual(entries.map(entry => [entry.action, entry.actorLogin, entry.playerLogin]).sort(),
+    [['ascendancy', 'admin', 'joueur'], ['player_power', 'admin', 'joueur']])
   assert.ok(entries.every(entry => entry.at && entry.requestId && entry.payload))
   assert.equal((await one('SELECT jsonb_array_length(collector.admin_journal(0)) AS n')).n, 1, 'at least one entry is asked')
 })
