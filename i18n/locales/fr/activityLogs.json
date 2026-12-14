@@ -38,6 +38,13 @@
       "tradeScam": "Trade Scam",
       "chrisVision": "Chris Wilson’s Vision",
       "atlasInfluence": "Atlas Influence"
+    },
+    "tones": {
+      "label": "Filtrer les événements",
+      "all": "Tous",
+      "bonus": "Bonus",
+      "malus": "Malus",
+      "mixed": "Mixte"
     }
   }
 }

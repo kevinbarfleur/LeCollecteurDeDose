@@ -3,6 +3,9 @@ import { useActivityLogs } from "~/composables/useActivityLogs";
 import { VAAL_OUTCOMES, FOIL_VAAL_OUTCOMES, type VaalOutcome, type FoilVaalOutcome } from "~/types/vaalOutcome";
 import { setCards as poeUniques } from "~/utils/staticCardCatalog";
 import type { Database } from "~/types/database";
+import type { ChatEventTone, SeasonChatEvent } from "~/types/chatEvent";
+import { seasonCards } from "~/utils/staticCardCatalog";
+import ChatEventSigil from "~/components/ui/ChatEventSigil.vue";
 
 const { t, te } = useI18n();
 const { loggedIn, user } = useUserSession();
@@ -32,11 +35,30 @@ const isLoadingHistory = ref(false);
 // The season (Neon): the chat's events of the season, as the bot summed them up (server/api/sets/
 // chat-events.get.ts), read when the tab opens and every 30 seconds while it stays open. Before this,
 // the tab read only the old site's logs and stayed empty for the whole of season 2.
-type SeasonChatEvent = { id: string; summary: string; applied_at: string };
 const seasonFeed = cardSets && useRuntimeConfig().public.setsLiveAltar;
 const seasonEvents = ref<SeasonChatEvent[]>([]);
 const seasonEventsLoaded = ref(false);
 let seasonEventsTimer: ReturnType<typeof setInterval> | undefined;
+// The events by tone (validated December 13, 2026, design/evenements-du-chat.design)
+const eventTone = ref<"all" | ChatEventTone>("all");
+const toneOptions = computed(() => (["all", "bonus", "malus", "mixed"] as const).map((value) => ({ value, label: t(`activityLogs.tones.${value}`) })));
+const shownEvents = computed(() => seasonEvents.value.filter((event) => eventTone.value === "all" || event.tone === eventTone.value));
+// A summary in pieces: the players stand out, the cards take the colour of their tier, « (normal) » goes
+const cardTiers = new Map(seasonCards.map((card) => [card.name, card.tier]));
+const cardNames = [...cardTiers.keys()].sort((a, b) => b.length - a.length).map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+const summaryPattern = new RegExp(`(@[\\w]+)|(${cardNames.join("|")})`, "g");
+function summaryPieces(summary: string) {
+  const text = summary.replace(/ \(normal\)/g, "").replace(/ \(foil\)/g, " ✦");
+  const pieces: Array<{ kind: "text" | "player" | "card"; text: string; tier?: string }> = [];
+  let last = 0;
+  for (const match of text.matchAll(summaryPattern)) {
+    if (match.index! > last) pieces.push({ kind: "text", text: text.slice(last, match.index) });
+    pieces.push(match[1] ? { kind: "player", text: match[1] } : { kind: "card", text: match[2]!, tier: cardTiers.get(match[2]!) });
+    last = match.index! + match[0].length;
+  }
+  if (last < text.length) pieces.push({ kind: "text", text: text.slice(last) });
+  return pieces;
+}
 async function fetchSeasonEvents() {
   try {
     seasonEvents.value = await $fetch<SeasonChatEvent[]>("/api/sets/chat-events", { query: { limit: 50 } });
@@ -411,16 +433,33 @@ const getOutcomeClass = (outcome: string): string => {
               <OutcomeSigil outcome="nothing" :size="40" />
               <p>{{ t("activityLogs.seasonTriggerEmpty") }}</p>
             </div>
-            <ol v-else class="history-list">
-              <li v-for="event in seasonEvents" :key="event.id" class="history-entry">
-                <span class="history-entry__thread" aria-hidden="true"></span>
-                <span class="history-entry__mark" aria-hidden="true">◆</span>
-                <div class="history-entry__body">
-                  <p class="history-entry__message">{{ event.summary }}</p>
-                  <p class="history-entry__time">{{ formatRelativeTime(event.applied_at) }}</p>
-                </div>
-              </li>
-            </ol>
+            <template v-else>
+              <div class="chat-tones" role="radiogroup" :aria-label="t('activityLogs.tones.label')">
+                <button v-for="option in toneOptions" :key="option.value" type="button" role="radio" class="chat-tones__chip"
+                  :class="[`chat-tones__chip--${option.value}`, { 'is-on': eventTone === option.value }]" :aria-checked="eventTone === option.value"
+                  @click="eventTone = option.value">{{ option.label }}</button>
+              </div>
+              <p v-if="!shownEvents.length" class="chat-events__none">{{ t("activityLogs.noResults") }}</p>
+              <ol v-else class="chat-events">
+                <li v-for="event in shownEvents" :key="event.id" class="chat-event" :class="`chat-event--${event.tone}`">
+                  <ChatEventSigil :effect="event.effect" :tone="event.tone" :size="38" />
+                  <div class="chat-event__body">
+                    <p class="chat-event__head">
+                      <b class="chat-event__title">{{ event.title }}</b>
+                      <span class="chat-event__tone">{{ t(`activityLogs.tones.${event.tone}`) }}</span>
+                      <time class="chat-event__time" :datetime="event.applied_at">{{ formatRelativeTime(event.applied_at) }}</time>
+                    </p>
+                    <p class="chat-event__line">
+                      <template v-for="(piece, index) in summaryPieces(event.summary)" :key="index">
+                        <b v-if="piece.kind === 'player'" class="chat-event__player">{{ piece.text }}</b>
+                        <span v-else-if="piece.kind === 'card'" class="chat-event__card" :class="`is-${(piece.tier ?? 'T3').toLowerCase()}`">{{ piece.text }}</span>
+                        <template v-else>{{ piece.text }}</template>
+                      </template>
+                    </p>
+                  </div>
+                </li>
+              </ol>
+            </template>
           </template>
           <template v-else>
             <div v-if="isLoadingHistory" class="activity-empty">
@@ -913,4 +952,28 @@ const getOutcomeClass = (outcome: string): string => {
     animation: none;
   }
 }
+
+/* The chat's events of the season: each under its sign and the colour of its tone */
+.chat-tones { display: flex; flex-wrap: wrap; gap: .4rem; padding: .2rem 0 .8rem; }
+.chat-tones__chip { padding: .15rem .7rem; color: #a89e8f; background: rgba(0, 0, 0, .3); border: 1px solid rgba(201, 146, 90, .2); border-radius: 999px; font: .95rem "Crimson Text", serif; cursor: pointer; }
+.chat-tones__chip:hover { color: #ece3d3; }
+.chat-tones__chip.is-on { color: #ece3d3; border-color: var(--tone, #c9925a); box-shadow: inset 0 0 0 1px var(--tone, #c9925a); }
+.chat-tones__chip--bonus { --tone: #d8bf66; } .chat-tones__chip--malus { --tone: #e06a48; } .chat-tones__chip--mixed { --tone: #ad94dc; }
+.chat-events__none { margin: 1.5rem 0; color: var(--text-dim, #a89e8f); font: italic 1rem "Crimson Text", serif; text-align: center; }
+.chat-events { margin: 0; padding: 0; list-style: none; }
+.chat-event { --tone: #c9925a; --tone-bg: rgba(201, 146, 90, .1);
+  display: grid; grid-template-columns: auto 1fr; gap: .75rem; padding: .65rem .8rem; border-left: 2px solid var(--tone); background: linear-gradient(90deg, var(--tone-bg), transparent 55%); }
+.chat-event + .chat-event { border-top: 1px solid rgba(201, 146, 90, .08); }
+.chat-event--bonus { --tone: #d8bf66; --tone-bg: rgba(160, 130, 40, .14); }
+.chat-event--malus { --tone: #e06a48; --tone-bg: rgba(150, 40, 20, .16); }
+.chat-event--mixed { --tone: #ad94dc; --tone-bg: rgba(100, 70, 160, .16); }
+.chat-event__body { min-width: 0; }
+.chat-event__head { display: flex; gap: .5rem; align-items: baseline; margin: 0; }
+.chat-event__title { color: var(--tone); font: 700 .84rem "Cinzel", serif; letter-spacing: .02em; }
+.chat-event__tone { color: #7d705f; font: 700 .55rem "Cinzel", serif; letter-spacing: .14em; text-transform: uppercase; }
+.chat-event__time { margin-left: auto; color: #7d705f; font: italic .88rem "Crimson Text", serif; white-space: nowrap; }
+.chat-event__line { margin: .15rem 0 0; color: #b9ad99; font: 1rem/1.3 "Crimson Text", serif; overflow-wrap: anywhere; }
+.chat-event__player { color: #ece3d3; font-weight: 600; }
+.chat-event__card { font-weight: 600; }
+.chat-event__card.is-t0 { color: #e0b84a; } .chat-event__card.is-t1 { color: #b9a2d8; } .chat-event__card.is-t2 { color: #8fb3c8; } .chat-event__card.is-t3 { color: #d4d0c8; }
 </style>

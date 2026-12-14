@@ -1,6 +1,6 @@
 # Les messages des événements du chat
 
-Proposition du 13 décembre 2026, à valider.
+Validé par Kevin le 13 décembre 2026 (icônes, émojis et phrases). Les phrases vivent dans `twitch-bot/season-event-messages.mjs` (`scenarioLines`).
 Aujourd'hui, le bot écrit une phrase générique par effet : « Heist Tax · @seiknz perd une orbe de Vaal ».
 En saison 1, chaque événement avait sa signature et plusieurs variantes.
 
@@ -80,7 +80,7 @@ Les jetons : `{username}` le joueur, `{card}` la carte, `{oldCard}` et `{newCard
 
 ## Événements de groupe
 
-Une ligne par joueur touché, avec le même signe.
+Une ligne par joueur touché, avec le même signe. Leur forme est à repenser : ils ne sont jamais tirés automatiquement, et dans le chat on ne les distingue pas des événements individuels.
 
 ### 🏹 Bow Meta · bonus
 

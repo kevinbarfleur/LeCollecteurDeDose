@@ -44,6 +44,141 @@ const descriptions = {
   patch_notes: ['mixed', 'Peut passer un arc ou un carquois en foil et détruire une arme de mêlée T3 ou T2.', ['foil','remove']],
 }
 
+// The sign of every event, at the head of its lines in the chat: recognized at a glance.
+export const scenarioSigns = {
+  blessing_rngesus: '✨', cartographer_gift: '🗺️', einhar_approved: '🐾', heist_tax: '💸', alch_misclick: '🧪',
+  atlas_influence: '🌐', mirror_moment: '🪞', trade_scam: '🤝', chris_wilson: '👁️', sirus: '🌀',
+  bow_meta: '🏹', caster_supremacy: '🔮', divine_blessing: '🌟', melee_funeral: '⚰️', harvest_nerf: '🌾',
+  aura_stacker_rip: '💀', vaal_roulette: '🎰', mirror_event: '🪞', heist_gone_wrong: '🚨', steelmage_rip: '🪦',
+  league_start: '🚀', league_end_fire_sale: '🔥', flashback_event: '⏪', path_of_math_drama: '🧮', patch_notes: '📜',
+}
+
+// The default lines of every event and effect (docs/ton/EVENEMENTS-DU-CHAT.md): what happens, then a
+// short joke. One is drawn each time; the lines the admin writes (collector.admin_event_messages) come
+// first.
+export const scenarioLines = {
+  blessing_rngesus: { gain_orb: [
+    '+1 orbe de Vaal pour @{username}. Va brick quelque chose avec.',
+    '@{username} gagne une orbe de Vaal. La RNG t’aime, profite tant que ça dure.',
+    '@{username} reçoit une orbe de Vaal. Gratuite, pour une fois.',
+  ] },
+  cartographer_gift: { gift: [
+    '{card} tombe dans le Coffre de @{username}. Loot gratuit, GG.',
+    '@{username} reçoit {card}. Trouvée au fond d’une map, même pas de boss.',
+    '@{username} loot {card}. Le Cartographe régale.',
+  ] },
+  einhar_approved: {
+    foil: [
+      '{card} de @{username} devient foil. « Ha ha ! You are captured ! »',
+      'Einhar capture {card} de @{username} et la rend foil. Belle bête.',
+      '@{username} : {card} passe foil. Einhar valide.',
+    ],
+    // Under No Balls, Einhar may give a standard copy instead of the foil
+    copy: ['Einhar n’arrive pas à capturer : @{username} reçoit une copie standard de {card}.'],
+  },
+  heist_tax: { lose_orb: [
+    '@{username} se fait taxer une orbe de Vaal. Pas de reçu.',
+    '−1 orbe de Vaal pour @{username}. Le Heist prend toujours sa part.',
+    '@{username} perd une orbe de Vaal. Karst l’a « empruntée ».',
+  ] },
+  alch_misclick: { swap: [
+    '@{username} : {oldCard} devient {newCard}. Mauvais clic, bonne pioche ?',
+    '{oldCard} de @{username} se transforme en {newCard}. Personne n’a rien vu.',
+    '@{username} voulait juste trier son Coffre. {oldCard} est maintenant {newCard}.',
+  ] },
+  atlas_influence: { atlas: [
+    '@{username} gagne un bonus foil sur sa prochaine Vaal d’une carte standard. Fonce à l’Autel.',
+    'L’Atlas penche du côté de @{username} : bonus foil sur sa prochaine Vaal d’une carte standard.',
+    '@{username} : ta prochaine Vaal d’une carte standard a plus de chances de finir foil. Choisis bien.',
+  ] },
+  mirror_moment: { copy: [
+    '@{username} reçoit une copie de {card}. Un mirror, en vrai.',
+    '{card} de @{username} est dupliquée. Mirror-tier, littéralement.',
+    'Un exemplaire de plus de {card} pour @{username}. Les doublons, ça se fête aussi.',
+  ] },
+  trade_scam: { transfer: [
+    '@{targetUsername} repart avec {card} de @{username}. Toujours relire la fenêtre d’échange.',
+    '{card} passe de @{username} à @{targetUsername}. « ty », et il a quitté la party.',
+    '@{username} se fait scam : {card} file chez @{targetUsername}.',
+  ] },
+  chris_wilson: { dull: [
+    '@{username} : {card} redevient standard. Nerf prévu, nerf livré.',
+    '{card} de @{username} perd son foil. C’était trop fort, apparemment.',
+    'Le foil de {card} (@{username}) n’était « pas dans la vision du jeu ».',
+  ] },
+  sirus: { remove: [
+    '« Die. » {card} de @{username} part en fumée.',
+    '@{username} perd {card}. Sirus ne s’est même pas levé.',
+    'Un exemplaire de {card} disparaît du Coffre de @{username}. « Die. »',
+  ] },
+  bow_meta: { foil: [
+    '{card} de @{username} devient foil. Les arcs sont encore méta, rien de nouveau.',
+    '@{username} : {card} passe foil. La ligue des archers continue.',
+  ] },
+  caster_supremacy: { foil: [
+    '{card} de @{username} devient foil. Les casters reprennent le pouvoir.',
+    '@{username} : {card} passe foil. Il était temps qu’ils buffent les sorts.',
+  ] },
+  divine_blessing: { foil: [
+    '{card} de @{username} devient foil. Une Divine, en mieux.',
+    '@{username} : {card} passe foil. Béni sans même avoir prié.',
+  ] },
+  melee_funeral: { remove: [
+    '@{username} perd {card}. Le mêlée est mort, encore.',
+    '{card} de @{username} est enterrée. RIP mêlée, ligue après ligue.',
+  ] },
+  harvest_nerf: { dull: [
+    '{card} de @{username} perd son foil. Harvest a encore pris cher.',
+    '@{username} : {card} redevient standard. Le craft était trop bien, donc nerf.',
+  ] },
+  aura_stacker_rip: {
+    dull: ['{card} de @{username} redevient standard. Les auras ne suffisaient plus.'],
+    remove: ['@{username} perd {card}. Le build ne tenait qu’à un fil.'],
+  },
+  vaal_roulette: {
+    foil: ['Pile pour @{username} : {card} devient foil. La roulette a souri.'],
+    remove: ['Face pour @{username} : {card} part en fumée. La roulette ne pardonne pas.'],
+  },
+  mirror_event: { copy: [
+    '@{username} reçoit une copie de {card}. Kalandra régale tout le monde.',
+    'Un exemplaire de plus de {card} pour @{username}.',
+  ] },
+  heist_gone_wrong: { transfer: [
+    '{card} passe de @{username} à @{targetUsername}. Le plan était parfait, sur le papier.',
+    '@{targetUsername} récupère {card} de @{username}. Le Heist a mal tourné.',
+  ] },
+  steelmage_rip: { remove: [
+    '@{username} perd {card}. RIP, comme en Hardcore.',
+    '{card} de @{username} est perdue pour de bon. Pas de checkpoint.',
+  ] },
+  league_start: { gift: [
+    '@{username} reçoit {card}. Day one, Coffre plein.',
+    'Kit de départ pour @{username} : {card}.',
+  ] },
+  league_end_fire_sale: {
+    foil: ['@{username} : {card} passe foil. Les soldes de fin de ligue.'],
+    remove: ['@{username} perd {card}. Tout doit disparaître.'],
+  },
+  flashback_event: {
+    gift: ['@{username} reçoit {card}. Retour aux vieilles ligues.'],
+    foil: ['{card} de @{username} devient foil. C’était mieux avant.'],
+  },
+  path_of_math_drama: {
+    transfer: ['{card} passe de @{username} à @{targetUsername}. Les maths ont parlé.'],
+    dull: ['{card} de @{username} redevient standard. Recalcule tes DPS.'],
+  },
+  patch_notes: {
+    foil: ['{card} de @{username} devient foil. Buff dans les patch notes.'],
+    remove: ['@{username} perd {card}. Nerf non documenté.'],
+  },
+}
+
+/** The tone of an event (bonus, malus, mixed) and the effects it can have, for the site's panel. */
+export function scenarioTone(scenario) {
+  const details = descriptions[scenario]
+  return details ? { tone: details[0], effects: details[2] } : null
+}
+
 export function scenarioDetails(entries) {
   return Object.entries(entries).map(([id, definition]) => {
     const details = descriptions[id]
@@ -59,7 +194,9 @@ export function scenarioDetails(entries) {
           example.card = 'Headhunter, Astramentis'
           example.count = '2'
         }
-        if (slot.text) example.result = formatEventTemplate(slot.text, example)
+        const own = scenarioLines[id]?.[key]?.[0]
+        if (own) example.result = formatEventTemplate(own, example)
+        else if (slot.text) example.result = formatEventTemplate(slot.text, example)
         return { key, ...slot, example }
       }),
     }
@@ -83,15 +220,18 @@ export function formatEventTemplate(template, values) {
   return template.replace(/\{([A-Za-z]+)\}/g, (_, key) => String(values[key] ?? '')).replace(/\s+/g, ' ').trim()
 }
 
-export function eventChatLines({ title, summary, plans = [] }, messages = {}, choose = Math.random) {
+export function eventChatLines({ scenario, title, summary, plans = [] }, messages = {}, choose = Math.random) {
+  const own = (scenario && scenarioLines[scenario]) || {}
   const variant = slot => {
-    const options = messages[slot]
+    const custom = messages[slot]
+    const options = Array.isArray(custom) && custom.length ? custom : own[slot]
     return Array.isArray(options) && options.length ? options[Math.floor(choose() * options.length)] : undefined
   }
+  const head = scenario && scenarioSigns[scenario] ? `${scenarioSigns[scenario]} ${title}` : title
   const whole = { title, count: new Set(plans.flatMap(plan => plan.players ?? [])).size }
   const intro = variant('start')
   const outro = variant('end')
-  const normalize = value => Array.from(title + ' · ' + value.replace(/[\x00-\x1f\x7f]+/g, ' ')).slice(0, 440).join('')
+  const normalize = value => Array.from(head + ' · ' + value.replace(/[\x00-\x1f\x7f]+/g, ' ')).slice(0, 440).join('')
   const lines = summary.map((result, index) => {
     const notices = plans[index]?.notices ?? []
     const selected = notices.map(notice => ({ notice, template: variant(notice.slot) }))
