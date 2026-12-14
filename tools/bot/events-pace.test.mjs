@@ -15,7 +15,7 @@ test('the automatic draw weighs 100, about as many bad events as good ones', () 
   assert.equal(weight(GOOD), 46)
   assert.equal(weight(BAD), 44)
   assert.equal(scenarios.alch_misclick.weight, 10)
-  // Group scenarios are never drawn: an admin starts them
+  // Group scenarios have no weight: they are drawn apart, one window in seven (event-lines.test.mjs)
   assert.ok(Object.values(scenarios).filter(scenario => scenario.group).every(scenario => !scenario.weight))
 })
 

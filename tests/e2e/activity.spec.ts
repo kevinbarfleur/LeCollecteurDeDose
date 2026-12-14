@@ -9,8 +9,9 @@ import { w } from './support/wording'
 // opens the panel and reads it.
 const VAALER = { id: '900000131', login: 'e2e_chronique' }
 const EVENT = { id: `test:e2e-${randomUUID()}`, summary: '@e2e_chronique · un événement du chat pour le test' }
+const GROUP = { id: `test:e2e-${randomUUID()}`, summary: '@e2e_groupe_a · une carte devient foil ; @e2e_groupe_b · une autre devient foil' }
 test.afterAll(async () => {
-  await query('DELETE FROM collector.chat_events WHERE id=$1', [EVENT.id])
+  await query('DELETE FROM collector.chat_events WHERE id=ANY($1)', [[EVENT.id, GROUP.id]])
   await wipePlayer(VAALER.id)
 })
 
@@ -31,4 +32,15 @@ test('l’onglet Twitch du panneau montre les événements du chat de la saison'
   await page.locator('.activity-tab').click()
   await page.locator('.activity-panel').getByText(w('activityLogs.tabHistory'), { exact: true }).click()
   await expect(page.locator('.activity-panel')).toContainText(EVENT.summary, { timeout: 30_000 })
+})
+
+// A group event is one entry, « Groupe · 2 exilés », one line per person
+test('l’onglet Twitch montre un événement de groupe comme une seule entrée', async ({ page }) => {
+  await query(`INSERT INTO collector.chat_events(id,channel,scenario,source,summary) VALUES ($1,'test','divine_blessing','manual',$2)`, [GROUP.id, GROUP.summary])
+  await signIn(page, READER, '/')
+  await page.locator('.activity-tab').click()
+  await page.locator('.activity-panel').getByText(w('activityLogs.tabHistory'), { exact: true }).click()
+  const entry = page.locator('.chat-event').filter({ hasText: 'e2e_groupe_a' })
+  await expect(entry).toContainText(w('activityLogs.group', { count: 2 }), { timeout: 30_000 })
+  await expect(entry.locator('.chat-event__line')).toHaveCount(2)
 })

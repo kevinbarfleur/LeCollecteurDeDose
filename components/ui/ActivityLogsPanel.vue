@@ -446,11 +446,12 @@ const getOutcomeClass = (outcome: string): string => {
                   <div class="chat-event__body">
                     <p class="chat-event__head">
                       <b class="chat-event__title">{{ event.title }}</b>
-                      <span class="chat-event__tone">{{ t(`activityLogs.tones.${event.tone}`) }}</span>
+                      <span v-if="event.group" class="chat-event__group">{{ t("activityLogs.group", { count: event.people }, event.people) }}</span>
+                      <span v-else class="chat-event__tone">{{ t(`activityLogs.tones.${event.tone}`) }}</span>
                       <time class="chat-event__time" :datetime="event.applied_at">{{ formatRelativeTime(event.applied_at) }}</time>
                     </p>
-                    <p class="chat-event__line">
-                      <template v-for="(piece, index) in summaryPieces(event.summary)" :key="index">
+                    <p v-for="(part, partIndex) in event.parts" :key="partIndex" class="chat-event__line">
+                      <template v-for="(piece, index) in summaryPieces(part)" :key="index">
                         <b v-if="piece.kind === 'player'" class="chat-event__player">{{ piece.text }}</b>
                         <span v-else-if="piece.kind === 'card'" class="chat-event__card" :class="`is-${(piece.tier ?? 'T3').toLowerCase()}`">{{ piece.text }}</span>
                         <template v-else>{{ piece.text }}</template>
@@ -971,6 +972,7 @@ const getOutcomeClass = (outcome: string): string => {
 .chat-event__head { display: flex; gap: .5rem; align-items: baseline; margin: 0; }
 .chat-event__title { color: var(--tone); font: 700 .84rem "Cinzel", serif; letter-spacing: .02em; }
 .chat-event__tone { color: #7d705f; font: 700 .55rem "Cinzel", serif; letter-spacing: .14em; text-transform: uppercase; }
+.chat-event__group { padding: 0 .45rem; color: var(--tone); border: 1px solid var(--tone); border-radius: 999px; font: 700 .55rem/1.6 "Cinzel", serif; letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; }
 .chat-event__time { margin-left: auto; color: #7d705f; font: italic .88rem "Crimson Text", serif; white-space: nowrap; }
 .chat-event__line { margin: .15rem 0 0; color: #b9ad99; font: 1rem/1.3 "Crimson Text", serif; overflow-wrap: anywhere; }
 .chat-event__player { color: #ece3d3; font-weight: 600; }

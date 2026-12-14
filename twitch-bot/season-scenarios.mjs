@@ -138,8 +138,18 @@ export const scenarios = {
   patch_notes: group('Patch Notes', p => follow(shine(p, byClass(bows)), p, melee) ?? melee(p)),
 }
 
-export function randomScenario() {
-  let roll = Math.random() * 100
+// One automatic event in seven is a group event, when enough people are present for it (decision of
+// December 13, 2026); it falls on several people drawn like an individual event's one.
+export const GROUP_SHARE = 1 / 7
+export const GROUP_MIN_PRESENT = 3
+
+/** The event of an automatic window: a group event one time in seven when `group` allows it. */
+export function randomScenario(random = Math.random, { group = false } = {}) {
+  if (group && random() < GROUP_SHARE) {
+    const groups = Object.keys(scenarios).filter(key => scenarios[key].group)
+    return groups[Math.floor(random() * groups.length)] ?? groups[0]
+  }
+  let roll = random() * 100
   for (const [key, { weight }] of Object.entries(scenarios)) {
     if (weight && (roll -= weight) < 0) return key
   }
