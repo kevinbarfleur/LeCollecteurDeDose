@@ -140,10 +140,7 @@
         },
         "noBallsOrbs": {
           "title": "No Balls · des orbes en attente",
-          "text": "Suit l’ouverture d’un booster quand le joueur garde des orbes de Vaal sans les utiliser.",
-          "tokens": {
-            "count": "le nombre d’orbes en attente"
-          }
+          "text": "Suit l’ouverture d’un booster quand le joueur garde des orbes de Vaal sans les utiliser. Jamais le nombre d’orbes : le chat n’a pas à le connaître."
         },
         "noBallsGauge": {
           "title": "No Balls · la jauge",

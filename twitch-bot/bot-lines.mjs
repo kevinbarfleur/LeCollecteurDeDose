@@ -8,7 +8,8 @@ import { wording } from './wording.mjs'
 export const botLineKinds = {
   karui_shield: ['username'],
   explorer_ward: ['username'],
-  no_balls_orbs: ['count'],
+  // Never the number of orbs in the chat (db/neon/039)
+  no_balls_orbs: [],
   no_balls_gauge: ['level', 'points'],
   priest_claim: ['count', 'bonus'],
 }

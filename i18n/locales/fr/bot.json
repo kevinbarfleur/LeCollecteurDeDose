@@ -20,7 +20,7 @@
       "quotaUsed": "Ton quota d’orbes est épuisé. Prochain lot à minuit (heure de Paris)."
     },
     "noBalls": {
-      "orbsWaiting": "Tes {count} orbe de Vaal attendent toujours leur moment. | Tes {count} orbes de Vaal attendent toujours leur moment.",
+      "orbsWaiting": "Tes orbes de Vaal attendent toujours leur moment.",
       "gauge": "No Balls {level} · {points} points. L’Autel t’attend."
     },
     "events": {

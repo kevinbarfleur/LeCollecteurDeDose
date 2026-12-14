@@ -98,6 +98,9 @@ test('the new lines of the bot have defaults and only take their own values', as
   // asking for it is refused
   assert.ok((await lines('priest_claim')).every(line => !line.includes('{balance}')), 'no stored line of the Priest names the reserve')
   await refused(() => setLines('priest_claim', ['reçoit {count} orbes. Réserve : {balance}.']))
+  // Nor the orbs waiting in the No Balls taunt
+  assert.ok((await lines('no_balls_orbs')).every(line => !line.includes('{count}')), 'no stored taunt names the orbs')
+  await refused(() => setLines('no_balls_orbs', ['Orbes : {count}.']))
   await setLines('no_balls_gauge', ['No Balls {level} : {points} points.'])
   assert.deepEqual(await lines('no_balls_gauge'), ['No Balls {level} : {points} points.'])
   await setLines('priest_claim', ['reçoit {count} orbes (+{bonus}).'])
@@ -117,10 +120,11 @@ test('the bot and the admin agree on the kinds, and the bot falls back on the di
   assert.ok(!validBotLine('unknown', 'Bonjour'))
   assert.ok(!validBotLine('priest_claim', 'x'.repeat(261)))
 
-  const stored = { query: async () => ({ rows: [{ line: 'Orbes : {count}.' }] }) }
-  assert.equal(await botLine(stored, 'no_balls_orbs', { count: 3 }, 'bot.noBalls.orbsWaiting'), 'Orbes : 3.')
+  const stored = { query: async () => ({ rows: [{ line: 'Des orbes qui dorment.' }] }) }
+  assert.equal(await botLine(stored, 'no_balls_orbs', {}, 'bot.noBalls.orbsWaiting'), 'Des orbes qui dorment.')
   const broken = { query: async () => { throw Error('offline') } }
-  assert.match(await botLine(broken, 'no_balls_orbs', { count: 3 }, 'bot.noBalls.orbsWaiting'), /3 orbes de Vaal/)
+  // Never a number of orbs in the chat (db/neon/039), not even in the dictionary's line
+  assert.doesNotMatch(await botLine(broken, 'no_balls_orbs', {}, 'bot.noBalls.orbsWaiting'), /\d/)
   const empty = { query: async () => ({ rows: [] }) }
   assert.match(await botLine(empty, 'no_balls_gauge', { level: 'II', points: 40 }, 'bot.noBalls.gauge'), /No Balls II/)
 })

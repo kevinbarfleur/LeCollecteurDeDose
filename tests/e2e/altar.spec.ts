@@ -1,4 +1,4 @@
-import { testAccount } from './support/accounts'
+import { anonymousUrl, testAccount } from './support/accounts'
 import { activeCards, cardName, orbsOf, query, resetPlayer } from './support/db'
 import { expect, signIn, test } from './support/fixtures'
 import { w } from './support/wording'
@@ -50,13 +50,9 @@ async function dragOrbOntoCard(page: import('@playwright/test').Page) {
   await page.mouse.up()
 }
 
-/** Switches the Altar to the real ritual, whichever mode it opened in. */
+/** The Altar of the site is always the real one (no trial since December 14, 2026): waits for it. */
 async function enterLive(page: import('@playwright/test').Page) {
-  const enter = page.getByRole('button', { name: w('altar.live.enter') })
-  const live = page.getByText(w('altar.live.mode'))
-  await expect(enter.or(live).first()).toBeVisible({ timeout: 45_000 })
-  if (await enter.isVisible()) await enter.click()
-  await expect(live).toBeVisible({ timeout: 15_000 })
+  await expect(page.getByText(w('altar.live.mode'))).toBeVisible({ timeout: 45_000 })
 }
 
 async function setting(key: string) {
@@ -85,12 +81,7 @@ test.describe('l’Autel', () => {
 
   test('un rituel réel consomme un orbe et enregistre son verdict', async ({ page }) => {
     await signIn(page, PLAYER, '/altar')
-    // The Altar opens in one mode or the other: wait for either, then switch if needed.
-    const enter = page.getByRole('button', { name: w('altar.live.enter') })
-    const live = page.getByText(w('altar.live.mode'))
-    await expect(enter.or(live).first()).toBeVisible({ timeout: 45_000 })
-    if (await enter.isVisible()) await enter.click()
-    await expect(live).toBeVisible({ timeout: 15_000 })
+    await enterLive(page)
     await offerFirstCard(page)
     await dragOrbOntoCard(page)
     await expect.poll(async () => (await query('SELECT count(*)::int AS n FROM collector.corruptions WHERE player_id=$1', [PLAYER.id])).rows[0].n,
@@ -190,20 +181,20 @@ test.describe('l’Autel', () => {
     expect(n, 'la carte ne revient pas').toBe(0)
   })
 
-  test('un essai ne dépense rien et n’enregistre rien', async ({ page }) => {
+  // The trial lived on the site, by default, for every player: Vaals played there counted for nothing
+  // (December 14, 2026, the owner vaaled in it for days without knowing). The trial is the admin's only.
+  test('l’Autel du site n’a pas de mode essai : chaque Vaal compte', async ({ page }) => {
     await signIn(page, PLAYER, '/altar')
-    const back = page.getByRole('button', { name: w('altar.live.try') })
-    const practice = page.getByText(w('altar.practice.mode'))
-    await expect(back.or(practice).first()).toBeVisible({ timeout: 45_000 })
-    if (await back.isVisible()) await back.click()
-    await expect(practice).toBeVisible({ timeout: 15_000 })
-    await offerFirstCard(page)
-    await dragOrbOntoCard(page)
-    // The trial plays its animation, then nothing is written.
-    await page.waitForTimeout(8_000)
-    const { rows: [{ n }] } = await query('SELECT count(*)::int AS n FROM collector.corruptions WHERE player_id=$1', [PLAYER.id])
-    expect(n).toBe(0)
-    expect(await orbsOf(PLAYER.id)).toBe(5)
+    await enterLive(page)
+    await expect(page.getByText(w('altar.practice.mode'))).toHaveCount(0)
+    await expect(page.getByRole('button', { name: w('altar.live.try') })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: w('altar.live.enter') })).toHaveCount(0)
+  })
+
+  test('un visiteur non connecté est invité à se connecter, sans Autel d’essai', async ({ page }) => {
+    await page.goto(anonymousUrl('/altar'))
+    await expect(page.getByText(w('altar.auth.title'))).toBeVisible({ timeout: 45_000 })
+    await expect(page.locator('.altar-workbench')).toHaveCount(0)
   })
 })
 

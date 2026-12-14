@@ -29,7 +29,8 @@ test('les réponses du bot sortent du dictionnaire, à l’identique', async () 
   assert.equal(wording('bot.boosters.readyInVault', { count: 3 }), 'Tes 3 boosters t’attendent dans ton Coffre.')
   // Without any line written in the admin, the taunts of No Balls are the dictionary's.
   const noLines = { query: async () => ({ rows: [] }) }
-  assert.equal(await noBallsTaunt(noLines, { orbs: 3 }), 'Tes 3 orbes de Vaal attendent toujours leur moment.')
+  // Never the number of orbs in the chat (db/neon/039)
+  assert.equal(await noBallsTaunt(noLines, { orbs: 3 }), 'Tes orbes de Vaal attendent toujours leur moment.')
   assert.equal(await noBallsTaunt(noLines, { orbs: 0, level: 2, points: 41.7 }), 'No Balls II · 41 points. L’Autel t’attend.')
   assert.throws(() => wording('bot.nope'), /Missing wording/)
 })
