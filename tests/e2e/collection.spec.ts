@@ -1,5 +1,5 @@
-import { READER } from './support/accounts'
-import { activeCards, cardName } from './support/db'
+import { READER, testAccount } from './support/accounts'
+import { activeCards, cardName, query, resetPlayer } from './support/db'
 import { anonymousUrl, expect, signIn, test } from './support/fixtures'
 import { w, wPattern } from './support/wording'
 
@@ -60,5 +60,46 @@ test.describe('le Coffre', () => {
     // Off again: only the player's cards.
     await page.getByText(w('collection.filters.showMissing')).click()
     await expect.poll(shown).toBe(owned)
+  })
+})
+
+// A corrupted card's art goes through its shader, on a canvas that takes the place of its image. Its
+// drawing waits for the card to be on screen: the canvas was asked, hidden until its image was ready,
+// and on some arrivals (two in eight) the browser never said it appeared, so every corrupted card of
+// the page stayed blank until opened (December 14, 2026).
+const CORRUPTED = testAccount(13)
+
+/** How many corrupted cards on screen show a blank art, out of how many. */
+function blankArts(page: import('@playwright/test').Page) {
+  return page.evaluate(() => {
+    const shown = [...document.querySelectorAll<HTMLElement>('.game-card--finish-corrupted')].filter(card => {
+      const box = card.getBoundingClientRect()
+      return !card.closest('.floating-stage') && box.bottom > 0 && box.top < innerHeight
+    })
+    const blank = shown.filter(card => {
+      const canvas = card.querySelector<HTMLCanvasElement>('canvas.finish-art')
+      if (!canvas?.width || getComputedStyle(canvas).display === 'none') return true
+      const data = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data
+      for (let i = 3; i < data.length; i += 4 * 97) if (data[i] > 0) return false
+      return true
+    })
+    return `${blank.length}/${shown.length}`
+  })
+}
+
+test.describe('les cartes corrompues', () => {
+  test('leur illustration est dessinée à chaque arrivée sur le Coffre, sans les ouvrir', async ({ page }) => {
+    test.setTimeout(180_000)
+    const cards = await activeCards()
+    await resetPlayer(CORRUPTED.id, { login: CORRUPTED.login, registry: 0.3 })
+    for (const card of cards.slice(0, 12)) {
+      await query('INSERT INTO collector.corrupted_inventory(player_id, uid, quantity) VALUES ($1,$2,1)', [CORRUPTED.id, card.uid])
+    }
+    await signIn(page, CORRUPTED, '/')
+    for (const path of ['/collection', '/collection', '/collection', '/collection', `/ladder/${CORRUPTED.login}/coffre`, `/ladder/${CORRUPTED.login}/coffre`]) {
+      await page.goto(CORRUPTED.url(path))
+      await expect(page.locator('.game-card--finish-corrupted').first()).toBeVisible({ timeout: 45_000 })
+      await expect.poll(() => blankArts(page), { timeout: 10_000, message: path }).toMatch(/^0\/[1-9]/)
+    }
   })
 })

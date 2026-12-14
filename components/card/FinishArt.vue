@@ -66,7 +66,12 @@ onMounted(() => {
     target.visible = Boolean(entry?.isIntersecting)
     if (target.visible) renderer?.touch(target)
   })
-  if (canvas.value) observer.observe(canvas.value)
+  // Whether the card is on screen is asked of the card, never of the canvas: the canvas is hidden
+  // (display: none) until its image is ready, and the browser did not always say when it appeared, so
+  // every finished card of a page could stay "off screen", never drawn, its art blank until opened
+  // (December 14, 2026, two arrivals on the Coffre in eight).
+  const watched = card ?? canvas.value?.parentElement
+  if (watched) observer.observe(watched)
   void start()
 })
 watch(() => [props.src, props.finish], () => void start())
