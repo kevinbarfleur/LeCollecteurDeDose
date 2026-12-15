@@ -10,7 +10,8 @@ import LabStage, { type LabScene } from '~/components/labyrinth3d/LabStage.vue'
 import VaalOrbReservoir from '~/components/altar/VaalOrbReservoir.vue'
 import RuneGlyph from '~/components/ascendancy/RuneGlyph.vue'
 import { ascendancyById } from '~/utils/ascendancies'
-import { describeEffect } from '~/utils/ascendancyEffects'
+import { describeOutcome, outcomeCards, type OutcomeCard } from '~/utils/ascendancyEffects'
+import GameCard from '~/components/card/GameCard.vue'
 import { prizeIconUrl, prizeKind, type PrizeKind } from '~/utils/prizeIcons'
 import { cardByUid, resolveSeasonCard } from '~/utils/staticCardCatalog'
 
@@ -42,23 +43,29 @@ async function after(work: () => unknown) {
 }
 const runeCount = (count: number) => t('ascendancy.power.runeCount', { count }, count)
 
-// ---- The cards of the player, by name (for the Explorer's recipes) ----
+// ---- The cards of the season, by name: the Explorer's recipes, and every result that names a card ----
 type CatalogRow = { uid: number, tier: CardTier, normal: number, foil: number, reservedNormal?: number, reservedFoil?: number, descriptor: Card | null }
 const owned = shallowRef<{ uid: number, foil: boolean, name: string }[]>([])
+/** Every card of the season as the Coffre shows it (with the admin's edits), owned or not. */
+const known = shallowRef(new Map<number, Card>())
 async function loadCards() {
   try {
     const catalog = await $fetch<{ cards: CatalogRow[] }>('/api/sets/catalog')
+    const cards = new Map<number, Card>()
     owned.value = catalog.cards.flatMap(row => {
       const card = resolveSeasonCard(row)
       if (!card) return []
+      cards.set(row.uid, card)
       return [
         ...(row.normal - (row.reservedNormal ?? 0) > 0 ? [{ uid: row.uid, foil: false, name: card.name }] : []),
         ...(row.foil - (row.reservedFoil ?? 0) > 0 ? [{ uid: row.uid, foil: true, name: t('ascendancy.common.foilName', { name: card.name }) }] : []),
       ]
     }).sort((a, b) => a.name.localeCompare(b.name, 'fr'))
+    known.value = cards
   } catch { owned.value = [] }
 }
-const cardName = (uid: number) => cardByUid.get(uid)?.name ?? t('ascendancy.common.aCard')
+const cardOf = (uid: number) => known.value.get(uid) ?? cardByUid.get(uid)
+const cardName = (uid: number) => cardOf(uid)?.name ?? t('ascendancy.common.aCard')
 
 // ---- Perandus Gambler ----
 const gambler = shallowRef<GamblerState>()
@@ -76,21 +83,19 @@ watch(gambler, state => {
     if (!prizeIcons[kind]) void prizeIconUrl(kind).then(url => { prizeIcons[kind] = url })
   }
 }, { immediate: true })
-const tone = (prize: { effect: string }) => ['lose_orbs', 'destroy_duplicate', 'destroy_card', 'dull_card'].includes(prize.effect) ? 'loss' : prize.effect === 'nothing' ? 'nothing' : 'win'
-const gain = (prize: EffectResult) => {
-  if (prize.missed) return t('ascendancy.gambler.gain.missed')
-  if (prize.warded && prize.uid) return t('ascendancy.power.gain.warded', { name: cardName(prize.uid) })
-  if (prize.effect === 'destroy_card' && prize.uid) return t(prize.foil ? 'ascendancy.power.gain.destroyedFoil' : 'ascendancy.power.gain.destroyed', { name: cardName(prize.uid) })
-  if (prize.effect === 'dull_card' && prize.uid) return t('ascendancy.power.gain.dulled', { name: cardName(prize.uid) })
-  if (prize.cards?.length) return t('ascendancy.gambler.gain.cards', { count: prize.cards.length }, prize.cards.length)
-  if (prize.orbs) {
-    const count = Math.abs(prize.orbs)
-    return t(prize.orbs > 0 ? 'ascendancy.effects.describe.orbs' : 'ascendancy.effects.describe.loseOrbs', { count }, count)
-  }
-  if (prize.outcome === 'foil') return t('ascendancy.gambler.gain.foil')
-  if (prize.outcome === 'destroyed') return prize.uid ? t('ascendancy.power.gain.duplicateOf', { name: cardName(prize.uid) }) : t('ascendancy.gambler.gain.destroyed')
-  return describeEffect(t, prize.effect, prize.amount)
+/** A loss, nothing, or a win; a drawn pool is what it drew. */
+const tone = (prize: { effect: string, then?: EffectResult }): 'loss' | 'nothing' | 'win' => prize.then ? tone(prize.then)
+  : ['lose_orbs', 'destroy_duplicate', 'destroy_card', 'dull_card'].includes(prize.effect) ? 'loss' : prize.effect === 'nothing' ? 'nothing' : 'win'
+/** What a result did, naming its cards (utils/ascendancyEffects.ts). */
+const gain = (result: EffectResult) => describeOutcome(t, result, { card: cardName, rune: id => runeName.value[id] })
+/** The cards a result gave or touched, best first, as the site's cards. */
+function shownCards(results: EffectResult[]) {
+  return results.flatMap(outcomeCards).flatMap((entry: OutcomeCard) => {
+    const card = cardOf(entry.uid)
+    return card ? [{ ...entry, card: { ...card, foil: entry.foil } }] : []
+  }).sort((a, b) => a.card.tier.localeCompare(b.card.tier) || Number(b.foil) - Number(a.foil))
 }
+const gamblerCards = computed(() => gamblerResult.value ? shownCards([gamblerResult.value]) : [])
 async function spin() {
   if (!canSpin.value) return
   busy.value = true
@@ -117,7 +122,7 @@ const explorer = shallowRef<ExplorerState>()
 const explorerResult = ref<EffectResult[] | null>(null)
 /** What the book says after a pack or a recipe, shown as a seal over the scene. */
 const engraving = ref(false)
-const explorerReveal = ref<{ eyebrow: string, title: string, gain?: string } | null>(null)
+const explorerReveal = ref<{ eyebrow: string, title: string, gain?: string, tone: 'loss' | 'nothing' | 'win', cards: ReturnType<typeof shownCards> } | null>(null)
 const chosen = reactive<Record<string, string>>({})
 async function loadExplorer() { explorer.value = await $fetch<ExplorerState>('/api/sets/explorer') }
 const runeName = computed(() => Object.fromEntries((explorer.value?.runes ?? []).map(rune => [rune.id, rune.name])))
@@ -132,13 +137,6 @@ const gainedGlyphs = (items: EffectResult[]) => items.flatMap(function runes(ite
 })
 watch(() => explorer.value?.runes, () => { if (props.current === 'kalguuran_explorer') void stage.value?.act('runes', heldRunes()) })
 const cardOptions = computed(() => owned.value.map(card => ({ value: `${card.uid}:${card.foil}`, label: card.name })))
-const said = (item: EffectResult): string => item.then ? said(item.then)
-  : item.effect === 'rune' ? (runeName.value[item.rune ?? ''] ?? t('ascendancy.power.said.aRune'))
-  : item.ward ? t('ascendancy.power.said.warded', { name: cardName(item.uid!) })
-  : item.outcome === 'duplicate' ? t('ascendancy.power.said.duplicated', { name: cardName(item.uid!) })
-  : item.outcome === 'foil' ? t('ascendancy.power.said.foil', { name: cardName(item.uid!) })
-  : item.missed ? t('ascendancy.book.said.missed')
-  : describeEffect(t, item.effect, item.amount, item.params)
 /** Where the book stands on screen: a Vaal Orb let go over it opens a pack. */
 function bookTarget() {
   const canvas = stage.value?.canvas
@@ -165,7 +163,7 @@ async function pack() {
     }
     await after(() => stage.value?.act('pack', gainedGlyphs(result.items)))
     explorerResult.value = result.items
-    explorerReveal.value = { eyebrow: t('ascendancy.book.result'), title: result.items.map(said).join(' · ') }
+    explorerReveal.value = { eyebrow: t('ascendancy.book.result'), title: result.items.map(gain).join(' · '), tone: 'win', cards: shownCards(result.items) }
     spins.value++
     await after(loadExplorer)
     emit('changed')
@@ -203,7 +201,7 @@ async function craft(recipe: ExplorerState['recipes'][number]) {
     await new Promise(resolve => setTimeout(resolve, Math.max(0, 1700 - (Date.now() - (roused || Date.now())))))
     await after(() => stage.value?.act('engraved'))
     explorerResult.value = [result.effect]
-    explorerReveal.value = { eyebrow: t('ascendancy.power.engraved'), title: recipe.name, gain: said(result.effect) }
+    explorerReveal.value = { eyebrow: t('ascendancy.power.engraved'), title: recipe.name, gain: gain(result.effect), tone: tone(result.effect), cards: shownCards([result.effect]) }
     spins.value++
     delete chosen[recipe.id]
     await after(() => Promise.all([loadExplorer(), loadCards()]))
@@ -324,7 +322,8 @@ async function onClick(event: MouseEvent) {
 async function load() {
   failure.value = ''
   try {
-    if (props.current === 'perandus_gambler') await loadGambler()
+    // The cards' names: a prize or a recipe names the card it gave or touched
+    if (props.current === 'perandus_gambler') await Promise.all([loadGambler(), loadCards()])
     if (props.current === 'kalguuran_explorer') await Promise.all([loadExplorer(), loadCards()])
   } catch (cause) {
     failure.value = reason(cause, t('ascendancy.power.failed.load'))
@@ -377,6 +376,9 @@ defineExpose({
             <p class="power__reveal-eyebrow">{{ t('ascendancy.power.spoken') }}</p>
             <strong class="power__reveal-title">{{ gamblerResult.label }}</strong>
             <p class="power__reveal-gain">{{ gain(gamblerResult) }}</p>
+            <ul v-if="gamblerCards.length" class="power__cards" :class="{ 'power__cards--many': gamblerCards.length > 3 }" :aria-label="t('ascendancy.outcome.cards')">
+              <li v-for="(shown, index) in gamblerCards" :key="index" :class="{ 'is-lost': shown.lost }"><div class="power__card"><GameCard :card="shown.card" owned :preview-only="shown.lost" :view-only="shown.lost" :show-flavour="false" /></div></li>
+            </ul>
             <p v-if="gamblerResult.line" class="power__reveal-line">{{ t('ascendancy.common.quote', { text: gamblerResult.line }) }}</p>
           </div>
           <p v-else class="power__caption">{{ t('ascendancy.power.gamblerIdle', { cost: gambler.stake }) }}</p>
@@ -438,10 +440,13 @@ defineExpose({
       <div class="power__dock" @click.stop>
         <div class="power__verdict" role="status" aria-live="polite">
           <template v-if="busy"><p class="power__caption">{{ engraving ? t('ascendancy.power.engraving') : t('ascendancy.power.waking') }}</p></template>
-          <div v-else-if="explorerReveal" :key="spins" class="power__reveal power__reveal--list is-win">
+          <div v-else-if="explorerReveal" :key="spins" class="power__reveal power__reveal--list" :class="`is-${explorerReveal.tone}`">
             <p class="power__reveal-eyebrow">{{ explorerReveal.eyebrow }}</p>
             <strong class="power__reveal-title">{{ explorerReveal.title }}</strong>
             <p v-if="explorerReveal.gain" class="power__reveal-gain">{{ explorerReveal.gain }}</p>
+            <ul v-if="explorerReveal.cards.length" class="power__cards" :class="{ 'power__cards--many': explorerReveal.cards.length > 3 }" :aria-label="t('ascendancy.outcome.cards')">
+              <li v-for="(shown, index) in explorerReveal.cards" :key="index" :class="{ 'is-lost': shown.lost }"><div class="power__card"><GameCard :card="shown.card" owned :preview-only="shown.lost" :view-only="shown.lost" :show-flavour="false" /></div></li>
+            </ul>
           </div>
           <i18n-t scope="global" v-else-if="explorer.orbs < explorer.packCost" keypath="ascendancy.power.needPack" tag="p" class="power__caption">
             <template #cost>{{ explorer.packCost }}</template>
@@ -532,6 +537,15 @@ defineExpose({
 }
 .power__reveal--list .power__reveal-title { font-size: clamp(1.05rem, 1.8vw, 1.4rem); }
 .power__reveal-gain { grid-column: 1 / -1; margin: 0; color: #efe0c6; font: 600 1.08rem/1.3 "Crimson Text", Georgia, serif; text-shadow: 0 1px 4px #000; }
+/* The cards a result gave or touched: the player sees which T0 came out, which card turned foil. A
+   card can be opened like in the Coffre; a destroyed one is shown greyed, out of reach. */
+/* The site's card is laid out at one size (its words in pixels): it is drawn at that size, then scaled
+   down as a whole, as the openings do. Five cards a row at most. */
+.power__cards { --scale: .74; grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 6px 0 2px; padding: 0; list-style: none; }
+.power__cards--many { --scale: .5; gap: 6px; max-width: calc(5 * 70px + 4 * 6px); margin-inline: auto; }
+.power__cards li { width: calc(140px * var(--scale)); height: calc(196px * var(--scale)); }
+.power__card { --card-width: 140px; --card-height: 196px; width: 140px; height: 196px; transform: scale(var(--scale)); transform-origin: 0 0; }
+.power__cards li.is-lost { filter: grayscale(.85) brightness(.6); opacity: .8; }
 .power__reveal-line { grid-column: 1 / -1; margin: 0; color: #b8a68e; font: italic 1rem/1.35 "Crimson Text", Georgia, serif; text-shadow: 0 1px 4px #000; }
 @keyframes power-reveal {
   from { opacity: 0; transform: translateY(10px) scale(.96); filter: blur(6px); }

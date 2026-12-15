@@ -30,6 +30,10 @@ onMounted(() => {
 })
 
 const state = shallowRef<AscendancyState>()
+// The top bar's orbs follow every action of the Labyrinth: a spin, a pack, a recipe, a shield, a new
+// crown. It kept the count of the arrival until the page was reloaded (a player, December 15, 2026).
+const playerOrbs = usePlayerOrbs()
+watch(() => state.value?.orbs, orbs => { if (typeof orbs === 'number') playerOrbs.value = orbs })
 const failure = ref('')
 const busy = ref(false)
 async function load(refill = false) {

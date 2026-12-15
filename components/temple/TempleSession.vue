@@ -73,11 +73,14 @@ onBeforeUnmount(() => clearInterval(timer))
 // The cards of the viewer for the Altar: every free copy, plus the one already in the Temple.
 const collection = shallowRef<Card[]>()
 const orbs = ref(0)
+const playerOrbs = usePlayerOrbs()
 async function loadCollection() {
   if (!room.value?.viewer) return
   try {
     const result = await $fetch<{ vaalOrbs?: number, cards: CatalogRow[] }>('/api/sets/catalog', { query: { set: temple.value?.setId } })
     orbs.value = result.vaalOrbs ?? 0
+    // The top bar's orbs follow the host's sacrifice too
+    playerOrbs.value = orbs.value
     const placedHere = host.value ? undefined : mine.value
     collection.value = result.cards.flatMap(row => {
       const card = resolveSeasonCard(row)

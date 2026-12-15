@@ -2,7 +2,8 @@
 // Perandus Gambler: the machine (a 2D stand-in until its 3D scene, task-024). A spin draws one
 // line of the table; the table and its chances are public.
 import type { EffectResult, GamblerState } from '~/types/ascendancy'
-import { describeEffect } from '~/utils/ascendancyEffects'
+import { describeOutcome } from '~/utils/ascendancyEffects'
+import { cardByUid } from '~/utils/staticCardCatalog'
 
 const props = defineProps<{ state: GamblerState, result?: EffectResult | null, busy?: boolean, error?: string }>()
 const emit = defineEmits<{ spin: [] }>()
@@ -11,17 +12,7 @@ const { t } = useI18n()
 const format = (value: number) => value.toLocaleString('fr-FR', { maximumFractionDigits: 1 })
 const tone = (prize: EffectResult | { effect: string }) =>
   ['lose_orbs', 'destroy_duplicate'].includes(prize.effect) ? 'loss' : prize.effect === 'nothing' ? 'nothing' : 'win'
-const gain = (prize: EffectResult) => {
-  if (prize.missed) return t('ascendancy.gambler.gain.missed')
-  if (prize.cards?.length) return t('ascendancy.gambler.gain.cards', { count: prize.cards.length }, prize.cards.length)
-  if (prize.orbs) {
-    const count = Math.abs(prize.orbs)
-    return t(prize.orbs > 0 ? 'ascendancy.effects.describe.orbs' : 'ascendancy.effects.describe.loseOrbs', { count }, count)
-  }
-  if (prize.outcome === 'foil') return t('ascendancy.gambler.gain.foil')
-  if (prize.outcome === 'destroyed') return t('ascendancy.gambler.gain.destroyed')
-  return describeEffect(t, prize.effect, prize.amount)
-}
+const gain = (prize: EffectResult) => describeOutcome(t, prize, { card: uid => cardByUid.get(uid)?.name ?? t('ascendancy.common.aCard') })
 const canSpin = computed(() => props.state.current && props.state.orbs >= props.state.stake && !props.busy)
 </script>
 

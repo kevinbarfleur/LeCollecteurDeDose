@@ -3,7 +3,7 @@
 // runes and the packs. Right page: the recipes, each with its cost and, when it acts on a card,
 // the card to engrave.
 import type { EffectResult, ExplorerState } from '~/types/ascendancy'
-import { describeEffect } from '~/utils/ascendancyEffects'
+import { describeOutcome } from '~/utils/ascendancyEffects'
 
 type OwnedCard = { uid: number, foil: boolean, name: string }
 const props = defineProps<{ state: ExplorerState, cards: OwnedCard[], result?: EffectResult[] | null, busy?: boolean, error?: string }>()
@@ -21,13 +21,7 @@ function craft(recipe: ExplorerState['recipes'][number]) {
   const [uid, foil] = (chosen[recipe.id] ?? '').split(':')
   if (uid) emit('craft', recipe.id, { uid: Number(uid), foil: foil === 'true' })
 }
-const said = (item: EffectResult): string => item.then ? said(item.then)
-  : item.effect === 'rune' ? (runeName.value[item.rune ?? ''] ?? t('ascendancy.book.someRune'))
-  : item.ward ? t('ascendancy.book.said.warded', { name: cardName(item.uid!) })
-  : item.outcome === 'duplicate' ? t('ascendancy.book.said.duplicated', { name: cardName(item.uid!) })
-  : item.outcome === 'foil' ? t('ascendancy.book.said.foil', { name: cardName(item.uid!) })
-  : item.missed ? t('ascendancy.book.said.missed')
-  : describeEffect(t, item.effect, item.amount, item.params)
+const said = (item: EffectResult) => describeOutcome(t, item, { card: cardName, rune: id => runeName.value[id] })
 </script>
 
 <template>
