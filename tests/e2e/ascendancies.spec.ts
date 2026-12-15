@@ -1,5 +1,5 @@
 import { testAccount } from './support/accounts'
-import { activeSet, orbsOf, query, resetPlayer } from './support/db'
+import { activeSet, cardName, orbsOf, query, resetPlayer } from './support/db'
 import { expect, signIn, test } from './support/fixtures'
 import { w, wPattern } from './support/wording'
 
@@ -168,6 +168,35 @@ test.describe('les pouvoirs', () => {
     })
   }
 
+  // What a prize gave is said and shown: the card drawn, the one made foil, the cards of a booster,
+  // the one destroyed. They once said « 1 carte dans ton Coffre » without naming it, and the top bar
+  // kept the orbs of the arrival until the page was reloaded (December 15, 2026).
+  /** The cards the last action of the account gave or touched, from what the database recorded. */
+  async function touched(player: string) {
+    const { rows: [{ result }] } = await query<{ result: { prize?: Record<string, any>, effect?: Record<string, any> } }>(
+      'SELECT result FROM collector.ascendancy_actions WHERE player_id=$1 ORDER BY created_at DESC LIMIT 1', [player])
+    let effect = result.prize ?? result.effect!
+    while (effect.then) effect = effect.then
+    return (effect.cards ?? (effect.uid ? [{ uid: effect.uid }] : [])) as Array<{ uid: number }>
+  }
+  const shownPrizes: Array<[string, number]> = [['card', 1], ['foil', 1], ['burn_card', 1], ['booster', 5]]
+  for (const [entry, count] of shownPrizes) {
+    test(`Perandus Gambler : le lot ${entry} nomme et montre ses cartes, et la barre du haut suit les orbes`, async ({ page }) => {
+      await resetPlayer(GAMBLER.id, { login: GAMBLER.login, orbs: 30, registry: .3, ascendancy: 'perandus_gambler' })
+      await page.route('**/api/sets/gambler', route => route.continue({ headers: { ...route.request().headers(), 'x-test-entry': entry } }))
+      await signIn(page, GAMBLER, '/ascendances')
+      const lever = page.getByRole('button', { name: wPattern('ascendancy.power.lever') })
+      await expect(lever).toBeEnabled({ timeout: 45_000 })
+      await lever.click()
+      await expect(page.locator('.power__reveal-title')).toBeVisible({ timeout: 45_000 })
+      const cards = await touched(GAMBLER.id)
+      expect(cards).toHaveLength(count)
+      await expect(page.locator('.power__reveal .power__cards .game-card')).toHaveCount(count)
+      if (count === 1) await expect(page.locator('.power__reveal-gain')).toContainText(await cardName(cards[0].uid))
+      await expect(page.locator('.nav__value b').first()).toHaveText(String(await orbsOf(GAMBLER.id)), { timeout: 15_000 })
+    })
+  }
+
   test('Perandus Gambler : une coupure ne fait jamais croire au gain, et la relance ne paie qu’une fois', async ({ page, guard }) => {
     guard.allow(/Failed to load resource|ERR_FAILED/)
     await resetPlayer(GAMBLER.id, { login: GAMBLER.login, orbs: 30, registry: .3, ascendancy: 'perandus_gambler' })
@@ -255,6 +284,28 @@ test.describe('les pouvoirs', () => {
     await expect(page.locator('.power__reveal-title')).toBeVisible({ timeout: 45_000 })
     expect(await orbsOf(EXPLORER.id)).toBe(30 - cost)
     expect((await runesOf(EXPLORER.id)).fate).toBe(size)
+  })
+
+  test('Kalguuran Explorer : le Pacte d’Aldur montre et nomme la T0 qu’il donne', async ({ page }) => {
+    const { rows: runes } = await query<{ rune_id: string, quantity: number }>("SELECT rune_id, quantity FROM collector.explorer_recipe_runes WHERE recipe_id='pact'")
+    await explorerWith(Object.fromEntries(runes.map(rune => [rune.rune_id, rune.quantity])))
+    const { rows: [{ name }] } = await query<{ name: string }>("SELECT name FROM collector.explorer_recipes WHERE id='pact'")
+    await signIn(page, EXPLORER, '/ascendances')
+    const engrave = recipe(page, name).getByRole('button', { name: w('ascendancy.book.engrave') })
+    await expect(engrave).toBeEnabled({ timeout: 45_000 })
+    await engrave.click()
+    await expect(page.locator('.power__reveal-title')).toHaveText(name, { timeout: 45_000 })
+    const [card] = await touched(EXPLORER.id)
+    const { rows: [{ tier }] } = await query<{ tier: string }>('SELECT tier FROM collector.cards WHERE uid=$1', [card.uid])
+    expect(tier).toBe('T0')
+    const title = await cardName(card.uid)
+    await expect(page.locator('.power__reveal-gain')).toContainText(title)
+    const shown = page.locator('.power__reveal .power__cards .game-card')
+    await expect(shown).toHaveCount(1)
+    await expect(shown.locator('.game-card__name-text')).toHaveText(title)
+    // The card opens like in the Coffre, to be looked at
+    await shown.click()
+    await expect(page.locator('.floating-stage .game-card')).toBeVisible({ timeout: 15_000 })
   })
 
   test('Kalguuran Explorer : une recette sans assez de runes ne se fabrique pas', async ({ page }) => {

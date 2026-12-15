@@ -224,11 +224,7 @@
       "reprieve": "Si la Vaal la détruit, elle passe en sursis : tu pourras la racheter."
     },
     "book": {
-      "someRune": "Rune",
       "said": {
-        "warded": "{name} est gardée",
-        "duplicated": "{name} dupliquée",
-        "foil": "{name} devient foil",
         "missed": "Aucune carte concernée"
       },
       "runes": "Tes runes",
@@ -243,12 +239,6 @@
       "wards": "Cartes gardées"
     },
     "gambler": {
-      "gain": {
-        "missed": "Aucune carte concernée.",
-        "cards": "{count} carte dans ton Coffre | {count} cartes dans ton Coffre",
-        "foil": "Une carte devient foil",
-        "destroyed": "Un doublon part en fumée"
-      },
       "brand": "Maison Perandus · fondée sur la confiance",
       "rolling": "Ça tourne…",
       "welcome": "Faites vos jeux",
@@ -354,6 +344,13 @@
       "held": "{name} t’attend sur l’Autel pour être revaalée.",
       "inSpiral": "{name} est en sursis : va à l’Autel pour la sauver.",
       "toAltar": "Aller à l’Autel"
+    },
+    "outcome": {
+      "gained": "{names} rejoint ton Coffre | {names} rejoignent ton Coffre",
+      "gainedMany": "{count} cartes rejoignent ton Coffre",
+      "noCard": "Aucune carte n’est sortie",
+      "noOrbLost": "Tu n’avais aucune orbe à perdre",
+      "cards": "Les cartes de ce résultat"
     },
     "wheel": {
       "nothing": "Rien",
