@@ -9,7 +9,7 @@ const accounts = [
   { id: '900000002', login: 'joueur_test_2', host: 'joueur2', label: 'Joueur de test 2' },
   { id: '900000003', login: 'joueur_test_3', host: 'joueur3', label: 'Joueur de test 3' },
   // The accounts of the end-to-end tests (tests/e2e): reset before each scenario, never listed.
-  ...Array.from({ length: 13 }, (_, index) => ({
+  ...Array.from({ length: 15 }, (_, index) => ({
     id: `9000001${String(index + 1).padStart(2, '0')}`, login: `e2e_${index + 1}`, host: `e2e${index + 1}`, label: '', hidden: true,
   })),
 ]

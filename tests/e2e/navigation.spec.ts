@@ -1,4 +1,5 @@
-import { READER } from './support/accounts'
+import { READER, testAccount } from './support/accounts'
+import { query, resetPlayer } from './support/db'
 import { anonymousUrl, expect, signIn, test } from './support/fixtures'
 import { w, wPattern } from './support/wording'
 
@@ -84,4 +85,37 @@ test('le Guide ne donne aucun taux', async ({ page }) => {
     await page.goto(anonymousUrl(`/guide/${slug}`))
     await expect(page.locator('article')).not.toContainText(/\d+\s?%/)
   }
+})
+
+// The day's harvest in the top bar (components/nav/DailyHarvest.vue, collector.daily_harvest): a seal
+// lit while the chat still gives boosters or orbs today, quiet once !loot (or !boosters and !vaals)
+// took everything, read again when the player comes back to the tab.
+const HARVESTER = testAccount(14)
+
+test.describe('la récolte du jour', () => {
+  test('le sceau dit ce que le chat donne encore, puis s’éteint une fois tout pris', async ({ page }) => {
+    await resetPlayer(HARVESTER.id, { login: HARVESTER.login, registry: .3 })
+    const { rows: [{ day }] } = await query<{ day: { boostersOpen: boolean, vaalsOpen: boolean } }>('SELECT collector.daily_harvest($1) AS day', [HARVESTER.id])
+    test.skip(!day.boostersOpen || !day.vaalsOpen, 'the chat claims are closed on this database')
+    await signIn(page, HARVESTER, '/collection')
+    const harvest = page.locator('.nav__account .harvest')
+    await expect(harvest).toHaveClass(/is-waiting/, { timeout: 45_000 })
+    await harvest.getByRole('button').click()
+    const panel = page.getByRole('dialog', { name: w('nav.harvest.title') })
+    await expect(panel).toContainText(w('nav.harvest.boostersLeft', { count: 10 }))
+    await expect(panel).toContainText(w('nav.harvest.orbsLeft', { count: 25 }))
+    await expect(panel).toContainText(w('nav.harvest.command'))
+
+    // !loot in the chat, as the bot records it: the orbs, then the boosters
+    await query("SELECT * FROM collector.claim_vaals('chat:' || gen_random_uuid(), $1, $2, 5)", [HARVESTER.id, HARVESTER.login])
+    await query('SELECT * FROM collector.open_packs(gen_random_uuid()::text, $1, $2, 10)', [HARVESTER.id, HARVESTER.login])
+    // Back on the tab, the bar reads the harvest again
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+    await expect(harvest).not.toHaveClass(/is-waiting/, { timeout: 15_000 })
+    await expect(panel).toContainText(w('nav.harvest.boostersTaken'))
+    await expect(panel).toContainText(w('nav.harvest.orbsTaken'))
+    await expect(panel).toContainText(wPattern('nav.harvest.next'))
+    await page.keyboard.press('Escape')
+    await expect(panel).toBeHidden()
+  })
 })

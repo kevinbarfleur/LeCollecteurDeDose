@@ -23,8 +23,8 @@ export function boostersReady(packs, eventId, reward = false) {
   return wording(`bot.boosters.${key}`, { count: packs, link })
 }
 
-// A No Balls taunt, if one is due, comes after the line.
-async function withTaunt(db, tags, reply) {
+// A No Balls taunt, if one is due, comes after the line (after !boosters, and !loot when it opens some).
+export async function withTaunt(db, tags, reply) {
   try {
     const { rows: [{ taunt }] } = await db.query('SELECT collector.reserve_no_balls_taunt($1,$2,$3) AS taunt',
       [tags.id, tags['user-id'], tags['room-id'] ?? 'channel'])

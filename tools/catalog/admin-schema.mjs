@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 
-const sql = await Promise.all(['003_season_admin.sql', '004_season_event_messages.sql', '005_season_admin_roles.sql', '006_season_admin_overview.sql', '007_season_bot_chat.sql', '008_altar_outcomes.sql', '009_game_settings.sql', '010_escrow.sql', '011_temple.sql', '012_no_balls.sql', '013_ascendancies.sql', '014_trades.sql', '015_gambler_explorer.sql', '016_temple_room.sql', '017_bot_lines.sql', '018_priest_hold.sql', '019_gambler_losses.sql', '020_plain_bot_lines.sql', '021_priest_claim_bonus.sql', '022_karui_last_break.sql', '023_admin_player_sheet.sql', '024_admin_season_two.sql', '025_admin_journal.sql', '026_settings_notify.sql', '027_prelaunch_testers.sql', '028_trade_withdraw_taken.sql', '029_test_outcome.sql', '030_test_entry.sql', '031_opening_reveal.sql', '032_ops_log.sql', '033_temple_closed_notice.sql', '034_temple_host_opener.sql', '035_bot_lease.sql', '036_corrupted_cards.sql', '037_season_archives.sql', '038_private_orb_balance.sql', '039_no_orbs_in_chat.sql']
+const sql = await Promise.all(['003_season_admin.sql', '004_season_event_messages.sql', '005_season_admin_roles.sql', '006_season_admin_overview.sql', '007_season_bot_chat.sql', '008_altar_outcomes.sql', '009_game_settings.sql', '010_escrow.sql', '011_temple.sql', '012_no_balls.sql', '013_ascendancies.sql', '014_trades.sql', '015_gambler_explorer.sql', '016_temple_room.sql', '017_bot_lines.sql', '018_priest_hold.sql', '019_gambler_losses.sql', '020_plain_bot_lines.sql', '021_priest_claim_bonus.sql', '022_karui_last_break.sql', '023_admin_player_sheet.sql', '024_admin_season_two.sql', '025_admin_journal.sql', '026_settings_notify.sql', '027_prelaunch_testers.sql', '028_trade_withdraw_taken.sql', '029_test_outcome.sql', '030_test_entry.sql', '031_opening_reveal.sql', '032_ops_log.sql', '033_temple_closed_notice.sql', '034_temple_host_opener.sql', '035_bot_lease.sql', '036_corrupted_cards.sql', '037_season_archives.sql', '038_private_orb_balance.sql', '039_no_orbs_in_chat.sql', '040_daily_harvest_and_avatars.sql']
   .map(file => readFile(new URL('../../db/neon/' + file, import.meta.url), 'utf8')))
 
 export async function installAdminSchema(db, { siteRole, botRole } = {}) {
@@ -46,6 +46,9 @@ export async function installAdminSchema(db, { siteRole, botRole } = {}) {
     // (collector.current_ascendancy runs with the rights of the site).
     await db.query('GRANT SELECT(status) ON collector.temples TO ' + role)
     await db.query('GRANT SELECT ON collector.player_ascendancies TO ' + role)
+    // The day's harvest in the top bar, and the exiles' Twitch pictures on the ladder (db/neon/040)
+    await db.query('GRANT EXECUTE ON FUNCTION collector.daily_harvest(text) TO ' + role)
+    await db.query('GRANT SELECT,INSERT,UPDATE ON collector.twitch_avatars TO ' + role)
     await db.query('GRANT EXECUTE ON FUNCTION collector.temple_open(text,uuid),collector.temple_place(text,text,integer,boolean),collector.temple_close(text,text),collector.temple_cancel(text,text),collector.temple_sacrifice(text,text,uuid,integer,boolean),collector.temple_view(text),collector.temple_list(integer) TO ' + role)
     await db.query('GRANT EXECUTE ON FUNCTION collector.admin_summary(),collector.admin_overview(),collector.admin_player(text),collector.admin_backup(uuid),collector.admin_apply(text,uuid,text,jsonb,text,text,bytea),collector.admin_set_event_messages(text,uuid,text,text,text[]),collector.record_season_twitch_account(text,text),collector.admin_set_role(text,uuid,text,text,text,text[]) TO ' + role)
   }

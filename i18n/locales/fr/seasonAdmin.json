@@ -709,6 +709,7 @@
       },
       "sources": {
         "all": "Toutes les sources",
+        "loot": "Loot",
         "boosters": "Boosters",
         "vaals": "Vaals",
         "rewards": "Récompenses",

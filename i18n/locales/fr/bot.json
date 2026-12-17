@@ -1,6 +1,8 @@
 {
   "bot": {
     "commands": {
+      "lootOff": "La commande !loot est désactivée.",
+      "lootUsage": "Tape !loot sans argument pour récupérer tes boosters et tes orbes du jour.",
       "boostersOff": "La commande !boosters est désactivée.",
       "boostersUsage": "Tape !boosters pour ouvrir tous tes boosters restants.",
       "vaalsOff": "La commande !vaals est désactivée.",
@@ -18,6 +20,11 @@
       "claimed": "reçoit {count} orbes de Vaal.",
       "claimedPriest": "reçoit {count} orbes de Vaal, plus {bonus} pour le Vaal Priest.",
       "quotaUsed": "Ton quota d’orbes est épuisé. Prochain lot à minuit (heure de Paris)."
+    },
+    "loot": {
+      "boostersTaken": "Tes boosters du jour sont déjà ouverts.",
+      "orbsTaken": "Tes orbes du jour sont déjà prises.",
+      "allTaken": "Tu as déjà tout récupéré aujourd’hui. Prochaine récolte à minuit (heure de Paris)."
     },
     "noBalls": {
       "orbsWaiting": "Tes orbes de Vaal attendent toujours leur moment.",
