@@ -41,6 +41,24 @@
       "orbs": "{count} Vaal Orb en réserve | {count} Vaal Orbs en réserve",
       "cards": "{owned} cartes sur {total}"
     },
+    "harvest": {
+      "title": "La récolte du jour",
+      "command": "!loot",
+      "waiting": "Ta récolte du jour t’attend dans le chat",
+      "done": "Tout est récolté. Prochaine récolte {until}.",
+      "closed": "Les commandes du chat sont fermées pour le moment.",
+      "boosters": "Boosters",
+      "orbs": "Orbes de Vaal",
+      "off": "Fermé",
+      "boostersLeft": "{count} à prendre",
+      "boostersTaken": "Pris",
+      "orbsLeft": "{count} à prendre",
+      "orbsTaken": "Prises",
+      "hint": "Tape {command} dans le chat pour tout prendre d’un coup.",
+      "next": "Prochaine récolte {until}, à minuit (heure de Paris).",
+      "inHours": "dans {hours} h {minutes}",
+      "inMinutes": "dans {minutes} minute | dans {minutes} minutes"
+    },
     "account": {
       "open": "Mon compte",
       "noAscendancy": "Pas encore d’ascendance",

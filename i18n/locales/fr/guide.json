@@ -71,6 +71,10 @@
       "command": "Commande",
       "effect": "Ce qu’elle fait",
       "list": {
+        "loot": {
+          "name": "!loot",
+          "effect": "Récupère d’un coup tes boosters et tes Vaal Orbs du jour."
+        },
         "boosters": {
           "name": "!boosters (ou !booster)",
           "effect": "Ouvre d’un coup tous tes boosters du jour. Les cartes vont dans ton Coffre."
@@ -94,8 +98,8 @@
         "h_loop": "La boucle",
         "steps_loop": {
           "1": "Connecte-toi avec ton compte Twitch, en haut à droite.",
-          "2": "Pendant le live, tape **!boosters** dans le chat : tes boosters du jour s’ouvrent et les cartes tombent dans ton Coffre.",
-          "3": "Tape **!vaals** pour récupérer tes Vaal Orbs du jour.",
+          "2": "Pendant le live, tape **!loot** dans le chat : tes boosters du jour s’ouvrent, les cartes tombent dans ton Coffre, et tu récupères tes Vaal Orbs du jour.",
+          "3": "**!boosters** et **!vaals** marchent toujours, pour ne prendre que l’un ou l’autre.",
           "4": "Va à l’Autel, pose une carte, glisse une orbe dessus. Foil, doublon, ou poussière.",
           "5": "Débloque une ascendance au Labyrinthe : elle change une règle du jeu en ta faveur. Un peu."
         },

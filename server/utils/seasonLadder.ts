@@ -7,6 +7,7 @@ import type { CardTier } from '~/types/card'
 import type { AscendancyId } from '~/types/ascendancy'
 import type { LadderExile, LadderGlobalStats, SeasonInfo } from '~/types/ladder'
 import { rankLadder } from '~/utils/ladderOrder'
+import { avatarKey, twitchAvatars } from '~/server/utils/twitchAvatars'
 
 const ASCENDANCIES = new Set(['vaal_priest', 'perandus_gambler', 'karui_guardian', 'kalguuran_explorer'])
 type Row = { player_id: string | null, login: string, owned: number, copies: number, foils: number, t0: number, t1: number, t2: number, t3: number, ascendancy?: string | null, no_balls?: number }
@@ -59,9 +60,12 @@ export async function seasonLadder(db: Pool, season: SeasonInfo) {
   `, [season.setId, season.number])
   const { catalogue, players } = result!
   const tiers: Record<CardTier, number> = { T0: 0, T1: 0, T2: 0, T3: 0, ...result!.tiers }
+  // Each exile's Twitch picture: by their account, or by their name for a season-1 name alone
+  const accounts = players.map(row => ({ id: row.player_id, login: row.login }))
+  const avatars = await twitchAvatars(db, accounts)
   const exiles: LadderExile[] = players.map(row => ({
     // A season-1 name without an account today has no id: it is known by its name only
-    userId: row.player_id ?? `s${season.number}:${row.login}`, twitchUsername: row.login, displayName: row.login, avatarUrl: null,
+    userId: row.player_id ?? `s${season.number}:${row.login}`, twitchUsername: row.login, displayName: row.login, avatarUrl: avatars.get(avatarKey({ id: row.player_id, login: row.login })) ?? null,
     uniqueCards: row.owned, totalCards: row.copies, foilCount: row.foils,
     t0Count: row.t0, t1Count: row.t1, t2Count: row.t2, t3Count: row.t3,
     // Rounded down, as the registry's seal and the Labyrinth's threshold count it

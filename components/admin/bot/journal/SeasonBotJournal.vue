@@ -14,7 +14,7 @@ const props = withDefaults(defineProps<{ now: number, online: boolean, endpoint?
 const { t, te } = useI18n()
 
 const sourceEmblems: Record<string, AdminEmblemId> = {
-  boosters: 'boosters', vaals: 'vaal', rewards: 'boosters', temple: 'temple', openings: 'cards', events: 'events',
+  loot: 'boosters', boosters: 'boosters', vaals: 'vaal', rewards: 'boosters', temple: 'temple', openings: 'cards', events: 'events',
   twitch: 'bot', bot: 'bot', market: 'market', ascendancies: 'players', admin: 'admins', site: 'system',
 }
 const sources = Object.keys(sourceEmblems)

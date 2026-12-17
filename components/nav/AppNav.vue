@@ -6,6 +6,7 @@
 // design/menu-jouer.design): a niche per place (Altar, Temple, Labyrinth), its illustration, its
 // name. On the right, the player's values and their emblem, which opens their account. Under 1024 px, the entries go to AppTabbar.vue.
 import AscendancyEmblem from '~/components/ascendancy/AscendancyEmblem.vue'
+import DailyHarvest from '~/components/nav/DailyHarvest.vue'
 // The retable is loaded on its own (its illustrations weigh), then mounted out of sight once the
 // page has settled, so that the first « Jouer » opens it at once.
 const PlayRetable = defineAsyncComponent(() => import('~/components/nav/PlayRetable.vue'))
@@ -248,6 +249,7 @@ onActivated(() => {
 
       <div class="nav__account account-zone">
         <template v-if="loggedIn">
+          <DailyHarvest v-if="player?.daily" :daily="player.daily" live />
           <span v-if="orbs !== null || player" class="nav__values">
             <span v-if="orbs !== null" class="nav__value" :title="t('nav.values.orbs', { count: orbs }, orbs)">
               <img src="/images/vaal-risitas.png" alt=""><b>{{ orbs }}</b>

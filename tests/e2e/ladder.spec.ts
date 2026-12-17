@@ -1,4 +1,4 @@
-import { READER, SEASONS } from './support/accounts'
+import { READER, SEASONS, testAccount } from './support/accounts'
 import { activeCards, query, resetPlayer, wipePlayer } from './support/db'
 import { expect, signIn, test } from './support/fixtures'
 import { w } from './support/wording'
@@ -89,5 +89,35 @@ test.describe('les saisons', () => {
     // Back to the current season: the archive's banner leaves
     await page.locator('.chapter').filter({ hasText: 'Path of Exile 2' }).click()
     await expect(page.locator('.vault-archive')).toHaveCount(0)
+  })
+})
+
+// Each exile's Twitch picture in their blazon, their ascendancy's emblem pinned on it (December 16,
+// 2026). The tests' build never calls Twitch: the picture is the cache's (collector.twitch_avatars),
+// and the image itself is served here.
+const PORTRAIT = testAccount(15)
+const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==', 'base64')
+
+test.describe('les photos du classement', () => {
+  test('un exilé a sa photo Twitch dans son blason, l’emblème de son ascendance épinglé dessus', async ({ page }) => {
+    await resetPlayer(PORTRAIT.id, { login: PORTRAIT.login, registry: .3, ascendancy: 'karui_guardian' })
+    const picture = `https://static-cdn.jtvnw.net/jtv_user_pictures/${PORTRAIT.login}-profile_image-300x300.png`
+    await query(`INSERT INTO collector.twitch_avatars(account,url,fetched_at) VALUES ($1,$2,now())
+      ON CONFLICT (account) DO UPDATE SET url=EXCLUDED.url, fetched_at=now()`, ['id:' + PORTRAIT.id, picture])
+    await page.route('https://static-cdn.jtvnw.net/**', route => route.fulfill({ contentType: 'image/png', body: PIXEL }))
+    await signIn(page, PORTRAIT, '/ladder')
+    await page.getByPlaceholder(w('ladder.search.placeholder')).fill(PORTRAIT.login)
+    const row = page.locator('.ladder-row').filter({ hasText: PORTRAIT.login })
+    const avatar = row.locator('img.ladder-row__avatar')
+    await expect(avatar).toHaveAttribute('src', picture, { timeout: 45_000 })
+    await expect.poll(() => avatar.evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
+    await expect(row.locator('.ladder-row__crest')).toBeVisible()
+
+    // Without a picture, the initial
+    await query('UPDATE collector.twitch_avatars SET url=NULL WHERE account=$1', ['id:' + PORTRAIT.id])
+    await page.reload()
+    await page.getByPlaceholder(w('ladder.search.placeholder')).fill(PORTRAIT.login)
+    await expect(row.locator('.ladder-row__seal')).toHaveText(PORTRAIT.login[0].toUpperCase(), { timeout: 45_000 })
+    await expect(row.locator('img.ladder-row__avatar')).toHaveCount(0)
   })
 })

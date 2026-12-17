@@ -14,6 +14,10 @@ definePageMeta({ middleware: ['auth'] })
 const { t, locale } = useI18n()
 const route = useRoute()
 const router = useRouter()
+// Each exile's Twitch picture in their blazon, the ascendancy's emblem pinned on it (chosen on
+// design/recolte-et-avatars.design, December 16, 2026); their initial when Twitch gives none.
+const failedAvatars = reactive(new Set<string>())
+const avatarOf = (player: LadderExile) => player.avatarUrl && !failedAvatars.has(player.userId) ? player.avatarUrl : null
 const { cardSets, setsLiveAltar } = useRuntimeConfig().public
 const seasonPending = cardSets && !setsLiveAltar
 useHead({ title: t('meta.ladder.title') })
@@ -184,9 +188,10 @@ onMounted(() => { canHover.value = window.matchMedia('(hover: hover) and (min-wi
               <NuxtLink :to="steleOf(player)" class="ladder-row__line">
                 <span class="ladder-row__rank">{{ player.rank }}</span>
                 <span class="ladder-row__who">
-                  <span class="ladder-row__blazon">
-                    <AscendancyEmblem v-if="player.ascendancy" :id="player.ascendancy" :size="34" />
+                  <span class="ladder-row__blazon ladder-row__blazon--portrait">
+                    <img v-if="avatarOf(player)" :src="avatarOf(player)!" alt="" loading="lazy" class="ladder-row__avatar" @error="failedAvatars.add(player.userId)">
                     <span v-else class="ladder-row__seal">{{ player.twitchUsername[0]?.toUpperCase() }}</span>
+                    <span v-if="player.ascendancy" class="ladder-row__crest"><AscendancyEmblem :id="player.ascendancy" :size="20" /></span>
                   </span>
                   <span class="ladder-row__name">{{ player.twitchUsername }}</span>
                   <span v-if="isMe(player)" class="ladder-row__me">{{ t('ladder.register.me') }}</span>
@@ -276,6 +281,9 @@ onMounted(() => { canHover.value = window.matchMedia('(hover: hover) and (min-wi
 .ladder-row:nth-child(-n + 3) .ladder-row__rank { color: #f0cf9a; }
 .ladder-row__who { display: flex; min-width: 0; gap: .85rem; align-items: center; }
 .ladder-row__blazon { display: grid; flex: none; width: 34px; height: 34px; place-items: center; }
+.ladder-row__blazon--portrait { position: relative; width: 36px; height: 36px; }
+.ladder-row__avatar { display: block; width: 34px; height: 34px; border: 1px solid rgba(201, 146, 90, .45); border-radius: 50%; object-fit: cover; background: #120e0b; }
+.ladder-row__crest { position: absolute; right: -7px; bottom: -6px; display: grid; width: 22px; height: 22px; place-items: center; border-radius: 50%; background: #0f0c0a; box-shadow: 0 0 0 1px rgba(201, 146, 90, .4); }
 .ladder-row__seal { display: grid; width: 30px; height: 30px; place-items: center; color: #b8a68b; border: 1px solid rgba(201, 146, 90, .35); border-radius: 50%; font: 700 .78rem "Cinzel", serif; }
 .ladder-row__name { overflow: hidden; color: var(--text-strong); font: 700 .98rem "Cinzel", serif; letter-spacing: .02em; text-overflow: ellipsis; white-space: nowrap; }
 .ladder-row__me { color: #f0b06a; font: italic 1rem "Crimson Text", serif; }
