@@ -40,6 +40,14 @@ export default defineNuxtConfig({
   // i18n/format.js is plain JavaScript shared with the Twitch bot: the server bundles it like its
   // own code instead of leaving it outside (where its path would not resolve).
   nitro: {
+    vercel: {
+      // Beside the database (Supabase, Frankfurt): run from Virginia, Vercel's default, each query
+      // crossed the Atlantic and back.
+      functions: { regions: ['fra1'] },
+      // The Free plan of Supabase pauses a project without enough queries for a week: a few reads each
+      // day (server/api/cron/awake.get.ts). Once a day is the most the Hobby plan of Vercel allows.
+      config: { version: 3, crons: [{ path: '/api/cron/awake', schedule: '17 4 * * *' }] },
+    },
     externals: { inline: [fileURLToPath(new URL('./i18n/', import.meta.url))] },
     // `import.meta.e2e` is true only in the build of the tests: the sign-in of the test accounts
     // exists there (server/routes/auth/dev.get.ts); in any other build, the code is removed.

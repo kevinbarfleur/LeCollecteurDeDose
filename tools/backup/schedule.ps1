@@ -9,5 +9,5 @@ $node = (Get-Command node).Source
 $action = New-ScheduledTaskAction -Execute $node -Argument '--no-warnings tools/backup/export.mjs' -WorkingDirectory $root
 $trigger = New-ScheduledTaskTrigger -Daily -At 5:00
 $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 15)
-Register-ScheduledTask -TaskName $name -Action $action -Trigger $trigger -Settings $settings -Description 'Exports every table of the season (Neon, production) to OneDrive, kept 35 days. See tools/backup/export.mjs.' -Force | Out-Null
+Register-ScheduledTask -TaskName $name -Action $action -Trigger $trigger -Settings $settings -Description 'Exports every table of the season (production) to OneDrive, kept 35 days. See tools/backup/export.mjs.' -Force | Out-Null
 "Registered: $name (daily at 05:00, from $root)"

@@ -7,11 +7,13 @@
 import { spawn, execSync } from 'node:child_process'
 import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { PRODUCTION_PROJECT } from '../../twitch-bot/database-address.mjs'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
 process.chdir(root)
 if (!existsSync('.env.neon.local')) throw Error('.env.neon.local manque : les tests ont besoin de la base de développement')
 process.loadEnvFile('.env.neon.local')
+if (process.env.DATABASE_URL?.includes(PRODUCTION_PROJECT)) throw Error('Les tests ne tournent jamais sur la production')
 
 const port = process.env.E2E_PORT ?? '3100'
 const output = '.output-e2e'

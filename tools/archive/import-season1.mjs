@@ -13,6 +13,7 @@
 // NUXT_OAUTH_TWITCH_CLIENT_SECRET and DATABASE_URL_UNPOOLED (the Neon branch to write).
 import { readFileSync } from 'node:fs'
 import pg from 'pg'
+import { databaseConnection } from '../../twitch-bot/database-address.mjs'
 
 const SEASON = 1
 const dryRun = process.argv.includes('--dry-run')
@@ -77,7 +78,7 @@ for (const player of players.filter(player => player.twitchId)) {
   taken.set(player.twitchId, player.login)
 }
 
-const db = new pg.Client({ connectionString: need('DATABASE_URL_UNPOOLED') })
+const db = new pg.Client(databaseConnection(need('DATABASE_URL_UNPOOLED')))
 await db.connect()
 try {
   const known = new Set((await db.query('SELECT uid FROM collector.cards')).rows.map(row => row.uid))

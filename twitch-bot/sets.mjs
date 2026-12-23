@@ -1,4 +1,4 @@
-// Local entry point for the Neon card-set season.
+// Local entry point of the season's bot.
 import { readFile } from 'node:fs/promises'
 import { parseEnv } from 'node:util'
 import tmi from 'tmi.js'
@@ -6,7 +6,8 @@ import pg from 'pg'
 import { startDailyRewards } from './daily-reward.mjs'
 import { startSeasonEvents } from './season-events.mjs'
 import { createSeasonAdminRuntime } from './season-admin-runtime.mjs'
-import { acquireSeasonBotInstance, plainSslMode } from './season-bot-instance.mjs'
+import { acquireSeasonBotInstance } from './season-bot-instance.mjs'
+import { databaseConnection } from './database-address.mjs'
 import { parseSeasonCommand, runSeasonChatCommand } from './season-chat-commands.mjs'
 import { createTempleAnnouncer, templeSite } from './season-temple.mjs'
 import { boostersReady } from './chat-boosters.mjs'
@@ -50,10 +51,10 @@ const client = new tmi.Client({
   connection: { secure: true, reconnect: true },
 })
 const pool = new pg.Pool({
-  connectionString: plainSslMode(process.env.DATABASE_URL), max: 3, idleTimeoutMillis: 10000,
+  ...databaseConnection(process.env.DATABASE_URL), max: 3, idleTimeoutMillis: 10000,
   connectionTimeoutMillis: 10000, query_timeout: 12000,
 })
-pool.on('error', error => console.warn('Connexion Neon interrompue :', error.code ?? error.name))
+pool.on('error', error => console.warn('Connexion à la base interrompue :', error.code ?? error.name))
 const admin = createSeasonAdminRuntime(pool)
 // Everything the bot does, for the admin's bot tab (ops-log.mjs). Ready before the lock, so that a start
 // refused because the bot runs on another PC is written down too.

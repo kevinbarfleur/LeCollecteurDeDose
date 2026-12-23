@@ -6,6 +6,7 @@
 //        node --env-file=.env.production-db.local tools/catalog/reset-production-players.mjs --confirm
 // Reads PRODUCTION_DATABASE_URL_UNPOOLED only: it can never reach the development branch by mistake.
 import pg from 'pg'
+import { databaseConnection } from '../../twitch-bot/database-address.mjs'
 
 const url = process.env.PRODUCTION_DATABASE_URL_UNPOOLED
 if (!url) throw Error('PRODUCTION_DATABASE_URL_UNPOOLED is required (.env.production-db.local)')
@@ -13,7 +14,7 @@ const KEEP = new Set(['cards', 'sets', 'season', 'season_history', 'game_setting
   'card_descriptors', 'card_art', 'effect_pools', 'effect_pool_entries', 'explorer_runes', 'explorer_recipes',
   'explorer_recipe_runes', 'content_seeds', 'season_admin_accounts', 'prelaunch_testers'])
 
-const db = new pg.Client({ connectionString: url })
+const db = new pg.Client(databaseConnection(url))
 await db.connect()
 try {
   const { rows } = await db.query(`SELECT c.relname AS name FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace

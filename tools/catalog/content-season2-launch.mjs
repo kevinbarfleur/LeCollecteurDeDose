@@ -8,6 +8,7 @@
 //        node tools/catalog/content-season2-launch.mjs --production (.env.production-db.local)
 import { randomUUID } from 'node:crypto'
 import pg from 'pg'
+import { databaseConnection } from '../../twitch-bot/database-address.mjs'
 
 const production = process.argv.includes('--production')
 process.loadEnvFile(production ? '.env.production-db.local' : '.env.neon.local')
@@ -78,7 +79,7 @@ const pools = {
   ],
 }
 
-const db = new pg.Client({ connectionString: url })
+const db = new pg.Client(databaseConnection(url))
 await db.connect()
 try {
   await db.query('BEGIN')
