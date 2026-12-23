@@ -4,12 +4,11 @@
 
 | Protection | Ce qu'elle couvre | Durée |
 |---|---|---|
-| Historique de Neon (offre gratuite) | Revenir à n'importe quel instant, depuis la console Neon (Backup & restore) | 6 heures |
 | Export quotidien (`tools/backup/export.mjs`) | Toutes les tables de la saison, à l'instant de l'export | 35 jours |
-| Snapshot manuel de Neon | La base entière, à prendre avant une opération risquée | Jusqu'à suppression (un seul sur l'offre gratuite) |
 | Sauvegardes de l'admin (onglet Sauvegardes) | Les cartes des joueurs seulement, restaurées joueur par joueur | Les 20 dernières |
 
-Les sauvegardes planifiées de Neon sont réservées aux offres payantes ; l'export quotidien les remplace.
+La production est sur l'offre gratuite de Supabase, qui ne garde aucune sauvegarde : l'export quotidien est la seule copie complète.
+Avant une opération risquée, lancer un export à la main.
 
 ## L'export quotidien
 
@@ -21,10 +20,10 @@ Les sauvegardes planifiées de Neon sont réservées aux offres payantes ; l'exp
 
 ## Restaurer
 
-1. Créer une branche Neon depuis `main` (console Neon, Branches), et prendre son adresse avec le rôle propriétaire.
+1. Prendre une base d'essai dont le schéma est à jour, par exemple une branche du projet Neon de développement (console Neon, Branches), et son adresse avec le rôle propriétaire.
 2. `node tools/backup/restore.mjs <fichier.json.gz> <adresse de la branche>` : liste ce qui serait remis, sans rien changer.
 3. Même commande avec `--confirm` : vide les tables de la saison et les remplit depuis la sauvegarde, en une transaction. Les déclencheurs sont coupés pendant la restauration et rallumés avant la fin.
-4. Vérifier la branche, puis y brancher le site (Vercel) et le bot (appli), ou restaurer en production une fois sûr.
+4. Vérifier la base d'essai (`tools/backup/compare.mjs` compare deux bases ligne à ligne), puis restaurer en production une fois sûr.
 
 Vérifié le 10 décembre 2026 : export de la production, branche jetable abîmée (inventaires vidés, orbes faussées), restauration, puis comparaison table par table : 48 tables identiques à la sauvegarde.
 
@@ -32,7 +31,6 @@ Vérifié le 10 décembre 2026 : export de la production, branche jetable abîm�
 
 Vendredi, juste avant l'ouverture :
 1. `node tools/backup/export.mjs` : un export de l'état de test, au cas où.
-2. Un snapshot manuel de la branche `main` dans la console Neon (Backup & restore, Create snapshot).
-3. `node --env-file=.env.production-db.local tools/catalog/reset-production-players.mjs` : liste ce qui sera vidé, sans rien changer.
-4. Même commande avec `--confirm`. Le script garde la configuration de la saison (catalogue, réglages, répliques, contenu, admins, historique de saison, bêta-testeurs) et annule tout si le catalogue ou l'historique de saison venaient à manquer.
-5. `NUXT_PUBLIC_PRELAUNCH=false` sur Vercel (production), puis déployer.
+2. `node --env-file=.env.production-db.local tools/catalog/reset-production-players.mjs` : liste ce qui sera vidé, sans rien changer.
+3. Même commande avec `--confirm`. Le script garde la configuration de la saison (catalogue, réglages, répliques, contenu, admins, historique de saison, bêta-testeurs) et annule tout si le catalogue ou l'historique de saison venaient à manquer.
+4. `NUXT_PUBLIC_PRELAUNCH=false` sur Vercel (production), puis déployer.

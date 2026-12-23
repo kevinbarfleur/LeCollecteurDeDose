@@ -2,23 +2,26 @@
 // (the same migrations). Every table of the collector schema is emptied, then refilled from the
 // backup in the order of its foreign keys, in one transaction: all or nothing.
 //
-// Restore into a NEW Neon branch first, check it, then switch the site and the bot to it, or
-// restore into production only once you are sure.
+// Restore into another database first (a branch of the development project on Neon), check it, and
+// restore into production only once you are sure. tools/backup/compare.mjs compares two databases.
 //
 // Usage: node tools/backup/restore.mjs <backup.json.gz> <postgres url>            (lists, changes nothing)
 //        node tools/backup/restore.mjs <backup.json.gz> <postgres url> --confirm
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import pg from 'pg'
+import { databaseConnection } from '../../twitch-bot/database-address.mjs'
 
 const [file, url] = process.argv.slice(2)
 if (!file || !url) throw Error('Usage: node tools/backup/restore.mjs <backup.json.gz> <postgres url> [--confirm]')
 const backup = JSON.parse(gunzipSync(readFileSync(file)).toString('utf8'))
-if (backup.format !== 1) throw Error('Unknown backup format')
+if (![1, 2].includes(backup.format)) throw Error('Unknown backup format')
+// Format 2 keeps each row as the text Postgres wrote; format 1 (before December 23, 2026) as an object.
+const rowsText = rows => `[${(backup.format === 2 ? rows : rows.map(row => JSON.stringify(row))).join(',')}]`
 const host = new URL(url.replace(/^postgres(ql)?:/, 'http:')).hostname
 console.log(`Backup of ${backup.takenAt} into ${host}`)
 
-const db = new pg.Client({ connectionString: url })
+const db = new pg.Client(databaseConnection(url))
 await db.connect()
 try {
   const { rows: tables } = await db.query(`SELECT c.relname AS name FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
@@ -50,7 +53,7 @@ try {
     const rows = backup.tables[name] ?? []
     for (let start = 0; start < rows.length; start += 2000) {
       await db.query(`INSERT INTO collector.${db.escapeIdentifier(name)} SELECT * FROM json_populate_recordset(NULL::collector.${db.escapeIdentifier(name)}, $1) ON CONFLICT DO NOTHING`,
-        [JSON.stringify(rows.slice(start, start + 2000))])
+        [rowsText(rows.slice(start, start + 2000))])
     }
   }
   for (const name of order) await db.query(`ALTER TABLE collector.${db.escapeIdentifier(name)} ENABLE TRIGGER USER`)

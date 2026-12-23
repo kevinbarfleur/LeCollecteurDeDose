@@ -1,4 +1,4 @@
-// The bot's lock and lease (twitch-bot/season-bot-instance.mjs) against a real Neon database, through
+// The bot's lock and lease (twitch-bot/season-bot-instance.mjs) against a real database, through
 // the cuts that happen to a bot on an admin's PC. Each bot reaches the database through a proxy of its
 // own, which can:
 // - cut the bot's side only, the server keeping the session open (a Wi-Fi cut, a PC put to sleep);
@@ -12,15 +12,16 @@
 import net from 'node:net'
 import assert from 'node:assert/strict'
 import pg from 'pg'
+import { databaseConnection, PRODUCTION_PROJECT } from '../../twitch-bot/database-address.mjs'
 import { acquireSeasonBotInstance } from '../../twitch-bot/season-bot-instance.mjs'
 
 const url = new URL(process.env.DATABASE_URL_UNPOOLED ?? '')
-// The production endpoint is refused by name
-if (!url.hostname || /nameless-dust|prod/i.test(url.hostname)) throw Error('A development database is required (DATABASE_URL_UNPOOLED)')
+// Production is refused by name: its project on Supabase, and its former address on Neon
+if (!url.hostname || url.href.includes(PRODUCTION_PROJECT) || /nameless-dust|prod/i.test(url.hostname)) throw Error('A development database is required (DATABASE_URL_UNPOOLED)')
 const TIMING = { delays: [500, 1000], heartbeatMs: 1000, silentMs: 6000, seatSilentMs: 2500 }
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
 const until = async (test, ms = 20_000) => { const end = Date.now() + ms; while (!(await test())) { if (Date.now() > end) throw Error('Timed out'); await wait(100) } }
-const admin = new pg.Client({ connectionString: url.href })
+const admin = new pg.Client(databaseConnection(url.href))
 await admin.connect()
 const t0 = Date.now()
 const log = (...parts) => console.log(String(Date.now() - t0).padStart(6), ...parts)
@@ -55,7 +56,7 @@ async function bot(name, channel, place, extra = {}) {
   const state = { name, heard, lost: undefined, link }
   const createClient = () => new pg.Client({
     host: '127.0.0.1', port: link.port, user: decodeURIComponent(url.username), password: decodeURIComponent(url.password),
-    database: url.pathname.slice(1), ssl: { servername: url.hostname }, application_name: 'collecteur:twitch-instance',
+    database: url.pathname.slice(1), ssl: { ...databaseConnection(url.href).ssl, servername: url.hostname }, application_name: 'collecteur:twitch-instance',
     connectionTimeoutMillis: 5000, query_timeout: 4000, keepAlive: true,
   })
   const note = (...line) => { heard.push(line.join(' ')); log(name, ...line) }

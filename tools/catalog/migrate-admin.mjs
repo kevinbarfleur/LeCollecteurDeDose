@@ -1,4 +1,5 @@
 import pg from 'pg'
+import { databaseConnection, sessionAddress } from '../../twitch-bot/database-address.mjs'
 import { installAdminSchema } from './admin-schema.mjs'
 
 const connectionString = process.env.DATABASE_URL_UNPOOLED
@@ -7,9 +8,10 @@ const botRole = process.env.COLLECTEUR_BOT_ROLE
 if (!connectionString || !siteRole || !botRole) {
   throw Error('DATABASE_URL_UNPOOLED, COLLECTEUR_SITE_ROLE and COLLECTEUR_BOT_ROLE are required')
 }
-if (new URL(connectionString).hostname.includes('-pooler')) throw Error('Use a direct database connection')
+// A session of its own: neither Neon's pooler nor port 6543 of Supabase's (twitch-bot/database-address.mjs)
+if (sessionAddress(connectionString) !== new URL(connectionString).href) throw Error('Use a direct database connection')
 
-const db = new pg.Client({ connectionString })
+const db = new pg.Client(databaseConnection(connectionString))
 await db.connect()
 try {
   await db.query('BEGIN')

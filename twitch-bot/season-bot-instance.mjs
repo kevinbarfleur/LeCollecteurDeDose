@@ -1,29 +1,7 @@
 import pg from 'pg'
 import { randomUUID } from 'node:crypto'
 import { hostname, userInfo } from 'node:os'
-
-/**
- * The database address as pg reads it today, said plainly: pg treats sslmode=require (and prefer,
- * verify-ca) as verify-full, and writes a security warning of six lines at each connection, which
- * filled the console of the desktop app. verify-full is what it does already.
- */
-export function plainSslMode(connectionString) {
-  const url = new URL(connectionString)
-  if (['prefer', 'require', 'verify-ca'].includes(url.searchParams.get('sslmode') ?? '')) url.searchParams.set('sslmode', 'verify-full')
-  return url.href
-}
-
-export function directBotConnection(connectionString) {
-  const url = new URL(plainSslMode(connectionString))
-  // Neon uses transaction pooling. An advisory lock must stay on the same connection.
-  if (/^ep-[a-z0-9-]+-pooler\..+\.neon\.tech$/i.test(url.hostname)) {
-    url.hostname = url.hostname.replace(/-pooler\./i, '.')
-  }
-  if (/-pooler(?:\.|$)/i.test(url.hostname)) {
-    throw Object.assign(new Error('A direct Postgres connection is required for the bot lock'), { code: 'BOT_LOCK_NEEDS_DIRECT' })
-  }
-  return url.href
-}
+import { databaseConnection, sessionAddress } from './database-address.mjs'
 
 // How long to wait before each new try at the lock once its connection dropped: quick at first (a blip
 // of the network), then every 30 seconds for as long as it takes (the PC woke from sleep, the Wi-Fi
@@ -113,7 +91,7 @@ const describe = holder => holder?.host ? {
 /**
  * The bot's lock on its channel: one bot per channel, held by an advisory lock on a connection of its
  * own, with its lease (db/neon/035_bot_lease.sql). When that connection drops (the network, the PC
- * asleep, Neon closing it), the lock is gone with it or left with a session the server still keeps: the
+ * asleep, the host closing it), the lock is gone with it or left with a session the server still keeps: the
  * bot stays in the chat without acting (`owns()` is false) and takes the lock back on a new connection.
  * It only gives up (`onLost`) when another bot, alive, holds the channel.
  *
@@ -130,7 +108,8 @@ export async function acquireSeasonBotInstance(connectionString, channel, onLost
   const login = channel.trim().toLowerCase().replace(/^#/, '')
   if (!/^[a-z0-9_]{1,25}$/.test(login)) throw new Error('Invalid Twitch channel')
   const make = createClient ?? (() => new pg.Client({
-    connectionString: directBotConnection(connectionString),
+    // The lock and the LISTEN live in the session: it must stay the bot's own (database-address.mjs)
+    ...databaseConnection(sessionAddress(connectionString)),
     application_name: 'collecteur:twitch-instance',
     connectionTimeoutMillis: 10_000,
     query_timeout: 7_000,

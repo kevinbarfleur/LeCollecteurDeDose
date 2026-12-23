@@ -2,6 +2,7 @@ import { readFile, stat } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
 import pg from 'pg'
+import { databaseConnection } from '../../twitch-bot/database-address.mjs'
 import { installAdminSchema } from './admin-schema.mjs'
 
 const root = new URL('../../', import.meta.url)
@@ -18,7 +19,7 @@ for (const card of cards) {
   rules.push({ uid: card.uid, slug: card.id, set_id: card.setId, tier: card.tier, weight: card.gameData.weight })
 }
 if (!process.env.DATABASE_URL_UNPOOLED) throw Error('Set DATABASE_URL_UNPOOLED for migrations')
-const db = new pg.Client({ connectionString: process.env.DATABASE_URL_UNPOOLED })
+const db = new pg.Client(databaseConnection(process.env.DATABASE_URL_UNPOOLED))
 await db.connect()
 try {
   await db.query('BEGIN')

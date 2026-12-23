@@ -1,3 +1,6 @@
+// How production was first set up, on Neon (December 2026). It has since moved to Supabase
+// (docs/HEBERGEMENT.md): kept for a new branch of Neon, never for the production of today.
+//
 // Prepares the production branch of Neon from the development one, apart from it:
 //   1. creates the site's role on the production branch (a password drawn here, never printed);
 //   2. installs every migration (tools/catalog/seed.mjs, then migrate-admin.mjs);

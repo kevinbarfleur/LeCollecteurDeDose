@@ -1,4 +1,5 @@
 import pg from 'pg'
+import { databaseConnection, PRODUCTION_PROJECT } from '../../../twitch-bot/database-address.mjs'
 
 // The development database (.env.neon.local), for the tests to put their accounts in a known state
 // and to read what a scenario wrote. Only the accounts of the tests (9000001xx) are ever written.
@@ -12,7 +13,8 @@ export function db() {
   if (pool) return pool
   const connectionString = process.env.DATABASE_URL_UNPOOLED
   if (!connectionString) throw Error('DATABASE_URL_UNPOOLED manque (.env.neon.local)')
-  pool = new pg.Pool({ connectionString, max: 3, idleTimeoutMillis: 20_000 })
+  if (connectionString.includes(PRODUCTION_PROJECT)) throw Error('Les tests ne tournent jamais sur la production')
+  pool = new pg.Pool({ ...databaseConnection(connectionString), max: 3, idleTimeoutMillis: 20_000 })
   pool.on('error', error => console.warn('[e2e] connexion à la base fermée, elle sera rouverte :', error.message))
   return pool
 }
