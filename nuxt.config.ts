@@ -45,8 +45,8 @@ export default defineNuxtConfig({
       // crossed the Atlantic and back.
       functions: { regions: ['fra1'] },
       // The Free plan of Supabase pauses a project without enough queries for a week: a few reads each
-      // day (server/api/cron/awake.get.ts). Once a day is the most the Hobby plan of Vercel allows.
-      config: { version: 3, crons: [{ path: '/api/cron/awake', schedule: '17 4 * * *' }] },
+      // day (server/api/sets/awake.get.ts). Once a day is the most the Hobby plan of Vercel allows.
+      config: { version: 3, crons: [{ path: '/api/sets/awake', schedule: '17 4 * * *' }] },
     },
     externals: { inline: [fileURLToPath(new URL('./i18n/', import.meta.url))] },
     // `import.meta.e2e` is true only in the build of the tests: the sign-in of the test accounts
