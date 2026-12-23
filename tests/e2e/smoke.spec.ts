@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { ADMIN, READER } from './support/accounts'
 import { anonymousUrl, expect, signIn, test, type Account } from './support/fixtures'
 import { w } from './support/wording'
@@ -34,6 +35,19 @@ test.describe('visiteur', () => {
     await page.goto(anonymousUrl('/admin'))
     await expect(page).not.toHaveURL(/\/admin/)
   })
+})
+
+// Vercel calls it once a day, to keep the free project of the database awake (docs/HEBERGEMENT.md). On
+// December 23, 2026 it first went live under a path the site refuses (server/middleware/sets.ts).
+test('la visite quotidienne réveille la base', async ({ request }) => {
+  // Read as text: Nuxt's configuration only loads inside Nuxt
+  const paths = [...readFileSync('nuxt.config.ts', 'utf8').matchAll(/path: '(\/api\/[^']+)', schedule:/g)].map(match => match[1]!)
+  expect(paths).toHaveLength(1)
+  for (const path of paths) {
+    const response = await request.get(anonymousUrl(path))
+    expect(response.status(), path).toBe(200)
+    expect(await response.json()).toMatchObject({ awake: true })
+  }
 })
 
 function tour(name: string, account: Account, paths: string[]) {

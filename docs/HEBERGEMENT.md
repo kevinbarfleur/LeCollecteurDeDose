@@ -37,7 +37,7 @@ Le schéma `collector` n'est pas exposé par l'API publique de Supabase, et ne d
 Supabase met en pause un projet gratuit qui reçoit trop peu de requêtes pendant sept jours.
 Sa documentation demande « quelques requêtes par jour » : une seule tous les trois jours ne suffirait pas.
 
-- Vercel appelle `/api/cron/awake` une fois par jour : cinq petites lectures, aucune écriture.
+- Vercel appelle `/api/sets/awake` une fois par jour : cinq petites lectures, aucune écriture.
 - L'export quotidien lit aussi toutes les tables, quand le PC est allumé.
 
 Supabase prévient par courriel environ une semaine avant une pause.
