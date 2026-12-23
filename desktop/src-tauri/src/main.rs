@@ -163,10 +163,11 @@ fn open_config(app: &AppHandle) -> Result<(), String> {
         .maximizable(false)
         .background_color(WINDOW_BACKGROUND)
         .on_navigation(|url| local_asset(url, "/config.html"));
-    // Owned by the admin window: it stays above it and closes with it.
+    // Owned by the admin window: it stays above it and closes with it. Never `parent_raw`: that makes a
+    // child, drawn inside the admin window and hidden behind its page.
     #[cfg(windows)]
     if let Some(handle) = app.get_window(ADMIN).and_then(|admin| admin.hwnd().ok()) {
-        builder = builder.parent_raw(handle);
+        builder = builder.owner_raw(handle);
     }
     builder
         .center()
