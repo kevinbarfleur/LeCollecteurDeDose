@@ -138,8 +138,10 @@ fn desktop_bot_stop(view: Webview, bot: State<'_, Bot>) -> Result<(), String> {
     Ok(())
 }
 
+/// Async on purpose: on Windows, a command that is not blocks the whole app when it creates a window
+/// (known issue of `WebviewWindowBuilder::new`).
 #[tauri::command]
-fn desktop_bot_configure(view: Webview) -> Result<(), String> {
+async fn desktop_bot_configure(view: Webview) -> Result<(), String> {
     ensure_dashboard(&view)?;
     open_config(view.app_handle())
 }
