@@ -12,6 +12,8 @@ const props = withDefaults(
     showCloseButton?: boolean;
     closeOnOverlay?: boolean;
     closeOnEscape?: boolean;
+    /** The content scrolls a list of its own and leaves the rest in view: it gets the height left. */
+    fill?: boolean;
   }>(),
   {
     maxWidth: "md",
@@ -78,7 +80,7 @@ const maxWidthClasses: Record<string, string> = {
       <div v-if="modelValue" class="runic-modal">
         <div class="runic-modal__overlay" @click="handleOverlayClick" />
         <div
-          class="runic-modal__content runic-scrollbar"
+          class="runic-modal__content"
           :class="maxWidthClasses[maxWidth]"
           role="dialog"
           aria-modal="true"
@@ -105,7 +107,7 @@ const maxWidthClasses: Record<string, string> = {
             </button>
           </div>
 
-          <div class="runic-modal__body">
+          <div class="runic-modal__body runic-scrollbar" :class="{ 'runic-modal__body--fill': fill }">
             <slot />
           </div>
 
@@ -140,8 +142,12 @@ const maxWidthClasses: Record<string, string> = {
   position: relative;
   width: 100%;
   min-width: 320px;
+  /* Only the body scrolls: the title and the buttons stay in view on a low screen */
+  display: flex;
+  flex-direction: column;
   max-height: 90vh;
-  overflow-y: auto;
+  max-height: 90dvh;
+  overflow: hidden;
 
   /* Dark stone background */
   background: linear-gradient(
@@ -162,6 +168,7 @@ const maxWidthClasses: Record<string, string> = {
 }
 
 .runic-modal__header {
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -209,12 +216,23 @@ const maxWidthClasses: Record<string, string> = {
 }
 
 .runic-modal__body {
+  flex: 0 1 auto;
+  min-height: 0;
   padding: 1.5rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.runic-modal__body--fill {
+  display: flex;
+  flex-direction: column;
 }
 
 .runic-modal__footer {
+  flex: none;
   display: flex;
   justify-content: flex-end;
+  gap: 0.75rem;
   padding: 1rem 1.5rem;
   border-top: 1px solid rgba(60, 55, 50, 0.3);
 }
@@ -248,14 +266,11 @@ const maxWidthClasses: Record<string, string> = {
 
   .runic-modal__content {
     max-height: 85vh;
+    max-height: 85dvh;
     border-radius: 12px 12px 0 0;
   }
 
-  .runic-modal__heading {
-  display: contents;
-}
-
-.runic-modal__header {
+  .runic-modal__header {
     padding: 1rem;
   }
 

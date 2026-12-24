@@ -340,7 +340,7 @@ const withdrawOpen = computed({ get: () => !!withdrawing.value, set: value => { 
       </RunicModal>
 
       <!-- Putting a duplicate up: the duplicates by tier, one click, one sentence of what follows -->
-      <RunicModal v-model="posing" :title="t('trades.pose.title')" max-width="lg">
+      <RunicModal v-model="posing" :title="t('trades.pose.title')" max-width="lg" fill>
         <div class="pose">
           <RunicRadio v-if="poseTiers.length > 2" v-model="posingTier" size="sm" :options="poseTiers" :aria-label="t('trades.offer.tierLabel')" />
           <ul class="pose__grid">
@@ -475,8 +475,11 @@ const withdrawOpen = computed({ get: () => !!withdrawing.value, set: value => { 
 .balance__beam .balance__inner { stroke: rgba(201, 146, 90, .25); fill: none; }
 .balance__fine { margin: 1.2rem 0 0; color: var(--text-dim); font: italic 1rem "Crimson Text", serif; text-align: center; }
 
-.pose { display: grid; gap: 1rem; }
-.pose__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 1rem; max-height: 58vh; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+/* The duplicates take the height left between the tabs and the sentence; on a very low screen they keep
+   a row's height, and the whole content scrolls */
+.pose { display: flex; flex: 0 1 auto; flex-direction: column; gap: 1rem; min-height: 0; }
+.pose > * { flex: none; }
+.pose__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 1rem; flex: 0 1 auto; min-height: 13rem; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
 .pose__item { display: grid; justify-items: center; gap: .5rem; width: 100%; padding: .5rem; color: inherit; background: none; border: 1px solid transparent; border-radius: 4px; cursor: pointer; }
 .pose__item:hover { border-color: rgba(201, 146, 90, .45); }
 .pose__item.is-chosen { border-color: #f0b06a; box-shadow: 0 0 0 1px #f0b06a, 0 0 18px rgba(240, 176, 106, .3); }
