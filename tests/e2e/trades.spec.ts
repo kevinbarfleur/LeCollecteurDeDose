@@ -128,3 +128,31 @@ test('retirer une offre qu’un autre vient de prendre le dit, au lieu de « ret
   await expect(page.locator('.trades__notice')).toHaveText(w('trades.errors.offerClosed'), { timeout: 15_000 })
   expect(await offerStatus(BUYER.id)).toBe('accepted')
 })
+
+// A player on a low screen saw the buttons cut off at the bottom of the dialog (December 23, 2026).
+test('les boutons de l’étal restent visibles, quelle que soit la taille de l’écran', async ({ page }) => {
+  const cards = await activeCards()
+  // Two tiers, so that the dialog has its tabs too, as on the player's screen
+  const duplicates = ['T2', 'T3'].flatMap(tier => cards.filter(card => card.tier === tier).slice(0, 20))
+  await resetPlayer(BUYER.id, { login: BUYER.login, registry: .3, cards: duplicates.map(card => [card.uid, false, 2]) })
+  await signIn(page, BUYER, '/trades')
+  await page.locator('.slot--empty button').first().click()
+  const pose = page.getByRole('dialog', { name: w('trades.pose.title') })
+  await pose.locator('.pose__item').first().click()
+  const put = pose.getByRole('button', { name: w('trades.pose.put') })
+  // The Market asks for a computer: no phone here
+  for (const [width, height] of [[1587, 886], [1920, 1080], [1366, 650], [1280, 560], [1100, 480]] as const) {
+    await page.setViewportSize({ width, height })
+    // Nothing is scrolled into view here: the button must already be there, whole
+    await expect.poll(() => put.evaluate(button => {
+      const box = button.getBoundingClientRect()
+      const seen = (y: number) => button.contains(document.elementFromPoint(box.left + box.width / 2, y))
+      return seen(box.top + 2) && seen(box.bottom - 3)
+    }), { message: `${width}x${height}` }).toBe(true)
+    await expect(pose.getByRole('heading', { name: w('trades.pose.title') })).toBeInViewport({ ratio: 1 })
+    // The last duplicate can still be reached and chosen
+    await pose.locator('.pose__item').last().click()
+    await expect(pose.locator('.pose__item').last()).toHaveAttribute('aria-pressed', 'true')
+    if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/pose-${width}x${height}.png` })
+  }
+})
