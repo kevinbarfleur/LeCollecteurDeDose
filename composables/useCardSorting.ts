@@ -1,6 +1,6 @@
 import type { Card, CardTier } from '~/types/card';
 import type { CardGroupWithVariations } from '~/composables/useCardGrouping';
-import { TIER_ORDER } from '~/composables/useCardGrouping';
+import { TIER_ORDER, compareRarity } from '~/composables/useCardGrouping';
 
 /**
  * Available sort options for cards
@@ -37,6 +37,7 @@ const SORT_OPTIONS_KEYS: Array<{ value: SortOption; labelKey: string }> = [
 interface Sortable {
   name: string;
   tier: CardTier;
+  event?: Card['event'];
   itemClass: string;
 }
 
@@ -47,18 +48,12 @@ function sortByOption<T extends Sortable>(items: T[], sortType: SortOption): T[]
   return [...items].sort((a, b) => {
     switch (sortType) {
       case 'rarity-asc':
-        // T0 first (most rare)
-        if (TIER_ORDER[a.tier] !== TIER_ORDER[b.tier]) {
-          return TIER_ORDER[a.tier] - TIER_ORDER[b.tier];
-        }
-        return a.name.localeCompare(b.name);
+        // The event cards, then T0 (most rare)
+        return compareRarity(a, b) || a.name.localeCompare(b.name);
 
       case 'rarity-desc':
         // T3 first (most common)
-        if (TIER_ORDER[a.tier] !== TIER_ORDER[b.tier]) {
-          return TIER_ORDER[b.tier] - TIER_ORDER[a.tier];
-        }
-        return a.name.localeCompare(b.name);
+        return compareRarity(b, a) || a.name.localeCompare(b.name);
 
       case 'alpha-asc':
         return a.name.localeCompare(b.name);

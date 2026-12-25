@@ -2,6 +2,7 @@ import type { CardTier } from '~/types/card'
 import type { Stele, SteleCard, SteleSeason } from '~/types/ladder'
 import { listSeasons, pickSeason, seasonLadder } from '~/server/utils/seasonLadder'
 import { findExile } from '~/server/utils/exileIdentity'
+import { claimedCards, type EventCard } from '~/utils/eventCards'
 
 // The stele of an exile (pages/ladder/[login].vue), and the glance of the Panthéon: every season they
 // played, with their rank, their Registre, their finest pieces and their feats. An exile of the current
@@ -10,13 +11,13 @@ import { findExile } from '~/server/utils/exileIdentity'
 const FINISH = (card: SteleCard) => (card.synthesised ? 0 : card.corrupted ? 1 : card.foil ? 2 : 3)
 const TIER: Record<CardTier, number> = { T0: 0, T1: 1, T2: 2, T3: 3 }
 
-/** The five finest pieces: synthesised, corrupted, foil, then standard; the highest tiers first. */
-function vitrine(cards: Array<SteleCard & { tier: CardTier }>): SteleCard[] {
+/** The five finest pieces: the event cards, then synthesised, corrupted, foil, standard; the highest tiers first. */
+function vitrine(cards: Array<SteleCard & { tier: CardTier }>, events: EventCard[]): SteleCard[] {
   const seen = new Set<number>()
-  return cards.slice().sort((a, b) => FINISH(a) - FINISH(b) || TIER[a.tier] - TIER[b.tier] || a.uid - b.uid)
+  const finest = cards.slice().sort((a, b) => FINISH(a) - FINISH(b) || TIER[a.tier] - TIER[b.tier] || a.uid - b.uid)
     .filter(card => !seen.has(card.uid) && seen.add(card.uid))
-    .slice(0, 5)
-    .map(({ uid, foil, synthesised, corrupted }) => ({ uid, foil, synthesised, corrupted }))
+    .map(({ uid, foil, synthesised, corrupted }): SteleCard => ({ uid, foil, synthesised, corrupted }))
+  return [...events.map((card): SteleCard => ({ uid: card.uid, foil: false, synthesised: false, corrupted: false, event: card.event })), ...finest].slice(0, 5)
 }
 
 export default defineEventHandler(async (event): Promise<Stele> => {
@@ -71,7 +72,7 @@ export default defineEventHandler(async (event): Promise<Stele> => {
       completion: entry?.completionPercent ?? 0, owned: entry?.uniqueCards ?? 0, total: Object.values(tierTotals).reduce((a, b) => a + b, 0),
       tiers, foils: entry?.foilCount ?? 0, synthesised: feats.synthesised, corrupted: feats.corrupted, copies: entry?.totalCards ?? 0,
       ascendancy: entry?.ascendancy ?? null, noBalls: entry?.noBalls ?? 0,
-      vitrine: vitrine(cards), feats,
+      vitrine: vitrine(cards, season.archived ? [] : claimedCards(await eventClaims(db, player!.twitch_id))), feats,
     })
   }
   if (!steles.length) throw createError({ statusCode: 404, statusMessage: wording('ladder.stele.unknown') })

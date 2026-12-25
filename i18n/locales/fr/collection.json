@@ -18,7 +18,7 @@
     },
     "filters": {
       "showDuplicates": "Afficher les doublons",
-      "resultCount": "{count} cartes affichées",
+      "resultCount": "{count} carte affichée | {count} cartes affichées",
       "categories": "Catégories possédées…",
       "sort": "Trier par…",
       "variation": "Variante…",

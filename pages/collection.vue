@@ -2,12 +2,15 @@
 import type { Card, CardTier, CardVariation } from "~/types/card";
 import { getCardVariation } from "~/types/card";
 import {
+  rarityOf,
   useCardGrouping,
+  type Rarity,
   type CardGroupWithVariations,
 } from "~/composables/useCardGrouping";
 import { useCardSorting, type SortOption } from "~/composables/useCardSorting";
 import { mergeUserDataToCards, sanitizeCardForCatalogue } from "~/utils/dataTransform";
 import { allCards } from "~/data/mockCards";
+import { claimedCards } from "~/utils/eventCards";
 import { resolveSeasonCard, setCards } from "~/utils/staticCardCatalog";
 import type { SeasonInfo } from "~/types/ladder";
 import type { SeasonArchive } from "~/server/api/sets/archive.get";
@@ -132,6 +135,8 @@ const collectionError = ref(false);
 const catalogueCards = ref<Card[]>([]);
 const fetchSeason = useRequestFetch();
 const retrySeason = ref(0);
+// A gift just chosen over this page (components/event/EventGift.vue): its card comes in
+const giftsTaken = useGiftsTaken();
 
 // ---- The seasons (sprint-001): the current one, and the archives of the closed ones, read only. A
 // closed season is another source of cards for the same Coffre: same filters, same grid, same sheet.
@@ -160,7 +165,7 @@ const cardByUid = new Map(setCards.map((card) => [card.uid, card]));
 if (cardSets) {
   const mounted = ref(false);
   onMounted(() => { mounted.value = true; });
-  watch([mounted, () => authUser.value?.id, retrySeason, archivedNumber], async ([ready, userId, , closed], _, onCleanup) => {
+  watch([mounted, () => authUser.value?.id, () => retrySeason.value + giftsTaken.value, archivedNumber], async ([ready, userId, , closed], _, onCleanup) => {
     if (!ready) return;
     let current = true;
     onCleanup(() => { current = false; });
@@ -193,7 +198,7 @@ if (cardSets) {
       const result = await fetchSeason('/api/sets/catalog');
       if (!current) return;
       const catalogue: Card[] = [];
-      const owned: Card[] = [];
+      const owned: Card[] = claimedCards(result.events);
       for (const row of result.cards) {
         const card = resolveSeasonCard(row);
         if (!card) throw new Error('Unknown card in season');
@@ -288,11 +293,15 @@ const { groupedCards } = useCardGrouping(collection, {
   sortByNameWithinTier: false,
 });
 
+// The event cards are on show, first of all, and count nowhere: not in the seal, nor in the totals
+const eventGroups = computed(() => groupedCards.value.filter((g) => g.event));
+const countedGroups = computed(() => groupedCards.value.filter((g) => !g.event));
+
 const stats = computed(() => {
-  const cards = collection.value;
+  const cards = collection.value.filter((c) => !c.event);
   return {
     total: cards.length,
-    unique: groupedCards.value.length,
+    unique: countedGroups.value.length,
     t0: cards.filter((c) => c.tier === "T0").length,
     t1: cards.filter((c) => c.tier === "T1").length,
     t2: cards.filter((c) => c.tier === "T2").length,
@@ -309,7 +318,7 @@ const selectedCategories = usePersistedFilter<string[]>(
 const showDuplicates = usePersistedFilter("collection_duplicates", false);
 // The cards of the set not owned yet, shown in their place as empty slots (MissingCardSlot.vue).
 const showMissing = usePersistedFilter("collection_missing", false);
-const selectedTier = usePersistedFilter<CardTier | "all">(
+const selectedTier = usePersistedFilter<Rarity | "all">(
   "collection_tier",
   "all"
 );
@@ -443,14 +452,14 @@ const filteredGroupedCards = computed(() => {
 
   // Filter by tier
   if (selectedTier.value !== "all") {
-    groups = groups.filter((g) => g.tier === selectedTier.value);
+    groups = groups.filter((g) => rarityOf(g) === selectedTier.value);
   }
 
   // Filter by variation - keep groups that have at least one card of the selected variation
   if (selectedVariation.value !== "all") {
     groups = groups.filter((g) => {
       // Check if any card in the group matches the selected variation
-      return g.cards.some((card) => getCardVariation(card) === selectedVariation.value);
+      return g.cards.some((card) => !card.event && getCardVariation(card) === selectedVariation.value);
     });
   }
 
@@ -482,12 +491,12 @@ const filteredIndividualCards = computed(() => {
 
   // Filter by tier
   if (selectedTier.value !== "all") {
-    cards = cards.filter((card) => card.tier === selectedTier.value);
+    cards = cards.filter((card) => rarityOf(card) === selectedTier.value);
   }
 
   // Filter by variation
   if (selectedVariation.value !== "all") {
-    cards = cards.filter((card) => getCardVariation(card) === selectedVariation.value);
+    cards = cards.filter((card) => !card.event && getCardVariation(card) === selectedVariation.value);
   }
 
   // Apply sorting
@@ -516,7 +525,7 @@ watch(
 
 const tierProgress = computed(() =>
   TIERS.map((tier) => {
-    const owned = groupedCards.value.filter((g) => g.tier === tier).length;
+    const owned = countedGroups.value.filter((g) => g.tier === tier).length;
     const total = catalogueCards.value.filter((c) => c.tier === tier).length;
     return {
       tier,
@@ -534,7 +543,7 @@ const sealSegments = computed(() =>
 
 const completion = computed(() => {
   const total = catalogueCards.value.length;
-  const owned = groupedCards.value.length;
+  const owned = countedGroups.value.length;
   return {
     owned,
     total,
@@ -547,14 +556,15 @@ const tierTabs = computed(() => {
     missingCards.value.filter((c) => !tier || c.tier === tier).length;
   const countFor = (tier: string) =>
     (showDuplicates.value
-      ? collection.value.filter((c) => c.tier === tier).length
-      : groupedCards.value.filter((g) => g.tier === tier).length) + missingFor(tier);
+      ? collection.value.filter((c) => rarityOf(c) === tier).length
+      : countedGroups.value.filter((g) => g.tier === tier).length) + missingFor(tier);
   return [
     {
       value: "all",
       label: t("collection.vault.tabAll"),
-      count: (showDuplicates.value ? stats.value.total : stats.value.unique) + missingFor(),
+      count: (showDuplicates.value ? collection.value.length : groupedCards.value.length) + missingFor(),
     },
+    ...(eventGroups.value.length ? [{ value: "event", label: t("cards.eventShort"), color: "event", count: eventGroups.value.length }] : []),
     ...TIERS.map((tier) => ({
       value: tier,
       label: tier,
@@ -562,6 +572,11 @@ const tierTabs = computed(() => {
       count: countFor(tier),
     })),
   ];
+});
+
+// The tab of the events goes with its cards (another account, a closed season)
+watch([loadingCards, eventGroups], ([loading, events]) => {
+  if (!loading && !events.length && selectedTier.value === "event") selectedTier.value = "all";
 });
 
 const sortedHistory = computed(() =>
@@ -711,6 +726,14 @@ onMounted(() => {
               <section class="vault-sheet__section">
                 <h2 class="vault-kicker">{{ t("collection.vault.byTier") }}</h2>
                 <ul class="vault-tiers">
+                  <li v-if="eventGroups.length">
+                    <div class="vault-tier vault-tier--event">
+                      <span class="vault-tier__gem" aria-hidden="true"></span>
+                      <span class="vault-tier__label">{{ t("cards.eventShort") }}</span>
+                      <span class="vault-tier__count"><strong>{{ eventGroups.length }}</strong></span>
+                      <span class="vault-tier__bar" aria-hidden="true"><span style="width: 100%"></span></span>
+                    </div>
+                  </li>
                   <li v-for="row in tierProgress" :key="row.tier">
                     <div class="vault-tier" :class="`vault-tier--${row.key}`">
                       <span class="vault-tier__gem" aria-hidden="true"></span>
@@ -848,7 +871,7 @@ onMounted(() => {
                     @clear="clearFilters"
                   />
                   <span v-else class="vault-toolbar__count">
-                    {{ t("collection.filters.resultCount", { count: resultCount }) }}
+                    {{ t("collection.filters.resultCount", { count: resultCount }, resultCount) }}
                   </span>
 
                   <div class="vault-toolbar__toggles">

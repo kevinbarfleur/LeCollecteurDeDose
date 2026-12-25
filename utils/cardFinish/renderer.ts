@@ -1,5 +1,5 @@
-import type { CardFinish } from '~/types/card'
-import { FINISH_VERTEX, finishFragment } from './shaders'
+import { EVENT_LAYERS } from './eventScene'
+import { FINISH_VERTEX, finishFragment, type FinishShader } from './shaders'
 
 // One WebGL context for every card with a finish on the page (a browser allows only a few): it draws
 // each visible card's art through its finish's shader, in a corner of one large canvas, then copies
@@ -26,7 +26,7 @@ export type FinishTarget = {
    *  size never depends on the canvas, so drawing at that size cannot feed back into the layout. */
   measure: HTMLElement
   image: HTMLImageElement
-  finish: CardFinish
+  finish: FinishShader
   seed: number
   pointer: { x: number, y: number }
   visible: boolean
@@ -36,6 +36,17 @@ export type FinishTarget = {
   brand: number
   /** Last drawn, in ms; 0 asks for a drawing as soon as possible. */
   drawn: number
+  /** Told once, when the card has been drawn for the first time. */
+  onDrawn?: () => void
+  /** The size of the whole drawing, when it is not the image's own (an event card draws all its scene). */
+  size?: [number, number]
+  /** More pictures for the shader, by uniform name (utils/cardFinish/eventScene.ts). */
+  layers?: Record<string, HTMLImageElement>
+  /** An event card: where its relic is (centre and size, in card widths), how far it is opened (0 to 1), and
+   *  how far its metal has run, which rises under the pointer and falls slowly once it has left. */
+  scene?: { relic: () => [number, number, number, number], reach: number }
+  /** The pointer as drawn: it glides to the real one. */
+  glide?: { x: number, y: number }
   /** The card's own clock, in seconds: full speed when active, half speed at rest. */
   clock?: number
   ticked?: number
@@ -43,6 +54,8 @@ export type FinishTarget = {
 
 const SIZE = 1024
 const ACTIVE_MS = 1000 / 30
+// The one event card in motion: its light and its depth follow the hand, 30 images a second would show
+const SCENE_MS = 1000 / 60
 const RESTING_MS = 1000 / 8
 const RESTING_SPEED = .5
 // Pixels drawn per frame at most: about four Coffre cards, or one large card and a few small ones
@@ -57,7 +70,7 @@ class FinishRenderer {
   /** Drawings of resting cards the page may still spend: refilled at RESTING_PER_SECOND. */
   private restingCredit = 1
   private lastFrame = 0
-  private programs = new Map<CardFinish, { program: WebGLProgram, uniforms: Record<string, WebGLUniformLocation | null> }>()
+  private programs = new Map<FinishShader, { program: WebGLProgram, uniforms: Record<string, WebGLUniformLocation | null> }>()
   private textures = new WeakMap<HTMLImageElement, WebGLTexture>()
   private targets = new Set<FinishTarget>()
   private byMeasure = new WeakMap<Element, FinishTarget>()
@@ -81,7 +94,7 @@ class FinishRenderer {
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW)
   }
 
-  private program(finish: CardFinish) {
+  private program(finish: FinishShader) {
     const known = this.programs.get(finish)
     if (known) return known
     const gl = this.gl
@@ -98,7 +111,7 @@ class FinishRenderer {
     gl.bindAttribLocation(program, 0, 'aPosition')
     gl.linkProgram(program)
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program) ?? 'program')
-    const uniforms = Object.fromEntries(['uArt', 'uTime', 'uSeed', 'uPointer', 'uBrand'].map(name => [name, gl.getUniformLocation(program, name)]))
+    const uniforms = Object.fromEntries(['uArt', 'uTime', 'uSeed', 'uPointer', 'uBrand', 'uReach', 'uRelic', ...EVENT_LAYERS].map(name => [name, gl.getUniformLocation(program, name)]))
     const made = { program, uniforms }
     this.programs.set(finish, made)
     return made
@@ -111,7 +124,11 @@ class FinishRenderer {
     const texture = gl.createTexture()!
     gl.bindTexture(gl.TEXTURE_2D, texture)
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image)
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+    // A picture made for it (a power of two) keeps smaller copies of itself: clean when shown small
+    const pow2 = (n: number) => (n & (n - 1)) === 0
+    const mips = pow2(image.naturalWidth) && pow2(image.naturalHeight)
+    if (mips) gl.generateMipmap(gl.TEXTURE_2D)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mips ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
@@ -121,7 +138,7 @@ class FinishRenderer {
 
   /** The drawing buffer: the art contained in the canvas's box, at the screen's density. */
   private fit(target: FinishTarget, boxWidth: number, boxHeight: number) {
-    const { naturalWidth, naturalHeight } = target.image
+    const [naturalWidth, naturalHeight] = target.size ?? [target.image.naturalWidth, target.image.naturalHeight]
     if (!naturalWidth || !boxWidth || !boxHeight) return
     const shown = Math.min(boxWidth / naturalWidth, boxHeight / naturalHeight)
     const density = Math.min(window.devicePixelRatio || 1, 2)
@@ -139,8 +156,11 @@ class FinishRenderer {
     this.targets.add(target)
     this.byMeasure.set(target.measure, target)
     // At the art's own size until its box is known
-    target.canvas.width = target.image.naturalWidth
-    target.canvas.height = target.image.naturalHeight
+    if (target.size) this.fit(target, target.measure.clientWidth, target.measure.clientHeight)
+    else {
+      target.canvas.width = target.image.naturalWidth
+      target.canvas.height = target.image.naturalHeight
+    }
     this.sizes.observe(target.measure)
     target.drawn = 0
     this.wake()
@@ -162,8 +182,9 @@ class FinishRenderer {
 
   private draw(target: FinishTarget, now: number, still: boolean) {
     // still (reduced motion): one drawing, at a fixed moment
-    const moving = target.active || target.brand < 1
-    target.clock = still ? 4 : (target.clock ?? target.seed * 7) + Math.min(.25, (now - (target.ticked ?? now)) / 1000) * (moving ? 1 : RESTING_SPEED)
+    const moving = this.moving(target)
+    const passed = Math.min(.25, (now - (target.ticked ?? now)) / 1000)
+    target.clock = still ? 4 : (target.clock ?? target.seed * 7) + passed * (moving ? 1 : RESTING_SPEED)
     target.ticked = now
     const time = target.clock
     const gl = this.gl
@@ -179,11 +200,30 @@ class FinishRenderer {
     gl.uniform1f(uniforms.uTime!, time)
     gl.uniform1f(uniforms.uSeed!, target.seed)
     gl.uniform1f(uniforms.uBrand!, target.brand)
-    gl.uniform2f(uniforms.uPointer!, target.pointer.x, target.pointer.y)
+    let { x, y } = target.pointer
+    if (target.scene) {
+      const glide = target.glide ??= { x: 0, y: 0 }, pull = still ? 1 : 1 - Math.exp(-passed * 7)
+      x = glide.x += (x - glide.x) * pull
+      y = glide.y += (y - glide.y) * pull
+      const { scene } = target
+      scene.reach = still ? 1 : scene.reach + (Number(target.active) - scene.reach) * (1 - Math.exp(-passed * (target.active ? 1.15 : .9)))
+      gl.uniform1f(uniforms.uReach!, scene.reach)
+      gl.uniform4f(uniforms.uRelic!, ...scene.relic())
+      EVENT_LAYERS.forEach((name, i) => {
+        const layer = target.layers?.[name]
+        if (!layer) return
+        gl.activeTexture(gl.TEXTURE1 + i)
+        gl.bindTexture(gl.TEXTURE_2D, this.texture(layer))
+        gl.uniform1i(uniforms[name]!, 1 + i)
+      })
+    }
+    gl.uniform2f(uniforms.uPointer!, x, y)
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
     const ctx = target.canvas.getContext('2d')!
     ctx.clearRect(0, 0, w, h)
     ctx.drawImage(this.canvas, 0, SIZE - h, w, h, 0, 0, w, h)
+    target.onDrawn?.()
+    target.onDrawn = undefined
   }
 
   private frame = (now: number) => {
@@ -202,6 +242,11 @@ class FinishRenderer {
 
   private failed = false
 
+  /** Under the pointer, being branded, or an event card whose metal is still drawing back. */
+  private moving(target: FinishTarget) {
+    return target.active || target.brand < 1 || (target.scene?.reach ?? 0) > .02
+  }
+
   /** Draws the cards whose turn it is; says whether a next frame is needed. */
   private drawDue(now: number) {
     const still = this.still.matches
@@ -215,20 +260,21 @@ class FinishRenderer {
       if (!target.visible || !target.image.complete || !target.image.naturalWidth || !target.canvas.width) continue
       if (still) { if (!target.drawn) due.push(target); continue }
       waiting = true
-      const moving = target.active || target.brand < 1
-      if (!target.drawn || now - target.drawn >= (moving ? ACTIVE_MS : RESTING_MS)) due.push(target)
+      const pace = !this.moving(target) ? RESTING_MS : target.scene ? SCENE_MS : ACTIVE_MS
+      // (a screen's images never fall exactly on the pace)
+      if (!target.drawn || now - target.drawn >= pace - 2) due.push(target)
     }
     if (due.length) {
       const gl = this.gl
       gl.enableVertexAttribArray(0)
       gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0)
       // the cards in motion first, then those that waited longest
-      due.sort((a, b) => Number(b.active || b.brand < 1) - Number(a.active || a.brand < 1) || a.drawn - b.drawn)
+      due.sort((a, b) => Number(this.moving(b)) - Number(this.moving(a)) || a.drawn - b.drawn)
       let spent = 0, resting = 0
       for (const target of due) {
         const cost = target.canvas.width * target.canvas.height
         if (spent && spent + cost > BUDGET) break
-        if (!(target.active || target.brand < 1)) {
+        if (!this.moving(target)) {
           if (++resting > RESTING_PER_FRAME || this.restingCredit < 1) break
           this.restingCredit -= 1
         }

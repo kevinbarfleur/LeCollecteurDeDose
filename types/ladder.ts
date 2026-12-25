@@ -1,6 +1,6 @@
 // The ladder of the seasons and the steles of the exiles (sprint-001).
 import type { AscendancyId } from '~/types/ascendancy'
-import type { CardTier } from '~/types/card'
+import type { CardTier, EventFinish } from '~/types/card'
 import type { LadderGlobalStats, LadderPlayer } from '~/composables/useLadder'
 
 export type { LadderGlobalStats }
@@ -32,7 +32,7 @@ export interface SeasonLadder {
 }
 
 /** A card of a stele's case: its finish says why it is there. */
-export interface SteleCard { uid: number, foil: boolean, synthesised: boolean, corrupted: boolean }
+export interface SteleCard { uid: number, foil: boolean, synthesised: boolean, corrupted: boolean, event?: EventFinish }
 
 /** What a stele shows of one season. */
 export interface SteleSeason {

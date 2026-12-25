@@ -29,6 +29,8 @@ export default defineNuxtConfig({
     '/catalog/art/**': { headers: { 'cache-control': 'public, max-age=31536000, immutable' } },
     // Altar sessions used to live under a French path: old links shared in chat keep working.
     '/rituel/**': { redirect: { to: '/altar/**', statusCode: 301 } },
+    // The event of the moment, short enough to be said out loud
+    '/merry-vaalmas': { redirect: { to: '/event/merry-vaalmas', statusCode: 302 } },
   },
   compatibilityDate: '2025-05-15',
   // The build of the end-to-end tests (tools/e2e/serve.mjs): a production build in folders of its

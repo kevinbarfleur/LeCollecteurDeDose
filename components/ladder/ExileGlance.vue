@@ -2,10 +2,11 @@
 // The glance of the Panthéon (pages/ladder/index.vue): a plaque lifted beside the name hovered, with
 // what the line already knows (ascendancy, No Balls, the Registre by tier) and three of the exile's
 // finest pieces, read from their stele once and kept for the visit.
-import type { CardTier } from '~/types/card'
+import type { Card, CardTier } from '~/types/card'
 import type { LadderExile, Stele } from '~/types/ladder'
 import { ascendancyById } from '~/utils/ascendancies'
 import { levelName } from '~/utils/noBalls'
+import { eventCards } from '~/utils/eventCards'
 import { setCards } from '~/utils/staticCardCatalog'
 
 const props = defineProps<{ exile: LadderExile, season: number, archived: boolean, total: number, tierTotals: Record<CardTier, number> }>()
@@ -22,7 +23,7 @@ onMounted(async () => {
   } catch { cache.value = { ...cache.value, [key.value]: [] } }
 })
 
-const byUid = new Map(setCards.map(card => [card.uid, card]))
+const byUid = new Map<number, Card>([...setCards, ...eventCards].map(card => [card.uid, card]))
 const TIERS = ['T0', 'T1', 'T2', 'T3'] as const
 const owned = (tier: CardTier) => props.exile[`${tier.toLowerCase() as 't0'}Count`]
 const ascendancy = computed(() => (props.exile.ascendancy ? ascendancyById[props.exile.ascendancy] : null))
@@ -54,7 +55,7 @@ const rank = computed(() => `${props.exile.rank}${t(props.exile.rank === 1 ? 'la
       </li>
     </ul>
     <ul class="glance__pieces" :aria-busy="!cache[key]">
-      <li v-for="piece in pieces" :key="piece.uid" :class="`is-${(byUid.get(piece.uid)?.tier ?? 'T3').toLowerCase()}`" :title="byUid.get(piece.uid)?.name">
+      <li v-for="piece in pieces" :key="piece.uid" :class="piece.event ? 'is-event' : `is-${(byUid.get(piece.uid)?.tier ?? 'T3').toLowerCase()}`" :title="byUid.get(piece.uid)?.name">
         <img v-if="byUid.get(piece.uid)?.gameData?.img" :src="byUid.get(piece.uid)!.gameData!.img" alt="" loading="lazy" />
       </li>
       <li v-if="!cache[key]" class="glance__waiting">{{ t('ladder.glance.loading') }}</li>
@@ -64,6 +65,7 @@ const rank = computed(() => `${props.exile.rank}${t(props.exile.rank === 1 ? 'la
 </template>
 
 <style scoped>
+.is-event { --tc: #ffb54a; }
 .is-t0 { --tc: #d4ad3a; } .is-t1 { --tc: #a48fc0; } .is-t2 { --tc: #7fa0b5; } .is-t3 { --tc: #8e8e93; }
 .glance { position: absolute; z-index: 20; top: -.6rem; left: 46%; width: 330px; padding: 1.1rem 1.2rem 1rem; pointer-events: none;
   background: linear-gradient(180deg, #221a15, #120e0c); border: 1px solid rgba(201, 146, 90, .55);

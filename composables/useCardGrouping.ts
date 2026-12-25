@@ -18,6 +18,7 @@ export interface CardGroupWithVariations {
   cardId: string;
   name: string;
   tier: CardTier;
+  event?: Card['event'];
   itemClass: string;
   cards: Card[];
   count: number;
@@ -35,6 +36,13 @@ export interface GroupingOptions {
 
 /** Standard tier ordering (T0 = most rare, T3 = most common) */
 export const TIER_ORDER: Record<CardTier, number> = { T0: 0, T1: 1, T2: 2, T3: 3 };
+
+/** The rarity a card is filed under: its tier, or the events' own, above them all. */
+export type Rarity = CardTier | 'event';
+export const rarityOf = (card: Pick<Card, 'tier' | 'event'>): Rarity => (card.event ? 'event' : card.tier);
+const RARITY_ORDER: Record<Rarity, number> = { event: -1, ...TIER_ORDER };
+/** Negative when `a` is rarer than `b`. */
+export const compareRarity = (a: Pick<Card, 'tier' | 'event'>, b: Pick<Card, 'tier' | 'event'>) => RARITY_ORDER[rarityOf(a)] - RARITY_ORDER[rarityOf(b)];
 
 /**
  * Groups a collection of cards by their base ID, tracking variations (standard/foil)
@@ -79,6 +87,7 @@ export function useCardGrouping(
           cardId: card.id,
           name: card.name,
           tier: card.tier,
+          event: card.event,
           itemClass: card.itemClass,
           cards: [card],
           count: 1,
@@ -106,10 +115,7 @@ export function useCardGrouping(
 
     // Sort by tier (and optionally by name within tier)
     return Array.from(groups.values()).sort((a, b) => {
-      if (TIER_ORDER[a.tier] !== TIER_ORDER[b.tier]) {
-        return TIER_ORDER[a.tier] - TIER_ORDER[b.tier];
-      }
-      return sortByNameWithinTier ? a.name.localeCompare(b.name) : 0;
+      return compareRarity(a, b) || (sortByNameWithinTier ? a.name.localeCompare(b.name) : 0);
     });
   });
 

@@ -128,6 +128,51 @@ html[data-cartes] .game-card:not(.card-skin-off .game-card).game-card--floating.
   92% { transform: none; filter: none; }
 }
 
+/* ---- Event: a rarity outside the ranks ----
+   The whole card is a scene (components/event/EventScene.vue): its frame is carved in the stone, so the
+   ranks' engraving goes. This gives the metal of the plates and the name. */
+/* (html: as specific as the rank's own metal, in cards-illustration.css, and then some) */
+html[data-cartes="plein"] .game-card:not(.card-skin-off .game-card).game-card--finish-offering {
+  --m-hi: #ffedc4; --m-mid: #cf9c4e; --m-lo: #3a240c; --m-rgb: 214, 158, 78; --m-name: #f8e6bf; --m-label: #dcaa5c;
+}
+html[data-cartes="plein"] .game-card:not(.card-skin-off .game-card).game-card--finish-sacrifice {
+  --m-hi: #ffd9c9; --m-mid: #d2553c; --m-lo: #35090a; --m-rgb: 206, 72, 48; --m-name: #ffdccd; --m-label: #f0775c;
+}
+html[data-cartes="plein"] .game-card:not(.card-skin-off .game-card):is(.game-card--finish-offering, .game-card--finish-sacrifice) {
+  border-color: transparent;
+  background: #0b0a0a;
+  box-shadow: 0 0 0 1px #000, 0 0 22px -8px rgba(var(--m-rgb), 0.55), 0 16px 30px -10px #000;
+}
+html[data-cartes="plein"] .game-card:not(.card-skin-off .game-card):is(.game-card--finish-offering, .game-card--finish-sacrifice) .game-card__ornament { display: none; }
+html[data-cartes="plein"] .game-card:not(.card-skin-off .game-card):is(.game-card--finish-offering, .game-card--finish-sacrifice) .game-card__info::after { display: none; }
+html[data-cartes="plein"] .game-card:not(.card-skin-off .game-card):is(.game-card--finish-offering, .game-card--finish-sacrifice) .game-card__image-wrapper { z-index: 2; }
+html[data-cartes="plein"] .game-card:not(.card-skin-off .game-card):is(.game-card--finish-offering, .game-card--finish-sacrifice) .game-card__info { z-index: 3; padding-bottom: 9.5%; }
+html[data-cartes="plein"] .game-card:not(.card-skin-off .game-card):is(.game-card--finish-offering, .game-card--finish-sacrifice) :is(.game-card__name, .game-card__name-text) {
+  color: var(--m-name);
+  text-shadow: 0 1px 0 #000, 0 2px 3px #000, 0 0 16px rgba(0, 0, 0, 0.95);
+}
+html[data-cartes="plein"] .game-card:not(.card-skin-off .game-card):is(.game-card--finish-offering, .game-card--finish-sacrifice) .game-card__class { color: var(--m-label); text-shadow: 0 1px 2px #000, 0 0 10px #000; }
+.detail-atmos--finish-offering { --atmos-rgb: 190, 128, 52; }
+.detail-atmos--finish-sacrifice { --atmos-rgb: 178, 30, 18; }
+
+/* opened, the plates are set on the stone, whose channels run all around them */
+.codex--finish-offering { --plate-a: rgba(19, 15, 10, 0.93); --plate-b: rgba(9, 7, 5, 0.96); }
+.codex--finish-sacrifice { --plate-a: rgba(24, 9, 8, 0.93); --plate-b: rgba(10, 4, 4, 0.96); }
+:is(.codex--finish-offering, .codex--finish-sacrifice).codex--classique .codex__body { background: none; }
+:is(.codex--finish-offering, .codex--finish-sacrifice).codex--classique .codex__body::before,
+:is(.codex--finish-offering, .codex--finish-sacrifice).codex--classique .codex__body::after { display: none; }
+:is(.codex--finish-offering, .codex--finish-sacrifice) .codex__text { background: linear-gradient(180deg, rgba(10, 8, 7, 0.80), rgba(6, 5, 4, 0.88)); }
+:is(.codex--finish-offering, .codex--finish-sacrifice) .codex__foot {
+  /* between two channels, over the lozenge */
+  left: 32%;
+  right: 32%;
+  bottom: 6.2%;
+  justify-content: center;
+  height: 4%;
+  color: #b9ab93;
+  text-shadow: 0 1px 2px #000, 0 0 8px #000;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .game-card__finish,
   .game-card--finish-corrupted .game-card__ornament::before,
