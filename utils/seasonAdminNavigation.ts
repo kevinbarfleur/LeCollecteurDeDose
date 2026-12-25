@@ -8,6 +8,7 @@ export const seasonAdminNavigation = [
     { value: 'players', labelKey: 'seasonAdmin.nav.views.players.label', icon: 'players', descriptionKey: 'seasonAdmin.nav.views.players.description' },
     { value: 'temple', labelKey: 'seasonAdmin.nav.views.temple.label', icon: 'temple', descriptionKey: 'seasonAdmin.nav.views.temple.description' },
     { value: 'market', labelKey: 'seasonAdmin.nav.views.market.label', icon: 'market', descriptionKey: 'seasonAdmin.nav.views.market.description' },
+    { value: 'gifts', labelKey: 'seasonAdmin.nav.views.gifts.label', icon: 'gifts', descriptionKey: 'seasonAdmin.nav.views.gifts.description' },
     { value: 'events', labelKey: 'seasonAdmin.nav.views.events.label', icon: 'events', descriptionKey: 'seasonAdmin.nav.views.events.description' },
     { value: 'lines', labelKey: 'seasonAdmin.nav.views.lines.label', icon: 'lines', descriptionKey: 'seasonAdmin.nav.views.lines.description' },
     { value: 'balance', labelKey: 'seasonAdmin.nav.views.balance.label', icon: 'balance', descriptionKey: 'seasonAdmin.nav.views.balance.description' },

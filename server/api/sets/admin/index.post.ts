@@ -15,6 +15,7 @@ const playerPowers = ['unlock', 'lock', 'shield_give', 'shield_remove', 'repriev
 const ruleRefusals: Record<string, string> = {
   'A shield is already active': 'playerPower.shieldActive', 'The ascendancy is worn': 'playerPower.worn', 'Unknown offer': 'playerPower.unknownOffer',
   'Invalid runes': 'playerPower.invalidRunes', 'Player not found': 'playerPower.unknownPlayer', 'The Temple cannot be cancelled': 'templeOver',
+  'The gift is not running': 'giftNotRunning',
 }
 const invalid = (statusMessage = wording('seasonAdmin.errors.invalidAction')) => createError({ statusCode: 400, statusMessage })
 
@@ -211,6 +212,13 @@ export default defineEventHandler(async event => {
       payload = { temple }
       break
     }
+    case 'event_gift': {
+      // The gift of an event, closed for a while or open again; launching one is not done here.
+      const gift = text(data.gift, 80, true)
+      if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(gift) || typeof data.paused !== 'boolean') throw invalid()
+      payload = { gift, paused: data.paused }
+      break
+    }
     case 'backup': break
     default: throw invalid()
   }
@@ -272,6 +280,11 @@ export default defineEventHandler(async event => {
     if (body.action === 'temple_cancel') {
       const { rows } = await seasonDb().query('SELECT collector.admin_temple_cancel($1,$2,$3) AS result',
         [actor, body.requestId, payload.temple])
+      return rows[0].result
+    }
+    if (body.action === 'event_gift') {
+      const { rows } = await seasonDb().query('SELECT collector.admin_event_gift_pause($1,$2,$3,$4) AS result',
+        [actor, body.requestId, payload.gift, payload.paused])
       return rows[0].result
     }
     if (body.action === 'effect_pool') {

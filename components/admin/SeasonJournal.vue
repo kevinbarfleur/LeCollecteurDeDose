@@ -19,7 +19,7 @@ const { data, error, refresh } = useFetch<{ entries: Entry[] }>('/api/sets/admin
 const families: Record<string, string[]> = {
   players: ['give_boosters', 'give_vaals', 'reset_limits', 'ascendancy', 'player_power', 'restore_inventory'],
   game: ['game_settings', 'effect_pool', 'explorer_content', 'settings'],
-  live: ['event', 'event_messages', 'temple_lines', 'ascendancy_lines', 'temple_cancel'],
+  live: ['event', 'event_messages', 'temple_lines', 'ascendancy_lines', 'temple_cancel', 'event_gift'],
   registry: ['card'],
   access: ['admin_role', 'backup'],
 }
@@ -58,6 +58,7 @@ function details(entry: Entry): string[] {
     }
     case 'event': return [props.titles.get(payload.scenario) ?? String(payload.scenario ?? ''), ...(payload.target ? [t('seasonAdmin.journal.target', { login: payload.target })] : [])]
     case 'settings': return Object.entries(payload).map(([key, on]) => `${te(`seasonAdmin.settings.labels.${key}`) ? t(`seasonAdmin.settings.labels.${key}`) : key} : ${t(on ? 'seasonAdmin.journal.on' : 'seasonAdmin.journal.off')}`)
+    case 'event_gift': return [t(payload.paused ? 'seasonAdmin.gifts.state.paused' : 'seasonAdmin.gifts.state.open')]
     case 'admin_role': return [t(`seasonAdmin.journal.role.${payload.change === 'revoke' ? 'revoke' : 'grant'}`)]
     case 'ascendancy_lines': return [lineKinds[payload.kind] ? t(`adminEvents.lines.kinds.${lineKinds[payload.kind]}.title`) : String(payload.kind ?? '')]
     case 'event_messages':

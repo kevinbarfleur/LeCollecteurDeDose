@@ -1,4 +1,4 @@
-import { READER, testAccount } from './support/accounts'
+import { ADMIN, READER, testAccount } from './support/accounts'
 import { activeCards, query, resetPlayer, wipePlayer } from './support/db'
 import { anonymousUrl, expect, signIn, test } from './support/fixtures'
 import { w } from './support/wording'
@@ -105,4 +105,39 @@ test('un booster à ouvrir passe avant, et prendre la carte donne la version off
   await page.goto(CAREFUL.url('/event/merry-vaalmas'))
   await expect(page).toHaveURL(/\/collection$/)
   await expect(page.locator('.gift')).toHaveCount(0)
+})
+
+// A gift of its own, which the site has no card for: launched for real, it shows to nobody, so that the
+// scenarios run at the same time see nothing of it.
+test.describe('les cadeaux dans l’administration', () => {
+  const SHOWN = 'e2e-gift'
+  const wipe = async () => {
+    await query('DELETE FROM collector.event_gift_claims WHERE gift_id=$1', [SHOWN])
+    await query('DELETE FROM collector.event_gifts WHERE id=$1', [SHOWN])
+    await query("DELETE FROM collector.admin_audit WHERE action='event_gift' AND payload->>'gift'=$1", [SHOWN])
+  }
+  test.beforeAll(async () => {
+    await wipe()
+    await query("INSERT INTO collector.event_gifts(id,opened_at,closes_at) VALUES ($1,now()-interval '1 hour',now()+interval '3 days')", [SHOWN])
+    await query("INSERT INTO collector.event_gift_claims(gift_id,player_id,choice) VALUES ($1,$2,'vaal'),($1,$3,'keep')", [SHOWN, DARING.id, CAREFUL.id])
+  })
+  test.afterAll(wipe)
+
+  test('l’admin voit qui a gardé et qui a vaalé, ferme le cadeau puis le rouvre', async ({ page }) => {
+    const paused = async () => (await query<{ paused: boolean }>('SELECT paused_at IS NOT NULL AS paused FROM collector.event_gifts WHERE id=$1', [SHOWN])).rows[0]!.paused
+    await signIn(page, ADMIN, '/admin?tab=gifts')
+    const panel = page.getByRole('region', { name: SHOWN, exact: true })
+    await expect(panel).toBeVisible({ timeout: 30_000 })
+    for (const choice of ['keep', 'vaal']) await expect(panel.getByRole('region', { name: w(`seasonAdmin.gifts.choice.${choice}`) })).toContainText('1')
+    await expect(panel.getByRole('list', { name: w('seasonAdmin.gifts.camp.vaal') })).toContainText(DARING.login)
+    await expect(panel.getByRole('list', { name: w('seasonAdmin.gifts.camp.keep') })).toContainText(CAREFUL.login)
+
+    for (const [words, state] of [['close', 'paused'], ['reopen', 'open']] as const) {
+      const action = w(`seasonAdmin.gifts.${words}.action`)
+      await panel.getByRole('button', { name: action }).click()
+      await page.getByRole('dialog').getByRole('button', { name: action }).click()
+      await expect(panel).toContainText(w(`seasonAdmin.gifts.state.${state}`), { timeout: 15_000 })
+      expect(await paused()).toBe(state === 'paused')
+    }
+  })
 })

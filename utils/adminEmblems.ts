@@ -21,7 +21,7 @@ function cog(cx: number, cy: number, r: number, R: number, teeth: number) {
 
 export type AdminEmblemId =
   | 'overview' | 'registry' | 'altar' | 'players' | 'temple' | 'market' | 'events' | 'lines' | 'balance'
-  | 'bot' | 'system' | 'backups' | 'admins' | 'audit' | 'cards' | 'boosters' | 'vaal'
+  | 'bot' | 'system' | 'backups' | 'admins' | 'audit' | 'cards' | 'boosters' | 'vaal' | 'gifts'
 
 // ---- The eye of the Collector: everything at a glance ----
 const overview: EmblemLayer[] = [
@@ -165,6 +165,16 @@ const vaal: EmblemLayer[] = [
   { kind: 'glow', d: 'M35 47 Q40 36 52 33', fine: true },
 ]
 
+// ---- A gift, its ribbon tied: the cards of the events ----
+const gifts: EmblemLayer[] = [
+  { kind: 'plate', d: 'M50 32 Q24 34 24 20 Q26 8 38 12 Q48 17 50 32 Z' },
+  { kind: 'plate', d: 'M50 32 Q76 34 76 20 Q74 8 62 12 Q52 17 50 32 Z' },
+  { kind: 'plate', d: rect(18, 48, 64, 40) },
+  { kind: 'plate', d: rect(12, 32, 76, 16) },
+  { kind: 'line', d: poly([[43, 48], [43, 88]]) + poly([[57, 48], [57, 88]]) },
+  { kind: 'gem', d: diamond(50, 40, 8, 11) },
+]
+
 export const adminEmblems: Record<AdminEmblemId, { layers: EmblemLayer[], hue: string }> = {
   overview: { layers: overview, hue: '#d9a35f' },
   registry: { layers: registry, hue: '#c99b5c' },
@@ -183,12 +193,13 @@ export const adminEmblems: Record<AdminEmblemId, { layers: EmblemLayer[], hue: s
   audit: { layers: audit, hue: '#b8794a' },
   boosters: { layers: boosters, hue: '#c3532f' },
   vaal: { layers: vaal, hue: '#c8261c' },
+  gifts: { layers: gifts, hue: '#4f9a6a' },
 }
 
 /** The emblem of an admin action, as recorded in the log (collector.admin_audit.action). */
 export const actionEmblems: Record<string, AdminEmblemId> = {
   card: 'registry', settings: 'system', give_boosters: 'boosters', give_vaals: 'vaal', reset_limits: 'players',
   backup: 'backups', restore_inventory: 'backups', event: 'events', event_messages: 'lines', admin_role: 'admins',
-  game_settings: 'balance', ascendancy: 'players', player_power: 'players', temple_cancel: 'temple',
+  game_settings: 'balance', ascendancy: 'players', player_power: 'players', temple_cancel: 'temple', event_gift: 'gifts',
   ascendancy_lines: 'lines', temple_lines: 'lines', effect_pool: 'balance', explorer_content: 'balance',
 }
