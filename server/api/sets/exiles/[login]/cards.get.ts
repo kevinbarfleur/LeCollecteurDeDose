@@ -1,4 +1,5 @@
 import type { SeasonInfo } from '~/types/ladder'
+import type { EventClaim } from '~/utils/eventCards'
 import { listSeasons, pickSeason, seasonLadder } from '~/server/utils/seasonLadder'
 import { findExile } from '~/server/utils/exileIdentity'
 
@@ -13,6 +14,8 @@ export interface ExileCoffre {
   owned: number
   total: number
   cards: Array<{ uid: number, normal: number, foil: number, synthesised: number, corrupted: number }>
+  /** Their event cards, which count nowhere (none in a closed season) */
+  events: EventClaim[]
 }
 
 // The Coffre of an exile, read only (pages/ladder/[login]/coffre.vue): every card they hold in a season,
@@ -49,5 +52,6 @@ export default defineEventHandler(async (event): Promise<ExileCoffre> => {
     login: season.archived ? archive!.login : player!.login, season, seasons,
     rank: entry?.rank ?? players.length + 1, completion: entry?.completionPercent ?? 0,
     owned: entry?.uniqueCards ?? 0, total: globalStats.totalUniqueCards, cards,
+    events: season.archived ? [] : await eventClaims(db, player!.twitch_id),
   }
 })

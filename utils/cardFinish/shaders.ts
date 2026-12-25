@@ -1,4 +1,8 @@
 import type { CardFinish } from '~/types/card'
+import { eventScene } from './eventScene'
+
+/** What the shared renderer draws: a card's art through its finish, or the whole scene of an event card. */
+export type FinishShader = CardFinish
 
 // The finishes as fragment shaders over a card's art. Each works on the art's own pixels, mostly in
 // hue / saturation / lightness, so that the art keeps its shading whatever happens to its colours:
@@ -45,7 +49,7 @@ const COMMON = /* glsl */ `
   }
 `
 
-const BODIES: Record<CardFinish, string> = {
+const BODIES: Record<FinishShader, string> = {
   corrupted: /* glsl */ `
     void main() {
       vec2 uv = vUv;
@@ -73,6 +77,8 @@ const BODIES: Record<CardFinish, string> = {
       color = mix(color, vec3(1.0, 0.35, 0.12), front * 0.8 * art.a);
       gl_FragColor = vec4(color, art.a);
     }`,
+  offering: eventScene('offering'),
+  sacrifice: eventScene('sacrifice'),
 }
 
 export const FINISH_VERTEX = /* glsl */ `
@@ -84,4 +90,4 @@ export const FINISH_VERTEX = /* glsl */ `
   }
 `
 
-export const finishFragment = (finish: CardFinish) => COMMON + BODIES[finish]
+export const finishFragment = (finish: FinishShader) => COMMON + BODIES[finish]

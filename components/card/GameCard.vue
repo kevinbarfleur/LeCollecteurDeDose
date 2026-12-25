@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { Card, CardFinish, CardTier, CardVariation } from "~/types/card";
-import { TIER_CONFIG, isCardSynthesised, getCardVariation } from "~/types/card";
+import { TIER_CONFIG, isCardSynthesised, isEventFinish, getCardVariation } from "~/types/card";
+import EventScene from "~/components/event/EventScene.vue";
 import { useFoilEffect } from "~/composables/useFoilEffect";
 import { DEFAULT_DETAIL_LAYOUT, isDetailLayout, type DetailLayoutChoice } from "~/composables/useDetailLayout";
 import gsap from "gsap";
@@ -687,8 +688,11 @@ const isFoil = computed(() => {
 });
 
 // Check if card is synthesised - only from Vaal orb on foil
-// The card's finish: the one asked (the Altar's study), else the one it has (a corrupted card)
-const cardFinish = computed<CardFinish | undefined>(() => props.finish ?? (props.card.corrupted ? "corrupted" : undefined));
+// The card's finish: the one asked (the Altar's study), else the one it has (an event card, a corrupted card)
+const cardFinish = computed<CardFinish | undefined>(() => props.finish ?? props.card.event ?? (props.card.corrupted ? "corrupted" : undefined));
+
+/** An event card: a rarity of its own, outside the ranks. */
+const eventFinish = computed(() => (isEventFinish(cardFinish.value) ? cardFinish.value : undefined));
 
 const isSynthesised = computed(() => {
   return isCardSynthesised(props.card);
@@ -1115,7 +1119,9 @@ defineExpose({
                 <div class="game-card__bg"></div>
                 <span v-if="!embeddedDetail || detailLayout !== 'classique'" class="game-card__ornament" aria-hidden="true"></span>
               </div>
-              <div v-if="cardFinish" class="game-card__finish" :data-finish="cardFinish" aria-hidden="true"></div>
+              <div v-if="cardFinish" class="game-card__finish" :data-finish="cardFinish" aria-hidden="true">
+                <EventScene v-if="eventFinish" :finish="eventFinish" :art="artwork" @ready="ready => floatingFinishReady = ready" />
+              </div>
 
               <div class="game-card__image-wrapper" :style="embeddedDetail ? RELIC_DETAIL : undefined">
                 <img
@@ -1131,7 +1137,7 @@ defineExpose({
                   class="game-card__image"
                   :class="{ 'game-card__image--gif': isGif, 'game-card__image--finished': cardFinish && floatingFinishReady }"
                 />
-                <FinishArt v-if="cardFinish && !showPlaceholder" :src="artwork" :finish="cardFinish" class="game-card__image"
+                <FinishArt v-if="cardFinish && !eventFinish && !showPlaceholder" :src="artwork" :finish="cardFinish" class="game-card__image"
                   :class="{ 'game-card__image--waiting': !floatingFinishReady }" @ready="ready => floatingFinishReady = ready" />
                 <img
             v-if="(isFoil || isSynthesised) && showImage"
@@ -1326,7 +1332,7 @@ defineExpose({
               <span class="codex__window codex__part" aria-hidden="true"></span>
               <header class="codex__title codex__part">
                 <h2 class="codex__name"><span class="codex__name-text">{{ card.name }}</span></h2>
-                <span class="codex__rank" :title="TIER_NAMES[card.tier]">{{ card.tier }}</span>
+                <span class="codex__rank" :title="eventFinish ? t('cards.eventRarity') : TIER_NAMES[card.tier]">{{ eventFinish ? '✦' : card.tier }}</span>
               </header>
               <p class="codex__type codex__part">
                 <span class="codex__type-text">{{ card.itemClass }} — {{ card.rarity }}</span>
@@ -1334,7 +1340,7 @@ defineExpose({
               </p>
               <div class="codex__text codex__part">
                 <p class="codex__rules">
-                  {{ TIER_NAMES[card.tier] }}<template v-if="cardKind !== 'standard'"> · {{ KIND_NAMES[cardKind] }}</template><template v-if="cardFinish"> · {{ t(`cards.finishes.${cardFinish}.name`) }}</template>
+                  {{ eventFinish ? t('cards.eventRarity') : TIER_NAMES[card.tier] }}<template v-if="cardKind !== 'standard'"> · {{ KIND_NAMES[cardKind] }}</template><template v-if="cardFinish"> · {{ t(`cards.finishes.${cardFinish}.name`) }}</template>
                 </p>
                 <p v-if="flavourText" class="codex__flavour">{{ flavourText }}</p>
                 <p v-else class="codex__flavour codex__flavour--empty">
@@ -1491,7 +1497,9 @@ defineExpose({
         <div v-if="isSynthesised" class="game-card__synthesised-overlay"></div>
 
         <!-- A finish rarer than foil -->
-        <div v-if="cardFinish" class="game-card__finish" :data-finish="cardFinish" aria-hidden="true"></div>
+        <div v-if="cardFinish" class="game-card__finish" :data-finish="cardFinish" aria-hidden="true">
+          <EventScene v-if="eventFinish" :finish="eventFinish" :art="artwork" @ready="ready => finishReady = ready" />
+        </div>
 
         <div class="game-card__image-wrapper">
           <div
@@ -1513,7 +1521,7 @@ defineExpose({
             class="game-card__image"
             :class="{ 'game-card__image--gif': isGif, 'game-card__image--finished': cardFinish && finishReady }"
           />
-          <FinishArt v-if="cardFinish && !showPlaceholder" :src="artwork" :finish="cardFinish" :brand="finishBrand ?? 1" class="game-card__image"
+          <FinishArt v-if="cardFinish && !eventFinish && !showPlaceholder" :src="artwork" :finish="cardFinish" :brand="finishBrand ?? 1" class="game-card__image"
             :class="{ 'game-card__image--waiting': !finishReady }" @ready="ready => finishReady = ready" />
           <img
             v-if="isSynthesised && showImage"

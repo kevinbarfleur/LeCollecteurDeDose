@@ -1,0 +1,28 @@
+[
+  {
+    "gift": "merry-vaalmas-2026",
+    "uid": 990001,
+    "id": "event-merry-vaalmas-2026",
+    "name": "Merry Vaalmas",
+    "itemClass": "Event 2026",
+    "rarity": "Unique",
+    "tier": "T0",
+    "event": "offering",
+    "flavourText": "Offert par la maison. Ne pas secouer.",
+    "wikiUrl": "",
+    "gameData": { "weight": 0, "img": "/images/event/merry-vaalmas-closed.webp" }
+  },
+  {
+    "gift": "merry-vaalmas-2026",
+    "uid": 990002,
+    "id": "event-merry-vaalmas-2026",
+    "name": "Merry Vaalmas",
+    "itemClass": "Event 2026",
+    "rarity": "Unique",
+    "tier": "T0",
+    "event": "sacrifice",
+    "flavourText": "Vaal or no balls. Tu as répondu.",
+    "wikiUrl": "",
+    "gameData": { "weight": 0, "img": "/images/event/merry-vaalmas-open.webp" }
+  }
+]

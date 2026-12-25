@@ -204,6 +204,9 @@
   text-align: left;
 }
 
+.vault-tier--event { --tier: 255, 181, 74; }
+.vault-tier--event .vault-tier__gem { background: linear-gradient(135deg, #ffd98a 49%, #d2301c 51%); }
+.vault-tier--event .vault-tier__bar > span { background: linear-gradient(90deg, #ffd98a, #e08a2c 52%, #c62a18); }
 .vault-tier--t0 { --tier: 216, 169, 58; }
 .vault-tier--t1 { --tier: 160, 127, 208; }
 .vault-tier--t2 { --tier: 111, 159, 196; }

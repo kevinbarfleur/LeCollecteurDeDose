@@ -44,6 +44,16 @@
         "name": "Corrompue",
         "line": "L'illustration saignée vers le rouge, des veines qui pulsent dedans, des lignes qui tressautent de temps en temps.",
         "unlock": "Une carte qui encaisse trois Vaal Orbs d'affilée sans changer finit corrompue."
+      },
+      "offering": {
+        "name": "Offrande",
+        "line": "Une niche de pierre gravée. L'or part de sous l'objet et remplit les gravures.",
+        "unlock": "Offerte pendant un événement."
+      },
+      "sacrifice": {
+        "name": "Sacrifice",
+        "line": "La même niche, fissurée. Ce qui coule dans les gravures n'est plus de l'or, et ça bat.",
+        "unlock": "Une carte Event, vaalée le jour où elle est offerte."
       }
     },
     "finishesShowcase": {
@@ -53,6 +63,8 @@
       "compare": "La même carte, standard, foil et corrompue",
       "standard": "Standard",
       "foil": "Foil"
-    }
+    },
+    "eventRarity": "Carte Event",
+    "eventShort": "Event"
   }
 }

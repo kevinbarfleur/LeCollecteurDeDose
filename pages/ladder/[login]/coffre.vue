@@ -1,9 +1,10 @@
 <script setup lang="ts">
 // The Coffre of an exile, read only (sprint-001), opened from their stele: their cards of a season by
 // tier, with a search, in the grid of the Coffre. ?season=1 for their season 1.
-import type { Card, CardTier } from '~/types/card'
+import type { Card } from '~/types/card'
 import type { ExileCoffre } from '~/server/api/sets/exiles/[login]/cards.get'
-import { useCardGrouping } from '~/composables/useCardGrouping'
+import { rarityOf, useCardGrouping, type Rarity } from '~/composables/useCardGrouping'
+import { claimedCards } from '~/utils/eventCards'
 import { setCards } from '~/utils/staticCardCatalog'
 import SeasonChapters from '~/components/ladder/SeasonChapters.vue'
 
@@ -27,7 +28,7 @@ const seasonQuery = computed(() => (data.value?.season.archived ? { season: data
 
 // Their copies, one card each, as the Coffre lists them
 const byUid = new Map(setCards.map(card => [card.uid, card]))
-const copies = computed<Card[]>(() => (data.value?.cards ?? []).flatMap((row) => {
+const copies = computed<Card[]>(() => [...claimedCards(data.value?.events), ...(data.value?.cards ?? []).flatMap((row) => {
   const card = byUid.get(row.uid)
   if (!card) return []
   return [
@@ -36,20 +37,22 @@ const copies = computed<Card[]>(() => (data.value?.cards ?? []).flatMap((row) =>
     ...Array.from({ length: row.synthesised }, (_, i) => ({ ...card, foil: true, synthesised: true, instanceId: `${row.uid}-synthesised-${i}` })),
     ...Array.from({ length: row.corrupted }, (_, i) => ({ ...card, corrupted: true, instanceId: `${row.uid}-corrupted-${i}` })),
   ] as Card[]
-}))
+})])
 
 const TIERS = ['T0', 'T1', 'T2', 'T3'] as const
-const tier = ref<'all' | CardTier>('all')
+const tier = ref<'all' | Rarity>('all')
 const search = ref('')
 const shown = computed(() => {
   const needle = search.value.trim().toLowerCase()
-  return copies.value.filter(card => (tier.value === 'all' || card.tier === tier.value) && (!needle || card.name.toLowerCase().includes(needle)))
+  return copies.value.filter(card => (tier.value === 'all' || rarityOf(card) === tier.value) && (!needle || card.name.toLowerCase().includes(needle)))
 })
 const { groupedCards } = useCardGrouping(shown)
 const { groupedCards: allGroups } = useCardGrouping(copies)
+const events = computed(() => allGroups.value.filter(group => group.event).length)
 const tierTabs = computed(() => [
   { value: 'all', label: t('collection.vault.tabAll'), count: allGroups.value.length },
-  ...TIERS.map(entry => ({ value: entry, label: entry, color: entry.toLowerCase(), count: allGroups.value.filter(group => group.tier === entry).length })),
+  ...(events.value ? [{ value: 'event', label: t('cards.eventShort'), color: 'event', count: events.value }] : []),
+  ...TIERS.map(entry => ({ value: entry, label: entry, color: entry.toLowerCase(), count: allGroups.value.filter(group => rarityOf(group) === entry).length })),
 ])
 const ordinal = (n: number) => `${n}${t(n === 1 ? 'ladder.ordinal.first' : 'ladder.ordinal.other')}`
 </script>

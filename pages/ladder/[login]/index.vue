@@ -6,6 +6,7 @@ import type { Card, CardTier } from '~/types/card'
 import type { Stele, SteleCard } from '~/types/ladder'
 import { ascendancyById } from '~/utils/ascendancies'
 import { levelName } from '~/utils/noBalls'
+import { eventCards } from '~/utils/eventCards'
 import { setCards } from '~/utils/staticCardCatalog'
 
 definePageMeta({ middleware: ['auth'] })
@@ -34,12 +35,13 @@ const ascendancy = computed(() => (shown.value?.ascendancy ? ascendancyById[show
 const TIERS = ['T0', 'T1', 'T2', 'T3'] as const
 const segments = computed(() => TIERS.map(tier => ({ key: tier.toLowerCase(), total: shown.value?.tiers[tier].total ?? 0, owned: shown.value?.tiers[tier].owned ?? 0 })))
 
-const byUid = new Map(setCards.map(card => [card.uid, card]))
+const byUid = new Map<number, Card>([...setCards, ...eventCards].map(card => [card.uid, card]))
 const pieces = computed(() => (shown.value?.vitrine ?? []).flatMap(piece => {
   const card = byUid.get(piece.uid)
   return card ? [{ piece, card: { ...card, foil: piece.foil, synthesised: piece.synthesised, corrupted: piece.corrupted } as Card }] : []
 }))
-const finishOf = (piece: SteleCard) => t(`cards.stack.variations.${piece.synthesised ? 'synthesised' : piece.corrupted ? 'corrupted' : piece.foil ? 'foil' : 'standard'}`)
+const events = computed(() => pieces.value.filter(({ piece }) => piece.event))
+const finishOf = (piece: SteleCard) => piece.event ? t(`cards.finishes.${piece.event}.name`) : t(`cards.stack.variations.${piece.synthesised ? 'synthesised' : piece.corrupted ? 'corrupted' : piece.foil ? 'foil' : 'standard'}`)
 const tierOf = (card: Card) => card.tier as CardTier
 
 // The feats of the season shown: a closed season had no trades nor Temples
@@ -125,7 +127,7 @@ const otherName = computed(() => data.value?.seasons.find(season => season.numbe
           <ul v-if="pieces.length" class="case__shelf">
             <li v-for="{ piece, card } in pieces" :key="piece.uid" class="case__item">
               <div class="case__card"><GameCard :card="card" :owned="true" :show-flavour="false" /></div>
-              <span class="case__label" :class="`is-${tierOf(card).toLowerCase()}`">{{ t('ladder.stele.finish', { tier: card.tier, finish: finishOf(piece) }) }}</span>
+              <span class="case__label" :class="piece.event ? 'is-event' : `is-${tierOf(card).toLowerCase()}`">{{ t('ladder.stele.finish', { tier: piece.event ? t('cards.eventShort') : card.tier, finish: finishOf(piece) }) }}</span>
             </li>
           </ul>
           <p v-else class="case__empty">{{ t('ladder.stele.vitrineEmpty') }}</p>
@@ -136,6 +138,11 @@ const otherName = computed(() => data.value?.seasons.find(season => season.numbe
           <RunicBox padding="md">
             <h2 class="section-title section-title--left"><span>{{ t('ladder.stele.tiers') }}</span><i /></h2>
             <ul class="tiers">
+              <li v-if="events.length" class="is-event">
+                <span class="tiers__name">{{ t('cards.eventShort') }}</span>
+                <span class="tiers__track"><i style="width: 100%" /></span>
+                <span class="tiers__count"><b>{{ events.length }}</b></span>
+              </li>
               <li v-for="(tier, index) in TIERS" :key="tier" :class="`is-t${index}`">
                 <span class="tiers__name">{{ tier }}</span>
                 <span class="tiers__track"><i :style="{ width: `${shown.tiers[tier].owned / Math.max(1, shown.tiers[tier].total) * 100}%` }" /></span>
@@ -169,6 +176,7 @@ const otherName = computed(() => data.value?.seasons.find(season => season.numbe
 
 <style scoped>
 .stele-page { padding-bottom: 5rem; }
+.is-event { --tc: #ffb54a; }
 .is-t0 { --tc: #d4ad3a; } .is-t1 { --tc: #a48fc0; } .is-t2 { --tc: #7fa0b5; } .is-t3 { --tc: #8e8e93; }
 .crumbs { display: flex; gap: .55rem; align-items: baseline; margin: 0 0 1rem; color: #7d705f; font: 1rem "Crimson Text", serif; }
 .crumbs a { color: #d39a5f; text-decoration: none; }
@@ -225,10 +233,11 @@ const otherName = computed(() => data.value?.seasons.find(season => season.numbe
 
 .stele__lower { display: grid; grid-template-columns: 1fr 1fr; gap: 1.4rem; }
 .tiers { display: grid; gap: .85rem; margin: 0; padding: 0; list-style: none; }
-.tiers li { display: grid; grid-template-columns: 2.4rem 1fr 5.5rem; gap: .9rem; align-items: center; }
+.tiers li { display: grid; grid-template-columns: 3.6rem 1fr 5.5rem; gap: .9rem; align-items: center; }
 .tiers__name { color: var(--tc); font: 700 .9rem "Cinzel", serif; }
 .tiers__track { height: 7px; background: rgba(255, 255, 255, .05); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .4); }
 .tiers__track i { display: block; height: 100%; background: linear-gradient(90deg, color-mix(in srgb, var(--tc) 60%, #000), var(--tc)); }
+.tiers .is-event .tiers__track i { background: linear-gradient(90deg, #ffd98a, #e08a2c 52%, #c62a18); }
 .tiers__count { color: var(--text-dim); font: 1rem "Crimson Text", serif; text-align: right; }
 .tiers__count b { color: var(--text-strong); font: 700 1rem "Cinzel", serif; }
 .tiers__note { margin: 1.1rem 0 0; color: var(--text-dim); font: italic 1.02rem "Crimson Text", serif; }

@@ -1,0 +1,42 @@
+{
+  "gift": {
+    "title": "Voici ton cadeau",
+    "subtitle": "Une carte Event. Aucun booster ne la contient.",
+    "keep": {
+      "title": "La prendre",
+      "text": "Elle est belle comme elle est.",
+      "button": "Prendre la carte"
+    },
+    "vaal": {
+      "title": "La vaaler",
+      "text": "Ceux qui osent tombent sur mieux. Il paraît.",
+      "button": "Vaaler le cadeau"
+    },
+    "final": {
+      "title": "Un seul choix",
+      "text": "Il est définitif."
+    },
+    "kept": {
+      "title": "Elle est à toi",
+      "text": "On ne saura jamais ce que l'orbe aurait donné."
+    },
+    "vaaled": {
+      "title": "T'as osé",
+      "text": "Version Sacrifice. La prudence ne la donne pas."
+    },
+    "toVault": "Voir mon Coffre",
+    "failed": {
+      "title": "Ça n'a pas marché",
+      "text": "Réessaie."
+    },
+    "door": {
+      "text": "Une carte Event t'attend. Un seul choix, et il est définitif.",
+      "signIn": "Me connecter avec Twitch"
+    },
+    "share": {
+      "title": "{name} · Le Collecteur de Dose",
+      "description": "Un cadeau t'attend. Le prendre, ou oser le vaaler. Un seul choix, jusqu'au 1er janvier.",
+      "alt": "Deux têtes de pierre, une endormie dans l'or, une morte dans le sang, et un coffret entre elles : {name}"
+    }
+  }
+}

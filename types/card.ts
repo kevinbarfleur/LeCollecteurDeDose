@@ -1,7 +1,12 @@
 export type CardTier = 'T0' | 'T1' | 'T2' | 'T3'
 
 /** A finish rarer than foil: its look is in assets/css/card-finishes.css. */
-export type CardFinish = 'corrupted'
+export type CardFinish = 'corrupted' | EventFinish
+
+/** The rarity of the events: a carved niche around the relic, its channels filling. Gold as given (the
+ *  offering), blood once vaaled (the sacrifice). */
+export type EventFinish = 'offering' | 'sacrifice'
+export const isEventFinish = (finish?: CardFinish): finish is EventFinish => finish === 'offering' || finish === 'sacrifice'
 
 export type CardRarity = 'Unique' | 'Rare' | 'Magic' | 'Normal'
 
@@ -42,6 +47,7 @@ export interface Card {
   weight?: number
   foil?: boolean  // true if foil variant
   synthesised?: boolean  // true if synthesised variant (obtained by Vaal orb on foil)
+  event?: EventFinish  // a card of an event (utils/eventCards.ts): a rarity of its own, before the T0, whatever its tier says
   corrupted?: boolean  // true if corrupted: a normal card the Altar left as it is too many times in a row, for good
   /** The « rien » in a row the Altar gave this player's normal copies (0 to the threshold), for its hint */
   vaalStreak?: number

@@ -7,7 +7,7 @@ interface Tab {
   value: string;
   label: string;
   count?: number | string;
-  color?: string; // t0 | t1 | t2 | t3 | foil | synth | default
+  color?: string; // event | t0 | t1 | t2 | t3 | foil | synth | default
 }
 
 const props = defineProps<{
@@ -148,6 +148,10 @@ function onKeydown(event: KeyboardEvent, index: number) {
   box-shadow: 0 0 8px var(--gem);
 }
 
+/* The events: half gold, half blood */
+.runic-tabs__tab--event { --gem: #ffb54a; color: #d9b27a; }
+.runic-tabs__tab--event .runic-tabs__gem { background: linear-gradient(135deg, #ffd98a 49%, #d2301c 51%); opacity: 1; }
+.runic-tabs__tab--event.is-active { color: #ffd894; }
 .runic-tabs__tab--t0 { --gem: #d8a93a; }
 .runic-tabs__tab--t1 { --gem: #a07fd0; }
 .runic-tabs__tab--t2 { --gem: #6f9fc4; }

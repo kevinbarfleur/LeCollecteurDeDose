@@ -24,7 +24,7 @@ export default defineEventHandler(async event => {
     const cards = setCards
       .filter(card => card.setId === setId || card.setId === 'community')
       .map(({ uid, tier }) => ({ uid, tier, foil: 0, normal: 0, synthesised: 0, corrupted: 0, streak: 0, descriptor: null as Card | null }))
-    return { setId, cards }
+    return { setId, events: [], cards }
   }
   const pool = seasonDb()
   const playerId = config.public.setsTwitchLogin ? (await getUserSession(event)).user?.id : undefined
@@ -54,6 +54,8 @@ export default defineEventHandler(async event => {
   const warded = (uid: number, foil: boolean) => wards.some(ward => ward.uid === uid && ward.foil === foil) ? 1 : 0
   return {
     setId,
+    // The cards of the events, apart from the set: they count nowhere
+    events: live ? await eventClaims(pool, String(playerId)) : [],
     vaalOrbs: balance?.rows[0]?.vaal_orbs ?? 0,
     cards: result.rows.map(({ uid, tier, foil, normal, reservedNormal, reservedFoil, synthesised, corrupted, streak, descriptor }) => ({
       uid, tier, foil, normal, reservedNormal, reservedFoil, wardedNormal: warded(uid, false), wardedFoil: warded(uid, true),

@@ -17,6 +17,7 @@ import errorPage from './locales/fr/errorPage.json'
 import filters from './locales/fr/filters.json'
 import footer from './locales/fr/footer.json'
 import gameOffline from './locales/fr/gameOffline.json'
+import gift from './locales/fr/gift.json'
 import guide from './locales/fr/guide.json'
 import home from './locales/fr/home.json'
 import ladder from './locales/fr/ladder.json'
@@ -34,4 +35,4 @@ import temple from './locales/fr/temple.json'
 import trades from './locales/fr/trades.json'
 import vaalOutcomes from './locales/fr/vaalOutcomes.json'
 
-export const dictionary = { ...activityLogs, ...admin, ...adminBalance, ...adminEvents, ...altar, ...app, ...ascendancy, ...auth, ...bot, ...cards, ...catalogue, ...collection, ...common, ...errorPage, ...filters, ...footer, ...gameOffline, ...guide, ...home, ...ladder, ...legal, ...maintenance, ...meta, ...nav, ...noBalls, ...prelaunch, ...replay, ...seasonAdmin, ...settings, ...sorting, ...temple, ...trades, ...vaalOutcomes }
+export const dictionary = { ...activityLogs, ...admin, ...adminBalance, ...adminEvents, ...altar, ...app, ...ascendancy, ...auth, ...bot, ...cards, ...catalogue, ...collection, ...common, ...errorPage, ...filters, ...footer, ...gameOffline, ...gift, ...guide, ...home, ...ladder, ...legal, ...maintenance, ...meta, ...nav, ...noBalls, ...prelaunch, ...replay, ...seasonAdmin, ...settings, ...sorting, ...temple, ...trades, ...vaalOutcomes }

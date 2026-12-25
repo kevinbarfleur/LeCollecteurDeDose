@@ -24,5 +24,7 @@ const desktopOnly = computed(() => Boolean(route.value.meta.desktopOnly) && hand
     <NuxtPage v-else :keepalive="{ include: ['LabyrinthPage'], max: 1 }" />
     <!-- Some pages may lag on some machines: said once, closed for good (components/ui/LagNotice.vue). -->
     <LagNotice />
+    <!-- The gift of an event, until the player has chosen (components/event/EventGift.vue) -->
+    <ClientOnly><EventGift /></ClientOnly>
   </div>
 </template>
