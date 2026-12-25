@@ -44,7 +44,7 @@ test.describe('l’équilibrage', () => {
 
 test('chaque onglet de l’administration se nomme dans la navigation', async ({ page }) => {
   await signIn(page, ADMIN, '/admin')
-  for (const key of ['players', 'temple', 'market', 'events', 'lines', 'balance', 'system', 'backups', 'admins', 'audit']) {
+  for (const key of ['players', 'temple', 'market', 'gifts', 'events', 'lines', 'balance', 'system', 'backups', 'admins', 'audit']) {
     await expect(page.getByRole('link', { name: w(`seasonAdmin.nav.views.${key}.label`) }).first()).toBeVisible({ timeout: 30_000 })
   }
 })

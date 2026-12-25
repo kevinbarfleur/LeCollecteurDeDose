@@ -86,6 +86,13 @@ export type GameSetting = {
   updatedByLogin?: string | null
 }
 
+/** The gifts of the events in the admin (db/neon/042). */
+export type SeasonAdminGiftClaim = { playerId: string, login: string | null, choice: 'keep' | 'vaal', at: string, avatarUrl?: string | null }
+export type SeasonAdminGift = {
+  id: string, openedAt: string | null, closesAt: string, state: 'soon' | 'open' | 'paused' | 'over', claims: SeasonAdminGiftClaim[]
+}
+export type SeasonAdminGifts = { players: number, gifts: SeasonAdminGift[] }
+
 /** The effects a pool line or a recipe can give (db/neon/015_gambler_explorer.sql). */
 export type EffectKind = 'nothing' | 'orbs' | 'lose_orbs' | 'booster' | 'card' | 'foil_card' | 'duplicate'
   | 'destroy_duplicate' | 'destroy_card' | 'dull_card' | 'ward' | 'rune' | 'pool'

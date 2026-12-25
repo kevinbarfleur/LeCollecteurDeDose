@@ -59,6 +59,10 @@
         "market": {
           "label": "Marché",
           "description": "Toutes les offres sur l’étal et les derniers échanges. Retirer une offre rend la carte à son joueur."
+        },
+        "gifts": {
+          "label": "Cadeaux d’event",
+          "description": "Qui a pris la carte, qui l’a vaalée. Un joueur choisit une fois, et c’est définitif."
         }
       }
     },
@@ -107,7 +111,8 @@
       "ascendancy_lines": "Répliques du bot modifiées",
       "temple_lines": "Répliques du Temple modifiées",
       "effect_pool": "Table de gains modifiée",
-      "explorer_content": "Runes et recettes modifiées"
+      "explorer_content": "Runes et recettes modifiées",
+      "event_gift": "Cadeau d’event mis à jour"
     },
     "requestStatus": {
       "queued": "En attente du résultat du bot",
@@ -577,7 +582,8 @@
         "unknownPlayer": "Joueur introuvable."
       },
       "templeOver": "Cette session est déjà terminée ou annulée.",
-      "botAbsent": "Le bot n’est pas lancé : démarre l’application de bureau (version 0.4.12 ou plus récente), puis réessaie."
+      "botAbsent": "Le bot n’est pas lancé : démarre l’application de bureau (version 0.4.12 ou plus récente), puis réessaie.",
+      "giftNotRunning": "Ce cadeau n’est pas en cours : recharge la page pour voir où il en est."
     },
     "temple": {
       "loading": "Chargement des sessions du Temple…",
@@ -864,6 +870,59 @@
         "seconds": "{count} s",
         "minutes": "{count} min",
         "hours": "{hours} h {minutes}"
+      }
+    },
+    "gifts": {
+      "loading": "Chargement des cadeaux…",
+      "failed": "Les cadeaux n’ont pas pu être chargés.",
+      "empty": "Aucun cadeau d’event pour l’instant.",
+      "notLaunched": "Pas encore lancé : aucun joueur ne le voit.",
+      "runs": "Lancé le {from}, ouvert jusqu’au {to}.",
+      "ran": "Du {from} au {to}.",
+      "state": {
+        "soon": "Pas lancé",
+        "open": "Ouvert",
+        "paused": "Fermé",
+        "over": "Terminé"
+      },
+      "choice": {
+        "keep": "Carte gardée",
+        "vaal": "Carte vaalée"
+      },
+      "camp": {
+        "keep": "Ils l’ont gardée",
+        "vaal": "Ils l’ont vaalée"
+      },
+      "nobody": {
+        "keep": "Personne ne l’a gardée.",
+        "vaal": "Personne ne l’a vaalée."
+      },
+      "share": "{share} % des choix",
+      "choices": "choix fait | choix faits",
+      "outOf": "sur {count} joueur connu | sur {count} joueurs connus",
+      "playerCount": "{count} joueur | {count} joueurs",
+      "unknown": "compte {id}",
+      "mood": {
+        "none": "Personne n’a encore choisi.",
+        "allVaal": "Tout le monde a vaalé. Évidemment.",
+        "allKeep": "Pas une seule Vaal pour l’instant.",
+        "vaal": "La Vaal mène.",
+        "keep": "Les cartes gardées mènent.",
+        "tie": "Égalité."
+      },
+      "days": {
+        "title": "Jour par jour",
+        "detail": "{day}, gardées : {keep}, vaalées : {vaal}"
+      },
+      "close": {
+        "action": "Fermer le cadeau",
+        "title": "Fermer {name} ?",
+        "message": "Plus personne ne pourra choisir tant que tu ne l’as pas rouvert. Les cartes déjà données restent aux joueurs."
+      },
+      "reopen": {
+        "action": "Rouvrir le cadeau",
+        "title": "Rouvrir {name} ?",
+        "message": "Les joueurs qui n’ont pas encore choisi le reverront à leur prochaine visite."
       }
     }
   }

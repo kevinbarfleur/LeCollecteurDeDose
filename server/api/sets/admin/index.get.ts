@@ -5,7 +5,7 @@ import { openingLineSlots } from '~/twitch-bot/opening-reactions.mjs'
 import { botLineKinds } from '~/twitch-bot/bot-lines.mjs'
 import { cardByUid } from '~/utils/staticCardCatalog'
 import type { Card, CardTier } from '~/types/card'
-import type { SeasonAdminSummary } from '~/types/seasonAdmin'
+import type { SeasonAdminGiftClaim, SeasonAdminGifts, SeasonAdminSummary } from '~/types/seasonAdmin'
 
 const definitions = scenarioDetails(scenarios)
 const scenarioTitles = Object.fromEntries(definitions.map(({ id, title }) => [id, title]))
@@ -96,6 +96,15 @@ export default defineEventHandler(async event => {
   if (query.view === 'market') {
     const { rows: [{ market }] } = await db.query('SELECT collector.admin_market() AS market')
     return market
+  }
+  // The gifts of the events, with who chose what and their Twitch pictures (db/neon/042).
+  if (query.view === 'gifts') {
+    const { rows: [{ view }] } = await db.query<{ view: SeasonAdminGifts }>('SELECT collector.admin_event_gifts() AS view')
+    const account = (claim: SeasonAdminGiftClaim) => ({ id: claim.playerId, login: claim.login ?? '' })
+    const pictures = await twitchAvatars(db, view.gifts.flatMap(gift => gift.claims.map(account)))
+    return { ...view, gifts: view.gifts.map(gift => ({
+      ...gift, claims: gift.claims.map(claim => ({ ...claim, avatarUrl: pictures.get(avatarKey(account(claim))) ?? null })),
+    })) }
   }
   if (query.view === 'registry') return { cards: await readCards() }
   if (query.view === 'balance') return { settings: await readGameSettings(db), content: await readAscendancyContent(db) }

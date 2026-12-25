@@ -27,6 +27,7 @@ const SeasonBalance = defineAsyncComponent(() => import('~/components/admin/Seas
 const SeasonLines = defineAsyncComponent(() => import('~/components/admin/SeasonLines.vue'))
 const SeasonTemples = defineAsyncComponent(() => import('~/components/admin/SeasonTemples.vue'))
 const SeasonMarket = defineAsyncComponent(() => import('~/components/admin/SeasonMarket.vue'))
+const SeasonGifts = defineAsyncComponent(() => import('~/components/admin/SeasonGifts.vue'))
 const SeasonJournal = defineAsyncComponent(() => import('~/components/admin/SeasonJournal.vue'))
 
 type CardRow = Card & { setId: string; enabled: boolean; weight: number }
@@ -173,7 +174,7 @@ const retry = shallowRef<{ id: string; fingerprint: string }>()
 const labelsOf = (group: string, ids: string[]): Record<string, string> =>
   Object.fromEntries(ids.map(id => [id, t(`seasonAdmin.${group}.${id}`)]))
 const actionLabels = labelsOf('actions', ['card', 'settings', 'give_boosters', 'give_vaals', 'reset_limits', 'backup',
-  'restore_inventory', 'event', 'event_messages', 'admin_role', 'game_settings', 'ascendancy', 'player_power', 'temple_cancel',
+  'restore_inventory', 'event', 'event_messages', 'admin_role', 'game_settings', 'ascendancy', 'player_power', 'temple_cancel', 'event_gift',
   'ascendancy_lines', 'temple_lines', 'effect_pool', 'explorer_content'])
 const statusLabels = labelsOf('requestStatus', ['queued', 'applied', 'skipped', 'failed', 'expired'])
 const settingLabels = labelsOf('settings.labels', ['chat_boosters', 'chat_vaals', 'chat_events', 'altar_open', 'activity_visible', 'maintenance'])
@@ -826,6 +827,8 @@ async function toggleMaintenance() {
           <SeasonTemples v-else-if="tab === 'temple'" :busy="saving" :submit="submit" />
 
           <SeasonMarket v-else-if="tab === 'market'" :busy="saving" :submit="submit" />
+
+          <SeasonGifts v-else-if="tab === 'gifts'" :busy="saving" :submit="submit" />
 
           <SeasonAdminRoles v-else-if="tab === 'admins'" @change="refreshDashboard()" />
 
