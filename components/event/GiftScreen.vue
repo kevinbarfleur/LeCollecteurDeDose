@@ -50,12 +50,15 @@ function onLeave() {
 const place = ref<Record<string, string>>({})
 const tall = ref(false)
 const small = ref(false)
+// A phone on its side: hardly any height, the words keep to the bottom edge
+const low = ref(false)
 function measure() {
   const box = root.value
   if (!box) return
   const { unit, left, top, ...shape } = wallLayout(box.clientWidth, box.clientHeight)
   tall.value = shape.tall
   small.value = shape.small
+  low.value = !shape.tall && box.clientHeight < 480
   place.value = {
     '--unit': `${unit}px`, '--axis': `${(WALL.axis - left) * unit}px`, '--plate-top': `${(WALL.plateTop - top) * unit}px`,
     '--plate-height': `${(WALL.plateBottom - WALL.plateTop) * unit}px`, '--plate-width': `${WALL.plateHalf * 2 * unit}px`,
@@ -89,6 +92,7 @@ async function choose(side: GiftChoice) {
 }
 async function keep() {
   step.value = 'kept'
+  root.value?.focus({ preventScroll: true })
   if (reduced()) { Object.assign(walls, ENDS.kept); void engrave(); return }
   await nextTick()
   const at = gsap.utils.selector(root.value)
@@ -104,6 +108,8 @@ async function keep() {
 }
 async function vaal() {
   step.value = 'vaaling'
+  // (its button goes: the keyboard stays in the screen)
+  root.value?.focus({ preventScroll: true })
   if (reduced()) { step.value = 'vaaled'; Object.assign(walls, ENDS.vaaled); void engrave(); return }
   await nextTick()
   const at = gsap.utils.selector(root.value)
@@ -169,7 +175,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section ref="root" class="gift" :class="[`gift--${step}`, lean && step === 'offer' ? `gift--to-${lean}` : null, { 'gift--live': live, 'gift--tall': tall, 'gift--small': small }]" :style="place" role="dialog" aria-modal="true" :aria-labelledby="titleId" tabindex="-1" @pointermove="onMove" @pointerleave="onLeave">
+  <section ref="root" class="gift" :class="[`gift--${step}`, lean && step === 'offer' ? `gift--to-${lean}` : null, { 'gift--live': live, 'gift--tall': tall, 'gift--small': small, 'gift--low': low }]" :style="place" role="dialog" aria-modal="true" :aria-labelledby="titleId" tabindex="-1" @pointermove="onMove" @pointerleave="onLeave">
     <div class="gift__walls" aria-hidden="true"><i /><i /></div>
     <canvas ref="canvas" class="gift__scene" :class="{ 'is-live': live }" aria-hidden="true" />
 
@@ -313,5 +319,19 @@ onBeforeUnmount(() => {
 .gift--small .gift__choice :deep(.runic-button__rune) { display: none; }
 .gift--tall.gift--kept, .gift--tall.gift--vaaled { --card: min(74vw, 50vh); }
 .gift--tall:is(.gift--kept, .gift--vaaled) .gift__card { top: 46%; }
+.gift--low { --said: 1rem; --oath: 40px; --title: 1.6rem; }
+.gift--low .gift__fleuron { display: none; }
+.gift--low .gift__head { top: 1.5vh; }
+.gift--low .gift__choice { --plate-width: max(196px, calc(var(--unit) * .57)); top: auto; bottom: 6px; min-height: 0; padding: 0; gap: 2px; }
+.gift--low .gift__choice h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.gift--low .gift__seat { margin-top: 2px; }
+.gift--low .gift__seat :deep(.runic-button) { --b-px: 12px; --b-fs: .75rem; letter-spacing: .03em; }
+.gift--low .gift__seat :deep(.runic-button__rune) { display: none; }
+.gift--low .gift__card { top: 51%; }
+.gift--low .gift__oath { bottom: 6px; gap: 0; min-width: 0; padding: 0 14px; }
+.gift--low .gift__oath strong { font-size: .7rem; letter-spacing: .04em; }
+.gift--low .gift__oath em { font-size: .9rem; }
+.gift--low:is(.gift--kept, .gift--vaaled) .gift__card { --card: 34vh; top: 49%; }
+.gift--low .gift__foot { bottom: 6px; }
 @media (prefers-reduced-motion: reduce) { .gift__card { animation: none !important; } }
 </style>

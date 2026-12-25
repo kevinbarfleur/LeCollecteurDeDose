@@ -871,7 +871,7 @@ onMounted(() => {
                     @clear="clearFilters"
                   />
                   <span v-else class="vault-toolbar__count">
-                    {{ t("collection.filters.resultCount", { count: resultCount }) }}
+                    {{ t("collection.filters.resultCount", { count: resultCount }, resultCount) }}
                   </span>
 
                   <div class="vault-toolbar__toggles">

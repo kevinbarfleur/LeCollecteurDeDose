@@ -113,6 +113,12 @@ onBeforeUnmount(() => { gone = true; sizes?.disconnect(); room?.stop() })
 .event-door--tall .event-door__foot { bottom: 3dvh; width: 94vw; }
 .event-door--tall .event-door__foot p { font-size: max(1.2rem, calc(var(--unit) * .04)); }
 @media (max-width: 480px) { .event-door__seat :deep(.runic-button) { --b-px: 14px; --b-fs: .8rem; letter-spacing: .04em; } }
+@media (max-height: 479px) and (orientation: landscape) {
+  .event-door { --title: 1.6rem; --casket: 46vh; }
+  .event-door h1 { top: 1.5vh; }
+  .event-door__casket { top: 42%; }
+  .event-door__foot { bottom: 6px; gap: 4px; }
+}
 .event-door__on { position: absolute; top: 50%; left: 50%; translate: -50% -50%; animation: event-door-late .6s ease 6s both; }
 @keyframes event-door-late { from { opacity: 0; visibility: hidden; } to { opacity: 1; visibility: visible; } }
 </style>

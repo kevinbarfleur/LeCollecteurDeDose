@@ -48,7 +48,14 @@ test('vaaler donne l\'autre version, première du Coffre et de la stèle, sans c
   await expect(screenOf(page)).toBeVisible({ timeout: 30_000 })
   expect(await choiceOf(DARING.id)).toBeUndefined()
 
-  await page.getByRole('button', { name: w('gift.vaal.button') }).click()
+  // A phone on its side: both choices stay whole in the screen, which does not scroll
+  await page.setViewportSize({ width: 664, height: 390 })
+  for (const name of [w('gift.keep.button'), w('gift.vaal.button')]) await expect(page.getByRole('button', { name })).toBeInViewport({ ratio: 1 })
+  await page.setViewportSize({ width: 1280, height: 720 })
+
+  // By the keyboard, which stays in the screen once the choice's button is gone
+  await page.getByRole('button', { name: w('gift.vaal.button') }).press('Enter')
+  await expect(page.locator('.gift')).toBeFocused()
   await expect(page.getByRole('dialog', { name: w('gift.vaaled.title') })).toBeVisible({ timeout: 15_000 })
   expect(await choiceOf(DARING.id)).toBe('vaal')
   await page.getByRole('button', { name: w('gift.toVault') }).click()
