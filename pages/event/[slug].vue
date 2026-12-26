@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import VaalOrb from '~/components/event/VaalOrb.vue'
 import { eventCard, siteEvents } from '~/utils/eventCards'
 import { startGiftWalls, WALL, wallLayout, type WallState } from '~/utils/giftWalls'
 
@@ -33,6 +34,7 @@ useSeoMeta({
 // Signed out, the room of the gift is already there, both sides awake, with the casket in its rift.
 // (Signed in, the gift's own screen brings it.)
 const casket = eventCard(found.gift, 'keep')!.gameData.img
+const folder = casket.replace(/[^/]+$/, '')
 const root = ref<HTMLElement>(), canvas = ref<HTMLCanvasElement>(), live = ref(false), tall = ref(false)
 const place = ref<Record<string, string>>({})
 const walls: WallState = { rift: .5, gold: .8, blood: .8, shake: 0, dark: 0, words: 0 }
@@ -42,7 +44,7 @@ async function measure() {
   if (!root.value) return
   const { unit, left, top, tall: upright } = wallLayout(root.value.clientWidth, root.value.clientHeight)
   tall.value = upright
-  place.value = { '--unit': `${unit}px`, '--axis': `${(WALL.axis - left) * unit}px`, '--mouth': `${(WALL.mouth - top) * unit}px`, '--orb': `${WALL.mouthSize * 1.16 * unit}px`, '--wall': `${-top * unit}px` }
+  place.value = { '--unit': `${unit}px`, '--axis': `${(WALL.axis - left) * unit}px`, '--mouth': `${(WALL.mouth - top) * unit}px`, '--orb': `${WALL.mouthSize * unit}px`, '--wall': `${-top * unit}px` }
   await nextTick()
   if (room && root.value) room.engrave([...root.value.querySelectorAll<HTMLElement>('[data-relief]')])
 }
@@ -60,7 +62,7 @@ onMounted(async () => {
   sizes = new ResizeObserver(() => void measure())
   sizes.observe(root.value!)
   // Without WebGL, or if a picture is missing, the still walls of the stylesheet stay
-  try { room = await startGiftWalls(canvas.value!, walls, hand) } catch (error) { console.error('[event]', error) }
+  try { room = await startGiftWalls(canvas.value!, walls, hand, folder) } catch (error) { console.error('[event]', error) }
   if (gone) { room?.stop(); return }
   if (!room) return
   await document.fonts.load('700 40px Cinzel').catch(() => {})
@@ -72,11 +74,11 @@ onBeforeUnmount(() => { gone = true; sizes?.disconnect(); room?.stop() })
 </script>
 
 <template>
-  <main ref="root" class="event-door" :class="{ 'event-door--live': live, 'event-door--tall': tall }" :style="place" @pointermove="onMove">
+  <main ref="root" class="event-door" :class="{ 'event-door--live': live, 'event-door--tall': tall }" :style="[place, { '--wall-left': `url(${folder}still-left.webp)`, '--wall-right': `url(${folder}still-right.webp)` }]" @pointermove="onMove">
     <i class="event-door__wall" aria-hidden="true" /><i class="event-door__wall event-door__wall--blood" aria-hidden="true" />
     <template v-if="!loggedIn">
-      <canvas ref="canvas" aria-hidden="true" />
-      <img class="event-door__orb" src="/images/vaal-risitas.png" alt="">
+      <canvas ref="canvas" class="event-door__room" aria-hidden="true" />
+      <span class="event-door__orb" aria-hidden="true"><VaalOrb :art="casket" /></span>
       <h1 data-relief="always">{{ t('gift.title') }}</h1>
       <img class="event-door__casket" :src="casket" alt="">
       <div class="event-door__foot">
@@ -91,16 +93,16 @@ onBeforeUnmount(() => { gone = true; sizes?.disconnect(); room?.stop() })
 
 <style scoped>
 /* (over the notice about slow machines, which waits for the next page: components/ui/LagNotice.vue) */
-.event-door { --unit: 50vw; --title: clamp(1.95rem, calc(var(--unit) * .068), 5rem); --casket: min(calc(var(--unit) * .66), 54vh); position: fixed; inset: 0; z-index: 901; overflow: hidden; background: #070605; color: #ecd9b4; font-family: "Crimson Text", Georgia, serif; text-align: center; isolation: isolate; }
-.event-door__wall { position: absolute; top: 0; bottom: 0; left: 0; z-index: -2; width: 50%; background: url("/images/event/wall-left.webp") 40% 45% / cover; filter: brightness(.7); }
-.event-door__wall--blood { right: 0; left: auto; background-image: url("/images/event/wall-right.webp"); transform: scaleX(-1); }
-.event-door canvas { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; opacity: 0; transition: opacity .5s ease; }
-.event-door--live canvas { opacity: 1; }
+.event-door { --unit: 50vw; --title: clamp(1.95rem, calc(var(--unit) * .068), 5rem); --casket: min(calc(var(--unit) * .82), 66vh); position: fixed; inset: 0; z-index: 901; overflow: hidden; background: #070605; color: #ecd9b4; font-family: "Crimson Text", Georgia, serif; text-align: center; isolation: isolate; }
+.event-door__wall { position: absolute; top: 0; bottom: 0; left: 0; z-index: -2; width: 50%; background: var(--wall-left) 40% 45% / cover; filter: brightness(.7); }
+.event-door__wall--blood { right: 0; left: auto; background-image: var(--wall-right); transform: scaleX(-1); }
+.event-door__room { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; opacity: 0; transition: opacity .5s ease; }
+.event-door--live .event-door__room { opacity: 1; }
 .event-door h1 { position: absolute; top: 3.4vh; left: 50%; width: 94vw; margin: 0; transform: translateX(-50%); font: 700 var(--title)/1.12 Cinzel, Georgia, serif; letter-spacing: .035em; color: transparent; }
 .event-door:not(.event-door--live) h1 { background: linear-gradient(90deg, #f0c47a 49%, #e0452c 51%); background-clip: text; }
-.event-door__orb { position: absolute; top: calc(var(--mouth) - var(--orb) / 2); right: calc(var(--axis) - var(--orb) / 2); width: var(--orb); height: var(--orb); object-fit: contain; opacity: 0; filter: drop-shadow(0 3px 5px rgba(0, 0, 0, .8)); }
+.event-door__orb { position: absolute; top: calc(var(--mouth) - var(--orb) / 2); right: calc(var(--axis) - var(--orb) / 2); width: var(--orb); height: var(--orb); opacity: 0; filter: drop-shadow(0 3px 5px rgba(0, 0, 0, .8)); }
 .event-door--live .event-door__orb { opacity: 1; }
-.event-door__casket { position: absolute; top: 46%; left: 50%; width: var(--casket); transform: translate(-50%, -50%); filter: brightness(1.25) drop-shadow(-20px 0 34px rgba(255, 170, 70, .5)) drop-shadow(20px 0 34px rgba(255, 34, 16, .55)) drop-shadow(0 16px 14px rgba(0, 0, 0, .85)); }
+.event-door__casket { position: absolute; top: 46%; left: 50%; width: var(--casket); transform: translate(-50%, -50%); filter: drop-shadow(-20px 0 34px rgba(255, 170, 70, .5)) drop-shadow(20px 0 34px rgba(255, 34, 16, .55)) drop-shadow(0 16px 14px rgba(0, 0, 0, .85)); }
 .event-door__foot { position: absolute; bottom: 5vh; left: 50%; display: grid; gap: 12px; justify-items: center; width: min(calc(var(--unit) * .68), 94vw); transform: translateX(-50%); }
 .event-door__foot::before { position: absolute; inset: -34px -8% -40px; z-index: -1; background: radial-gradient(closest-side, rgba(4, 3, 2, .92), rgba(4, 3, 2, .72) 60%, transparent); content: ""; }
 .event-door__foot p { margin: 0; font-size: clamp(1.15rem, calc(var(--unit) * .0275), 1.9rem); font-style: italic; line-height: 1.2; text-shadow: 0 1px 0 #000, 0 1px 3px #000, 0 0 12px #000; text-wrap: balance; }

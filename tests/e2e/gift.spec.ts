@@ -132,6 +132,16 @@ test.describe('les cadeaux dans l’administration', () => {
     await expect(panel.getByRole('list', { name: w('seasonAdmin.gifts.camp.vaal') })).toContainText(DARING.login)
     await expect(panel.getByRole('list', { name: w('seasonAdmin.gifts.camp.keep') })).toContainText(CAREFUL.login)
 
+    // Both versions of a card of the site open in large, as in the Coffre
+    const cards = page.getByRole('region', { name: 'Merry Vaalmas', exact: true })
+    for (const [choice, finish] of [['keep', 'offering'], ['vaal', 'sacrifice']] as const) {
+      await cards.getByRole('region', { name: w(`seasonAdmin.gifts.choice.${choice}`) }).getByRole('button', { name: 'Merry Vaalmas' }).click()
+      await expect(page.locator(`.floating-stage .game-card--finish-${finish}`)).toBeVisible()
+      await page.waitForTimeout(1500)
+      await page.keyboard.press('Escape')
+      await expect(page.locator('.floating-stage')).toHaveCount(0)
+    }
+
     for (const [words, state] of [['close', 'paused'], ['reopen', 'open']] as const) {
       const action = w(`seasonAdmin.gifts.${words}.action`)
       await panel.getByRole('button', { name: action }).click()

@@ -897,6 +897,7 @@
         "keep": "Personne ne l’a gardée.",
         "vaal": "Personne ne l’a vaalée."
       },
+      "enlarge": "Clique sur une carte pour la voir en grand.",
       "share": "{share} % des choix",
       "choices": "choix fait | choix faits",
       "outOf": "sur {count} joueur connu | sur {count} joueurs connus",

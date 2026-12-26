@@ -7,9 +7,11 @@ from PIL import Image
 from field import *
 
 W, H = 1400, 1960
-out = os.path.dirname(os.path.abspath(__file__))
+out = os.environ.get('OUT', os.path.dirname(os.path.abspath(__file__)))
+CLEAN = 'CLEAN' in os.environ   # straight channels, unbroken: for the engraved scene (engraved.py)
 Y, X = np.mgrid[0:H, 0:W].astype(np.float32); X = (X + .5) / W; Y = (Y + .5) / W
-Xw = X + noise((H, W), 60, 1) * .0011; V = Y + noise((H, W), 60, 2) * .0011
+wobble = 0 if CLEAN else .0011
+Xw = X + noise((H, W), 60, 1) * wobble; V = Y + noise((H, W), 60, 2) * wobble
 U = np.abs(Xw - .5)
 
 A = np.minimum.reduce([rect(U, V, 0, .55, a, b) for a, b in ((.302, .200), (.252, .252), (.200, .302))])
@@ -40,7 +42,7 @@ for s in S:
 D = np.minimum(D, np.abs(np.hypot(U, V - .130) - .042))
 D = np.minimum(D, np.abs(U + np.abs(V - 1.312) - .030))
 w = .0062
-chips = nd.gaussian_filter(np.maximum(0, noise((H, W), 34, 5) - 1.15), 2)
+chips = nd.gaussian_filter(np.maximum(0, noise((H, W), 34, 5) - 1.15), 2) * (not CLEAN)
 groove = smooth(w + .0016, w - .0030, D - chips * .010)
 
 # the stone

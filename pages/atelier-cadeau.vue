@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Atelier (development only): the event rarity (offering, sacrifice) and the gift screen, for
-// design/cadeau-event.design. The cards to touch by default; ?vue=ecran&moment=offer|kept|vaaled: the screen;
+// design/cadeau-event-grave.design. The cards to touch by default; ?vue=ecran&moment=offer|kept|vaaled: the screen;
 // ?vue=partage: the picture of a shared link.
 import ShareImage from '~/components/atelier/event/ShareImage.vue'
 import GameCard from '~/components/card/GameCard.vue'
@@ -22,7 +22,7 @@ const others: Array<{ label: string, card: Card, finish?: CardFinish }> = [
 const step = computed(() => (route.query.moment ?? 'offer') as GiftStep)
 const screen = computed(() => route.query.vue === 'ecran')
 const round = ref(0)
-const LINKS = [{ to: '/atelier-cadeau', label: 'Les cartes', on: () => !screen.value }, { to: '/atelier-cadeau?vue=ecran', label: "L'écran du cadeau", on: () => screen.value }] /* wording-ignore */
+const LINKS = [{ to: '/atelier-cadeau', label: 'Les cartes', on: () => !screen.value && !route.query.vue }, { to: '/atelier-cadeau?vue=ecran', label: "L'écran du cadeau", on: () => screen.value }] /* wording-ignore */
 const NOTES = { how: 'Passe la souris dessus, puis clique pour ouvrir la fiche.', kept: 'Offrande : prise telle quelle', dared: 'Sacrifice : vaalée', beside: 'En taille Coffre, à côté des autres' } /* wording-ignore */
 </script>
 

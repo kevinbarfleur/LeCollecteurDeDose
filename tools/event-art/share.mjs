@@ -9,7 +9,7 @@ try {
   await page.goto(site + '/atelier-cadeau?vue=partage', { timeout: 90_000 })
   // 1200 x 630: what the networks ask for
   await page.locator('.share.is-ready').waitFor({ timeout: 90_000 })
-  await page.locator('.share').screenshot({ path: 'public/images/event/merry-vaalmas-share.jpg', type: 'jpeg', quality: 88 })
+  await page.locator('.share').screenshot({ path: 'public/images/event/engraved/merry-vaalmas-share.jpg', type: 'jpeg', quality: 88 })
 } finally {
   await browser.close()
 }

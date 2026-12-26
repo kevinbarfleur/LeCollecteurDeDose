@@ -9,9 +9,11 @@ from field import *
 
 W, H = 1600, 2000
 D0 = os.path.dirname(os.path.abspath(__file__))
+# CLEAN=1 OUT=<folder>: no worn edges and no heads, only the fields the engraved walls are drawn from (engraved_walls.py)
+CLEAN = os.environ.get('CLEAN') == '1'; WORN = 0 if CLEAN else 1
 Y, X = np.mgrid[0:H, 0:W].astype(np.float32); X = (X + .5) / W; Y = (Y + .5) / W
 CX = .37                                    # the axis of the head and of its shrine
-Xw = X + noise((H, W), 60, 1) * .0010; V = Y + noise((H, W), 60, 2) * .0010
+Xw = X + noise((H, W), 60, 1) * .0010 * WORN; V = Y + noise((H, W), 60, 2) * .0010 * WORN
 U = np.abs(Xw - CX)
 K = .235                                    # the size of a head's unit
 gx, gy = (Xw - CX) / K, (.505 - V) / K      # head coordinates, up
@@ -43,7 +45,7 @@ D = rim.copy()
 for s in L: D = np.minimum(D, line(U, V, s))
 for s in T: D = np.minimum(D, line(Xw, V, s))
 w = .0058
-groove = smooth(w + .0014, w - .0028, D - nd.gaussian_filter(np.maximum(0, noise(S2, 34, 5) - 1.15), 2) * .010) * smooth(-.004, .004, shrine)
+groove = smooth(w + .0014, w - .0028, D - nd.gaussian_filter(np.maximum(0, noise(S2, 34, 5) - 1.15), 2) * .010 * WORN) * smooth(-.004, .004, shrine)
 
 wall = noise(S2, 300, 7, 3) * .0030 + noise(S2, 30, 8, 6, .62) * .0012
 # great blocks, not quite level
@@ -149,6 +151,9 @@ G = coo_matrix((np.concatenate(C), (np.concatenate(I), np.concatenate(J))), shap
 src = np.nonzero((np.abs(xx * k / W - CX) < .02) & (np.abs(yy * k / W - .893) < .014))[0]; dist = dijkstra(G, directed=False, indices=src, min_only=True); print('channels', n, 'longest', dist.max() * k / W)
 flow = np.zeros(m.shape, np.float32); flow[yy, xx] = dist / dist.max(); to = nd.distance_transform_edt(~m, return_distances=False, return_indices=True); flow = nd.zoom(nd.gaussian_filter(flow[to[0], to[1]], 1.2), k, order=1)[:H, :W]
 
+if CLEAN:
+    c0 = cells(S2, 30, 91, 28); crack = np.maximum(smooth(3.8, .6, c0), smooth(2.2, .4, cells(S2, 260, 93, 16)) * smooth(30, 0, c0)) * smooth(-.2, .8, noise(S2, 320, 92, 2) + .35)
+    np.savez(os.path.join(os.environ.get('OUT', D0), 'walls.npz'), D=D, shrine=shrine, groove=groove, flow=flow, crack=crack.astype(np.float32), joint=joint, lift=lift, plate=plate); sys.exit()
 inside = smooth(.002, -.004, shrine + .020)
 prev = []
 for name, make in (('left', sleeper), ('right', dead)):

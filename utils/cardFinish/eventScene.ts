@@ -1,28 +1,31 @@
-// The scene of an event card, drawn whole: a niche carved in black stone, the relic in front of it.
-// The stone and the relic were sculpted and rendered once, with what a light needs to play on them
-// again: their relief, their depth, and the light that comes from below or from inside, apart.
-// - The view has depth: the hand moves, the niche sinks behind the relic, the relic turns a little.
-// - The light is the hand's: it grazes the carving and catches what is left of the gold leaf.
+// The scene of an event card, drawn whole: a niche of dark enamel and gold lines, the relic in front of it.
+// Both are drawn like the ascendancies' emblems (tools/event-art), with what a light needs to play on
+// them: their relief, their depth, and their own light, apart.
+// - The relic is a puppet: its pieces are put together at each drawing (eventPuppet.ts), then lit here.
+// - The view has depth: the hand moves, the niche sinks behind the relic.
+// - The light is the hand's: it grazes the lines and catches their gold.
 // - The channels fill. uStoneFlow says, for each point of them, how far the liquid runs before it gets
 //   there: it leaves from under the relic, climbs along the frets and closes the frame. Gold for the
 //   offering; blood for the sacrifice, which beats.
-// The relic is the season's (its pictures are found from the card's image); all the rest is the rarity's.
+// The relic is the season's (its pictures lie beside the card's image); all the rest is the rarity's.
 
 export const EVENT_LAYERS = ['uLight', 'uRelief', 'uStone', 'uStoneRelief', 'uStoneFlow', 'uStoneCrack'] as const
 export type EventLayer = typeof EVENT_LAYERS[number]
 
-/** The pictures of a card's scene: beside its image, `-light` and `-relief`; the niche is common to all. */
-export function eventLayers(art: string): Record<EventLayer, string> {
-  const beside = (what: string) => art.replace(/(\.\w+)$/, `-${what}$1`)
+/** The pictures of a card's scene, in the folder of its image: the sheet of the relic's pieces, with their
+ *  relief and their light, then the niche. */
+export function eventLayers(art: string): Record<EventLayer | 'uSheet', string> {
+  const beside = (name: string) => art.replace(/[^/]+$/, `${name}.webp`)
   return {
-    uLight: beside('light'), uRelief: beside('relief'), uStone: '/images/event/niche.webp',
-    uStoneRelief: '/images/event/niche-relief.webp', uStoneFlow: '/images/event/niche-flow.webp', uStoneCrack: '/images/event/niche-crack.webp',
+    uSheet: beside('relic'), uLight: beside('relic-light'), uRelief: beside('relic-relief'),
+    uStone: beside('niche'), uStoneRelief: beside('niche-relief'), uStoneFlow: beside('niche-flow'), uStoneCrack: beside('niche-crack'),
   }
 }
 
 const NOISE = /* glsl */ `
   uniform sampler2D uLight, uRelief, uStone, uStoneRelief, uStoneFlow, uStoneCrack;
   uniform float uReach;   // how far the liquid has been let go, 0 at rest
+  uniform vec3 uBurst;    // where the light inside comes out of the relic, and how strong it is
   uniform vec4 uRelic;    // the relic: its centre and size in card widths, then how far the card is opened
 
   float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -107,22 +110,26 @@ const SCENE = /* glsl */ /* wording-ignore */ `
     vec2 r = (p - middle) / side + 0.5 - hand * -0.010;
     vec2 fall = (p - middle - (p - lamp.xy) * 0.075 - vec2(0.0, 0.022)) / side + 0.5;
     float shade = 0.0;
-    if (fall.x > 0.0 && fall.x < 1.0 && fall.y > 0.0 && fall.y < 1.0) shade = texture2D(uArt, fall, 5.0).a * 0.65 + texture2D(uArt, fall, 3.5).a * 0.35;
+    if (fall.x > 0.0 && fall.x < 1.0 && fall.y > 0.0 && fall.y < 1.0) shade = (texture2D(uArt, fall, 5.0).a * 0.65 + texture2D(uArt, fall, 3.5).a * 0.35) * smoothstep(0.0, 0.02, min(min(fall.x, 1.0 - fall.x), min(fall.y, 1.0 - fall.y)));
     stone *= 1.0 - 0.74 * shade;
+
+    // the light inside, coming out: rays that turn slowly, over the stone behind the relic
+    vec2 out_ = (p - middle) / side + 0.5 - hand * -0.010 - uBurst.xy;
+    float away = length(out_);
+    float round = atan(out_.y, out_.x);
+    float rays = 0.55 * pow(0.5 + 0.5 * sin(round * 9.0 + uTime * 0.31), 3.0) + 0.45 * pow(0.5 + 0.5 * sin(round * 14.0 - uTime * 0.47 + 1.7), 4.0);
+    stone += BURST * uBurst.z * (rays * 0.52 * exp(-away * 5.0) * smoothstep(0.04, 0.16, away) + 0.62 * exp(-away * away * 46.0)) + baked * BURST * uBurst.z * 5.0 * exp(-away * 5.5);
 
     vec3 color = stone;
     // dust hanging in the niche, behind the relic
     color += DUST * noise(p * 3.2 + vec2(uTime * 0.05, uTime * 0.11)) * relief.b * (0.05 + 0.10 * uReach);
 
     if (r.x > 0.0 && r.x < 1.0 && r.y > 0.0 && r.y < 1.0) {
-      // it turns: what is near moves with the hand, what is far moves against it
-      vec2 turn = hand * vec2(0.026, 0.020);
-      float near = texture2D(uRelief, r).b;
-      vec2 at = r - turn * (near - 0.5);
-      near = texture2D(uRelief, at).b;
-      at = r - turn * (near - 0.5);
-      vec4 art = texture2D(uArt, at, -0.4);
-      vec3 form = texture2D(uRelief, at).rgb;
+      // (its pieces have already moved with the hand, each at its own depth)
+      vec4 art = texture2D(uArt, r, -0.4);
+      art.rgb /= max(art.a, 0.004);
+      art.a *= smoothstep(0.004, 0.012, min(min(r.x, 1.0 - r.x), min(r.y, 1.0 - r.y)));
+      vec3 form = texture2D(uRelief, r).rgb;
       vec3 m = vec3(form.x * 2.0 - 1.0, -(form.y * 2.0 - 1.0), 0.0);
       m.z = sqrt(max(0.02, 1.0 - dot(m.xy, m.xy)));
       vec3 toLamp = normalize(lamp + vec3(0.0, 0.0, 0.10) - vec3(p, 0.10));
@@ -131,8 +138,13 @@ const SCENE = /* glsl */ /* wording-ignore */ `
       float edge = pow(1.0 - m.z, 2.5) * max(dot(m.xy, normalize(toLamp.xy + 0.001)), 0.0);
       float metal = smoothstep(0.10, 0.34, art.r - art.b) * smoothstep(0.02, 0.14, art.g - art.b);
       vec3 body = art.rgb * (0.86 + 0.62 * bright * held) + LAMP * art.rgb * spark * metal * 1.6 * held + LAMP * edge * 0.16 * held;
-      vec3 inner = texture2D(uLight, at, -0.4).rgb;
-      INNER
+      // what is inside lights the pieces around it, on the side that faces it
+      vec3 toBurst = normalize(vec3(-out_, 0.10));
+      body += (art.rgb * 1.3 + metal * 0.16) * BURST * uBurst.z * max(dot(m, toBurst), 0.0) * 2.3 * exp(-away * 5.2) * smoothstep(0.09, 0.18, away);
+      // a sheen that runs over the gold, slowly, again and again
+      float sheen = exp(-pow((fract((r.x + r.y * 0.55) * 0.55 - uTime * 0.115 + uSeed) - 0.5) * 15.0, 2.0));
+      body += SHEEN * metal * sheen * (0.30 + 0.35 * uReach);
+      body += texture2D(uLight, r, -0.4).rgb;
       color = mix(color, body, art.a);
     }
 
@@ -149,7 +161,7 @@ const SCENE = /* glsl */ /* wording-ignore */ `
 
 const LOOK = {
   offering: {
-    LAMP: 'vec3(1.0, 0.80, 0.54)', DUST: 'vec3(0.80, 0.52, 0.22)', MOTE: 'vec3(1.0, 0.74, 0.34)', REST: '0.13',
+    BURST: 'vec3(1.0, 0.66, 0.24)', SHEEN: 'vec3(1.0, 0.80, 0.46)', LAMP: 'vec3(1.0, 0.80, 0.54)', DUST: 'vec3(0.80, 0.52, 0.22)', MOTE: 'vec3(1.0, 0.74, 0.34)', REST: '0.13',
     LIQUID: /* glsl */ `
     // metal, not light: dark, and bright only where it faces the lamp
     float stream = noise(vec2(flow.g * 60.0 - uTime * 0.9, dot(s, vec2(31.0, 23.0))));
@@ -159,12 +171,9 @@ const LOOK = {
     gold = gold * mix(0.70, 1.0, uReach) + vec3(1.0, 0.72, 0.36) * front * 0.95;
     stone = mix(stone, gold, groove * wet);
     stone += baked * vec3(1.0, 0.56, 0.20) * halo * (0.20 + 0.75 * uReach) + vec3(1.0, 0.58, 0.22) * flow.b * front * 0.16;`,
-    INNER: /* glsl */ `
-      float under = (0.10 + 0.52 * uReach) * (0.90 + 0.10 * sin(uTime * 2.3 + uSeed) * sin(uTime * 3.7));
-      body += inner * under;`,
   },
   sacrifice: {
-    LAMP: 'vec3(1.0, 0.70, 0.55)', DUST: 'vec3(0.62, 0.07, 0.04)', MOTE: 'vec3(1.0, 0.26, 0.10)', REST: '0.30',
+    BURST: 'vec3(1.0, 0.13, 0.045)', SHEEN: 'vec3(1.0, 0.36, 0.20)', LAMP: 'vec3(1.0, 0.70, 0.55)', DUST: 'vec3(0.62, 0.07, 0.04)', MOTE: 'vec3(1.0, 0.26, 0.10)', REST: '0.30',
     LIQUID: /* glsl */ `
     float pulse = beat(uTime * 0.80 - flow.g * 0.55);
     float stream = noise(vec2(flow.g * 50.0 - uTime * 0.6, dot(s, vec2(31.0, 23.0))));
@@ -178,21 +187,11 @@ const LOOK = {
     vec3 crack = texture2D(uStoneCrack, suv).rgb;
     float ember = (0.22 + 0.30 * uReach + 0.62 * beat(uTime * 0.80 - 0.25)) * (0.55 + 0.45 * ripple);
     stone += (vec3(1.0, 0.24, 0.06) * smoothstep(0.25, 0.9, crack.r) + vec3(0.42, 0.030, 0.012) * crack.g * 0.40) * ember * (1.0 - groove);`,
-    INNER: /* glsl */ `
-      // the idol is awake: its pupils follow the hand
-      vec2 gaze = hand * vec2(0.0105, 0.0070) + vec2(noise(vec2(floor(uTime * 0.7), 1.0)) - 0.5, 0.0) * 0.006 * (1.0 - uReach);
-      float pupils = min(length((at - EYE_A - gaze) * vec2(1.0, 0.86)), length((at - EYE_B - gaze) * vec2(1.0, 0.86)));
-      float sockets = min(length(at - EYE_A), length(at - EYE_B));
-      float seen = smoothstep(0.0062, 0.0088, pupils);
-      float heart = 0.42 + 0.22 * uReach + 0.62 * beat(uTime * 0.80);
-      float eyes = 1.0 - smoothstep(0.030, 0.036, sockets);
-      body = mix(body, body * 0.25, eyes * (1.0 - seen) * smoothstep(0.25, 0.5, inner.r));
-      body += inner * mix(heart, (0.85 + 0.35 * uReach) * seen, eyes);`,
   },
 }
 
 export function eventScene(finish: keyof typeof LOOK) {
   let body = SCENE
   for (const [name, value] of Object.entries(LOOK[finish])) body = body.replaceAll(name === 'LAMP' ? /\bLAMP\b/g : new RegExp(`\\b${name}\\b`, 'g'), value)
-  return NOISE + body.replaceAll('EYE_A', 'vec2(0.4035, 0.7775)').replaceAll('EYE_B', 'vec2(0.4849, 0.7912)')
+  return NOISE + body
 }
