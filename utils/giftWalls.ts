@@ -2,7 +2,8 @@
 // the card standing in it. On the left a colossal head asleep and channels of gold; on the right the
 // same head dead, its jaws open on the orb, and channels of blood. The side the hand leans to gains
 // ground on the other; the choice made, it takes the whole wall.
-// The walls were sculpted and rendered once (tools/event-art); this lights them again and lets them run.
+// The walls are drawn like the ascendancies' emblems (tools/event-art); this lights them and lets them run. The
+// idols stand apart, in front of them: they breathe, their feathers sway, the one awake laughs.
 import { FINISH_VERTEX } from './cardFinish/shaders'
 import { reliefLetters } from './reliefLetters'
 
@@ -41,6 +42,7 @@ const FRAGMENT = /* glsl */ /* wording-ignore */ `
   uniform vec2 uSize, uHand;      // pixels; the hand, -1..1, down
   uniform vec4 uLayout;           // unit, left, top, upright
   uniform float uTime, uRift, uGold, uBlood, uShake, uDark, uBorn, uSpell;
+  uniform sampler2D uLeftIdol, uRightIdol, uLeftIdolRelief, uRightIdolRelief;
   uniform vec2 uGrain;            // one pixel of the letters' map
 
   float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -83,6 +85,26 @@ const FRAGMENT = /* glsl */ /* wording-ignore */ `
     vec3 baked = mix(texture2D(uLeft, uv).rgb, texture2D(uRight, uv).rgb, dead);
     vec3 relief = mix(texture2D(uLeftRelief, uv).rgb, texture2D(uRightRelief, uv).rgb, dead);
     vec3 flow = texture2D(uFlow, uv).rgb;
+    float idol = 0.0;
+    {
+      // the idol stands in front of its shrine, and moves: it breathes, its feathers sway, awake it laughs
+      vec2 on = wall - toHand * 0.012;
+      vec2 from = on - vec2(0.370, 0.490);
+      float feathers = smoothstep(0.23, 0.33, length(from)) * smoothstep(0.62, 0.50, on.y);
+      on += vec2(-from.y, from.x) * feathers * (0.026 + 0.022 * mix(uGold, uBlood, dead)) * sin(uTime * (0.9 + 0.5 * dead) + atan(from.x, -from.y) * 3.0);
+      on -= from * 0.012 * sin(uTime * 1.15 + dead * 1.7);
+      float laugh = dead * uBlood * smoothstep(0.1, 0.5, sin(uTime * 1.35)) * (0.35 + 0.65 * abs(sin(uTime * 10.0)));
+      on.y -= laugh * 0.011 * smoothstep(0.700, 0.775, on.y) * smoothstep(0.17, 0.10, abs(from.x)) * (1.0 - smoothstep(0.850, 0.880, on.y));
+      vec2 cut = (on - vec2(0.0, 0.12)) / vec2(0.74, 0.80);
+      vec2 shadow = cut + vec2(-toHand.x * 0.010, -0.022);
+      baked *= 1.0 - 0.72 * mix(texture2D(uLeftIdol, shadow, 4.0).a, texture2D(uRightIdol, shadow, 4.0).a, dead);
+      vec4 drawn = mix(texture2D(uLeftIdol, cut), texture2D(uRightIdol, cut), dead);
+      idol = drawn.a * step(0.0, cut.y) * step(cut.y, 1.0) * step(cut.x, 1.0);
+      baked = mix(baked, drawn.rgb, idol);
+      relief = mix(relief, mix(texture2D(uLeftIdolRelief, cut).rgb, texture2D(uRightIdolRelief, cut).rgb, dead), idol);
+      at = mix(at, on, idol);
+      uv = at / vec2(1.0, 1.25);
+    }
     vec3 n = vec3(relief.xy * 2.0 - 1.0, 0.0);
     n.z = sqrt(max(0.04, 1.0 - dot(n.xy, n.xy)));
 
@@ -103,9 +125,13 @@ const FRAGMENT = /* glsl */ /* wording-ignore */ `
     stone += baked * tint * (fromCard * (0.40 + 0.95 * power) + fromHand * (0.25 + 0.85 * power));
     stone += vec3(1.0, 0.76, 0.40) * leaf * glint * (0.25 + 0.75 * power);
 
+    // the gold is a line: a sheen runs over it, again and again
+    float shimmer = exp(-pow((fract((at.x - at.y * 0.5) * 0.7 - uTime * 0.085) - 0.5) * 15.0, 2.0));
+    stone += tint * leaf * shimmer * (0.10 + 0.50 * power);
+
     // ---- what runs in the channels
     float ripple = noise(at * 46.0 + vec2(0.0, uTime * 0.9));
-    float groove = smoothstep(0.40, 0.85, flow.r) * step(0.0, wall.y);
+    float groove = smoothstep(0.40, 0.85, flow.r) * step(0.0, wall.y) * (1.0 - idol);
     float fill = -0.03 + 1.12 * power * uBorn;
     float run = flow.g + (ripple - 0.5) * 0.020;
     float wet = smoothstep(0.010, -0.010, run - fill);
@@ -125,6 +151,7 @@ const FRAGMENT = /* glsl */ /* wording-ignore */ `
     if (dead > 0.5) {
       // ---- the dead head: cracks that glow, a stare that follows, blood over the teeth
       vec3 crack = texture2D(uCrack, uv).rgb;
+      crack = mix(crack, vec3(crack.b, crack.b, 0.0), idol);
       float ember = (0.12 + 0.75 * uBlood) * (0.45 + 0.75 * pulse) * (0.6 + 0.4 * ripple);
       stone += (vec3(1.0, 0.24, 0.06) * smoothstep(0.3, 0.9, crack.r) + vec3(0.42, 0.030, 0.012) * crack.g * 0.35) * ember * (1.0 - groove);
       vec2 head = at - vec2(0.370, 0.5085);
@@ -138,9 +165,6 @@ const FRAGMENT = /* glsl */ /* wording-ignore */ `
       float throat = (1.0 - smoothstep(0.55, 1.05, length(jaw))) * (1.0 - 0.9 * bone);
       stone += baked * vec3(1.0, 0.72, 0.48) * bone * (1.0 - smoothstep(0.95, 1.10, length(jaw))) * (0.35 + 0.9 * uBlood);
       stone += vec3(0.62, 0.035, 0.015) * throat * (0.12 + 0.55 * uBlood + 0.35 * uBlood * pulse) * (0.4 + 0.6 * relief.b);
-      float drop = noise(vec2(at.x * 150.0, 5.0)), reach = 0.770 + (0.030 + 0.085 * drop) * uBlood * uBorn;
-      float drip = smoothstep(0.60, 0.74, noise(vec2(at.x * 95.0, 1.7))) * smoothstep(0.072, 0.050, abs(at.x - 0.370)) * smoothstep(0.752, 0.772, at.y) * smoothstep(reach, reach - 0.012, at.y);
-      stone = mix(stone, vec3(0.20, 0.004, 0.006) + vec3(0.9, 0.35, 0.28) * glint * 0.8 + vec3(0.25, 0.01, 0.006) * pulse, drip * 0.88);
     }
 
     // ---- the rift: the light of both, and what it does to its edges
@@ -176,21 +200,19 @@ const FRAGMENT = /* glsl */ /* wording-ignore */ `
                         texture2D(uWords, wordAt + vec2(0.0, e.y)).r - texture2D(uWords, wordAt - vec2(0.0, e.y)).r);
       float steep = length(slope);
       vec3 face = normalize(vec3(-slope / max(steep, 1e-4) * smoothstep(0.01, 0.10, steep) * 0.95, 0.85));
-      face.xy += (vec2(noise(px * 0.45), noise(px * 0.45 + 31.0)) - 0.5) * 0.22;
-      face = normalize(face);
-      float day = max(dot(face, normalize(vec3(-0.35, -0.78, 0.52))), 0.0);
+      // a flat enamel, its ridge barely told
+      float day = mix(0.62, max(dot(face, normalize(vec3(-0.35, -0.78, 0.52))), 0.0), 0.42);
       vec3 toLight = vec3((uHand * 0.5 + 0.5) * uSize - px, unit * 0.30) / unit;
       float away = length(toLight);
       toLight /= away;
       float near = max(dot(face, toLight), 0.0) / (0.55 + away * away * 3.2);
       float star = pow(max(dot(face, normalize(toLight + vec3(0.0, 0.0, 1.0))), 0.0), 26.0) / (0.5 + away * away * 1.6);
       float sweep = exp(-pow((fract(uTime * 0.085 - (px.x + px.y * 0.6) / unit * 0.42) - 0.5) * 17.0, 2.0));
-      float worn = smoothstep(0.62, 0.86, noise(px * 0.09 + 7.0) * 0.6 + noise(px * 0.34) * 0.4) * 0.55;
       vec3 goldMetal = mix(vec3(0.26, 0.115, 0.026), vec3(1.0, 0.735, 0.34), pow(day, 1.15)) + vec3(1.0, 0.72, 0.36) * near * 0.55;
       goldMetal += vec3(1.0, 0.92, 0.70) * (star * 0.85 + sweep * pow(day, 2.0) * 0.55);
       vec3 bloodMetal = mix(vec3(0.24, 0.010, 0.010), vec3(1.0, 0.225, 0.125), pow(day, 1.15)) + vec3(1.0, 0.20, 0.10) * near * 0.55;
       bloodMetal += vec3(1.0, 0.74, 0.62) * (star * 0.80 + sweep * pow(day, 2.0) * 0.40) + vec3(0.42, 0.035, 0.015) * pulse * (0.25 + 0.5 * uBlood);
-      vec3 metal = mix(goldMetal, bloodMetal, dead) * (1.0 - worn * 0.55);
+      vec3 metal = mix(goldMetal, bloodMetal, dead);
       metal *= mix(mix(0.40, 1.06, smoothstep(0.0, 0.42, power)), 1.06, word.a);
       stone = mix(stone, metal, word.b * settle);
     }
@@ -200,18 +222,20 @@ const FRAGMENT = /* glsl */ /* wording-ignore */ `
 `
 
 const PICTURES = { uLeft: 'wall-left', uRight: 'wall-right', uLeftRelief: 'wall-left-relief', uRightRelief: 'wall-right-relief', uFlow: 'wall-flow', uCrack: 'wall-crack' } as const
+const IDOLS = { uLeftIdol: 'idol-left', uRightIdol: 'idol-right', uLeftIdolRelief: 'idol-left-relief', uRightIdolRelief: 'idol-right-relief' } as const
 // A wall is large and soft: more pixels than this would not show, and would cost
 const PIXELS = 2_300_000
 const FRAME_MS = 1000 / 60
 
-/** Starts the room on a canvas. `engrave` gives it the words to set in the wall, read where they lie. `state` is read at every image; `hand` too (-1..1, down). */
-export async function startGiftWalls(canvas: HTMLCanvasElement, state: WallState, hand: { x: number, y: number }) {
+/** Starts the room on a canvas, with the walls of `folder`. `engrave` gives it the words to set in the wall, read where they lie. `state` is read at every image; `hand` too (-1..1, down). */
+export async function startGiftWalls(canvas: HTMLCanvasElement, state: WallState, hand: { x: number, y: number }, folder: string) {
   const gl = canvas.getContext('webgl2', { alpha: false, antialias: false }) as WebGL2RenderingContext | null
   if (!gl) return null
-  const names = Object.keys(PICTURES) as Array<keyof typeof PICTURES>
+  const pictures: Record<string, string> = { ...PICTURES, ...IDOLS }
+  const names = Object.keys(pictures)
   const images = await Promise.all(names.map(async name => {
     const image = new Image()
-    image.src = `/images/event/${PICTURES[name]}.webp`
+    image.src = `${folder}${pictures[name]}.webp`
     await image.decode()
     return image
   }))
@@ -240,8 +264,9 @@ export async function startGiftWalls(canvas: HTMLCanvasElement, state: WallState
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, images[i]!)
     gl.generateMipmap(gl.TEXTURE_2D)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.MIRRORED_REPEAT)
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.MIRRORED_REPEAT)
+    const wrap = name in IDOLS ? gl.CLAMP_TO_EDGE : gl.MIRRORED_REPEAT
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap)
     gl.uniform1i(at(name), i)
   })
   const uniform = { size: at('uSize'), hand: at('uHand'), layout: at('uLayout'), time: at('uTime'), rift: at('uRift'), gold: at('uGold'), blood: at('uBlood'), shake: at('uShake'), dark: at('uDark'), born: at('uBorn'), spell: at('uSpell'), grain: at('uGrain') }

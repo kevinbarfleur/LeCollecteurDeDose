@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The gifts of the events seen from the admin (db/neon/042): the two versions of the card face to face
-// with who chose each, then the choices day by day. A running gift can be closed for a while, and
+// with who chose each, then the choices day by day. A card opens in large, as in the Coffre. A running gift can be closed for a while, and
 // opened again. Launching one is not done here (db/neon/041_event_gifts.sql).
 import { eventCard, siteEvents, type GiftChoice } from '~/utils/eventCards'
 import type { SeasonAdminGift, SeasonAdminGiftClaim, SeasonAdminGifts } from '~/types/seasonAdmin'
@@ -119,7 +119,7 @@ async function pause(gift: SeasonAdminGift, name: string) {
         <div class="admin-gift__duel">
           <section v-for="side in gift.sides" :key="side.choice" class="admin-gift__side" :data-choice="side.choice"
             :aria-label="t(`seasonAdmin.gifts.choice.${side.choice}`)">
-            <GameCard v-if="side.card" :card="side.card" :finish="side.card.event" :owned="true" :show-flavour="false" preview-only class="admin-gift__card" />
+            <GameCard v-if="side.card" :card="side.card" :finish="side.card.event" :owned="true" :show-flavour="false" class="admin-gift__card" />
             <div class="admin-gift__score">
               <h3>{{ t(`seasonAdmin.gifts.choice.${side.choice}`) }}</h3>
               <p class="admin-gift__count">{{ number.format(side.count) }}</p>
@@ -132,6 +132,7 @@ async function pause(gift: SeasonAdminGift, name: string) {
             <small>{{ t('seasonAdmin.gifts.outOf', { count: number.format(data.players) }, data.players) }}</small>
           </p>
         </div>
+        <p class="admin-gift__hint admin-muted">{{ t('seasonAdmin.gifts.enlarge') }}</p>
         <div class="admin-gift__scale" :class="{ 'is-empty': !gift.total }" aria-hidden="true">
           <span v-for="side in gift.sides" v-show="side.count" :key="side.choice" :data-choice="side.choice" :style="{ flexGrow: side.count }"></span>
         </div>
@@ -194,7 +195,7 @@ async function pause(gift: SeasonAdminGift, name: string) {
 .admin-gift__side { display: flex; align-items: center; justify-content: center; gap: 26px; grid-column: 1; grid-row: 1; min-width: 0; }
 .admin-gift__side[data-choice="vaal"] { grid-column: 3; flex-direction: row-reverse; }
 /* The card's own height, without the room it keeps in a grid */
-.admin-gift__side .admin-gift__card { flex: none; width: 178px; height: auto; min-height: 0; }
+.admin-gift__side .admin-gift__card { flex: none; width: clamp(178px, 17vw, 264px); height: auto; min-height: 0; }
 .admin-gift__score { min-width: 0; }
 .admin-gift__side[data-choice="vaal"] .admin-gift__score { text-align: right; }
 .admin-gift__count { color: color-mix(in srgb, var(--side) 84%, #fff3df); font: 700 clamp(2.6rem, 4.6vw, 4.2rem)/1.05 "Cinzel", Georgia, serif; text-shadow: 0 0 26px color-mix(in srgb, var(--side) 55%, transparent); }
@@ -204,6 +205,7 @@ async function pause(gift: SeasonAdminGift, name: string) {
 .admin-gift__total span { color: var(--admin-gold-dim); font: 700 .66rem/1.3 "Cinzel", Georgia, serif; letter-spacing: .16em; text-transform: uppercase; }
 .admin-gift__total small { font-style: italic; }
 
+.admin-gift__hint { margin-top: 10px; font-style: italic; text-align: center; }
 .admin-gift__scale { display: flex; gap: 3px; height: 12px; margin-top: 14px; padding: 2px; border: 1px solid var(--mat-groove-border); border-radius: 7px; background: var(--mat-groove); }
 .admin-gift__scale span { flex: 0 1 0; min-width: 6px; border-radius: 4px; background: linear-gradient(180deg, color-mix(in srgb, var(--side) 78%, #fff), var(--side) 45%, color-mix(in srgb, var(--side) 60%, #000)); transition: flex-grow .6s ease; }
 .admin-gift__mood { color: var(--text-body); font-size: 1.1rem; font-style: italic; text-align: center; }

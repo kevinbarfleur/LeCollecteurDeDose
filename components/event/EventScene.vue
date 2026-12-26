@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { EventFinish } from '~/types/card'
-import { eventLayers, type EventLayer } from '~/utils/cardFinish/eventScene'
+import { eventLayers } from '~/utils/cardFinish/eventScene'
 import { finishRenderer, type FinishTarget } from '~/utils/cardFinish/renderer'
 
 // The scene of an event card (utils/cardFinish/eventScene.ts): the niche and the relic, in one drawing by
@@ -22,9 +22,10 @@ let frame: HTMLElement | null = null
 function relic(): [number, number, number, number] {
   const top = Number.parseFloat(frame?.style.top ?? '')
   const open = Number.isFinite(top) ? Math.min(1, Math.max(0, (top - 7) / 7.5)) : 0
-  // (once open, the relic is taller: it is shown a little larger, to weigh as much)
-  const size = props.finish === 'sacrifice' ? .90 : .80
-  return [.5, .562 - .078 * open, size + (.625 - size) * open, open]
+  // Awake, the relic is taller: it is shown a little larger, to weigh as much. In the window of the opened
+  // card, what flies out of it needs room too.
+  const [size, side, middle] = props.finish === 'sacrifice' ? [.90, .53, .508] : [.80, .60, .468]
+  return [.5, .562 + (middle - .562) * open, size + (side - size) * open, open]
 }
 
 const live = () => Boolean(card?.closest('.floating-stage, [data-event-live]'))
@@ -49,7 +50,7 @@ async function start() {
   if (!renderer || !canvas.value || !root.value) { emit('ready', false); return }
   const art = props.art, finish = props.finish
   const layers = eventLayers(art)
-  const names = Object.keys(layers) as EventLayer[]
+  const names = Object.keys(layers) as Array<keyof typeof layers>
   const known = [art, ...names.map(name => layers[name])].map(picture)
   // Already there (the same card, opened): drawn at once, without a blank image in between
   if (known.some(image => !image.complete || !image.naturalWidth)) {
@@ -60,7 +61,7 @@ async function start() {
     canvas: canvas.value, measure: root.value, image: known[0], finish, seed: 1 + Math.random() * 5, active: live(), size: [1200, 1680],
     layers: Object.fromEntries(names.map((name, i) => [name, known[i + 1]])),
     onDrawn: () => { shown.value = true; emit('ready', true) },
-    scene: { relic, reach: live() ? reached.get(art) ?? 0 : 0 },
+    scene: { relic, reach: live() ? reached.get(art) ?? 0 : 0, puppet: finish },
   })
   stop = renderer.add(target)
 }
@@ -105,11 +106,11 @@ const reached = new Map<string, number>()
 </script>
 
 <template>
-  <span ref="root" class="event-scene" aria-hidden="true"><canvas ref="canvas" :class="{ 'is-shown': shown }" /></span>
+  <span ref="root" class="event-scene" :style="{ backgroundImage: `url(${eventLayers(art).uStone})` }" aria-hidden="true"><canvas ref="canvas" :class="{ 'is-shown': shown }" /></span>
 </template>
 
 <style scoped>
-.event-scene { position: absolute; inset: 0; display: block; overflow: hidden; border-radius: inherit; background: #0b0a0a url("/images/event/niche.webp") center / 100% 100%; pointer-events: none; }
+.event-scene { position: absolute; inset: 0; display: block; overflow: hidden; border-radius: inherit; background: #0b0a0a center / 100% 100%; pointer-events: none; }
 .event-scene canvas { display: block; width: 100%; height: 100%; visibility: hidden; }
 .event-scene canvas.is-shown { visibility: visible; }
 </style>

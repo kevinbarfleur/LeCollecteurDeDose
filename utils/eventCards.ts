@@ -10,7 +10,7 @@ export type EventCard = Card & { gift: string, event: EventFinish }
 
 /** The events with an address of their own, /event/<slug>: its gift, and the picture its link shows. */
 export const siteEvents: Record<string, { gift: string, name: string, picture: string }> = {
-  'merry-vaalmas': { gift: 'merry-vaalmas-2026', name: 'Merry Vaalmas', picture: '/images/event/merry-vaalmas-share.jpg' },
+  'merry-vaalmas': { gift: 'merry-vaalmas-2026', name: 'Merry Vaalmas', picture: '/images/event/engraved/merry-vaalmas-share.jpg' },
 }
 
 export const eventCards = data as EventCard[]

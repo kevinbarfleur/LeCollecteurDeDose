@@ -1,4 +1,5 @@
 import { EVENT_LAYERS } from './eventScene'
+import { EventPuppet, PUPPET_SPREAD, type PuppetBurst, type PuppetKind } from './eventPuppet'
 import { FINISH_VERTEX, finishFragment, type FinishShader } from './shaders'
 
 // One WebGL context for every card with a finish on the page (a browser allows only a few): it draws
@@ -42,9 +43,10 @@ export type FinishTarget = {
   size?: [number, number]
   /** More pictures for the shader, by uniform name (utils/cardFinish/eventScene.ts). */
   layers?: Record<string, HTMLImageElement>
-  /** An event card: where its relic is (centre and size, in card widths), how far it is opened (0 to 1), and
-   *  how far its metal has run, which rises under the pointer and falls slowly once it has left. */
-  scene?: { relic: () => [number, number, number, number], reach: number }
+  /** An event card: where its relic is (centre and size, in card widths), how far it is opened (0 to 1), how
+   *  far its metal has run, which rises under the pointer and falls slowly once it has left, and which puppet
+   *  its relic is. */
+  scene?: { relic: () => [number, number, number, number], reach: number, puppet: PuppetKind }
   /** The pointer as drawn: it glides to the real one. */
   glide?: { x: number, y: number }
   /** The card's own clock, in seconds: full speed when active, half speed at rest. */
@@ -57,6 +59,8 @@ const ACTIVE_MS = 1000 / 30
 // The one event card in motion: its light and its depth follow the hand, 30 images a second would show
 const SCENE_MS = 1000 / 60
 const RESTING_MS = 1000 / 8
+// An event card moves all the time, at the pace of the site's ambient motion
+const PUPPET_MS = 1000 / 24
 const RESTING_SPEED = .5
 // Pixels drawn per frame at most: about four Coffre cards, or one large card and a few small ones
 const BUDGET = 420_000
@@ -67,6 +71,8 @@ const RESTING_PER_SECOND = (cards: number) => Math.max(20, Math.min(60, 480 / Ma
 class FinishRenderer {
   private canvas = document.createElement('canvas')
   private gl: WebGLRenderingContext
+  private quad: WebGLBuffer
+  private puppet: EventPuppet | undefined
   /** Drawings of resting cards the page may still spend: refilled at RESTING_PER_SECOND. */
   private restingCredit = 1
   private lastFrame = 0
@@ -89,7 +95,7 @@ class FinishRenderer {
     const gl = this.canvas.getContext('webgl', { premultipliedAlpha: false, alpha: true, antialias: false })
     if (!gl) throw Error('WebGL unavailable')
     this.gl = gl
-    const quad = gl.createBuffer()
+    const quad = this.quad = gl.createBuffer()!
     gl.bindBuffer(gl.ARRAY_BUFFER, quad)
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW)
   }
@@ -111,7 +117,7 @@ class FinishRenderer {
     gl.bindAttribLocation(program, 0, 'aPosition')
     gl.linkProgram(program)
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program) ?? 'program')
-    const uniforms = Object.fromEntries(['uArt', 'uTime', 'uSeed', 'uPointer', 'uBrand', 'uReach', 'uRelic', ...EVENT_LAYERS].map(name => [name, gl.getUniformLocation(program, name)]))
+    const uniforms = Object.fromEntries(['uArt', 'uTime', 'uSeed', 'uPointer', 'uBrand', 'uReach', 'uRelic', 'uBurst', ...EVENT_LAYERS].map(name => [name, gl.getUniformLocation(program, name)]))
     const made = { program, uniforms }
     this.programs.set(finish, made)
     return made
@@ -184,36 +190,47 @@ class FinishRenderer {
     // still (reduced motion): one drawing, at a fixed moment
     const moving = this.moving(target)
     const passed = Math.min(.25, (now - (target.ticked ?? now)) / 1000)
-    target.clock = still ? 4 : (target.clock ?? target.seed * 7) + passed * (moving ? 1 : RESTING_SPEED)
+    target.clock = still ? 4 : (target.clock ?? target.seed * 7) + passed * (moving || target.scene ? 1 : RESTING_SPEED)
     target.ticked = now
     const time = target.clock
     const gl = this.gl
     const w = target.canvas.width, h = target.canvas.height
     const { program, uniforms } = this.program(target.finish)
+    let { x, y } = target.pointer
+    const { scene } = target
+    if (scene) {
+      const glide = target.glide ??= { x: 0, y: 0 }, pull = still ? 1 : 1 - Math.exp(-passed * 7)
+      x = glide.x += (x - glide.x) * pull
+      y = glide.y += (y - glide.y) * pull
+      scene.reach = still ? 1 : scene.reach + (Number(target.active) - scene.reach) * (1 - Math.exp(-passed * (target.active ? 1.15 : .9)))
+    }
+    let burst: PuppetBurst | undefined
+    const { uSheet, uRelief, uLight } = target.layers ?? {}
+    if (scene && uSheet && uRelief && uLight) {
+      this.puppet ??= new EventPuppet(gl)
+      burst = this.puppet.pose({ kind: scene.puppet, time, seed: target.seed, reach: scene.reach, hand: [x, -y] }, { art: this.texture(uSheet), relief: this.texture(uRelief), light: this.texture(uLight) }, this.quad)
+    }
+    const drawn = burst && this.puppet ? { uArt: this.puppet.pictures[0], uRelief: this.puppet.pictures[1], uLight: this.puppet.pictures[2] } as Record<string, WebGLTexture> : undefined
     gl.useProgram(program)
     gl.viewport(0, 0, w, h)
     gl.clearColor(0, 0, 0, 0)
     gl.clear(gl.COLOR_BUFFER_BIT)
     gl.activeTexture(gl.TEXTURE0)
-    gl.bindTexture(gl.TEXTURE_2D, this.texture(target.image))
+    gl.bindTexture(gl.TEXTURE_2D, drawn?.uArt ?? this.texture(target.image))
     gl.uniform1i(uniforms.uArt!, 0)
     gl.uniform1f(uniforms.uTime!, time)
     gl.uniform1f(uniforms.uSeed!, target.seed)
     gl.uniform1f(uniforms.uBrand!, target.brand)
-    let { x, y } = target.pointer
-    if (target.scene) {
-      const glide = target.glide ??= { x: 0, y: 0 }, pull = still ? 1 : 1 - Math.exp(-passed * 7)
-      x = glide.x += (x - glide.x) * pull
-      y = glide.y += (y - glide.y) * pull
-      const { scene } = target
-      scene.reach = still ? 1 : scene.reach + (Number(target.active) - scene.reach) * (1 - Math.exp(-passed * (target.active ? 1.15 : .9)))
+    if (scene) {
       gl.uniform1f(uniforms.uReach!, scene.reach)
-      gl.uniform4f(uniforms.uRelic!, ...scene.relic())
+      const [middleX, middleY, side, open] = scene.relic()
+      gl.uniform4f(uniforms.uRelic!, middleX, middleY, side * PUPPET_SPREAD, open)
+      gl.uniform3f(uniforms.uBurst!, ...burst ?? [0, 0, 0])
       EVENT_LAYERS.forEach((name, i) => {
         const layer = target.layers?.[name]
         if (!layer) return
         gl.activeTexture(gl.TEXTURE1 + i)
-        gl.bindTexture(gl.TEXTURE_2D, this.texture(layer))
+        gl.bindTexture(gl.TEXTURE_2D, drawn?.[name] ?? this.texture(layer))
         gl.uniform1i(uniforms[name]!, 1 + i)
       })
     }
@@ -246,6 +263,11 @@ class FinishRenderer {
   private moving(target: FinishTarget) {
     return target.active || target.brand < 1 || (target.scene?.reach ?? 0) > .02
   }
+  /** How often a card is drawn, in ms. */
+  private pace(target: FinishTarget) {
+    if (this.moving(target)) return target.scene ? SCENE_MS : ACTIVE_MS
+    return target.scene ? PUPPET_MS : RESTING_MS
+  }
 
   /** Draws the cards whose turn it is; says whether a next frame is needed. */
   private drawDue(now: number) {
@@ -260,9 +282,8 @@ class FinishRenderer {
       if (!target.visible || !target.image.complete || !target.image.naturalWidth || !target.canvas.width) continue
       if (still) { if (!target.drawn) due.push(target); continue }
       waiting = true
-      const pace = !this.moving(target) ? RESTING_MS : target.scene ? SCENE_MS : ACTIVE_MS
       // (a screen's images never fall exactly on the pace)
-      if (!target.drawn || now - target.drawn >= pace - 2) due.push(target)
+      if (!target.drawn || now - target.drawn >= this.pace(target) - 2) due.push(target)
     }
     if (due.length) {
       const gl = this.gl
@@ -274,7 +295,7 @@ class FinishRenderer {
       for (const target of due) {
         const cost = target.canvas.width * target.canvas.height
         if (spent && spent + cost > BUDGET) break
-        if (!this.moving(target)) {
+        if (!this.moving(target) && !target.scene) {
           if (++resting > RESTING_PER_FRAME || this.restingCredit < 1) break
           this.restingCredit -= 1
         }
