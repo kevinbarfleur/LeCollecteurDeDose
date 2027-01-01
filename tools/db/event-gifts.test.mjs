@@ -17,9 +17,9 @@ const waiting = async player => (await db.query('SELECT collector.event_gift_wai
 const claim = async (player, choice) => (await db.query('SELECT collector.claim_event_gift($1,$2,$3) AS choice', [GIFT, player, choice])).rows[0].choice
 const set = (opened, closes) => db.query('UPDATE collector.event_gifts SET opened_at=now()+$1::interval, closes_at=now()+$2::interval WHERE id=$3', [opened, closes, GIFT])
 
-test('the gift closes at the end of January 1, in Paris', async () => {
+test('the gift closes at the end of January 8, in Paris', async () => {
   const { rows: [{ closes }] } = await db.query("SELECT to_char(closes_at AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI') AS closes FROM collector.event_gifts WHERE id=$1", [GIFT])
-  assert.equal(closes, '2027-01-01 23:00')
+  assert.equal(closes, '2027-01-08 23:00')
 })
 
 test('nobody sees a gift that is not launched, but its testers', async () => {
